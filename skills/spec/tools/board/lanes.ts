@@ -46,7 +46,7 @@ interface SpecLanes {
   blocked: BlockedRow[];
 }
 
-function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string>) {
+function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string>, spec?: string) {
   const today = isoDay(now);
   const open = [...inputs.nodes.values()].filter((node) => !isFinished(node));
   const active = open.filter((node) => node.status !== "paused");
@@ -54,7 +54,8 @@ function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string
   const inFlight = "snapshot" in inputs ? observedFlights(inputs, activity) : joinFlightRows(flightRows(activity, inputs), inputs);
   const parked = parkedPhases(inputs);
   const placement: Placement = { inputs, today, handoffs, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
-  const lanes = [...active.map((node) => specLanes(node, placement)), ...branchOnlyLanes(inputs.workspaces, placement)];
+  const lanes = active.filter(node => !spec || node.spec.name === spec).map(node => specLanes(node, placement));
+  if (!spec) lanes.push(...branchOnlyLanes(inputs.workspaces, placement));
   if (!handoffs) for (const { node, state, allowed } of remainingFollowUps(inputs)) {
     lanes.push(phaseLanes(node, state, placement, undefined, allowed));
   }
@@ -67,8 +68,8 @@ function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string
   return { open, active, inFlight, parked, order, ready, blocked };
 }
 
-export function crewCandidates(inputs: BoardInputs, now: Date, handoffs: ReadonlySet<string>) {
-  return rankedLanes(inputs, now, handoffs).ready;
+export function crewCandidates(inputs: BoardInputs, now: Date, handoffs: ReadonlySet<string>, spec?: string) {
+  return rankedLanes(inputs, now, handoffs, spec).ready;
 }
 
 export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {

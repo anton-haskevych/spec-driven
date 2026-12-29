@@ -155,7 +155,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const files = publication ? publicationFiles(root, { inputs, after }) : [];
   const outputs = files.map(f => ({ path: f.path, hash: blobVersion(f.text ?? "") }));
   const preview = { spec, draft, sources, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
-  return { preview, before, after, inputs, files };
+  return { preview, before, after, inputs, files, nodes };
 }
 
 export interface Revision {

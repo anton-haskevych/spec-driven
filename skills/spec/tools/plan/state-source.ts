@@ -99,12 +99,18 @@ export function phaseDocDone(doc: PhaseDoc): boolean {
 
 function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseState {
   const count = countTasks(doc.tasks);
-  const prose = read(doc.file);
-  const lines = doc.tasks.map(taskLine);
-  const parsed = prose === undefined ? undefined : parseFrontmatter(prose);
-  const composed = prose === undefined || !parsed ? undefined : composePhase(parsed.kind === "invalid" ? prose : parsed.body, lines);
-  const entry = composed?.entry;
-  const fromProse = onDemand((): Partial<PhaseEntrySummary> => entry === undefined ? {} : summarizePhaseEntry(entry));
+  const text = onDemand(() => {
+    const prose = read(doc.file);
+    const parsed = prose === undefined ? undefined : parseFrontmatter(prose);
+    const lines = doc.tasks.map(taskLine);
+    const composed = prose === undefined || !parsed ? undefined : composePhase(parsed.kind === "invalid" ? prose : parsed.body, lines);
+    const liveTasks = { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose };
+    return { entry: composed?.entry, liveTasks, ...staysOffCloud(parsed?.kind === "ok" ? parsed.data : undefined) };
+  });
+  const fromProse = onDemand((): Partial<PhaseEntrySummary> => {
+    const { entry } = text();
+    return entry === undefined ? {} : summarizePhaseEntry(entry);
+  });
   return {
     id: doc.id,
     name: doc.title,
@@ -116,8 +122,8 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     ...(doc.deployed ? { deployedOn: doc.deployed } : {}),
     pointer: doc.file,
     edges: { declared: true, needs: doc.needs, needsMerged: doc.needsMerged ?? [], needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
-    entry,
-    liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose },
+    get entry() { return text().entry; },
+    get liveTasks() { return text().liveTasks; },
     summary: {
       get goal() { return fromProse().goal; }, get outcome() { return fromProse().outcome; }, get work() { return fromProse().work; },
       deliverables: count, nextRun: firstOpenRun(doc.tasks),
@@ -128,7 +134,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     code: doc.code,
     playbook: doc.playbook,
     ...(doc.gate ? { gate: doc.gate } : {}),
-    ...staysOffCloud(parsed?.kind === "ok" ? parsed.data : undefined),
+    get cloud() { return text().cloud; },
   };
 }
 

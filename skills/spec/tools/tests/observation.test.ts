@@ -1,3 +1,14 @@
+import { joinedSpecState } from "../plan/state-source";
+import { documentsAt } from "../mainline/main-documents";
+import { gitAt } from "../core/git";
+import { readyCommand } from "../commands/ready";
+import { planCommand } from "../commands/plan";
+import { crewInHub } from "./crew-in-hub";
+import { fakeCheckout, joinDeps } from "./command-deps";
+import { withCommits } from "./committed-tree";
+import { seedRecord } from "./fake-record";
+import { joinedDocs, phaseDoc } from "./record-factories";
+import { createTree, joinedFiles, withSettings } from "./tree";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { importScanner } from "./real-git/scan";
@@ -12,4 +23,77 @@ test("plan and worker readers cannot reach placement or sender setup through hel
   const launch = entry("commands/crew/launch-worker");
   expect(scanner.reaches(launch, [entry("crew/launch-ports")])).toBeTrue();
   expect(scanner.reaches(launch, [entry("commands/crew/tick-crew")])).toBeFalse();
+});
+
+test("show and its recommendation share one board, even if a later read would disagree", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    joinedFiles(f.tree, board.plans.joined("alpha")!.phases);
+    let reads = 0;
+    f.deps.observeBoard = async () => ++reads === 1 ? { ok: true, value: board } : { ok: false, reason: "changed" };
+    const result = await planCommand(f.root, ["show", "alpha", "--json"], f.deps);
+    expect(reads).toBe(1);
+    expect(JSON.parse(result)).toMatchObject({ phases: [{ id: "1" }, { id: "2" }], readiness: expect.stringContaining("Crew picks") });
+  } finally { f.cleanup(); }
+});
+
+test("a named plan reads incoming references without fetching unrelated joined prose", async () => {
+  const tree = createTree();
+  try {
+    withSettings(tree);
+    const main = "c".repeat(40);
+    const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [
+      [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { stdout: main }],
+      [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
+    ] });
+    const git = withCommits(checkout.runner);
+    const alpha = [phaseDoc()];
+    joinedFiles(tree, alpha);
+    checkout.record.tracking = seedRecord(checkout.record, { ...joinedDocs("alpha", alpha),
+      ...joinedDocs("beta", [phaseDoc({ sameFilesAs: ["alpha#1"], needsMerged: ["alpha"] })]), ...joinedDocs("other", alpha) });
+    git.write(main, "docs/specs/beta/CLAUDE.md", "# Beta");
+    git.write(main, "docs/specs/other/CLAUDE.md", "# Other");
+    git.write(main, "docs/specs/other/phases/phase-1.md", "unrelated prose");
+    const batches: string[] = [];
+    const runner: typeof git.runner = { run(argv, options) {
+      if (argv[1] === "cat-file" && argv[2] === "--batch") batches.push(...(options?.stdin ?? "").trim().split("\n"));
+      return git.runner.run(argv, options);
+    } };
+    const text = await planCommand(tree.root, ["show", "alpha"], joinDeps({ runner, seams: checkout.seams }));
+    expect(text).toContain("beta Phase 1 same-files-as alpha#1");
+    expect(text).toContain("beta Phase 1 needs-merged alpha");
+    expect(batches).toHaveLength(2);
+    const all = documentsAt(gitAt(tree.root, runner), main);
+    expect(all.ok && all.value.named("other")[0]?.read("phases/phase-1.md")).toBe("unrelated prose");
+  } finally { tree.cleanup(); }
+});
+
+test("reading peer edges leaves phase prose unopened until requested", async () => {
+  const f = await crewInHub();
+  try {
+    const plan = f.board().plans.joined("alpha")!;
+    const opened: string[] = [];
+    const peer = joinedSpecState({ name: "alpha" }, path => {
+      if (path.startsWith("phases/")) opened.push(path);
+      return "# Phase";
+    }, plan);
+    expect(peer.phases[0]?.edges.declared).toBeTrue();
+    expect(opened).toEqual([]);
+    expect(peer.phases[0]?.entry).toContain("# Phase");
+    expect(opened).toEqual([plan.phases[0]!.file]);
+  } finally { f.cleanup(); }
+});
+
+test("build order and preview share the session board", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    joinedFiles(f.tree, board.plans.joined("alpha")!.phases);
+    let reads = 0;
+    f.deps.observeBoard = async () => { reads++; return { ok: true, value: board }; };
+    const result = await readyCommand(f.root, ["alpha", "--order"], f.deps);
+    expect(reads).toBe(1);
+    expect(result).toContain("Crew picks");
+  } finally { f.cleanup(); }
 });

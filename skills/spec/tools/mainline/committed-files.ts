@@ -28,7 +28,7 @@ interface Entry {
 }
 
 // Every spec document of a commit.
-export function filesAt(git: Git, sha: string, folder?: string): Result<CommittedFiles> {
+export function filesAt(git: Git, sha: string, folder?: string, include?: (path: string) => boolean): Result<CommittedFiles> {
   if (!fullCommit(sha)) return unsafe;
   const scope = folder ? ["--", ":(literal)" + folder] : [];
   const listing = git.run(["ls-tree", "-r", "--full-tree", "-z", sha, ...scope], PUBLISHED_OBJECTS);
@@ -38,7 +38,7 @@ export function filesAt(git: Git, sha: string, folder?: string): Result<Committe
   for (const row of rows) {
     const [, mode, id, path] = /^(\d{6}) (?:blob|commit) ([a-f0-9]+)\t(.+)$/s.exec(row) ?? [];
     if (!path || !mode || !id) return unsafe;
-    if (path.includes("docs/specs/")) entries.push({ path, mode, id });
+    if (path.includes("docs/specs/") && (!include || include(path))) entries.push({ path, mode, id });
   }
   return textsOf(git, sha, entries);
 }

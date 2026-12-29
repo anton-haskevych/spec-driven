@@ -25,7 +25,7 @@ export interface Assignment {
 
 // `hub` for showing them. A change to the plan is decided by what origin says now, or it could pass a claim that is
 // seconds old.
-export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">) {
+export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">, observed?: readonly ClaimRow[]) {
   const rows: Assignment[] = [];
   const warnings: string[] = [];
   const common = gitCommonDir(git);
@@ -39,7 +39,7 @@ export function readAssignments(git: Git, from: Exclude<ReadFrom, "clone">) {
   }
   const listing = from === "hub" ? undefined : askOrigin(git);
   if (!listing) {
-    const known = knownClaims(git);
+    const known = observed ? { ok: true as const, value: observed } : knownClaims(git);
     if (known.ok) rows.push(...known.value.map(row => from === "hub" ? displayClaim(row) : assignmentOf(row)));
     else warnings.push("Assignments unavailable: " + known.reason);
   } else {

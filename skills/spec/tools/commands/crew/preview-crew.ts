@@ -52,7 +52,7 @@ export async function previewCrew(root: string, spec: string, crews: ProjectCrew
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<string>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec] }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
@@ -78,7 +78,7 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
     if (issue) return none(issue);
     nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });
   }
-  const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
+  const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed, spec), { spec });
   if (!world.sessions.ok) return world.sessions;
   const directing = whoDirects(run.overseer, world.sessions.value, own);
   if (directing.kind === "other") return none(`${overseerLine(directing)} · ${slotsLine(facts)}`);

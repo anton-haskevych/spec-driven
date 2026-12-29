@@ -1,17 +1,13 @@
 import type { BoardInputs } from "../../board/inputs";
-import { loadBoardInputs } from "../../board/load";
+import type { ObservedPlans } from "./observe-plans";
 import { joinedActivity } from "../../board/joined-activity";
 import { docsOf, type AnySpec } from "../../core/spec-docs";
-import { executionDeps } from "./runtime";
 import { loadNodes, markRequiredChecks, type SpecNode } from "../../graph/nodes";
-import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
 import { specLayout } from "../../pr/groups";
 import { deliveryFinding } from "../../ready/delivery";
 import { proposedShipAlone } from "../../ready/independent-groups";
 import { neighborsOf } from "../../ready/neighbors";
-import { ownSessionId } from "../../sessions/own";
-import type { JoinDeps } from "../join";
 import { inCrews } from "./open-crews";
 import { previewCrew } from "./preview-crew";
 import type { SpecState } from "../../core/spec-state";
@@ -48,10 +44,9 @@ function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, propos
   return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined, published: inputs.plans.published ?? inputs.plans } };
 }
 
-export async function planReadiness(root: string, spec: string, deps: JoinDeps, source?: PlanSource, after: Changes = new Map(), around?: ReadonlyMap<string, SpecNode<AnySpec>>) {
+export async function planReadiness(root: string, spec: string, { plans, board: read }: ObservedPlans, after: Changes = new Map(), around?: ReadonlyMap<string, SpecNode<AnySpec>>) {
   const findings: string[] = [];
   try {
-    const plans = source ?? readPlansAt(root, deps, deps.now());
     const nodes = new Map<string, SpecNode<AnySpec>>(around ?? loadNodes(root, plans));
     const states = projectedStates(nodes, after);
     const stateOf = (one: AnySpec): SpecState => states.get(one.name) ?? plans.state(one);
@@ -65,12 +60,9 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
       const issue = deliveryFinding(state, nodes, layout, plan, neighbors);
       if (issue) findings.push((after.size > 1 ? name + " · " : "") + issue);
     }
-    const crew = { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
-    const own = ownSessionId(crew.env);
-    if (!own) return ["Crew conditional · session unavailable", ...findings].join(" · ");
-    const read = await loadBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
     if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
-    const board = after.size ? proposedBoard(read.value, nodes, states, after) : read.value;
+    const { inputs, crew } = read.value;
+    const board = after.size ? proposedBoard(inputs, nodes, states, after) : inputs;
     const picks = await inCrews(root, { deps: crew }, async (crews) => {
       const lines = [];
       for (const name of after.size ? after.keys() : [spec])

@@ -13,9 +13,10 @@ import { gitRecordReadPort, type ReadFrom } from "../record/read";
 import { isLive } from "../record/shared-record";
 import { sharedMain, type Shared } from "../sync/shared";
 import { PUBLISHED_OBJECTS } from "./committed-files";
-import { documentsAt } from "./main-documents";
+import { documentsAt, type ReadingPlans } from "./main-documents";
 
 export interface MainlineOptions {
+  names?: readonly string[];
   timeoutMs: number;
   now: Date;
   from: ReadFrom;
@@ -43,20 +44,21 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   if (!date.ok) return date;
   const commonDir = gitCommonDir(git);
   if (!commonDir.ok) return commonDir;
-  const docs = documentsAt(git, sha);
+  const scope = options.names && { names: new Set(options.names) };
+  const docs = documentsAt(git, sha, scope);
   if (!docs.ok) return docs;
   const { settings } = publishedSettings(docs.value);
   const { shared, now } = options;
   const own = shared && gitRecordReadPort(git);
   const plans = readPlans(git, { from: settings.board.record ? options.from : "clone", now, ...(own && { read: { ...own, shared: () => shared.record } }) });
   const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString() } : {};
-  return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans) } };
+  return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans, scope) } };
 }
 
 // Main's spec documents, for a command that needs nothing else of main. Undefined: this clone has no main to read.
-export function mainDocuments(git: Git, branch: string): CommittedDocs | undefined {
+export function mainDocuments(git: Git, branch: string, scope?: ReadingPlans): CommittedDocs | undefined {
   const { sha } = newestMain(git, branch, sharedMain(git));
-  const docs = sha === undefined ? undefined : documentsAt(git, sha);
+  const docs = sha === undefined ? undefined : documentsAt(git, sha, scope);
   return docs?.ok ? docs.value : undefined;
 }
 
@@ -89,7 +91,7 @@ function freshness(shared: Shared | undefined, now: Date): Result<void> {
   return { ok: false, reason: shared?.problem ?? "the remote wasn't read lately" };
 }
 
-function loadSpecDocs(docs: CommittedDocs, plans: PlanSource): Omit<Mainline, "base" | "commonDir" | "settings" | "plans"> {
+function loadSpecDocs(docs: CommittedDocs, plans: PlanSource, scope?: ReadingPlans): Omit<Mainline, "base" | "commonDir" | "settings" | "plans"> {
   const specs = docs.specs();
   const states = new Map<string, SpecState<SpecDocs>>();
   for (const spec of specs) if (!states.has(spec.name)) states.set(spec.name, plans.state(spec));
@@ -99,7 +101,7 @@ function loadSpecDocs(docs: CommittedDocs, plans: PlanSource): Omit<Mainline, "b
     nodes: nodesFromSpecs(specs, plans),
     states,
     stages,
-    backlog: committedBacklog(docs),
+    backlog: scope ? [] : committedBacklog(docs),
     duplicates: duplicateNames(specs),
   };
 }

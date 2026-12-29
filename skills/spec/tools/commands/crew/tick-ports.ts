@@ -26,7 +26,7 @@ function publishedHandoffs(inputs: BoardInputs) {
   return paths;
 }
 
-export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>) {
+export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>, spec?: string) {
   const sessions: Result<LiveSession[]> = inputs.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.sessions;
   const view = recordViewOf(inputs.plans.record);
   const questions = (view ? questionRows(view) : []).filter(q => !proposed?.has(q.spec));
@@ -39,5 +39,5 @@ export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: Readon
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
   return { knownClaims: inputs.knownClaims, owedMerges: inputs.owedMerges, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
     prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.plans, sessions, nodes, claims: inputs.claims,
-    handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys())), states, layouts, phaseTasks, questions };
+    handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys()), spec), states, layouts, phaseTasks, questions };
 }

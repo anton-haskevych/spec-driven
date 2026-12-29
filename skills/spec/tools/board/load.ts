@@ -42,7 +42,7 @@ import { docsOf, type AnySpec } from "../core/spec-docs";
 export const FETCH_TIMEOUT_MS = 10_000;
 
 // `local`: only what this clone has, without the hub or sessions.
-export interface BoardRequest { local: boolean; ownSessionId?: string }
+export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[] }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
@@ -55,6 +55,7 @@ export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readB
 type Lists = Result<PrLists> & { note?: string };
 
 interface BoardBase {
+  named: boolean;
   projectDir: string;
   git: Git;
   now: Date;
@@ -76,7 +77,7 @@ export function boardMe(projectDir: string, runner: Runner): string | undefined 
 }
 
 // `origin` asks the remote itself, for what is published by it.
-interface RuntimeBoardRequest { local: boolean; from?: "origin"; purpose?: "published-status" }
+interface RuntimeBoardRequest extends BoardRequest { from?: "origin"; purpose?: "published-status" }
 
 // A board shows what the hub has (sync/bring-up-to-date.ts refreshes it before) and writes nothing.
 export async function loadRuntimeBoardInputs(
@@ -116,7 +117,7 @@ export async function loadRuntimeBoardInputs(
   return { ok: true, value: { ...project, ...observed.value, ...(shared && { cloudPushes: shared.cloudPushes, cloudProviders: shared.cloudProviders }) } };
 }
 
-async function loadBoardBase(projectDir: string, { local, from: asked, purpose }: RuntimeBoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names }: RuntimeBoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const from: ReadFrom = local ? "clone" : asked ?? "hub";
   if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
   const branch = defaultBranch(projectDir, runner);
@@ -125,11 +126,11 @@ async function loadBoardBase(projectDir: string, { local, from: asked, purpose }
   const started = from === "hub" ? startedReads(git, projectDir, localGitReaders({ runner, asyncRunner }).asyncRunner, now) : undefined;
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
-  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, ...(shared && { shared }) });
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, names, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
   const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
-  return { ok: true, value: { projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
+  return { ok: true, value: { named: !!names, projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
 }
 
 function startedReads(git: Git, projectDir: string, asyncRunner: AsyncRunner, now: Date): StartedReads | undefined {
@@ -172,17 +173,17 @@ function foldersOf({ git, now, mainline: { base, plans }, shared, started }: Boa
     docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], ...(started && { started }) });
 }
 
-async function projectInputs({ projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {
+async function projectInputs({ named, projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
-  const ahead = mainAhead(git, base);
+  const ahead = !named && mainAhead(git, base);
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
   const paths = trees?.map((tree) => tree.path);
   const lists = await asked;
   const prs = lists ? prRows(lists, settings.checks.external) : "local";
   const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
-  const files = settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
-  const evidence = settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
-  const behind = mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
+  const files = !named && settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
+  const evidence = !named && settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
+  const behind = !named && mainBehind(git, shared?.mainFolder, trees ?? [], base.branch);
   return {
     repo: repoName(commonDir),
     currentPath: checkoutRoot(git, projectDir),
@@ -194,7 +195,7 @@ async function projectInputs({ projectDir, git, mainline, shared, lists: asked, 
     backlogCount: backlog.length,
     cardFiles: { files, evidence, boardOn: settings.board.record, projectDir },
     prs, prDocs, owedMerges: prs === "local" ? [] : merged, ...(lists?.note !== undefined && { prsNote: lists.note }),
-    prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
+    prLinks: named ? new Map() : prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
     sessionDocs: trees ? sessionDocs : recentSessionDocs(plans, now),
     thisHost: hostname(),
     ...(ahead ? { mainAhead: ahead } : {}), ...(behind && { mainBehind: behind }), ...(oldestCheck !== undefined && { oldestCheck }),
