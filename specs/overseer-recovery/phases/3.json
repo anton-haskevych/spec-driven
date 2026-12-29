@@ -48,7 +48,21 @@
     {
       "id": "3.3",
       "text": "Recognize an accepted revision after a lost reply, reordered JSON keys and a later revision. Reuse the accepted commit, preserve older receipts and reconcile uncertain file and board results without replaying a write. Distinguish a retry from a later separately authorized identical addition. [D2] [D10]",
-      "done": false
+      "done": true,
+      "evidence": "6ba0a7c0510bad126f2d93cfb0c02d79e7f14b56 on origin/feat/overseer-recovery-pr-b",
+      "doneAt": "2026-12-29T02:55:52.665Z",
+      "doneBy": "01a2bfa5-655f-7bc1-9de7-0724e7984b31",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-655f-7bc1-9de7-0724e7984b31"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-b"
     },
     {
       "id": "3.4",
