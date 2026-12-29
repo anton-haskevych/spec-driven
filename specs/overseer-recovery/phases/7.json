@@ -33,7 +33,21 @@
     {
       "id": "7.2",
       "text": "Verify the affected prerequisites, target, ownership and prepared checkout at dispatch. Detect a reopened producer after selection, require merged code in a reused checkout and retain the remote claim and release checks. [D7]",
-      "done": false
+      "done": true,
+      "evidence": "80a734dd423d6db60b900c9acd47d0c7b114e01a on origin/feat/overseer-recovery-pr-f",
+      "doneAt": "2026-12-29T05:11:42.525Z",
+      "doneBy": "cloud-13351238",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-13351238"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-f"
     },
     {
       "id": "7.3",
