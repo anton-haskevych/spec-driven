@@ -1,3 +1,6 @@
+import { fullCommit } from "../core/commit";
+import { pinDefault } from "../publish/snapshot";
+import { contains } from "./read-landed-work";
 import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
@@ -74,4 +77,14 @@ function editedPaths(git: Git, ids: readonly string[]): Result<Map<string, strin
     else if (field) found.set(field.trim(), (paths = []));
   }
   return { ok: true, value: found };
+}
+
+// Full ids, all of them on the branch as origin has it. A range follows the branch's own line.
+export function commitsOn(git: Git, branch: string, named: string): string[] | string {
+  const fetched = pinDefault(git, branch);
+  if (!fetched.ok) return `can't read ${branch} (${fetched.reason})`;
+  const listed = git.out(named.includes("..") ? ["rev-list", "--first-parent", named] : ["rev-parse", "--verify", "-q", `${named}^{commit}`]);
+  const commits = listed.ok ? listed.value.split("\n").filter(Boolean) : [];
+  const stray = commits.find((commit) => !fullCommit(commit) || contains(git, fetched.value, commit) !== true);
+  return commits.length === 0 || stray ? `${stray ?? named} is not on ${branch}` : commits;
 }

@@ -1,7 +1,6 @@
 import { parseArgs } from "node:util";
-import { fullCommit } from "../../core/commit";
-import { gitAt, runnerName, type Git } from "../../core/git";
-import { NETWORK } from "../../core/remote-push";
+import { commitsOn } from "../../crew/read-branch-changes";
+import { gitAt, runnerName } from "../../core/git";
 import { isoTimestamp } from "../../core/schedule";
 import { SPEC_NAME } from "../../core/spec-folders";
 import { readReleaseSituation } from "../../crew/read-release-situation";
@@ -70,16 +69,6 @@ async function attribute(at: Advance, { commits, by }: { commits: string; by: st
   const problem = await writeRelease(root, deps, attributeCommits(spec, cut.cutFrom, listed, by.toLowerCase() === "pr" ? "sitter" : { phase: by }));
   if (problem) return `crew release: ${problem}`;
   return [`Release of ${spec} · ${listed.length} commit${listed.length === 1 ? " belongs" : "s belong"} to ${by.toLowerCase() === "pr" ? "its PR" : `phase ${by}`}`, await report(at)].join("\n");
-}
-
-// Full ids, all of them on the branch as origin has it. A range follows the branch's own line.
-function commitsOn(git: Git, branch: string, named: string): string[] | string {
-  const fetched = git.out(["fetch", "-q", "--no-tags", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK);
-  if (!fetched.ok) return `can't read ${branch} (${fetched.reason})`;
-  const listed = git.out(named.includes("..") ? ["rev-list", "--first-parent", named] : ["rev-parse", "--verify", "-q", `${named}^{commit}`]);
-  const commits = listed.ok ? listed.value.split("\n").filter(Boolean) : [];
-  const stray = commits.find((commit) => !fullCommit(commit) || git.run(["merge-base", "--is-ancestor", commit, `refs/remotes/origin/${branch}`]).code !== 0);
-  return commits.length === 0 || stray ? `${stray ?? named} is not on ${branch}` : commits;
 }
 
 export interface ReleaseAsked {

@@ -13,7 +13,7 @@ import { sourceProblem, type PlanReadDeps, type PlanSource } from "../read-plans
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
 import { loadNodes } from "../../graph/nodes";
-import { checkout, destinationOf } from "./publication";
+import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publicationFiles } from "./files";
 import { decideRevision } from "./decision";
 import { aboutOf } from "../../questions/question-doc";

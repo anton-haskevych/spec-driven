@@ -31,7 +31,7 @@ function coupled() {
       return ok(file);
     }
     if (argv[1] === "push" && argv.includes(file + ":refs/heads/feat/x")) {
-      if (!argv.includes("--atomic") || !argv.includes("--force-with-lease=refs/heads/feat/x:" + base)) throw Error("unprotected");
+      if (argv.includes("--no-verify") || !argv.includes("--atomic") || !argv.includes("--force-with-lease=refs/heads/feat/x:" + base)) throw Error("unprotected");
       branch.pushes++;
       const result = other(argv, options);
       if (!result.code) branch.tip = file;
