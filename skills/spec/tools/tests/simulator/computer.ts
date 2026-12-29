@@ -12,7 +12,7 @@ import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actio
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { claimantOf } from "../../crew/claimant";
 import { holderOf, waitsForBoard } from "../../crew/rules/claim-holder";
-import { hostKey, nameOf, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { hostKey, nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { enterInstead, takenOver, type Entrant } from "../../crew/rules/entering";
 import { livenessOfWorker } from "../../crew/worker-liveness";
 import { appOf } from "../../runtime/identity";
@@ -146,7 +146,10 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec;
-    const finished = !!spec && plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done);
+    // As in deliveryNotices, the last task can land before its worker hands back the phase.
+    const finished = !!spec && plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done)
+      && !crews.claims.some(claim => claim.spec === spec)
+      && !crews.workers.some(worker => worker.spec === spec && worker.kind === "execute" && occupies(worker));
     const works = finished ? [{ spec, kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
       : wanted(plan, crews, run).filter(work => !stoodDown(work) && !movesToCloud(work)?.isHeld)
         .map(({ spec, phase: target }) => ({ spec, kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
