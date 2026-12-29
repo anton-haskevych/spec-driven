@@ -46,6 +46,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `crew/workspace-overlap.ts` | Decide which incomplete reads affect a selection and repeat the decision after placement | 8 |
 | `crew/reconcile-launch.ts` | Check the original account, pending claims and origin refs before another admission | 8 |
 | `tests/{workspace-scope.test,refill-world,isolated-launch.test}.ts` | Replay concurrent reads and a timeout through pickup, placement, outage and recovery | 8 |
+| `commands/crew/{cloud-reader,isolated-turn,worker-turn}.ts`, `crew/rules/delivery-order.ts` | Collect observed tips by clone, isolate blocking work in the existing coordinator and order conflicting checkout operations | 9 |
+| `tests/{cloud-batch,cloud-runner,independent-groups,simulator/five-workers,simulator/late-push}.test.ts` | Start five workers through admission, verify branch ancestry and replay lost responses, stops and takeover | 9 |
 
 ## Existing files touched
 
@@ -69,6 +71,9 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `board/{load,folder-look}.ts`, `workspaces/{scan,folders,folder-store}.ts`, `hub/change.ts`, `claims/world.ts` | Scope Git reads, preserve full observations and evict only from a confirmed listing | [Placement scan](ledger/gotcha-placement-scan.md) |
 | `crew/actions/{launch,launch-cloud,tick}.ts`, `crew/launch-ports.ts`, `crew/rules/{cloud-destination,worker-life,slots}.ts`, `commands/crew/cloud-steps.ts` | Persist interruption evidence and recheck the original binding through dispatch | [Branch sweep](ledger/gotcha-branch-sweep.md) |
 | `tests/{board-folder-look,cloud-refills,simulator/cloud-launch}.test.ts` | Catch stale cache writes, replay after refusal and duplicate issues after a lost reply | [Replay](research/phase-8/2026-12-29-isolation-results.md) |
+| `crew/{pick,at-work,wait-board}.ts`, `commands/crew/tick-selection.ts` | Check active and newly reserved destinations, preserve named ownership and wake on changed producer merge identity | [Five-worker proof](ledger/gotcha-concurrent-collection.md) |
+| `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `commands/crew/{coordinator-main,cloud-ports}.ts` | Settle independent completions during a blocked turn and retain the claim through cleanup | [Cleanup lease](ledger/gotcha-delivery-cleanup.md) |
+| `crew/{land-cloud,deliver-lane}.ts`, `plan/lane-delivery.ts`, `publish/{merge-back,push}.ts` | Check exact branch evidence, serialize shared writes and refuse unknown counts or divergent history | [Caller evidence](research/phase-9/2026-12-29-delivery-results.md) |
 
 ## External references
 
