@@ -29,7 +29,21 @@
     {
       "id": "8.2",
       "text": "Distinguish a transient failure before dispatch from refusal, uncertain acceptance and a deliberate hold. After reconciling branch, destination, claim and worker identity, automatically resume only a proven safe attempt on its chosen provider. [D8]",
-      "done": false
+      "done": true,
+      "evidence": "ac608171f759e0050b42486cc6626692132452a0 on origin/feat/overseer-recovery-pr-g",
+      "doneAt": "2026-12-29T05:39:11.494Z",
+      "doneBy": "cloud-212fd763",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-212fd763"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-g"
     },
     {
       "id": "8.3",
