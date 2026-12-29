@@ -2,3 +2,6 @@
 root = "skills"
 preload = ["./skills/spec/tools/tests/real-git/sweep-guard.ts", "./skills/spec/tools/tests/hub-home.ts"]
 pathIgnorePatterns = ["**/fixtures/**"]
+
+[lint.rules]
+"import/no-cycle" = "error"

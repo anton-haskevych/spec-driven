@@ -14,3 +14,12 @@ test.each(["plan/docs/spec-doc.ts", "plan/revision/history.ts"])("%s validates d
   const effects = ["plan/revision/priority.ts", "plan/ops/task.ts", "plan/ops/add.ts"];
   expect(scanner.reaches(join(tools, entry), effects.map(path => join(tools, path)))).toBeFalse();
 });
+
+test("no shipped module loads itself through another module", () => {
+  const production = [...new Bun.Glob("**/*.{ts,tsx,js,jsx,mts,mjs,cts,cjs}").scanSync({ cwd: tools })]
+    .filter(path => !path.startsWith("tests/") && !path.split("/").includes("fixtures"));
+  expect(production.filter(path => {
+    const file = join(tools, path);
+    return scanner.reaches(file, [file]);
+  })).toEqual([]);
+});
