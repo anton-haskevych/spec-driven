@@ -113,7 +113,7 @@ test("an open task on a deployed phase asks for no release, one added before the
   const added = phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2" })], merges: [{ number: 20, head: sha("20a"), mergedSha: sha("20b"), tasks: ["1.1"] }] });
   const asks = (phase: PhaseDoc) => {
     const board = new Board([phase]);
-    return [phasesToShip(board.plan().phases, board.plan(), board.docs()).length, unfinishedGroups(board.plan(), board.docs()).size];
+    return [phasesToShip(board.plan().phases, board.plan(), board.docs()).length, unfinishedGroups(board.plan(), board.docs()).groups.size];
   };
   expect([asks(added), asks({ ...added, deployed: "2026-12-02" })]).toEqual([[1, 1], [0, 0]]);
 });
@@ -136,4 +136,57 @@ test("merges from before this version keep their answer", () => {
   const bare = phaseDoc({ pr: "A", tasks: [task({ done: true, evidence: "shown to Anton" })] });
   expect(phaseShipped(bare, [merged])).toBe(true);
   expect(phaseShipped(bare, [prDoc({ number: 5, state: "green" })])).toBe(false);
+});
+
+test.each([false, true])("late B stays owed after the last tick (membership %s)", membership => {
+  const board = new Board([lane("1", "A"), lane("2", "B")]);
+  const ended = "2026-12-01T12:00:00Z";
+  board.close("1.1", "2026-12-01T08:00:00Z");
+  board.record(board.merge(board.open(20, membership), ended));
+  board.close("2.1", "2026-12-01T13:00:00Z");
+  board.readProofs(ended);
+  const source = { plan: board.plan(), docs: board.docs(), rows: [], evidence: board.evidence };
+  expect(groupDelivered(source.docs.find(d => d.group === "B"), [{ id: "2" }], source)).toBe(false);
+  expect([...unfinishedGroups(board.plan(), board.docs(), board.evidence).groups]).toEqual(["B"]);
+  board.continueFrom(sha("c1"), ended);
+  expect(board.phase("2").pr).toBe("B");
+  expect(board.docs().find(d => d.group === "B")?.state).toBe("not-opened");
+});
+
+test("unreadable late work cannot settle or reset the lane until its commit is readable", () => {
+  const board = new Board([lane("2", "B")]);
+  board.record(board.merge(board.open(20, false), "2026-12-01T12:00:00Z"));
+  board.close("2.1", "2026-12-01T13:00:00Z");
+  const before = board.view;
+  const read = board.evidence.inHead;
+  board.evidence.inHead = () => "unknown";
+  expect([...unfinishedGroups(board.plan(), board.docs(), board.evidence).unknown]).toEqual(["B"]);
+  expect(() => board.continueFrom(sha("c1"))).toThrow(/verify.*B/);
+  expect(board.view).toBe(before);
+  board.evidence.inHead = read;
+  board.continueFrom(sha("c1"));
+  expect(board.phase("2").pr).toBe("B");
+});
+
+test.each([true, false])("a bare task cannot hide a later commit outside an archived head (membership %s)", membership => {
+  const board = new Board([lane("1", "A"), lane("2", "B")]);
+  board.close("1.1", "2026-12-01T08:00:00Z", "by hand");
+  board.record(board.merge(board.open(20, membership), "2026-12-01T12:00:00Z"));
+  board.continueFrom(sha("c1"));
+  board.add("1.2");
+  board.close("1.2", "2026-12-01T13:00:00Z");
+  const ended = "2026-12-02T12:00:00Z";
+  board.record(board.merge(board.open(21), ended));
+  board.continueFrom(sha("c2"), ended);
+  expect(board.phase("1").pr).toBe("A");
+  expect(board.docs().find(d => d.group === "A")?.state).toBe("not-opened");
+});
+
+test("a legacy merge carries a commit even when the worker ticks it late", () => {
+  const board = new Board([lane("1", "A")]);
+  board.close("1.1", "2026-12-01T13:00:00Z");
+  board.record(board.merge(board.open(20, false), "2026-12-01T12:00:00Z"));
+  board.readProofs("2026-12-01T12:00:00Z");
+  expect(phaseShipped(board.phase("1"), board.docs(), board.evidence)).toBe(true);
+  expect(unfinishedGroups(board.plan(), board.docs(), board.evidence).groups.size).toBe(0);
 });

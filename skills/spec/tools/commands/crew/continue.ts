@@ -131,7 +131,7 @@ function verified(run: Run, now: Snapshot, expected?: Transition): Continued {
       || !observed.mergedSha || !observed.headRefOid || !contains(observed.mergedSha, cut.cutFrom)
       || !contains(observed.headRefOid, cut.cutFrom)) return held(uncertain, "verify");
   }
-  const lanes = [...unfinishedGroups(now.plan, now.docs)].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
+  const lanes = [...unfinishedGroups(now.plan, now.docs).groups].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   const shipped = now.docs.filter(isArchivedPr).toSorted((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
   return { kind: "published", text: ["Spec branch: " + head + " verified from " + cut.cutFrom + ". Workers keep their assignments and use merge-back for the lanes.",
     ...keptWorkLines({ lanes: readKeptWork(git, deps.runner, lanes, tip.value),
@@ -162,7 +162,10 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   const proven = currentPlan(run);
   if (proven.kind === "held") return proven;
   if (!matches(proven.last, transition.observed) || proven.plan.spec.release?.id !== before.plan.spec.release?.id) return held(uncertain, "verify");
-  const lanes = [...unfinishedGroups(proven.plan, proven.docs)].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
+  const { groups, unknown } = unfinishedGroups(proven.plan, proven.docs, evidence);
+  const unread = [...unknown].find(group => !shipsAloneIn(cut, group));
+  if (unread) return held("crew continue: cannot verify the merged commits for lane " + unread, "verify");
+  const lanes = [...groups].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   if (!lanes.length) return settle(run, proven, transition.observed);
   const lists = await fetchPrLists(root, deps.asyncRunner);
   if (!lists.ok) return held("crew continue: cannot verify open PRs");
@@ -173,7 +176,7 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   if (!from.ok) return held("crew continue: " + from.reason);
   const intent = { spec, shipAlone: cut.shipAlone, isolated: true as const, cutFrom: from.value, cutAt: deps.now().toISOString() };
   const atomic = continuationPort(port, git, deliveryBranch(spec, intent), from.value, crew);
-  const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, proven.plan, proven.docs, pr.value.closedAt));
+  const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, proven.plan, proven.docs, pr.value.closedAt, evidence));
   const written = await writeRecord(atomic, save, { validate: validateRecordDoc, snapshot: true });
   if (written.kind === "refused" || written.kind === "failed") return held("crew continue: " + written.reason);
   if (written.kind === "invalid") return held("crew continue: " + written.problems.join(", "));
@@ -191,7 +194,7 @@ async function settle(run: Run, now: Snapshot, observed: PrObserved): Promise<Co
     const after = currentPlan(run);
     if (after.kind === "held") return after;
     if (after.plan.spec.release || after.plan.spec.specBranch || !matches(after.last, observed)
-      || [...unfinishedGroups(after.plan, after.docs)].some(group => !shipsAloneIn(release.sealed, group)))
+      || [...unfinishedGroups(after.plan, after.docs, gitMergeEvidence(run.git, run.branch)).groups].some(group => !shipsAloneIn(release.sealed, group)))
       return held("crew continue: release settlement unconfirmed. " + (problem ?? "Check the published plan"), "verify");
   }
   return { kind: "nothing-left", text: "crew continue: no unfinished integration lanes. Nothing is left to continue" };

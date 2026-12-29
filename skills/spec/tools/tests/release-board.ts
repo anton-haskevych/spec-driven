@@ -14,6 +14,7 @@ import type { RecordPlan } from "../record/write";
 import { specNode } from "./factories";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
+
 const SPEC = "checkout";
 export const sha = (mark: string) => mark.repeat(40).slice(0, 40);
 const commitOf = (id: string) => sha(Buffer.from(id).toString("hex"));
@@ -96,7 +97,7 @@ export class Board {
   }
 
   continueFrom(cutFrom: string, endedAt?: string) {
-    this.apply(continuePlan({ spec: SPEC, cutFrom, isolated: true, shipAlone: [] }, this.plan(), this.docs(), endedAt));
+    this.apply(continuePlan({ spec: SPEC, cutFrom, isolated: true, shipAlone: [] }, this.plan(), this.docs(), endedAt, this.evidence));
   }
 }
 
