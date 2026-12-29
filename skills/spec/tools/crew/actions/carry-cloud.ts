@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../../core/result";
 import { runAction, type Action, type Answer, type Gate, type Ran } from "../../core/run-action";
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
@@ -27,7 +28,7 @@ type Phases = readonly Pick<PhaseDoc, "id" | "tasks">[];
 export interface CarryPorts extends TalkPorts, DeliveryPorts {
   // One process at a time for each worker. Undefined: another one is at it.
   isolatedTurn?(worker: Worker, tip?: string): Promise<Carried | undefined>;
-  takeTurn(worker: Worker): { giveBack(): void } | undefined;
+  takeTurn(worker: Worker): { prepare?(): void; giveBack(): void } | undefined;
   readBranches(workers: readonly Worker[]): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
   // The same branch as the last round of this computer saw it. Only that can say how long nothing came.
   lastRound(worker: Worker): PushedBranch | undefined;
@@ -91,15 +92,19 @@ export async function carryObserved(ports: CarryPorts, { store, by, run }: Crew,
   const turn = ports.takeTurn(worker);
   if (!turn) return;
   try {
-    const rows = store.read(), current = rows.workers.find(row => row.id === worker.id);
-    const owner = rows.runs.find(row => row.id === run)?.overseer;
-    if (!current || current.cloud?.branch !== worker.cloud?.branch || current.session !== worker.session || current.cwd !== worker.cwd
-      || current.branch !== worker.branch || (owner && owner !== by) || occupies(current) !== occupies(worker)) return;
-    if (occupies(current) && claimedBy(rows, current)) return;
+    const owner = store.read().runs.find(row => row.id === run)?.overseer;
+    const owns = (expected: Worker) => {
+      const rows = store.read();
+      return rows.runs.find(row => row.id === run)?.overseer === owner
+        && isDeepStrictEqual(rows.workers.find(row => row.id === expected.id), expected)
+        && (!occupies(expected) || !claimedBy(rows, expected));
+    };
+    if ((owner && owner !== by) || !owns(worker)) return;
     const branch = occupies(worker) ? observed : { ok: true as const, value: { commits: [], tip: undefined } };
     if (!branch?.ok) return { worker, ran: { kind: "waiting", row: worker, reason: `its branch could not be read (${branch?.reason ?? "no observation"})` } };
+    turn.prepare?.();
     const { tip } = branch.value;
-    const ran = await runAction(workerRow(store, by, worker.id), carry(ports, branch.value));
+    const ran = await runAction(workerRow(store, by, worker.id), carry(ports, branch.value, owns));
     return { worker, ran, ...(tip !== undefined && { tip }) };
   } finally { turn.giveBack(); }
 }
@@ -117,15 +122,16 @@ async function sweep({ removeBranch }: Pick<CarryPorts, "removeBranch">, worker:
   return removed && !removed.ok ? wait(removed.reason) : next({ ...worker, cloud: { ...cloud, swept: true } });
 }
 
-interface Carrying { ports: CarryPorts; see(worker: Worker, read?: CarryPorts["phases"]): Seen | undefined }
+interface Carrying { owns(worker: Worker): boolean; ports: CarryPorts; see(worker: Worker, read?: CarryPorts["phases"]): Seen | undefined }
 
 interface Seen extends CloudSeen { confirmed: number; isLastChance: boolean }
 
-function carry(ports: CarryPorts, branch: CloudBranch): Action<Worker> {
-  const carrying: Carrying = { ports, see: (worker, read) => seenNow(ports, worker, branch, read) };
+function carry(ports: CarryPorts, branch: CloudBranch, owns: Carrying["owns"]): Action<Worker> {
+  const carrying: Carrying = { ports, owns, see: (worker, read) => seenNow(ports, worker, branch, read) };
   return (worker) => {
     const { cloud } = worker;
     if (!cloud || cloud.swept) return undefined;
+    if (!owns(worker)) return async () => wait("the cloud assignment changed");
     if (!occupies(worker)) return () => sweep(ports, worker, cloud);
     const seen = carrying.see(worker);
     if (!seen) return async () => wait("its spec is not on the board, so nothing of it can be ticked");
@@ -173,7 +179,7 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
     : answer.kind === "wait" && isOverdue ? leave(leaves!.why, () => true) : answer;
   switch (step.kind) {
     case "land": return orBack(await land(ports, worker, step.tip, seen), step.tip);
-    case "deliver": return orBack(await deliver(ports, worker, step.tip, isLanded), step.tip);
+    case "deliver": return orBack(await deliver(ports, worker, step.tip, isLanded, () => carrying.owns(worker)), step.tip);
     case "hand over": return leave(step.why);
     case "ask": return askFor(talking, step);
     case "answer": return passOnAnswer(talking, step.text);

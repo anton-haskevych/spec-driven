@@ -15,7 +15,11 @@ import { isAt, landOnPhaseBranch, push, type PhaseBranch } from "./land-cloud";
 const waits = (reason: string) => ({ kind: "waits", reason } as const);
 const DONE = { kind: "done" } as const;
 
-export async function deliverPhase(folder: string, spec: string, tip: string, at: PhaseBranch, deps: PhaseDeps): Promise<Brought> {
+export async function deliverPhase(folder: string, spec: string, tip: string, at: PhaseBranch, deps: PhaseDeps, owns?: () => boolean): Promise<Brought> {
+  if (owns) {
+    const original = at;
+    at = { ...original, gate: (branch, head) => owns() ? original.gate(branch, head) : { reason: "the cloud assignment changed" } };
+  }
   const git = gitAt(folder, deps.runner);
   // Whoever died here before left commits that only the folder has.
   const landed = landOnPhaseBranch(git, tip, at);
@@ -25,7 +29,7 @@ export async function deliverPhase(folder: string, spec: string, tip: string, at
   if (!found) return waits(`there is no ${spec} in its folder`);
   const errors = found.inSpecs.filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder, file)}: ${problem}`);
   if (errors.length) return { kind: "back", about: "doctor", text: `The documents of ${spec} have errors:\n${errors.join("\n")}` };
-  const back = await bringLaneBack(folder, spec, deps);
+  const back = await bringLaneBack(folder, spec, deps, owns);
   if (back.ok) return afterLane(back.value, back.lane.specBranch);
   return back.shipsAlone ? shipAlone(folder, spec, at, deps) : waits(back.reason);
 }

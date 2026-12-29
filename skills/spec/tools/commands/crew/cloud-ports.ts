@@ -113,10 +113,9 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       if (!turn.ok || !turn.value) return undefined;
       const { value } = turn;
       const giveBack = () => void bookkeeping.giveBackLease(hub, value);
-      try {
+      return { giveBack, prepare() {
         if (occupies(worker) && makeFolderAgain(worker, folderOf(worker), deps)) say(worker, `its folder ${worker.cwd} was gone and was made again from its branch`);
-        return { giveBack };
-      } catch (error) { giveBack(); throw error; }
+      } };
     },
     readBranches: cloudReader(crews, deps, folderOf),
     ...cloudBoard({ deps, planOf, writerFor, mainFolder: folderOf, report: say,
@@ -139,7 +138,7 @@ export function cloudPorts({ crews, deps, run, by }: Carrying, workers: MessageP
       if (landed.kind === "done" && landed.behind) say(worker, `its work is on origin and not in ${worker.cwd} (${landed.behind})`);
       return landed;
     },
-    deliver: async (worker, tip) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker)),
+    deliver: async (worker, tip, owns) => deliverPhase(folder(worker), worker.spec, tip, phaseBranch(worker), as(worker), owns),
     // Waits: next its claim goes, and its branch is deleted. No person waits for a crew's tick.
     sendSaved: (worker) => sendFirst(gitAt(folder(worker), deps.runner), as(worker), madeBy(worker.session ?? "", worker.spec)),
     ask({ spec, target, run: owner }, text) {
