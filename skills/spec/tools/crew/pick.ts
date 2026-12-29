@@ -35,13 +35,14 @@ export interface PickInputs {
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   busy: ReadonlySet<string>;
+  board?: { active: readonly (Pick & { cwd?: string | undefined })[]; joined: ReadonlySet<string>; handoffs?: ReadonlyMap<string, string> | undefined };
   awaited: readonly AwaitedWork[];
   unanswered: CrewTerms["unanswered"];
   slots: number;
   me: string;
 }
 
-// Trees cut from main conflict on shared spec docs; lanes don't, since each merges back through feat/<spec>.
+// Without independent checkout and publication evidence, trees cut from main share spec documents.
 export function groupKey(spec: string, group: string | undefined, layout: SpecLayout | undefined, separate = false): string {
   return separate || layout?.mode === "spec-branch" ? `${spec}#${(group ?? DEFAULT_PR_GROUP).toUpperCase()}` : spec;
 }
@@ -95,12 +96,16 @@ function startJudge(input: PickInputs) {
   const { states, layouts, busy, unanswered, accept } = input;
   const pass = (work: Pick, why: PassedOver) => input.passedOver?.(work, why);
   const taken = new Set(busy);
+  const reserved = [...input.board?.active ?? []];
   const considered = new Set<string>();
   const laneOf = (work: Pick) => workKey(work, states, layouts, input.gap);
+  const isLaneFree = (work: Pick) => input.board
+    ? reserved.every(other => independent(work, other, input))
+    : !taken.has(laneOf(work));
   function mayStart(work: Pick): boolean {
     const key = laneOf(work);
     if (considered.has(rowKey(work))) return false;
-    if (taken.has(key)) {
+    if (!isLaneFree(work)) {
       pass(work, { kind: "lane", key });
       return false;
     }
@@ -116,9 +121,31 @@ function startJudge(input: PickInputs) {
     }
     if (accept && !accept(work)) return false;
     taken.add(key);
+    if (input.board) reserved.push({ ...work, cwd: checkout(work, input) });
     return true;
   }
-  return { mayStart, isLaneFree: (work: Pick) => !taken.has(laneOf(work)) };
+  return { mayStart, isLaneFree };
+}
+
+function checkout(work: Pick, { board, ready }: PickInputs) {
+  if (!board) return;
+  const path = board.handoffs?.get(rowKey(work));
+  if (path) return path;
+  const target = ready.find(row => row.spec === work.spec && row.phase === work.phase)?.target;
+  return target && ("workspace" in target ? target.workspace : target.newWorktree);
+}
+
+function independent(work: Pick, other: Pick & { cwd?: string | undefined }, input: PickInputs) {
+  const path = checkout(work, input);
+  if (path && other.cwd && (path === other.cwd || path.endsWith("/" + other.cwd) || other.cwd.endsWith("/" + path))) return false;
+  const phase = phaseOf(input.states, work), peer = phaseOf(input.states, other);
+  const layout = input.layouts.get(work.spec);
+  const branch = phase?.edges.pr && layout?.groups.get(phase.edges.pr)?.branch;
+  const second = peer?.edges.pr && input.layouts.get(other.spec)?.groups.get(peer.edges.pr)?.branch;
+  if (branch && branch === second) return false;
+  if (work.spec !== other.spec) return true;
+  return !!(path && other.cwd && branch && second && layout?.mode === "per-group" && !layout.ungrouped.length
+    && input.gap?.spec !== work.spec && input.board?.joined.has(work.spec) && !shareFiles(phase, peer));
 }
 
 // A phase reads done at its last tick, before its handoff's merge-back --push.

@@ -8,11 +8,12 @@ export interface Hold {
   source: "worker" | "claim";
   target: { kind: Worker["kind"]; spec: string; id: string };
   workerId?: string;
+  cwd?: string;
   liveness: Liveness;
 }
 
-export function executePicks(holds: readonly Hold[]): Work[] {
-  return holds.flatMap(({ target }) => target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : []);
+export function executePicks(holds: readonly Hold[]): (Work & { cwd?: string })[] {
+  return holds.flatMap(({ target, cwd }) => target.kind === "execute" ? [{ spec: target.spec, phase: target.id, ...(cwd && { cwd }) }] : []);
 }
 
 // Who is in the way and whether they still run.

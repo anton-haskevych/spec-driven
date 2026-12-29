@@ -59,9 +59,9 @@ export function workerSentTo(workers: Result<readonly Worker[]>, folder: string)
   return workers.value.some((worker) => occupies(worker) && worker.run !== undefined && worker.cwd === folder) ? "a crew worker was sent here" : undefined;
 }
 
-function holdOf({ id, kind, spec, target, session, state }: Worker, seen: ReadonlyMap<string, { liveness: Liveness }>): Hold {
+function holdOf({ id, kind, spec, target, session, state, cwd }: Worker, seen: ReadonlyMap<string, { liveness: Liveness }>): Hold {
   const liveness: Liveness = state === "started" ? seen.get(id)?.liveness ?? { kind: "unknown", reason: "nobody asked its host" } : { kind: "unknown", reason: "it is starting" };
-  return { source: "worker", target: { kind, spec, id: target }, ...(session !== undefined && { workerId: session }), liveness };
+  return { source: "worker", ...(cwd && { cwd }), target: { kind, spec, id: target }, ...(session !== undefined && { workerId: session }), liveness };
 }
 
 // A claim whose session has a row is that worker's. The tick settles the others.
@@ -69,6 +69,6 @@ function claimHoldOf({ claim, status }: HeldClaim, workers: readonly Worker[]): 
   const { spec, phase, sessionId } = claim;
   const group = prClaimGroup(phase);
   const running = workers.some((worker) => occupies(worker) && isSession(worker, sessionId));
-  return { source: "claim", target: group === undefined ? { kind: "execute", spec, id: phase } : { kind: "babysit", spec, id: group }, workerId: sessionId,
+  return { source: "claim", cwd: claim.workspace, target: group === undefined ? { kind: "execute", spec, id: phase } : { kind: "babysit", spec, id: group }, workerId: sessionId,
     liveness: status === "remote" ? livenessOf({ runtime: "other-machine" }) : running ? { kind: "running" } : { kind: "unknown", reason: "its session has no worker's row" } };
 }

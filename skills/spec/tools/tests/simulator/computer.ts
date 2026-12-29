@@ -139,15 +139,15 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
     if (await self.outside("read the board") === "good" && !origin.offline) cloud.round();
     const run = crews.runs.find(({ id }) => id === runId)!;
-    const spec = run.spec!;
-    const finished = plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done);
-    const works = finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
-      : wanted(plan, crews, run).filter((phase) => !stoodDown({ spec, phase }) && !movesToCloud({ spec, phase })?.isHeld)
-        .map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
+    const spec = run.spec;
+    const finished = !!spec && plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done);
+    const works = finished ? [{ spec, kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
+      : wanted(plan, crews, run).filter(work => !stoodDown(work) && !movesToCloud(work)?.isHeld)
+        .map(({ spec, phase: target }) => ({ spec, kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
     // Time passes between reading the board and the first start.
     await self.outside("look at the folders");
     const inCloud = (work: object) => "cloud" in work;
-    const choices = works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, spec, host: made++ % 2 && !inCloud(work) ? "codex" as const : "claude" as const, ...work }));
+    const choices = works.toSorted((a, b) => Number(inCloud(b)) - Number(inCloud(a))).map((work) => ({ project: PROJECT, host: made++ % 2 && !inCloud(work) ? "codex" as const : "claude" as const, ...work }));
     return (run.cloudWorkers || run.cloudRefill) && !finished ? fillingChoices({ plan, store, cloud, crews, run, now: () => now, moves: choices.filter(inCloud), hostHere: () => made++ % 2 ? "codex" : "claude" }) : choices;
   }
 
