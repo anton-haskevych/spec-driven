@@ -91,3 +91,17 @@ test("a correction cannot displace the replacement session or its claim", async 
   expect(it.cloud.branches.get(row.branch!)).not.toBe(correction);
   expect(it.cloud.delivered.size).toBe(1);
 });
+
+test.each(["take over", "pause"] as const)("%s while landing leaves remaining ticks to the next turn", async what => {
+  const it = story(), worker = workerInTheCloud(it, ALPHA, "1");
+  it.cloud.act(worker.itself, "finishes");
+  await it.happens({ what: "tick", crew: ALPHA });
+  const pending = await it.until(/^land /);
+  await it.happens({ what, crew: ALPHA });
+  await pending.finish();
+  expect(it.cloud.ticks()).toEqual([]);
+  expect(worker.isClaimed()).toBeTrue();
+  await it.tick(ALPHA);
+  expect(it.cloud.ticks().map(tick => tick.task)).toEqual(["1.1", "1.2"]);
+  expect(worker.isClaimed()).toBeFalse();
+});

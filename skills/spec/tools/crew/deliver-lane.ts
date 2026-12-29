@@ -30,6 +30,7 @@ export async function deliverPhase(folder: string, spec: string, tip: string, at
   const errors = found.inSpecs.filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder, file)}: ${problem}`);
   if (errors.length) return { kind: "back", about: "doctor", text: `The documents of ${spec} have errors:\n${errors.join("\n")}` };
   const back = await bringLaneBack(folder, spec, deps, owns);
+  if (owns && !owns()) return waits("the cloud assignment changed");
   if (back.ok) return afterLane(back.value, back.lane.specBranch);
   return back.shipsAlone ? shipAlone(folder, spec, at, deps) : waits(back.reason);
 }

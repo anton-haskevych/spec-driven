@@ -54,13 +54,15 @@ export async function deliver(ports: DeliveryPorts, worker: Worker, tip: string,
     if (!owns()) return wait("the cloud assignment changed");
     const removed = await ports.removeBranch(worker, tip);
     if (!removed.ok) return wait(removed.reason);
+    if (!owns()) return wait("the cloud assignment changed");
     ports.leaveQuestion(worker);
     return { kind: "next", row: { ...finished.row, cloud: { ...worker.cloud, swept: true } } };
   }
-  const unasked = await ports.passGates(worker) ?? await ports.askApproval(worker);
-  if (unasked) return wait(unasked);
-  const pending = await ports.sendSaved(worker);
-  if (pending) return wait(pending);
+  for (const step of [ports.passGates, ports.askApproval, ports.sendSaved]) {
+    if (!owns()) return wait("the cloud assignment changed");
+    const pending = await step(worker);
+    if (pending) return wait(pending);
+  }
   if (!isLanded()) return wait("waiting for confirmed task completion on the board");
   if (!owns()) return wait("the cloud assignment changed");
   const brought = await ports.deliver(worker, tip, owns);

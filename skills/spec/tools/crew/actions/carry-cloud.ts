@@ -93,10 +93,11 @@ export async function carryObserved(ports: CarryPorts, { store, by, run }: Crew,
   const turn = ports.takeTurn(worker);
   if (!turn) return;
   try {
-    const owner = store.read().runs.find(row => row.id === run)?.overseer;
+    const initial = store.read().runs.find(row => row.id === run), owner = initial?.overseer;
     const owns = (expected: Worker) => {
       const rows = store.read();
-      return rows.runs.find(row => row.id === run)?.overseer === owner
+      const current = rows.runs.find(row => row.id === run);
+      return current?.overseer === owner && current?.state === initial?.state
         && isDeepStrictEqual(rows.workers.find(row => row.id === expected.id), expected)
         && (!occupies(expected) || !claimedBy(rows, expected));
     };
@@ -175,11 +176,12 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
   const talking: Talking = { ports, worker, gate, boundary: seen.tip, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
   const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, answerConfirmed: seen.report.answerConfirmed, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
   const { leaves } = worker.cloud ?? {}, isOverdue = leaves !== undefined && leaves.by + LANDS_WITHIN_MS <= ports.now();
-  const orBack = (answer: Answer<Worker> | Back, tip: string) => answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip })
+  const orBack = (answer: Answer<Worker> | Back, tip: string) => !carrying.owns(worker) ? wait("the cloud assignment changed")
+    : answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip })
     // What doesn't get home stays on its own branch, and its note says so.
     : answer.kind === "wait" && isOverdue ? leave(leaves!.why, () => true) : answer;
   switch (step.kind) {
-    case "land": return orBack(await land(ports, worker, step.tip, seen), step.tip);
+    case "land": return orBack(await land(carrying, worker, step.tip, seen), step.tip);
     case "deliver": return orBack(await deliver(ports, worker, step.tip, isLanded, () => carrying.owns(worker)), step.tip);
     case "hand over": return leave(step.why);
     case "ask": return askFor(talking, step);
@@ -198,13 +200,14 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
 type Back = Extract<Brought, { kind: "back" }>;
 
 // The branch first. The board takes a tick only for a commit that is on it.
-async function land(ports: CarryPorts, worker: Worker, tip: string, { report, open }: CloudSeen): Promise<Answer<Worker> | Back> {
+async function land({ ports, owns }: Carrying, worker: Worker, tip: string, { report, open }: CloudSeen): Promise<Answer<Worker> | Back> {
   const { cloud, target } = worker, landed = await ports.land(worker, tip);
   if (landed.kind === "waits") return wait(landed.reason);
   if (landed.kind === "back") return landed;
   const others = new Set((ports.phases(worker) ?? []).filter(({ id }) => id !== target).flatMap(({ tasks }) => tasks.filter(({ done }) => !done).map(({ id }) => id)));
   for (const task of report.tasks) {
     if (!open.has(task.id) && !others.has(task.id)) continue;
+    if (!owns(worker)) return wait("the cloud assignment changed");
     const why = await ports.tick(worker, task);
     if (why && open.has(task.id)) return wait(`${task.id} could not be ticked (${why})`);
     if (why) ports.report(worker, `${task.id} is in another phase now and was not ticked (${why})`);
