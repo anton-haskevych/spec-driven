@@ -2,8 +2,8 @@ import { Lang, parse, type SgNode } from "@ast-grep/napi";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { extensions, files, loadedBy, moduleSpecifier, shipped, shippedAt, tools, writtenImports } from "./module-graph";
-import { importScanner } from "./real-git/scan";
+import { extensions, files, loadedBy, moduleSpecifier, publicWorkflows, pureRules, shipped, shippedAt, tools, writtenImports } from "./module-graph";
+import { importScanner, runtimeImports } from "./real-git/scan";
 
 const policy = files("{claims,board,trees,crew}/**/*." + extensions);
 const shared = [...policy, ...files("runtime/*." + extensions), join(tools, "sessions/live.ts")];
@@ -41,7 +41,6 @@ function judgedFacts(source: string): string[] {
   return [...read, ...taken].map(node => node.text());
 }
 
-// A command line for Claude, or a method of Codex's server.
 function hostCalls(source: string): string[] {
   if (!/claude|thread\/|turn\//.test(source)) return [];
   const root = parse(Lang.TypeScript, source).root();
@@ -63,7 +62,6 @@ test("only a host adapter calls its host, and only livenessOf judges what the ho
   for (const fine of ["livenessOf(reading.facts)", "const { facts } = reading;"]) expect(judgedFacts(fine), fine).toEqual([]);
 });
 
-// The launch rows of the crew records are history. Readers get holdsOf's answer from held-work instead of judging rows.
 const rowReaders = ["background-capacity", "gather-liveness", "held-work", "holds", "machine-accounting", "machine-index",
   "machine-participants", "ordinary-capacity", "worker-authority"].map(name => "crew/" + name + ".ts");
 
@@ -99,7 +97,7 @@ function ruleLeaks(rule: string, source = (file: string) => readFileSync(file, "
 }
 
 test("a rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
-  const rules = shippedAt(/(^|\/)(rules\/.+|rules|[^/]+-rules)\.\w+$/);
+  const rules = shippedAt(pureRules);
   expect(rules.some(file => file.includes("/crew/rules/"))).toBeTrue();
   expect(rules.flatMap(rule => ruleLeaks(rule))).toEqual([]);
 });
@@ -149,7 +147,6 @@ test("Codex entry points load only their own adapters and adapters never import 
   expect(crossings).toEqual([]);
 });
 
-// Folders and files that later phases add are held to their row from their first line.
 const NEVER_REACHES: { who: RegExp; never: (path: string) => boolean }[] = [
   { who: /^hub\//, never: (path) => !/^(hub|core)\//.test(path) || GIT.test(path) },
   { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store|record\/unsent)\./, never: (path) => HOST.test(path) || GIT.test(path) },
@@ -165,8 +162,7 @@ test("the hub, its stores, the worker adapters and the sync reach only what thei
 });
 
 test("one module opens SQLite", () => {
-  const opens = shipped.filter((file) => new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" })
-    .scanImports(readFileSync(file, "utf8").replace(/^#!.*/, "")).some(({ path }) => path === "bun:sqlite"));
+  const opens = shipped.filter(file => runtimeImports(file).includes("bun:sqlite"));
   expect(opens.map((file) => relative(tools, file))).toEqual(["hub/open.ts"]);
 });
 
@@ -235,4 +231,18 @@ test("literal identity reads and module resolution cannot hide inside policy", (
     // require.resolve("./codex/other")
     const local = require.resolve("./sessions");
   `).sort()).toEqual(["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "@openai/codex-sdk", "./codex/probe"].sort());
+});
+
+test("every folder must use the public workflow entries, including type imports", () => {
+  const zones = publicWorkflows();
+  expect(zones.map(zone => zone.from).sort()).toEqual(["crew/actions", "plan/revision", "pr/actions"]);
+  const privateImports = (path: string, imports: string[]) => zones.flatMap(({ from, except }) =>
+    path.startsWith(from + "/") ? [] : imports.filter(target => target.startsWith(from + "/") && !except.includes(target.slice(from.length + 1))));
+  expect(privateImports("new/helper.ts", ["plan/revision/preview.ts", "plan/revision/decision.ts"])).toEqual(["plan/revision/decision.ts"]);
+  expect(shipped.flatMap(file => privateImports(relative(tools, file), writtenImports(file))
+    .map(target => relative(tools, file) + " → " + target)).sort()).toEqual([
+    "crew/launch-ports.ts → crew/actions/launch.ts",
+    "crew/worker-ports.ts → crew/actions/close.ts",
+    "crew/worker-ports.ts → crew/actions/launch.ts",
+  ]);
 });

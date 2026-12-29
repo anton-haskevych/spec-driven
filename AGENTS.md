@@ -54,6 +54,15 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | The hub's stores and `sync/` | A host adapter. Stores no Git, `sync/` no `commands/` |
 | Every other folder | `commands/`, `hooks/`, a host adapter |
 
+**Module boundaries.** Bun checks direct imports in `bunfig.toml`. The public files for each workflow are its zone’s `except` list. The runtime and module boundary tests follow helpers and enforce the same entry points in new folders. Keep these responsibilities separate.
+
+| Responsibility | Existing modules | Direction |
+| --- | --- | --- |
+| Domain | Rules above, `core/phase-edges`, `plan/docs/{new-tasks,preferred-groups}`, `plan/revision/approvals` | Decide from facts. No editors, launchers, storage or clock. `plan/ops` owns plan edits. |
+| Workflows | `plan/revision`, `crew/actions`, `pr/actions` | Use rules and supplied capabilities. Compose distinct workflows at the entry. History and priority are shared document and scheduling queries. |
+| Infrastructure | `record`, `sync`, `hub`, Git runners and host adapters | Own storage, Git, SQL and host operations. Keep clone-only reads in checkout diagnostics. |
+| Interface | Commands, hooks and renderers | Assemble capabilities and explain outcomes. Keep presentation out of authorization and identity. |
+
 **Where state lives.** Git is the database, so the plugin works in any repository without a server.
 
 | State | Home |

@@ -2,7 +2,7 @@ import { describeRef, type Incoming } from "../../phases/review-refs";
 import { approvalTask as isGate } from "../../core/gate";
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { parseRef, phasesInRef } from "../../core/phase-ref";
-import { aboutPhase } from "../../questions/question-doc";
+import { aboutPhase } from "../../questions/phase-about";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";
 import type { Plans } from "./transfer";
