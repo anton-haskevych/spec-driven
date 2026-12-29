@@ -29,7 +29,7 @@ function publishedHandoffs(inputs: BoardInputs) {
 export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>, spec?: string) {
   const sessions: Result<LiveSession[]> = inputs.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.sessions;
   const view = recordViewOf(inputs.plans.record);
-  const questions = (view ? questionRows(view) : []).filter(q => !proposed?.has(q.spec));
+  const questions = (view ? questionRows(view) : []).filter(q => proposed?.get(q.spec)?.questions === undefined);
   for (const [spec, plan] of proposed ?? []) {
     for (const q of plan.questions ?? []) if (!q.answer) questions.push({ ...q, spec, version: "proposed" });
   }

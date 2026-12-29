@@ -1,3 +1,8 @@
+import { previewCrew, recommendCrew } from "../commands/crew/preview-crew";
+import { questionDocPath } from "../plan/kinds";
+import { planSourceOf } from "../plan/read-plans";
+import { questionDoc } from "./record-factories";
+import { viewOf } from "./fake-record";
 import { RECORD_LAYOUT } from "../record/layout";
 import { run } from "../dispatch";
 import { joinedSpecState } from "../plan/state-source";
@@ -141,4 +146,69 @@ test("preview never opens the queue for delivery, apply still drains first", asy
     expect(await revise(tree.write("preview.json", preview), "--apply")).toContain("confirmed");
     expect(drained).toBe(1);
   } finally { tree.cleanup(); }
+});
+
+test("show and revision agree before and after review, and keep outstanding decisions", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const { run } = f.deps.runner;
+    f.deps.runner.run = (argv, options) => ["git ls-remote --refs origin refs/spec-claims/*", "git ls-remote --heads origin",
+      "git for-each-ref --format=%(refname:short) refs/heads/"].includes(argv.join(" "))
+      ? { code: 0, stdout: "", stderr: "" } : run(argv, options);
+    const state = board.states.get("alpha")!;
+    const plan = board.plans.joined("alpha")!;
+    delete plan.spec.specBranch;
+    delete board.nodes.get("alpha")!.specBranch;
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", plan.phases, plan.spec)) });
+    joinedFiles(f.tree, plan.phases);
+    f.deps.observeBoard = async () => ({ ok: true, value: board });
+    const draft = { planVersion: 1, changes: [{ setPhase: { phase: "1", fields: { title: "Collect" } } }] };
+    const file = f.tree.write("draft.json", JSON.stringify(draft));
+    const prediction = async (...args: string[]) => {
+      const output = await planCommand(f.root, args, f.deps);
+      expect(output).toStartWith("{");
+      return JSON.parse(output).readiness;
+    };
+    const show = () => prediction("show", "alpha", "--json");
+    const preview = () => prediction("revise", "alpha", "--file", file);
+    state.reviewed = false;
+    expect(await show()).toContain("review first");
+    expect(await preview()).toContain("review first");
+    state.reviewed = true;
+    expect(await show()).toContain("Crew picks 1");
+    expect(await preview()).toContain("Crew picks 1");
+    const question = questionDoc({ about: "alpha#1", kind: "question" });
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({
+      ...joinedDocs("alpha", plan.phases, plan.spec), [questionDocPath("alpha", question.id)]: question,
+    }) });
+    expect(await preview()).toContain("decision alpha#1");
+    expect(f.sent()).toBe(0);
+  } finally { f.cleanup(); }
+});
+
+test("pending publication in the observed record holds a pick even if the queue has since cleared", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const record = board.plans.record;
+    if (record.kind !== "read") throw Error("missing record");
+    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held: false, commonDir: f.common, marker: "m", madeAt: f.now() }];
+    const result = await previewCrew(f.root, "alpha", f.crews, f.deps, { board });
+    expect(result).toContain("unpublished board change #17");
+  } finally { f.cleanup(); }
+});
+
+test("two inspections recommend the same phase that an ordinary tick starts", async () => {
+  const f = await crewInHub();
+  try {
+    const board = f.board();
+    const inspect = () => recommendCrew(f.root, "alpha", f.crews, f.deps, { board });
+    const result = await inspect();
+    expect(result).toMatchObject({ ok: true, value: { kind: "picks", here: [{ phase: "1" }] } });
+    expect(await inspect()).toEqual(result);
+    expect(f.workers()).toHaveLength(0);
+    await f.tick();
+    expect(f.workers()).toMatchObject([{ spec: "alpha", target: "1" }]);
+  } finally { f.cleanup(); }
 });

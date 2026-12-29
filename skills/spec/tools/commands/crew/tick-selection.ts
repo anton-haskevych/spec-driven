@@ -150,13 +150,14 @@ function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own:
   if (edits.value.paths.length && !own(path)) return "handoff checkout has edits";
 }
 
-function publishedWork(world: TickWorld, root: string, deps: SelectionReads, reasons: string[], source = world.plans) {
+function publishedWork(world: TickWorld, root: string, deps: SelectionReads, reasons: string[], source?: TickWorld["plans"]) {
+  const observed = source?.record.kind === "read" ? source.record.unsent : undefined;
   const plans = world.plans;
   const git = gitAt(root, deps.runner);
   const checked = new Map<string, string | undefined>();
   const problem = (spec: string) => {
     if (!plans) return;
-    if (!checked.has(spec)) checked.set(spec, unpublishedPlan(source ?? plans, git, root, spec));
+    if (!checked.has(spec)) checked.set(spec, unpublishedPlan(source ?? plans, git, root, spec, observed));
     return checked.get(spec);
   };
   return ({ spec, phase }: Work) => {

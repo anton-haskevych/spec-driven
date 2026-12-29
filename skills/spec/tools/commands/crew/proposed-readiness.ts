@@ -14,13 +14,15 @@ import type { SpecState } from "../../core/spec-state";
 
 type Changes = ReadonlyMap<string, JoinedPlan>;
 
-function projectedStates(nodes: Map<string, SpecNode<AnySpec>>, after: Changes) {
+function projectedStates(nodes: Map<string, SpecNode<AnySpec>>, after: Changes, observed?: BoardInputs) {
   const states = new Map<string, SpecState<AnySpec>>();
   for (const [name, plan] of after) {
     const node = nodes.get(name);
     if (!node) throw Error("missing plan for " + name);
     nodes.set(name, { ...node, phases: joinedPhaseMarks(plan), specBranch: plan.spec.specBranch });
-    states.set(name, joinedSpecState(node.spec, docsOf(node.spec).read, plan));
+    const docs = docsOf(node.spec);
+    const reviewed = observed?.states.get(name)?.reviewed ?? docs.has("reviews");
+    states.set(name, { ...joinedSpecState(node.spec, docs.read, plan), reviewed });
   }
   if (after.size) markRequiredChecks(nodes);
   return states;
@@ -48,7 +50,7 @@ export async function planReadiness(root: string, spec: string, { plans, board: 
   const findings: string[] = [];
   try {
     const nodes = new Map<string, SpecNode<AnySpec>>(around ?? loadNodes(root, plans));
-    const states = projectedStates(nodes, after);
+    const states = projectedStates(nodes, after, read.ok ? read.value.inputs : undefined);
     const stateOf = (one: AnySpec): SpecState => states.get(one.name) ?? plans.state(one);
     const neighbors = neighborsOf(nodes, stateOf);
     for (const name of after.size ? after.keys() : [spec]) {
