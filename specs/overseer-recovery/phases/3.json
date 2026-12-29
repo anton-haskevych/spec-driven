@@ -67,7 +67,21 @@
     {
       "id": "3.4",
       "text": "Exercise the normal linked review through preview and apply on both hosts. Preserve all reports, permit independent progress and refuse contradictory changes without writing. Remove redundant enrollment of an already joined revision. [D2] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "38fd8b7af770dfe717471741bef30c0fd2f0426d on origin/feat/overseer-recovery-pr-b",
+      "doneAt": "2026-12-29T02:59:47.252Z",
+      "doneBy": "01a2bfa5-655f-7bc1-9de7-0724e7984b31",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-655f-7bc1-9de7-0724e7984b31"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-b"
     }
   ],
   "pr": "B"
