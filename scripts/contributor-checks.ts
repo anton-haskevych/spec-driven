@@ -22,26 +22,58 @@ function projectPath(root: string, file: string): string | undefined {
   return path;
 }
 
+const MAX_LINES = 3;
+
+function destinations(root: string, edited: string[]) {
+  const paths = new Set<string>();
+  for (const file of edited) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
+    const path = projectPath(root, file);
+    if (!path || gitRoot(dirname(file)) !== root) continue;
+    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) paths.add(path);
+  }
+  return [...paths];
+}
+
+function lintErrors(root: string, paths: string[]) {
+  const result = Bun.spawnSync([process.execPath, "lint", "--no-script", "--no-type-aware", "--quiet",
+    "--format=unix", "--no-color", ...paths.map(path => "./" + path)], {
+    cwd: root, timeout: 1800, maxBuffer: 128 * 1024,
+  });
+  if (result.exitCode === 0) return [];
+  const output = result.stdout.toString() + result.stderr.toString();
+  const errors = output.split("\n").filter(line => line.includes("[Error")).map(line => line.replace(root + sep, ""));
+  return errors.length ? errors.slice(0, MAX_LINES) : ["Lint did not complete. Run bun lint on the edited destinations."];
+}
+
+async function addHints(lines: string[], root: string, paths: string[], deadline: number) {
+  const { contributorChecks, runtimeSource } = await import("../skills/spec/tools/tests/contributor-checks");
+  for (const path of paths) {
+    if (performance.now() >= deadline || lines.length >= MAX_LINES) break;
+    if (!runtimeSource(path)) continue;
+    const file = join(root, path);
+    if (lstatSync(file).size > 128 * 1024) continue;
+    const hints = contributorChecks(path, readFileSync(file, "utf8"));
+    lines.push(...hints.slice(0, MAX_LINES - lines.length));
+  }
+}
+
 export async function feedback(root: string, event: unknown): Promise<string | undefined> {
+  const deadline = performance.now() + 2400;
   if (!isRecord(event) || event.hook_event_name !== "PostToolUse" || typeof event.cwd !== "string" || !isAbsolute(event.cwd)) return;
   const cwd = realpathSync(event.cwd);
   if (gitRoot(cwd) !== root) return;
-  const files = editedFiles(event.tool_name, event.tool_input, cwd).filter(file => file.endsWith(".ts")).slice(0, 8);
-  const lines = new Set<string>();
-  for (const file of files) {
-    const path = projectPath(root, file);
-    if (!path || gitRoot(dirname(file)) !== root) continue;
-    const info = lstatSync(file, { throwIfNoEntry: false });
-    if (!info?.isFile() || info.size > 128 * 1024) continue;
-    const { contributorChecks, runtimeSource } = await import("../skills/spec/tools/tests/contributor-checks");
-    if (!runtimeSource(path)) continue;
-    for (const line of contributorChecks(path, readFileSync(file, "utf8"))) {
-      lines.add(line);
-      if (lines.size === 3) break;
+  const paths = destinations(root, editedFiles(event.tool_name, event.tool_input, cwd));
+  if (!paths.length) return;
+  const lines = lintErrors(root, paths);
+  if (lines.length < MAX_LINES) {
+    try {
+      await addHints(lines, root, paths, deadline);
+    } catch {
+      // Missing optional development dependencies must not discard lint errors.
     }
-    if (lines.size === 3) break;
   }
-  const additionalContext = [...lines].join("\n").slice(0, 1500);
+  const additionalContext = lines.join("\n").slice(0, 1500);
   if (additionalContext) return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } });
 }
 

@@ -27,7 +27,8 @@ bun scripts/version.ts --set <version>                      # set all three vers
 
 ## Verification: `bun run verify`, then ship
 
-- **While editing:** run the one unit test file for the behavior you changed.
+- **After every edit** the project Claude and Codex hooks lint the changed code together, including scripts and tests. For shell edits or when hooks are unavailable or untrusted, run `bun lint ./path/to/file.ts ./other.ts` directly after the edit with all affected destinations. Use the new name after a move, omit deletions and never autofix. Fix errors before continuing.
+- **While editing** run the one unit test file for the behavior you changed.
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
