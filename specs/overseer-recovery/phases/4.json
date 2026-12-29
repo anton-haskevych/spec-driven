@@ -29,7 +29,21 @@
     {
       "id": "4.2",
       "text": "Give plan readers and writers consistent confirmed and pending views. Migrate crew and release decisions off clone-only reads. Preserve local diagnostics, unknown state, sealed releases and independent freshness for claims, worker tips and the board. [D3]",
-      "done": false
+      "done": true,
+      "evidence": "110cd430ac29477e3d96111383659abfb7eea475 on origin/feat/overseer-recovery-pr-c",
+      "doneAt": "2026-12-29T02:53:08.760Z",
+      "doneBy": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-c"
     },
     {
       "id": "4.3",
