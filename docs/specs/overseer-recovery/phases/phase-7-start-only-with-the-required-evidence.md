@@ -32,3 +32,17 @@ The tasks are on the board: `phase tick overseer-recovery 7 <task-id>` closes on
 ## Phase-local notes
 
 Apply the [shared architecture and enforcement rules](../architecture.md) to this change. Preserve the [original recovery contract](../technical.md). Record the removed path, the surviving owner and the failure the caller test catches.
+
+## Evidence
+
+The old whole-spec shortcut credited closure as deployment. With retired code and only optional checks it could also credit an empty list as a merge. `ready/refs.ts` now resolves the producer, phase and proof required. Consumers use those facts directly. Plain waits retain their previous closure rule. A required check still has to finish when the code is already deployed.
+
+Preview and scheduling use `initialPicks`. Named launches, retries and ended local workers return to `selectWork` through the launch check. The handoff-only approval check moved to `crew/start-approval.ts`. A pending design gate now stops all these starts. Preview can name an unmet deployment before a checkout exists.
+
+The placement check used to accept the scan that selected the work. It now requests a scan after placement and compares the affected facts from `crew/start-evidence.ts`. `crew/verify-start.ts` checks published work again at first claim and cloud dispatch. Claim ownership, release holds and the previous delivery check retain their existing owners.
+
+- `tests/start-evidence.test.ts` exercises three consumers against one producer. Only the logical consumer starts after retirement. A reopened producer stops placement and resume. An unrelated task edit leaves the worker eligible.
+- `tests/assigned-claim.test.ts` changes the producer, review requirement or checkout during a local claim. Refusal leaves no new claim on origin or in the hub.
+- `tests/dependent-cloud.ts` runs through the cloud launch test with an isolated Git origin. A reused independent lane contains the local tip, published tip and required merge. Reopening after the claim or branch cut sends no worker and releases the claim.
+
+A stale local checkout stays intact and waits for the required merge. Cloud preparation can integrate the default branch using its existing protected merge. The tests use recorded deployment evidence and simulated provider sends. They do not deploy or launch hosted workers.

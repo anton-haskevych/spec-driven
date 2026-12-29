@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-placement-scan.md` — [phase 7, 8, 9, 10, 11] — Ask for a scan newer than placement
 - `gotcha-projected-holds.md` — [phase 6, 7, 11] — Preserve observed holds when projecting a plan
 - `gotcha-directed-reads.md` — [phase 6, 11] — Classify a directed plan read before opening crews
 - `gotcha-card-reads.md` — [phase 5, 11] — Check indirect card creation dependencies from both readers
