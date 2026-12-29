@@ -10,7 +10,21 @@
     {
       "id": "3.1",
       "text": "Separate the reviewed change, its relevant inputs, its durable identity and its human report. Use structured incoming references and approval ownership in place of parsing English. [D1]",
-      "done": false
+      "done": true,
+      "evidence": "565eef6cc410091b872259d547d8469842755cb9 on origin/feat/overseer-recovery-pr-b",
+      "doneAt": "2026-12-29T02:43:46.356Z",
+      "doneBy": "01a2bfa5-655f-7bc1-9de7-0724e7984b31",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-655f-7bc1-9de7-0724e7984b31"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-b"
     },
     {
       "id": "3.2",
