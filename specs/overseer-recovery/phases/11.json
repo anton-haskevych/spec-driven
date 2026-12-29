@@ -16,7 +16,21 @@
     {
       "id": "11.1",
       "text": "Remove the superseded entry and recovery paths in the migrated workflows. Enforce public module ownership, eliminate remaining raw Git, SQL, host and retry bypasses and retire obsolete exceptions. [D4] [D12]",
-      "done": false
+      "done": true,
+      "evidence": "7ae7dc33eb2705af6bae8c5ce26d230c531e6cda on origin/feat/overseer-recovery-pr-j",
+      "doneAt": "2026-12-29T07:01:09.522Z",
+      "doneBy": "cloud-70da875d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-70da875d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-j"
     },
     {
       "id": "11.2",
