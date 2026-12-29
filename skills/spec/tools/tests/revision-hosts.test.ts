@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runCodexCommand } from "../codex";
-import { runForSession } from "../dispatch";
+import { runClaudeCommand } from "../spec";
 import { crewDepsOn } from "./crew-fake-deps";
 import { createTree } from "./tree";
 import { docOf, recordPhaseOf, seedRecord } from "./fake-record";
@@ -21,7 +21,7 @@ for (const env of actors) test.each([false, true])((env.CODEX_THREAD_ID ? "Codex
     const { runner, seams, record, phases } = fixture;
     const type = (args: string[]) => {
       const deps = { ...crewDepsOn(runner, { env }), seams };
-      return env.CODEX_THREAD_ID ? runCodexCommand(args, tree.root, deps) : runForSession(args, tree.root, deps);
+      return env.CODEX_THREAD_ID ? runCodexCommand(["spec-review", "alpha", "--", ...args], tree.root, deps) : runClaudeCommand(args, tree.root, deps);
     };
     const reports = Array.from({ length: 8 }, (_, i) => ["report " + i, tree.write("docs/specs/alpha/reviews/" + i + ".md", "report " + i)] as const);
     const deadline = (days: number) => ({ ...phases[1], tasks: [task({ id: "2.1", text: "Cancel within " + days + " days" })] });

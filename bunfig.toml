@@ -35,7 +35,7 @@ no-restricted-globals = ["error", { name = "Bun", message = "Supply a capability
 no-restricted-syntax = ["error",
   { selector = 'CallExpression[callee.object.name="Date"][callee.property.name="now"], NewExpression[callee.name="Date"][arguments.length=0], CallExpression[callee.object.name="Math"][callee.property.name="random"]', message = "Supply clock and randomness as inputs." },
   { selector = 'CallExpression:is([callee.object.name=/^(db|database|sqlite)$/], [callee.object.property.name="db"])[callee.property.name=/^(query|prepare|exec|run)$/]', message = "Keep SQL inside the store." },
-  { selector = 'CallExpression:is([callee.object.name="git"], [callee.property.name="out"], [arguments.0.elements.0.value="git"])', message = "Keep Git inside the adapter." },
+  { selector = 'CallExpression:is([callee.object.name="git"], [callee.property.name="out"], [arguments.0.elements.0.value="git"]:not([callee.object.name="Bun"]))', message = "Keep Git inside the adapter." },
 ]
 no-restricted-imports = ["error", { patterns = [
   { group = ["**/read-plans", "**/read-plans.ts"], importNames = ["readLocalPlans"], message = "Reserve checkout reads for diagnostics." },

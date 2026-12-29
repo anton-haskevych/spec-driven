@@ -11,7 +11,7 @@ import { parsePhaseTitle } from "../core/phase-title";
 import { parsePhaseLines } from "../core/progress";
 import { inspectCandidate } from "../runtime/package/candidate";
 import { ALIASES, PERSONAS, REVIEWERS } from "../runtime/package/contents";
-import { COMMANDS } from "../spec";
+import { COMMANDS } from "../dispatch";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const spec = "docs/specs/codex-runtime-support";
