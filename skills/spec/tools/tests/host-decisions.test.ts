@@ -19,9 +19,11 @@ function guesses(source: string): string[] {
     .filter((node) => /^[!=]==?$/.test(node.field("operator")?.text() ?? "") && (isPlace(node.field("left")) || isPlace(node.field("right"))));
   const defaulted = root.findAll({ rule: { kind: "switch_body" } })
     .filter((node) => node.children().some((each) => each.kind() === "switch_case" && isPlace(each.field("value"))) && node.children().some((each) => each.kind() === "switch_default"));
+  const prefixes = root.findAll({ rule: { kind: "call_expression" } }).filter(node => node.field("function")?.text().endsWith(".startsWith")
+    && node.field("arguments")?.namedChildren()[0]?.text().slice(1, -1) === "codex-");
   const picked = root.findAll({ rule: { kind: "subscript_expression" } })
     .filter((node) => /(^|\.)hosts$/.test(node.field("object")?.text() ?? "") && /(^|\.)host$/.test(node.field("index")?.text() ?? ""));
-  return [...compared, ...defaulted, ...picked].map((node) => node.text());
+  return [...compared, ...defaulted, ...picked, ...prefixes].map((node) => node.text());
 }
 
 test("nothing in the crew guesses where a worker runs", () => {
@@ -32,7 +34,7 @@ test("nothing in the crew guesses where a worker runs", () => {
 });
 
 test("each shape of a guess is seen, and what the compiler checks is let through", () => {
-  for (const guess of ['worker.host === "claude" ? a : b', 'if (appOf(own) !== "codex") stop();', '"claude-cloud" == key', "deps.hosts[worker.host].stop(known)", "hosts[host]",
+  for (const guess of ['id.startsWith("codex-")', 'worker.host === "claude" ? a : b', 'if (appOf(own) !== "codex") stop();', '"claude-cloud" == key', "deps.hosts[worker.host].stop(known)", "hosts[host]",
     'switch (host) { case "claude": return 1; default: return 2; }']) expect(guesses(guess), guess).toHaveLength(1);
   for (const fine of ['switch (key) { case "claude": return 1; case "codex": case "claude-cloud": return 2; }', "hosts[key]", "hosts.claude.listNow?.()", 'const host = "claude";', 'kind === "execute"'])
     expect(guesses(fine), fine).toEqual([]);
