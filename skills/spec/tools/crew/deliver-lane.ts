@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import { gitAt } from "../core/git";
 import { checkSpecs } from "../doctor/check";
+import { readPlansAt } from "../plan/read-plans";
 import { bringLaneBack } from "../plan/lane-delivery";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { loadSettings } from "../playbook/settings";
@@ -20,7 +21,7 @@ export async function deliverPhase(folder: string, spec: string, tip: string, at
   const landed = landOnPhaseBranch(git, tip, at);
   if (landed.kind !== "done") return landed;
   if (landed.behind || !isAt(git, at.branch)) return waits(`its folder is not at origin's ${at.branch} (${landed.behind ?? "it has something else"})`);
-  const found = checkSpecs(folder, spec, deps.runner);
+  const found = checkSpecs(folder, spec, deps.runner, { plans: readPlansAt(folder, deps, deps.now()) });
   if (!found) return waits(`there is no ${spec} in its folder`);
   const errors = found.inSpecs.filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder, file)}: ${problem}`);
   if (errors.length) return { kind: "back", about: "doctor", text: `The documents of ${spec} have errors:\n${errors.join("\n")}` };

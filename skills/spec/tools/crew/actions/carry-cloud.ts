@@ -5,7 +5,9 @@ import { openTasks, readReport, reportFor, type CloudCommit, type CloudReport } 
 import { isLeavingDue, nextCloudStep, type CloudSeen, type CloudStep } from "../rules/cloud-step";
 import type { CloudRun, Leaving } from "../rules/cloud-run";
 import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rules/cloud-times";
-import { occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
+import { MACHINE_WORKERS } from "../machine";
+import { independentWorker } from "../rules/delivery-order";
+import { claimedBy, occupies, type Crews, type CrewRun, type Worker } from "../rules/crews";
 import { deliver, handOver, type Brought, type DeliveryPorts } from "./deliver-cloud";
 import { askFor, latestAnswer, nudge, passOnAnswer, turnBack, withoutChance, type CameBack, type TalkPorts, type Talking } from "./talk-to-cloud";
 import { requestStop } from "./leave-cloud";
@@ -24,6 +26,7 @@ type Phases = readonly Pick<PhaseDoc, "id" | "tasks">[];
 
 export interface CarryPorts extends TalkPorts, DeliveryPorts {
   // One process at a time for each worker. Undefined: another one is at it.
+  isolatedTurn?(worker: Worker, tip?: string): Promise<Carried | undefined>;
   takeTurn(worker: Worker): { giveBack(): void } | undefined;
   readBranches(workers: readonly Worker[]): Promise<ReadonlyMap<string, Result<CloudBranch>>>;
   // The same branch as the last round of this computer saw it. Only that can say how long nothing came.
@@ -56,30 +59,49 @@ export function cloudWorkersFor({ runs, workers }: Crews, id: string, now: numbe
   return workers.filter((worker) => own && worker.cloud && !worker.cloud.swept && worker.state !== "starting" && (worker.state !== "uncertain" || isLeavingDue(worker, now)) && isMine(worker, own));
 }
 
-export async function carryAll(ports: CarryPorts, { store, by, run }: Crew): Promise<Carried[]> {
-  const carried: Carried[] = [], pass = { delivered: false };
-  const workers = cloudWorkersFor(store.read(), run, ports.now());
-  const branches = await ports.readBranches(workers.filter(occupies));
-  for (const worker of workers) {
-    const turn = ports.takeTurn(worker);
-    if (!turn) continue;
-    const one = await carryOne(ports, branches.get(worker.id), { store, by, worker, pass }).catch((error: unknown) => ({ ran: { kind: "failed", reason: String(error) } as const }));
-    turn.giveBack();
-    carried.push({ worker, ...one });
+export async function carryAll(ports: CarryPorts, crew: Crew, onClosed?: () => Promise<void>): Promise<Carried[]> {
+  const waiting = cloudWorkersFor(crew.store.read(), crew.run, ports.now());
+  const branches = await ports.readBranches(waiting.filter(occupies));
+  const active = new Map<Worker, Promise<Carried | undefined>>(), carried: Carried[] = [];
+  function dispatch() {
+    while (active.size < MACHINE_WORKERS) {
+      const index = independentWorker(waiting, [...active.keys()]);
+      if (index < 0) break;
+      const worker = waiting.splice(index, 1)[0]!;
+      const branch = branches.get(worker.id);
+      const job = ports.isolatedTurn && (!occupies(worker) || branch?.ok)
+        ? ports.isolatedTurn(worker, branch?.ok ? branch.value.tip : undefined)
+        : carryObserved(ports, crew, worker, branch);
+      active.set(worker, job.catch((error: unknown) => ({ worker, ran: { kind: "failed", reason: String(error) } })));
+    }
+  }
+  dispatch();
+  while (active.size) {
+    const { worker, result } = await Promise.race([...active].map(async ([worker, job]) => ({ worker, result: await job })));
+    active.delete(worker);
+    dispatch();
+    if (!result) continue;
+    carried.push(result);
+    if (active.size && occupies(worker) && "row" in result.ran && result.ran.row && !occupies(result.ran.row)) await onClosed?.();
   }
   return carried;
 }
 
-// A delivery can take minutes and a tick is stopped after five, so each has one at most.
-interface Pass { delivered: boolean }
-
-async function carryOne(ports: CarryPorts, observed: Result<CloudBranch> | undefined, { store, by, worker, pass }: { store: CrewStore; by: string; worker: Worker; pass: Pass }): Promise<Omit<Carried, "worker">> {
-  const row = workerRow(store, by, worker.id);
-  // Nobody reads the branch of one that left.
-  const branch: Result<CloudBranch> = occupies(worker) ? observed ?? { ok: false, reason: "no observation" } : { ok: true, value: { commits: [] } };
-  if (!branch.ok) return { ran: { kind: "waiting", row: worker, reason: `its branch could not be read (${branch.reason})` } };
-  const { tip } = branch.value;
-  return { ran: await runAction(row, carry(ports, branch.value, pass)), ...(tip !== undefined && { tip }) };
+export async function carryObserved(ports: CarryPorts, { store, by, run }: Crew, worker: Worker, observed?: Result<CloudBranch>): Promise<Carried | undefined> {
+  const turn = ports.takeTurn(worker);
+  if (!turn) return;
+  try {
+    const rows = store.read(), current = rows.workers.find(row => row.id === worker.id);
+    const owner = rows.runs.find(row => row.id === run)?.overseer;
+    if (!current || current.cloud?.branch !== worker.cloud?.branch || current.session !== worker.session || current.cwd !== worker.cwd
+      || current.branch !== worker.branch || (owner && owner !== by) || occupies(current) !== occupies(worker)) return;
+    if (occupies(current) && claimedBy(rows, current)) return;
+    const branch = occupies(worker) ? observed : { ok: true as const, value: { commits: [], tip: undefined } };
+    if (!branch?.ok) return { worker, ran: { kind: "waiting", row: worker, reason: `its branch could not be read (${branch?.reason ?? "no observation"})` } };
+    const { tip } = branch.value;
+    const ran = await runAction(workerRow(store, by, worker.id), carry(ports, branch.value));
+    return { worker, ran, ...(tip !== undefined && { tip }) };
+  } finally { turn.giveBack(); }
 }
 
 // A pull request in review or a folder in use can keep its last commits out for days. Whoever told it to leave doesn't wait for that.
@@ -95,12 +117,12 @@ async function sweep({ removeBranch }: Pick<CarryPorts, "removeBranch">, worker:
   return removed && !removed.ok ? wait(removed.reason) : next({ ...worker, cloud: { ...cloud, swept: true } });
 }
 
-interface Carrying { ports: CarryPorts; pass: Pass; see(worker: Worker, read?: CarryPorts["phases"]): Seen | undefined }
+interface Carrying { ports: CarryPorts; see(worker: Worker, read?: CarryPorts["phases"]): Seen | undefined }
 
 interface Seen extends CloudSeen { confirmed: number; isLastChance: boolean }
 
-function carry(ports: CarryPorts, branch: CloudBranch, pass: Pass): Action<Worker> {
-  const carrying: Carrying = { ports, pass, see: (worker, read) => seenNow(ports, worker, branch, read) };
+function carry(ports: CarryPorts, branch: CloudBranch): Action<Worker> {
+  const carrying: Carrying = { ports, see: (worker, read) => seenNow(ports, worker, branch, read) };
   return (worker) => {
     const { cloud } = worker;
     if (!cloud || cloud.swept) return undefined;
@@ -135,7 +157,7 @@ function silenceNow(ports: CarryPorts, worker: Worker, report: CloudReport, tip:
 }
 
 async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: CloudStep; seen: Seen }, gate: Gate<Worker>): Promise<Answer<Worker>> {
-  const { ports, pass, see } = carrying;
+  const { ports, see } = carrying;
   // Asked again after everything was sent: a tick that the board did not keep shows its task as open.
   const isLanded = () => {
     const now = see(worker, ports.publishedPhases);
@@ -151,12 +173,7 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
     : answer.kind === "wait" && isOverdue ? leave(leaves!.why, () => true) : answer;
   switch (step.kind) {
     case "land": return orBack(await land(ports, worker, step.tip, seen), step.tip);
-    case "deliver": {
-      if (pass.delivered && worker.cloud?.delivered !== step.tip) return wait("another one was delivered in this tick, and the next tick delivers it");
-      const end = await deliver(ports, worker, step.tip, isLanded);
-      pass.delivered = end.kind !== "wait";
-      return orBack(end, step.tip);
-    }
+    case "deliver": return orBack(await deliver(ports, worker, step.tip, isLanded), step.tip);
     case "hand over": return leave(step.why);
     case "ask": return askFor(talking, step);
     case "answer": return passOnAnswer(talking, step.text);

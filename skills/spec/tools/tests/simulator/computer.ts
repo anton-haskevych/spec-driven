@@ -153,7 +153,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
     const workers = ports(self);
-    await tickOf({ by, store, workers, carry: async () => void await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by, run: runId }), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
+    await tickOf({ by, store, workers, carry: async onClosed => void await carryAll(cloudPorts(self, { cloud, jobs, store, reached, workers }), { store, by, run: runId }, onClosed), settle: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
   const asks = overseerAsks({ store, plan, jobs, cloud, reached, ports, settleClaims, named, now: () => now, newId: () => `${String(++made).padStart(8, "0")}-named` });

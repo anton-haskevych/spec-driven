@@ -1,6 +1,6 @@
 import type { Result } from "../../core/result";
 import { runAction, type Ran } from "../../core/run-action";
-import { fullCrew, occupies, type Crews, type Worker } from "../rules/crews";
+import { fullCrew, occupies, sameWork, type Crews, type Worker } from "../rules/crews";
 import { admit, lastOn, type Admission, type Start } from "../rules/slots";
 import { launch, type LaunchPorts } from "./launch";
 import { lookAfter, type LookAfterPorts } from "./look-after";
@@ -18,7 +18,7 @@ export interface TickPorts {
   store: CrewStore;
   workers: LookAfterPorts & LaunchPorts;
   // Brings home what this crew's cloud workers pushed.
-  carry(): Promise<void>;
+  carry(onClosed: () => Promise<void>): Promise<void>;
   // Gives back what the sessions that ended still hold.
   settle(looked: readonly Looked[]): Promise<void>;
   // Reads the board now and says what this crew would start, best first, given the crews as they were a moment ago.
@@ -32,13 +32,18 @@ export interface Looked { worker: Worker; ran: Ran<Worker> | { kind: "failed"; r
 export interface Tried { choice: Choice; ran: Ran<Worker> | { kind: "waits" | "not taken"; reason: string } }
 
 export async function tick(ports: TickPorts, run: string): Promise<{ looked: Looked[]; tried: Tried[] }> {
-  // First: whoever finished ends with its tasks ticked, before anybody is chosen for them.
-  await ports.carry();
+  const tried: Tried[] = [];
+  const schedule = async (looked: Looked[]) => {
+    await ports.settle(looked);
+    const seen = ports.store.read();
+    const choices = await ports.choose(seen);
+    const fresh = Iterator.from(choices).filter(choice => !tried.some(previous => sameWork(previous.choice, choice) && previous.ran.kind !== "waits" && previous.ran.kind !== "not taken"));
+    tried.push(...await startChoices(ports, run, seen, fresh));
+  };
+  await ports.carry(() => schedule([]));
   const looked = await lookAfterAll(ports);
-  await ports.settle(looked);
-  // Before the board: whoever finishes a phase in between is then somebody new on it, and it isn't started again.
-  const seen = ports.store.read();
-  return { looked, tried: await startChoices(ports, run, seen, await ports.choose(seen)) };
+  await schedule(looked);
+  return { looked, tried };
 }
 
 // Somebody may have resumed one that left, or its start arrives late.

@@ -4,5 +4,5 @@ import { sweepFolders } from "../../trees/sweep";
 
 export function executionDeps(): CrewDeps {
   const deps = systemCrewDeps(workerHosts, overseerChat);
-  return { ...deps, claudeAt, cloudAt, sweepFolders: (root) => sweepFolders(root, deps) };
+  return { ...deps, carryRunner: deps.asyncRunner, claudeAt, cloudAt, sweepFolders: (root) => sweepFolders(root, deps) };
 }

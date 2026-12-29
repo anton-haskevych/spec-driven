@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import { atWorkNow } from "../crew/at-work";
 import type { Worker } from "../crew/rules/crews";
-import { heldClaim } from "./factories";
+import { specLayout } from "../pr/groups";
+import { specFixture } from "./board-factories";
+import { task } from "./record-factories";
+import { phaseState, phaseEdges, heldClaim } from "./factories";
 import { strictRunner } from "./stub-runner";
 
 const row = (target: string, more: Partial<Worker> = {}): Worker => ({ id: "w" + target, project: "crm", run: "r1", host: "claude", kind: "execute", spec: "tags", target, title: `tags execute ${target}`,
@@ -16,4 +19,12 @@ test("whoever has a place holds its phase, and what depends on it is told why", 
   expect(held).toMatchObject([{ target: { id: "1" }, liveness: { kind: "running" } }, { target: { kind: "babysit", id: "C" }, liveness: { kind: "unknown" } }]);
   expect(awaited).toMatchObject([{ phase: "1", reason: expect.stringContaining("Tried again when it ends") }, { phase: "2", reason: expect.stringContaining("it is starting") }]);
   expect(closed.again).toEqual([{ spec: "tags", phase: "3" }]);
+});
+
+test("a ticked phase still owned by its worker holds consumers without another synchronous fetch", () => {
+  const { state } = specFixture("tags", { phases: [phaseState({ id: "1", done: true, edges: phaseEdges({ declared: true, pr: "A" }) })] });
+  const world = { states: new Map([["tags", state]]), claims: [], layouts: new Map([["tags", specLayout(state, { cutFrom: "base", shipAlone: [] })]]),
+    phaseTasks: () => [task({ done: true, evidence: "a".repeat(40) + " on origin/feat/tags-pr-a" })] };
+  const active = atWorkNow({ workers: [row("1")], seen: new Map(), world, specs: ["tags"], root: "/crm", runner: strictRunner([]) });
+  expect(active.awaited).toMatchObject([{ spec: "tags", phase: "1" }]);
 });

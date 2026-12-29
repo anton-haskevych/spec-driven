@@ -5,6 +5,7 @@ import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";
 import { mergeLane, pushLane, type LaneMerge, type LanePush, type LaneRef } from "../publish/merge-back";
+import { awaitDestination } from "../publish/destination-turn";
 import { publishDocs } from "../publish/publish";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import type { PhaseDeps } from "./phase-writer";
@@ -35,7 +36,15 @@ export async function bringLaneBack(folder: string, spec: string, deps: PhaseDep
   const publish = loadSettings(folder, deps.runner).docs === "main"
     ? (source: string) => publishDocs(git, { defaultBranch: lane.defaultBranch, spec, source }, () => gate(lane.specBranch, undefined)) : undefined;
   const recorder = laneRecorder(folder, lane, deps, found.plans);
-  const value = pushLane(git, lane, gate, publish, recorder?.watch);
+  const turn = await awaitDestination(git, lane.specBranch);
+  let value: LanePush;
+  try {
+    turn.check();
+    value = pushLane(git, lane, (branch, head) => {
+      turn.check();
+      return gate(branch, head);
+    }, publish, recorder?.watch);
+  } finally { turn.release(); }
   await recorder?.send();
   return { ok: true, lane, value };
 }

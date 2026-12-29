@@ -19,6 +19,7 @@ export interface CrewDeps extends Seamed {
   observeBoard?(after?: number): Promise<Result<BoardInputs>>;
   runner: Runner;
   asyncRunner: AsyncRunner;
+  carryRunner?: AsyncRunner;
   // Keeps the project in step with the remote. Tests put a hub of their own here.
   upkeep?: OpenUpkeep;
   claudeHome: string;
