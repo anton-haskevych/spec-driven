@@ -70,7 +70,7 @@ export function revisionFixture(tree: Tree, phases = [
       if (sha) claims.refs.set(path, commits.get(sha)!);
       else if (!race.interrupt) claims.refs.delete(path);
     }
-    return ok();
+    return ok(updates.map(({ pair }) => " \t" + pair + "\tupdated").join("\n"));
   };
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
   return { ...checkout, origin, claims, race, run, phases, commonDir, onOrigin };

@@ -56,6 +56,7 @@ export function reply(result: RunResult, ref: string, upToDate: "pushed" | "refu
   if (flag && /^[ =*+-]$/.test(flag)) return { kind: "confirmed" };
   if (flag !== "!") return unknown;
   if (LOST_RACE.test(summary)) return { kind: "conflict" };
+  if (summary === "[rejected] (atomic push failed)") return unknown;
   const denial = /^\[(?:remote )?rejected\] \((.+)\)$/.exec(summary);
   if (!denial) return unknown;
   const remote = stderr.split("\n").find(line => line.startsWith("remote: ") && line.trim() !== "remote:");

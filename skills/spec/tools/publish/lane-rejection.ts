@@ -1,3 +1,4 @@
+import { reply, type PushOutcome } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 
 // An atomic push may reject the sibling updates only because the spec lease lost.
@@ -16,4 +17,19 @@ export function staleSpecLease(result: RunResult, refs: readonly string[], specR
     } else if (summary !== "[rejected] (atomic push failed)") return false;
   }
   return stale && !pending.size;
+}
+
+export function atomicPush(result: RunResult, refs: readonly string[], board: string, uncertain: string, claims: readonly string[] = []): PushOutcome {
+  if (staleSpecLease(result, refs, board)) return { kind: "refused" };
+  const outcomes = refs.map(pair => {
+    const ref = pair.slice(pair.indexOf(":") + 1);
+    return { ref, outcome: reply(result, ref) };
+  });
+  if (outcomes.some(({ ref, outcome }) => claims.includes(ref) && outcome.kind === "conflict"))
+    return { kind: "failed", reason: "Work assigned during publication" };
+  for (const { outcome } of outcomes) {
+    if (outcome.kind === "denied") return { kind: "failed", reason: outcome.reason };
+  }
+  return outcomes.length && outcomes.every(({ outcome }) => outcome.kind === "confirmed")
+    ? { kind: "pushed" } : { kind: "offline", reason: uncertain };
 }
