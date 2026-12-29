@@ -5,7 +5,7 @@ import type { AsyncRunner } from "../core/run";
 import { sameHost, type SessionDoc } from "../sessions/session-doc";
 import { commitsNowhereElse, hasRemote } from "../workspaces/changes";
 import { maybeAtWork, turnsNow, type Activities, type Activity } from "../workspaces/folder-rules";
-import { knownFolders, rememberFolders } from "../workspaces/folder-store";
+import { beginFolderScan, knownFolders, rememberFolders } from "../workspaces/folder-store";
 import { editedFiles, type FilesRead, type FolderFacts } from "../workspaces/folders";
 import type { Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
@@ -37,19 +37,21 @@ interface LookRequest {
 
 // What earlier looks found, and the folders whose turn it is in this one.
 export interface StartedReads {
+  scan: ReturnType<typeof beginFolderScan>;
   known: ReadonlyMap<string, FolderFacts>;
   finished: Promise<ReadonlyMap<string, Result<FilesRead>>>;
 }
 
 // Whose turn it is depends on nothing else a board needs, so Git can read those folders while the board is put together.
 export function startReads({ git, asyncRunner, trees, own, now }: Pick<LookRequest, "git" | "asyncRunner" | "trees" | "now"> & { own: string }): StartedReads {
+  const scan = beginFolderScan(git, now.getTime());
   const known = knownFolders(git);
   const atTheirCommit = trees.map(({ path, head }) => ({ path, ...(known.get(path)?.head === head && { files: known.get(path)?.files }) }));
   const reads = [...turnsNow(atTheirCommit, now.getTime(), own)].map(async (path) => [path, await editedFiles(asyncRunner, { path })] as const);
   const finished = Promise.all(reads).then((read) => new Map(read));
   // A board that can't be put together never asks for them.
   finished.catch(() => undefined);
-  return { known, finished };
+  return { scan, known, finished };
 }
 
 export interface FolderLook extends Pick<WorkspaceScanResult, "scans" | "counts"> {
@@ -67,7 +69,7 @@ export async function lookAtFolders({ git, asyncRunner, baseSha, now, trees, for
   const activity = seen && activityIn(seen, paths);
   const [scan, ahead] = await Promise.all([knownNow(started, now.getTime(), activity).then((known) => scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, {
     known, now: now.getTime(), activity, evenWhenMerged: new Set(reported.map(({ path }) => path)),
-    keep(folders) { if (started) rememberFolders(git, folders); },
+    keep(folders) { if (started?.scan) rememberFolders(git, started.scan, paths, folders); },
   })), commitsAhead(git, asyncRunner, reported.map(({ path }) => path), tips)]);
   if (!scan.ok) return scan;
   const { scans, counts, folders } = scan.value;
