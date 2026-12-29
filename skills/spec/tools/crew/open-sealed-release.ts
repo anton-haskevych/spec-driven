@@ -5,7 +5,7 @@ import { readRelease } from "../plan/release-request";
 import { writeRelease } from "../plan/write-release";
 import type { SealedOpening } from "../pr/actions/open";
 import type { Env } from "../core/env";
-import { checkRelease } from "./read-release-contents";
+import { checkReleaseAt } from "./read-release-contents";
 import { unsentPush } from "./read-release-situation";
 import { leadsTo, samePhases } from "./rules/release-step";
 
@@ -27,9 +27,9 @@ export function sealedOpening(projectDir: string, spec: string, given: OpeningDe
     accepts: (head) => leadsTo(sealed, moves, head),
     async problem() {
       const now = read();
-      if (now.release === undefined || now.release === "unread" || now.release.id !== id || now.release.sealed?.head !== sealed.head)
+      if (!now.plans || now.release === undefined || now.release === "unread" || now.release.id !== id || now.release.sealed?.head !== sealed.head)
         return "the release changed meanwhile. The overseer's next crew tick goes on with it";
-      const check = checkRelease(projectDir, spec, deps);
+      const check = checkReleaseAt(projectDir, spec, deps, now.plans);
       if (!check?.pinned) return `the branch can't be checked (${check?.contents.kind === "reconcile" ? check.contents.reason : "no answer"}). Try again`;
       const { head } = check.pinned;
       const here = git.out(["rev-parse", "HEAD"]);

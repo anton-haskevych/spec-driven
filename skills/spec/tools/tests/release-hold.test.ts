@@ -1,3 +1,5 @@
+import { readReleaseSituation } from "../crew/read-release-situation";
+import { crewDepsOn } from "./crew-fake-deps";
 import { describe, expect, test } from "bun:test";
 import { mayPush, mayStart, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { readSpecDoc } from "../plan/docs/spec-doc";
@@ -72,6 +74,16 @@ describe("who may push", () => {
     expect(board({ specBranch: { cutFrom: CUT, shipAlone: [] } })("feat/checkout")).toBeUndefined();
   });
 
+  test("a scheduling pass uses the supplied release observation once, even without a PR", async () => {
+    const { runner, seams, record } = fakeCheckout({ commonDir: "/fake/.git", answers: [
+      [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}],
+    ] });
+    record.observed = { tip: seedRecord(record, joinedDocs("checkout", [phaseDoc()], { release: asked })) };
+    const result = await readReleaseSituation(import.meta.dir, "checkout", crewDepsOn(runner, { seams }), { sentFor: () => false, stuck: new Map() });
+    expect(result).toMatchObject({ ok: true, value: { situation: { release: asked, pr: { kind: "none" } } } });
+    expect(record.fetches).toBe(1);
+  });
+
   test("a cold checkout cannot drop a known seal on a failed read", () => {
     const checkout = fakeCheckout({ commonDir: "/fake/.git" });
     const { record, runner } = checkout;
@@ -94,6 +106,7 @@ describe("a closed branch gets no push", () => {
     [["git", "symbolic-ref"], { stdout: "feat/checkout" }], [["git", "branch"], { stdout: "feat/checkout" }],
     [["git", "remote", "get-url"], { stdout: STUB_ORIGIN }],
     [["git", "config", "--get-all", "remote.origin.url"], { stdout: STUB_ORIGIN }],
+    [["git", "rev-list", "--count"], { stdout: "1" }],
     [["git", "remote"], { stdout: "origin" }], [["git", "rev-parse"], { stdout: HEAD }], [["git"], {}],
   ]);
   const held: PushHold = { reason: "PR #42 is open" };

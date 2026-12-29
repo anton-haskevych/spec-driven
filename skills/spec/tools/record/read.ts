@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { gitCommonDir, stateDirIn, type Git } from "../core/git";
+import type { Seamed } from "../core/git-seams";
 import type { TipRead } from "../core/land-on-ref";
 import { BOARD_LAYOUT, META_PATH } from "./layout";
 import { directRecordTip, fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
@@ -35,6 +36,14 @@ export interface RecordReadOptions {
   now: Date;
 }
 
+function originTip(port: RecordReadPort, shared?: string): TipRead {
+  // Concurrent fetches can race on the tracking ref. An outage or an invalid reply must surface immediately.
+  const attempts = 3;
+  let tip = port.fetchTip(shared);
+  for (let n = 1; tip.kind === "busy" && n < attempts; n++) tip = port.fetchTip(shared);
+  return tip;
+}
+
 // One read per command. Only `origin` touches the network: hooks and the doctor, and every reader while the board is
 // off, use what the last fetch left. So does a command without a hub, or before the first round.
 export function readRecord(port: RecordReadPort, options: RecordReadOptions): RecordRead {
@@ -43,7 +52,7 @@ export function readRecord(port: RecordReadPort, options: RecordReadOptions): Re
   // Before the tip: a change that is sent in between shows twice for a moment, never as undone.
   const unsent = shared?.unsent ?? port.unsent();
   const known = shared?.view?.tip;
-  const fetched = options.from === "origin" ? port.fetchTip(known?.kind === "at" ? known.sha : undefined) : undefined;
+  const fetched = options.from === "origin" ? originTip(port, known?.kind === "at" ? known.sha : undefined) : undefined;
   if (fetched?.kind === "absent") return { kind: "none" };
   if (fetched?.kind === "at") {
     if (shared?.view && known?.kind === "at" && known.sha === fetched.sha) return readable(shared.view, { live: true, ageMs: 0, unsent });
@@ -86,13 +95,14 @@ function readable(view: RecordView, how: How): RecordRead {
 }
 
 // The common dir is asked for only once a record exists, so a repo without one pays no extra git call.
-export function gitRecordReadPort(git: Git, fetchTimeoutMs?: number): RecordReadPort | undefined {
+export function gitRecordReadPort(git: Git, { seams }: Seamed = {}): RecordReadPort | undefined {
+  if (seams?.recordPorts) return seams.recordPorts(git)?.read;
   const port = gitRecordPort(git);
-  return port ? recordReadPortOn(git, port, fetchTimeoutMs) : undefined;
+  return port ? recordReadPortOn(git, port) : undefined;
 }
 
 // The read side of a write port this clone already has: one origin lookup serves both.
-export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: number): RecordReadPort {
+export function recordReadPortOn(git: Git, port: RecordPort): RecordReadPort {
   let stamp: string | undefined;
   const stampPath = () => {
     if (stamp === undefined) {
@@ -102,7 +112,7 @@ export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: nu
     return stamp;
   };
   return {
-    fetchTip: shared => fetchRecordTip(git, fetchTimeoutMs, shared),
+    fetchTip: shared => fetchRecordTip(git, undefined, shared),
     shared: () => recordFromHub(git, port),
     unsent: () => unsentHere(git),
     blobIdsByPath: port.blobIdsByPath,

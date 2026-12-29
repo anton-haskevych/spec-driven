@@ -48,8 +48,9 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   let observed: { plans: PlanSource; settings: ProjectSettings } | undefined;
   function source(settings: ProjectSettings) {
     if (observed) return observed;
-    const own = shared && gitRecordReadPort(git);
-    const plans = readPlans(git, { from: settings.board.record ? options.from : "clone", now, ...(own && { read: { ...own, shared: () => shared.record } }) });
+    const own = gitRecordReadPort(git);
+    const port = own && shared ? { ...own, shared: () => shared.record } : own;
+    const plans = readPlans(port, { from: settings.board.record ? options.from : "clone", now });
     return observed = { plans, settings };
   }
   const scope = options.names && { names: new Set(options.names), joined: (text?: string) => source(parseSettings(text, true).settings).plans.isJoined };

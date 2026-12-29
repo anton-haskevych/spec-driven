@@ -21,7 +21,7 @@ export const releaseAsAsked = (at: Advance, { stop: stops, attribute: given }: O
 async function ask(at: Advance): Promise<string> {
   const { root, spec, deps } = at;
   const git = gitAt(root, deps.runner);
-  const { release, plan, docs } = readRelease(root, git, {}, spec);
+  const { release, plan, docs } = readRelease(root, git, deps, spec);
   if (release === "unread") return "crew release: origin didn't answer. Nothing was asked for";
   if (!plan) return `crew release: ${spec} is not on the board`;
   const open = docs.find(({ group, number, state }) => group === DEFAULT_PR_GROUP && number !== undefined && !["merged", "closed"].includes(state));
@@ -62,7 +62,7 @@ async function stop({ root, spec, crew, deps }: Advance): Promise<string> {
 async function attribute(at: Advance, { commits, by }: { commits: string; by: string }): Promise<string> {
   const { root, spec, deps } = at;
   const git = gitAt(root, deps.runner);
-  const { plan } = readRelease(root, git, {}, spec);
+  const { plan } = readRelease(root, git, deps, spec);
   const cut = plan?.spec.specBranch;
   if (!cut) return `crew release: ${spec} has no shared branch`;
   const listed = commitsOn(git, deliveryBranch(spec, cut), commits);

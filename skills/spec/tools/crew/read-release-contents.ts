@@ -11,7 +11,7 @@ import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { taskCommit } from "../plan/docs/task-evidence";
-import { readPlansNow, type PlanReadDeps } from "../plan/read-plans";
+import { readPlansNow, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
@@ -48,7 +48,10 @@ interface Source {
 // What a PR from the spec's shared branch would carry right now. It reads and fetches only.
 // Undefined for a spec that ships without a shared branch. `sends`: this folder's HEAD is what the PR would be opened from.
 export function checkRelease(projectDir: string, spec: string, deps: PlanReadDeps & { now: () => Date }, { sends = false } = {}): ReleaseCheck | undefined {
-  const plans = readPlansNow(projectDir, deps, deps.now());
+  return checkReleaseAt(projectDir, spec, deps, readPlansNow(projectDir, deps, deps.now()), sends);
+}
+
+export function checkReleaseAt(projectDir: string, spec: string, deps: PlanReadDeps, plans: PlanSource, sends = false): ReleaseCheck | undefined {
   const published = plans.published ?? plans;
   const folder = resolveSpec(projectDir, spec);
   const plan = published.joined(spec);
