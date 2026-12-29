@@ -69,24 +69,20 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       wait(change.problem ?? "board push denied", "denied");
       continue;
     }
-    if ((dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path))) {
-      const brought = bring(change, board, group.send);
-      if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
-      else if (brought.kind === "offline") wait(brought.reason, "remote");
-      else wait(BEHIND, "board");
-      continue;
-    }
-    const spec = specOf(change);
-    const refuse = (reason: string, final = false) => unplannedSpecs.has(spec) || (!final && heldSpecs.has(spec))
-      ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
-    const written = forDelivery(change, board, plan(board), ports);
-    if ("refused" in written) refuse(written.refused, written.final);
-    else if ("wait" in written) wait(written.wait, "publication");
-    else if (!written.changes.length) group.drop.push({ change });
+    const blocked = (dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path));
+    const written = blocked ? undefined : forDelivery(change, board, plan(board), ports);
+    if (written && "refused" in written) {
+      const spec = specOf(change);
+      if (unplannedSpecs.has(spec) || (!written.final && heldSpecs.has(spec))) wait(BEHIND, "board");
+      else group.drop.push({ change, reason: written.refused });
+    } else if (written && "wait" in written) wait(written.wait, "publication");
+    else if (written && !written.changes.length) group.drop.push({ change });
     else {
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
-      else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits" ? "board" : "remote");
+      else if (brought.kind === "offline") wait(brought.reason, "remote");
+      else if (!written) wait(BEHIND, "board");
+      else if (brought.kind === "waits") wait(brought.reason, "board");
       else {
         group.send.push({ change, ...written });
         board = viewWith(board, written.changes);

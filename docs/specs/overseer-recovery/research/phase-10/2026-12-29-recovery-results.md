@@ -1,0 +1,14 @@
+# Reconciliation through the callers
+
+| Removed path | Surviving owner | What the replay catches |
+| --- | --- | --- |
+| Treating every rejected push as stale and sleeping after the final race | core/remote-push.ts classifies the selected ref, publish/lane-rejection.ts checks the full atomic response and core/land-on-ref.ts schedules only another attempt | record-write and land-on-ref distinguish a single hook denial from a fresh-base retry. A sibling failure cannot prove an atomic race. |
+| An outer sender wake resending an unchanged denial | record/next-group.ts holds that batch at the denied tip. sync/send.ts checks the sender lease again before writing | unsent-changes and give-back retain the affected work and claim, allow independent edits and replan after a new tip |
+| Guessing that a thrown start failed before issue | crew/actions/start-session.ts observes the existing issue gate. crew/rules/start-fate.ts reads the lookup for that identity | isolated-launch and simulator/incidents preserve the reservation across an unreadable lookup after takeover |
+| Recreating a local snapshot merge or resaving onto the stale shared tip | publish/snapshot-checkout.ts records the local commit. publish/merge-back.ts reads the current shared tip and applies the existing count and containment rule | publish.git crashes between checkout and receipt. publish-merge-back.git covers both a peer descendant and a divergent peer, with one shared push |
+| Continuing through a wait after losing the turn | crew/actions/carry-cloud.ts and deliver-cloud.ts check the assignment, owner and run state before further effects | simulator/late-push counts raw ticks, shared pushes and document deliveries separately. A new paused turn can finish the existing handoff |
+| Treating a lost atomic reply as a board-only write in the fixture | tests/revision-fixture.ts exposes the same claim refs for publication and subsequent reads. plan/revision/receipt.ts keeps authority over proof | revision-hosts exercises both command adapters with a later peer claim. revision-publication keeps legacy receipts and paired file outputs under test |
+
+The delayed release replay starts with Claude, pauses while the sender waits and transfers to Codex. It drops the atomic reply after local Git receives the integration branch and board update. The same lane and evidence survive, with one atomic push and no PR creation. The simulator checks that no person is asked for rescue. Host and GitHub responses are controlled fixtures. No live provider dispatch, PR or deployment took place.
+
+The two pre-existing failures in publish.git also reproduced individually on the assigned main commit 3573a95a. The dollar-amount case expects an error without the structured divergence paths. The named conflict case expects immediate divergence while publication reports queued work.

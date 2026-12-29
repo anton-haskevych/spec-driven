@@ -140,13 +140,7 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const work = await start("delayed", { A: { 1: 1 }, B: { 2: 1 } });
   const prs = await releasesOf(work, ["A", "B"]);
   const lane = work.lane("B");
-  const shipped = await work.build("A", "1.1");
-  await prs.finish("A", "1");
-  const gh = prs.merge(19, work.branch, ["--squash"]);
-  const delivery = { number: 19, head: repo.git("rev-parse", "origin/" + work.branch), phases: [{ id: "1", tasks: ["1.1"], commits: [shipped] }] };
-  await work.write([{ op: "update", path: prDocPath(work.spec, "default"), patch: { number: 19, state: "open", delivery } }]);
-  await prMerge(repo.dir, ["19"], { runner: gh, now: work.deps.now, env: {} });
-  await lookHere(repo.dir, isolatedRunner);
+  const gh = await mergeFirstRelease(repo, work, prs);
   const sha = work.commit(lane, "src/delayed/2.1.ts");
   lane.git("push", "-q", "origin", "HEAD");
   const evidence = sha + " on origin/feat/delayed-pr-b";
@@ -185,4 +179,15 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   expect(work.phase("2")).toMatchObject({ pr: "B", tasks: [{ done: true, evidence }] });
   await work.mergeBack("B", "2");
   expect(work.delivers(nextBranch(reply))).toEqual(["src/delayed/2.1.ts"]);
+}
+
+async function mergeFirstRelease(repo: TestRepo, work: ReleaseSpec, prs: Releases) {
+  const shipped = await work.build("A", "1.1");
+  await prs.finish("A", "1");
+  const gh = prs.merge(19, work.branch, ["--squash"]);
+  const delivery = { number: 19, head: repo.git("rev-parse", "origin/" + work.branch), phases: [{ id: "1", tasks: ["1.1"], commits: [shipped] }] };
+  await work.write([{ op: "update", path: prDocPath(work.spec, "default"), patch: { number: 19, state: "open", delivery } }]);
+  await prMerge(repo.dir, ["19"], { runner: gh, now: work.deps.now, env: {} });
+  await lookHere(repo.dir, isolatedRunner);
+  return gh;
 }
