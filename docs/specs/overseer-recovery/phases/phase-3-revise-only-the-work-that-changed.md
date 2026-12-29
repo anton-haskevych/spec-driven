@@ -5,19 +5,30 @@ work: code
 code: true
 ---
 
-# Phase 3 — Revise only the work that changed
+# Phase 3 · Revise only the work that changed
 
-**Goal:** <one-sentence phase goal>
+**Goal:** Preserve the reviewer's intended correction through independent changes, lost replies and upgrades.
 
-**Outcome:** <plain words: what changes for the user · cost · risk>
+**Outcome:** A review survives an independent completion and a lost reply without weakening protection for the work under review.
 
 **Files to touch:**
-- <path/to/file>
+
+Start under `skills/spec/tools/` unless the path names a repository file. commands/plan.ts, plan/revision/{preview,save,publication,approvals,assignments,transfer,view}.ts, phases/review-refs.ts, plan/send-first.ts, record/{write,next-group}.ts, tests/plan-revision.test.ts, review.md and references/plan-changes.md in the parent skill.
 
 ## Implementation guidance
 
-<how to approach this phase>
+Start with the caller replay in [the investigation](../research/2026-12-28-wave-2-coordination.md). Complete an independent task in phase 1 while adding a task to phase 2. Show the refusal, then make the same authorized request succeed once with both results intact. Keep the conflicting move and late claim examples.
+
+Represent incoming references by owner, phase, kind, location and target. Move the pure edit, approval, identity and graph rules behind one revision decision. Return the intended operations separately from facts used to authorize them and prose used to describe them. Treat file and joined plans as inputs to that same decision. A preview has no sender. At apply, include relevant pending edits, incoming and outgoing waits, moves, release restrictions and fresh assignments. Recompute on the pinned base. A different input that changes the reviewed result needs a new decision. Preserve exact task wording, source and destination scope.
+
+Use the accepted result from writeRecord. Give the same revision a stable identity across object key order, keeping ordered lists significant. Read old receipts. If a later revision replaced lastRevision, reconcile reachable history and document outputs before issuing anything. Keep the original preview usable after lost responses and prevent replay when evidence is unavailable. Preserve atomic publication for coupled files.
+
+For linked corrections to an existing board plan, use the revision's own enrollment check. Clarify both guides so a reviewer cannot be sent through a redundant join. Preserve actual enrollment, migration, banner repair and protected single edits. Keep reviewer reports available during recovery. Test a true conflicting deadline separately from an unrelated completion.
 
 ## Deliverables
 
-The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+The tasks are on the board: `phase tick overseer-recovery 3 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+
+## Phase-local notes
+
+Apply the [shared architecture and enforcement rules](../architecture.md) to this change. Preserve the [original recovery contract](../technical.md). Record the removed path, the surviving owner and the failure the caller test catches.

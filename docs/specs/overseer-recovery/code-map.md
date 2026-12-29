@@ -2,6 +2,22 @@
 
 Record load-bearing files as the phases land. The [research](research/2026-12-27-wave-1-recovery.md) describes the starting point.
 
+## Planned decision owners
+
+Paths below start in `skills/spec/tools/` unless marked repository root. Replace pointers as implementation lands. The two tables below this map record shipped changes only.
+
+| Question | First places to inspect | Phases |
+| --- | --- | --- |
+| How does a delayed handoff resume? | `crew/worker-progress.ts`, `commands/crew/continue.ts`, `commands/crew/delivery.ts` | 1, 2 |
+| Can the reviewed operation still apply? | `commands/plan.ts`, `plan/revision/{preview,save,publication}.ts`, `phases/review-refs.ts` | 3 |
+| Which facts are confirmed and which are pending? | `sync/{fetch,round}.ts`, `record/{read,ref,confirmed}.ts`, `plan/read-plans.ts` | 4 |
+| What enforces the dependency rules? | Repository root `bunfig.toml`, `scripts/{contributor-checks,phase-tests}.ts`, `tests/runtime-boundaries.test.ts` | 5, 11 |
+| Is a read capable of starting work? | `commands/crew/{crew-workers,preview-crew,cloud-ports,tick-ports}.ts`, `dispatch.ts` | 6 |
+| Can this worker safely start? | `ready/refs.ts`, `commands/crew/{tick-selection,second-look,cloud-steps}.ts`, `crew/claim-for-worker.ts` | 7 |
+| What does an interrupted folder or launch check mean? | `workspaces/scan.ts`, `hub/change.ts`, `crew/rules/cloud-destination.ts` | 8 |
+| Which work can proceed and what landed? | `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `publish/merge-back.ts`, `core/remote-push.ts` | 9, 10 |
+| What proves each behavior? | Existing caller tests, `tests/fake-record.ts` and `tests/simulator/`. See [enforcement](architecture.md#seven-enforcement-commitments). | All |
+
 ## Introduced by this spec
 
 | File | Role | Phase |

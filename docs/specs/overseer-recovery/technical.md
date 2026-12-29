@@ -1,5 +1,7 @@
 # Recovery through the existing crew workflow
 
+The [architecture contract](architecture.md) governs the full spec, including the seven enforcement commitments. Sections 1–4 below describe how phases 1 and 2 handle the original incident. Preserve that behavior as the later phases replace individual readers and callers. Existing names identify starting points. The [investigation](research/2026-12-28-wave-2-coordination.md) distinguishes operational evidence, simulations and hypotheses.
+
 Use the [caller map](research/2026-12-27-wave-1-recovery.md) and [fixture notes](research/2026-12-27-craft-crew.md) for the baseline. Paths below are relative to `skills/spec/tools/` unless stated otherwise.
 
 ## 1. Keep the cause through both callers
@@ -52,7 +54,13 @@ Scope the exception to a crew overseer handling a documented recovery. Align `sk
 
 A correctable startup cycle may use the documented correction before launch. A failed start known never to have been sent follows normal scheduling. An uncertain start or message is checked against its original destination. Repeated trouble on one worker warrants diagnosis and a scoped question when needed. Never switch providers, authorize an early release, merge a held PR, invent an approval or pause the entire crew solely because one worker needs help.
 
-No new user command, stored recovery queue, hub schema, host adapter, timer service or launch permission is required.
+No new user command, stored recovery queue, hub schema, host adapter, timer service or launch permission is required for the original recovery path.
+
+## 5. Integrate the wider changes
+
+Keep delayed delivery and recovery before regrouping in group A. B and C remove the need to start a review over, first by separating reviewed effects and transaction identity and then by fixing the conflicting project observations. D prevents broken imports and accidental capabilities from returning. E separates reads from launches. F and G protect dependent starts and isolate workspace failures. H moves slow delivery out of scheduling. I settles uncertain effects. J removes the old ways around the shared decisions.
+
+Each change must preserve the existing caller's successful route and deliberate holds. Use the normal actor and native command on both hosts. The simulator uses the production decisions and independently advances the local, remote and provider observations. Extend existing coverage when it already models the failure. Keep new infrastructure out of the installed package unless a real runtime dependency requires it.
 
 ## Verification
 

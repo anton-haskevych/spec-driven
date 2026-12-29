@@ -52,6 +52,28 @@ A pause prevents new starts and publication. Collect permitted results while pau
 | How much to pause | Hold work whose evidence or permission is missing. | Pause the crew after one repeated failure. | Other assignments can remain safe and useful. Existing dependency and publication checks still apply. |
 | How to recover after interruption | Reconstruct the need from the plan, original attempt and worker evidence. | Add another queue of commands to replay. | The board and worker may have changed in the meantime. Replaying a write can duplicate work. |
 
+## One review request
+
+A reviewer finishes the council and the specialists. An independent task finishes during the correction. Preserve its evidence, the findings and the agreed wording. Report success once publication is confirmed. If a second writer changes the same cancellation deadline, explain the two values and preserve both inputs. Ask only when the person must choose. Do not send the review through enrollment again when the protected revision already has a joined plan.
+
+If the acceptance reply disappears, show “I’m checking whether the correction landed.” A later user or session must see the real outcome, including a correction already followed by somebody else's change. A confirmed save can still have a pending local checkout update. Distinguish those outcomes.
+
+## Five workers on two specs
+
+Three workers push to A and two to B. B1 and B2 are independently eligible. A later phase B3 needs the API delivered by A1. Give every push a stable identity, including intermediate commits. Collect the progress of all five before waiting on slow integration.
+
+| Event | What the overseer does |
+| --- | --- |
+| A1 reports its last task | Show progress. Check the actual merge and the checkout required by B3. A task tick alone cannot supply code. |
+| A1 waits for review | Preserve the hold. Let A2, A3, B1 and B2 continue wherever their destinations are independent. |
+| Two updates target the same branch | Order those writes. Verify the integrated head before giving credit. Respect real conflicts. |
+| A1 is merged, but B3 has an older checkout | Bring in the required result before dispatch. Recheck eligibility and ownership. A production consumer also needs the relevant deployment proof. |
+| A response disappears just before takeover | The successor verifies the original attempt and settles remaining work. The previous owner can no longer act. |
+
+The same model must work for ordinary local workers, two separate crews and a single crew responsible for multiple specs. A person choosing a provider, approving a limited action or asking to hold a PR keeps that choice throughout.
+
 ## Acceptance
 
 Give a fresh overseer the single request above. In one case delay publication past the first check. In another resume the crew before its next worker starts. The next handoff must use the right shared branch, keep existing groups and leave the PR held for review. Count extra user instructions, duplicate starts, unintended plan edits and unauthorized actions. Each count must be zero. See the [test scenarios](technical.md#verification).
+
+For the added cases, replay an unrelated completion, a lost reply followed by another revision and five simultaneous finishes. Confirm the resulting task evidence, review files, branch ancestry, worker ownership and dependent start. Deliberately change a relevant input and require a scoped stop. Keep these checks with each feature. See [architecture](architecture.md).
