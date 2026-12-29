@@ -162,6 +162,18 @@ test("a commit that left its branch gives its change back, and a rule of the ser
   expect(mac.waiting()).toEqual(["fine"]);
 });
 
+test("a sender that loses the turn during refresh brings no commit and writes nothing", async () => {
+  using home = hubFolder();
+  const record = board(), mac = computer(record, home), before = record.tip;
+  let owns = true;
+  mac.save("mine");
+  mac.ports.refresh = async () => { owns = false; return mac.read(); };
+  mac.ports.bring = () => { throw Error("sent after takeover"); };
+  await sendGroup(mac.ports, () => owns);
+  expect(record.tip).toBe(before);
+  expect(mac.waiting()).toEqual(["mine"]);
+});
+
 test("a change that can't hold is refused when it is saved, against what others here saved before", () => {
   using home = hubFolder();
   const mac = computer(board(), home);

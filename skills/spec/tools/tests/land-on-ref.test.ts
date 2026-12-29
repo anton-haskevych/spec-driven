@@ -67,13 +67,14 @@ describe("landOnRef", () => {
   ])("replans after $races competing pushes with a $limit-attempt limit", async ({ races, attempts, limit, landed }) => {
     const ref = fakeRef();
     const plan = appendLine(ref, "mine");
-    let competing = 0;
+    let competing = 0, waits = 0;
     const result = await landOnRef(ref, tip => {
       if (competing < races) ref.racerBeforeNextPush = () => {
         ref.landFromAnotherMachine([{ path: LIST, text: `raced ${++competing}\n` }]);
       };
       return plan(tip);
-    }, { name: "main", pause: noPause, attempts });
+    }, { name: "main", pause: async () => { waits++; }, attempts });
+    expect(waits).toBe(limit - 1);
     if (landed) {
       expect(result.kind).toBe("landed");
       expect(ref.filesAt(ref.tip).get(LIST)).toBe("raced 4\nmine\n");

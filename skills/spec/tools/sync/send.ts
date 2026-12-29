@@ -1,4 +1,4 @@
-import type { Tip } from "../core/land-on-ref";
+import { RETRY, retryRaces, type Tip } from "../core/land-on-ref";
 import { read, type Hub } from "../hub/open";
 import { storeWrite } from "../record/confirm-write";
 import { confirmedIn, type RecordHistory } from "../record/confirmed";
@@ -34,8 +34,9 @@ const TRIES = 3;
 
 // Sends what can go now in one push, one commit per change. What the hub has must be fresh: a change whose push got no
 // answer is found when the hub reads the record, and only then is it safe to send it again.
-export async function sendGroup(ports: SendPorts): Promise<Sent> {
-  for (let attempt = 0; attempt < TRIES; attempt++) {
+export async function sendGroup(ports: SendPorts, owns = () => true): Promise<Sent> {
+  return retryRaces<Sent>(TRIES, async () => {
+    if (!owns()) return { kind: "nothing" };
     const waiting = unsentChanges(ports.hub, ports.project);
     if (!waiting.ok) return { kind: "problem", reason: waiting.reason };
     if (!waiting.value.length) return { kind: "nothing" };
@@ -43,13 +44,11 @@ export async function sendGroup(ports: SendPorts): Promise<Sent> {
     const stuck = await ports.bringOlder(new Set(waiting.value.map(({ commonDir }) => commonDir)));
     const problem = await ports.refresh();
     if (problem !== undefined) return { kind: "problem", reason: problem };
-    const sent = await sendOnce(ports, stuck);
-    if (sent.kind !== "raced") return sent;
-  }
-  return { kind: "problem", reason: "the board moved each time a change was sent" };
+    return owns() ? sendOnce(ports, stuck, owns) : { kind: "nothing" };
+  }, { kind: "problem", reason: "the board moved each time a change was sent" });
 }
 
-async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): Promise<Sent | { kind: "raced" }> {
+async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>, owns: () => boolean): Promise<Sent | typeof RETRY> {
   const { hub, project, record, history, now } = ports;
   // One look: the push goes on top of exactly the board it was planned on.
   const seen = read(hub, (db) => ({ board: confirmedIn(db, project), unsent: unsentIn(db, project) }));
@@ -59,6 +58,7 @@ async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): P
   if (board.tip.kind === "absent") return { kind: "problem", reason: "the board can't be read" };
   const { sha } = board.tip;
   const bring: SendPorts["bring"] = (change, view, accepted) => {
+    if (!owns()) return { kind: "offline", reason: "the sender changed" };
     if (change.command === "note") {
       const stopped = noteStands(change, { tip: sha, unsent: accepted.map((item) => item.change), history });
       if (stopped) return stopped;
@@ -66,6 +66,7 @@ async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): P
     return ports.bring(change, view, accepted);
   };
   const group = nextGroup(board, unsent, { ...ports, bring, tooEarly: ({ commonDir }) => stuck.get(commonDir) });
+  if (!owns()) return { kind: "nothing" };
   const settled = settle(ports, group, board.tip.sha);
   if (settled !== undefined) return { kind: "problem", reason: settled };
   const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes" || behind === "publication");
@@ -73,12 +74,13 @@ async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>): P
   const began = now();
   const tip = commitAll(record, board, group);
   if (!tip.ok) return stillQueued(ports, group, tip.reason);
+  if (!owns()) return { kind: "nothing" };
   const pushed = record.push(tip.value, board.tip);
-  if (pushed.kind === "refused") return { kind: "raced" };
+  if (pushed.kind === "refused") return RETRY;
   if (pushed.kind !== "pushed") return stillQueued(ports, group, pushed.reason);
   storeWrite(hub, project, history(), tip.value, began);
   const specs = new Set(group.send.flatMap(item => item.recheck ?? []));
-  if (specs.size) await ports.recheck?.([...specs]);
+  if (specs.size && owns()) await ports.recheck?.([...specs]);
   return silent ? { kind: "problem", reason: silent.reason } : { kind: "sent", count: group.send.length };
 }
 

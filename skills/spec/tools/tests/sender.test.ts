@@ -62,6 +62,14 @@ test("while only something on this computer is in the way, what others save stil
   expect(sentAt).toEqual([0, 10_000, 20_000]);
 });
 
+test("the last blocked attempt ends without another delay", async () => {
+  using home = hubFolder();
+  const hub = home.open(), pauses: number[] = [];
+  const job = sender(hub, () => ({ kind: "blocked", reason: "folder busy" }), at => pauses.push(at));
+  await job.run(save(hub, "a")!);
+  expect(pauses).toEqual(job.sentAt.slice(1));
+});
+
 test("a sender that was killed holds nobody up, and one that lost its turn sends nothing", async () => {
   using home = hubFolder();
   const hub = home.open();

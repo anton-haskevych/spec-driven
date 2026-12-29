@@ -35,25 +35,32 @@ export interface LandOptions {
   pause?: (ms: number) => Promise<void>;
 }
 
-type Attempt<T, S> = RefLanding<T, S> | { kind: "retry" };
+type Attempt<T, S> = RefLanding<T, S> | typeof RETRY;
 
+export const RETRY = Symbol("retry a race");
 export const LAND_ATTEMPTS = 5;
 const BUSY_PAUSE_MS = 250;
 
 export async function landOnRef<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S> | Promise<RefEdit<T, S>>, options: LandOptions): Promise<RefLanding<T, S>> {
   const attempts = options.attempts ?? LAND_ATTEMPTS;
   const pause = options.pause ?? ((ms: number) => Bun.sleep(ms));
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const outcome = await landAttempt(port, plan);
-    if (outcome.kind !== "retry") return outcome;
-    await pause(BUSY_PAUSE_MS * (attempt + 1));
+  return retryRaces<RefLanding<T, S>>(attempts, () => landAttempt(port, plan),
+    { kind: "failed", reason: `${options.name} moved ${attempts} times while writing; nothing written — run it again` },
+    attempt => pause(BUSY_PAUSE_MS * attempt));
+}
+
+export async function retryRaces<T>(limit: number, attempt: () => Promise<T | typeof RETRY>, exhausted: T, pause?: (attempt: number) => Promise<void>): Promise<T> {
+  for (let tried = 0; tried < limit; tried++) {
+    if (tried && pause) await pause(tried);
+    const outcome = await attempt();
+    if (outcome !== RETRY) return outcome;
   }
-  return { kind: "failed", reason: `${options.name} moved ${attempts} times while writing; nothing written — run it again` };
+  return exhausted;
 }
 
 async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S> | Promise<RefEdit<T, S>>): Promise<Attempt<T, S>> {
   const tip = port.fetchTip();
-  if (tip.kind === "busy") return { kind: "retry" };
+  if (tip.kind === "busy") return RETRY;
   if (tip.kind === "offline" || tip.kind === "failed") return tip;
 
   const edit = await plan(tip);
@@ -62,7 +69,7 @@ async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S
   const commit = port.commit(tip, edit.changes, edit.message);
   if (!commit.ok) return { kind: "failed", reason: commit.reason };
   const pushed = port.push(commit.value, tip);
-  if (pushed.kind === "refused") return { kind: "retry" };
+  if (pushed.kind === "refused") return RETRY;
   if (pushed.kind === "offline" || pushed.kind === "failed") return pushed;
   projectChanged();
   return { kind: "landed", sha: commit.value, landed: edit.landed };
