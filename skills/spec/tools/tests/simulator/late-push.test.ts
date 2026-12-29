@@ -105,3 +105,33 @@ test.each(["take over", "pause"] as const)("%s while landing leaves remaining ti
   expect(it.cloud.ticks().map(tick => tick.task)).toEqual(["1.1", "1.2"]);
   expect(worker.isClaimed()).toBeFalse();
 });
+
+test.each([false, true])("a peer includes the lane before takeover, lost delivery reply %s", async lost => {
+  const it = story(), worker = workerInTheCloud(it, ALPHA, "1"), row = worker.row()!;
+  const { cloud } = it, shared = "feat/" + row.spec;
+  cloud.shared.add(row.spec);
+  cloud.branches.set(shared, row.cloud!.base!);
+  cloud.act(worker.itself, "finishes");
+  const tip = cloud.branches.get(row.cloud!.branch)!;
+  await it.happens({ what: "tick", crew: ALPHA });
+  const delivery = await it.until(/^deliver /);
+  if (lost) await delivery.goesOn("answer lost");
+  else cloud.branches.set(shared, tip);
+  delivery.dies();
+  cloud.advance(shared);
+  const newer = cloud.branches.get(shared);
+  expect(worker.isClaimed()).toBeTrue();
+  cloud.isInReview = true;
+  await it.happens({ what: "take over", crew: ALPHA });
+  await it.tick(ALPHA);
+  expect(cloud.branches.get(shared)).toBe(newer);
+  expect(cloud.has(newer!, tip)).toBeTrue();
+  expect(worker.row()?.state).toBe("ended");
+  expect(worker.isClaimed()).toBeFalse();
+  expect(cloud.tickAttempts).toEqual(["1.1", "1.2"]);
+  expect(cloud.sharedPushes).toEqual(lost ? [tip] : []);
+  expect(cloud.writes).toEqual([{ worker: row.id, tip, destination: shared }]);
+  expect(cloud.attempts.size).toBe(0);
+  expect(it.reached.has("a person was asked")).toBeFalse();
+  expect(cloud.violations).toEqual([]);
+});
