@@ -92,7 +92,10 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
     const paths = phases.flatMap(a => [a.before?.file, a.after.file]);
     const guidance = Object.fromEntries(Object.entries(files).filter(([path]) => source === "files" || paths.includes(path) || path === "CLAUDE.md"));
     const relevant = (p: JoinedPlan) => p.questions?.filter(q => phases.some(a => a.phase === aboutOf(q.about)?.phase)) ?? [];
-    const { release, specBranch, owner, stale, status, dropped, layout } = plan.spec;
+    const { release, owner, stale, dropped, layout } = plan.spec;
+    const { pushes: _pushes, attributed: _authors, ...layoutRules } = plan.spec.specBranch ?? {};
+    const specBranch = plan.spec.specBranch && layoutRules;
+    const status = plan.spec.status === "draft" ? "active" : plan.spec.status;
     const next = after.get(name)!;
     const order = request.order !== undefined || phases.some(a => a.after.retired) ? [plan.spec.preferredOrder, next.spec.preferredOrder] : undefined;
     return { name, source, guidance, release, specBranch, owner, stale, status, dropped, layout, order, prior: relevant(plan), questions: relevant(next) };

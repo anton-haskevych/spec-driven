@@ -17,6 +17,7 @@ export function revisionFixture(tree: Tree) {
   const onOrigin = { listed: "", commits: "", asked: 0 };
   const origin = { url: STUB_ORIGIN };
   const checkout = fakeCheckout({ commonDir, answers: [
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: "worktree " + tree.root + "\nHEAD " + "a".repeat(40) + "\nbranch refs/heads/feat/x\n\n" }],
     [["git", "remote", "get-url", "--all", "origin"], { get stdout() { return origin.url; } }],
     [["git", "remote", "get-url", "--push", "--all", "origin"], { get stdout() { return origin.url; } }],
     [["git", "config", "--get-all", "remote.origin.url"], { get stdout() { return origin.url; } }],

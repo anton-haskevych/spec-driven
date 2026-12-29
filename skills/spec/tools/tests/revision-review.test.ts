@@ -5,11 +5,10 @@ import { hubFolder } from "./hub-fixture";
 import { claim } from "./factories";
 import { planCommand } from "../commands/plan";
 import { joinDeps } from "./command-deps";
-import { fakeChanges, fakeRecordReadPort, historyOf } from "./fake-record";
+import { docOf, fakeChanges, fakeRecordReadPort, historyOf, recordPhaseOf, seedRecord } from "./fake-record";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createTree, type Tree } from "./tree";
-import { docOf, recordPhaseOf, seedRecord } from "./fake-record";
-import { releaseRequest, specDoc, task } from "./record-factories";
+import { joinedDocs, phaseDoc, questionDoc, releaseRequest, specDoc, task } from "./record-factories";
 import { revisionFixture } from "./revision-fixture";
 
 let tree: Tree;
@@ -115,4 +114,16 @@ test("a release hold active at preview cannot authorize edits to the frozen work
   const output = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
   expect(output).toContain("waits for the release");
   expect(record.tip).toBe(tip);
+});
+
+test.each(["incoming", "approval", "guidance"])("a changed %s invalidates only the reviewed correction", async kind => {
+  const { record, run } = revisionFixture(tree);
+  const preview = await run("revise", "alpha", "--file", tree.write("request.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
+  if (kind === "incoming") seedRecord(record, joinedDocs("other", [phaseDoc({ needsMerged: ["alpha#2"] })]));
+  if (kind === "approval") seedRecord(record, { "specs/alpha/questions/q1.json": questionDoc({ about: "alpha#2" }) });
+  if (kind === "guidance") tree.write("docs/specs/alpha/phases/phase-2.md", "# Reconsider the proposal\n");
+  const before = record.tip;
+  const answer = await run("revise", "alpha", "--file", tree.write("reviewed.json", preview), "--apply");
+  expect(answer).toContain("changed");
+  expect(record.tip).toBe(before);
 });

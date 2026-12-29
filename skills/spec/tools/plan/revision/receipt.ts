@@ -7,7 +7,7 @@ import { phaseDocPath, specDocPath, questionsFolder } from "../kinds";
 import { readWritablePlan } from "../state-source";
 import { readPhaseDoc } from "../docs/phase-doc";
 import { aboutOf } from "../../questions/question-doc";
-import { readQuestionDoc } from "../../questions/question-doc";
+import { readSpecQuestions } from "../../questions/read";
 import { stable } from "./authority";
 
 export interface Receipt { tip: string; documents?: string }
@@ -49,8 +49,9 @@ export function acceptance(port: RecordPort, history: RecordHistory, names: stri
         const phase = readPhaseDoc(accepted.value.doc(phaseDocPath(name, row.phase))).doc;
         if (stable(phase) !== stable(row.after)) return unknown();
       }
-      const questions = accepted.value.paths().filter(path => path.startsWith(questionsFolder(name))).map(path =>
-        readQuestionDoc(accepted.value.doc(path)).doc ?? unknown()).filter(q => rows.some(row => row.phase === aboutOf(q.about)?.phase));
+      const all = readSpecQuestions(accepted.value, name);
+      if (all.length !== accepted.value.paths().filter(path => path.startsWith(questionsFolder(name))).length) return unknown();
+      const questions = all.filter(q => rows.some(row => row.phase === aboutOf(q.about)?.phase));
       const source = Array.isArray(preview.sources) && preview.sources.find(s => s.name === name);
       if (!source || stable(questions) !== stable(source.questions)) return unknown();
       if (source.order && stable(spec.preferredOrder ?? null) !== stable(source.order[1])) return unknown();

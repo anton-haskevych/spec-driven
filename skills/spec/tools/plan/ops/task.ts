@@ -18,7 +18,8 @@ export function taskEdit(intent: TaskIntent): (plan: JoinedPlan) => Edit<PlanCha
     if (task.done) return { refused: `${task.id} is done; a done task stays as the record of the work` };
     if (intent.action === "edit" && task.text === intent.text) return { unchanged: `task: ${task.id} already reads "${task.text}"` };
     if (intent.ifText !== undefined && (phase.id !== intent.phase || task.text !== intent.ifText))
-      return { refused: `Task ${task.id} changed since review. Read phase ${phase.id} before correcting it.` };
+      return { refused: `Task ${task.id} changed since review. Phase ${phase.id} now says "${task.text}". ` +
+        (intent.action === "edit" ? `The proposed wording is "${intent.text}".` : `The proposed removal was for "${intent.ifText}".`) };
     const tasks = intent.action === "edit" ? phase.tasks.map((each) => (each.id === task.id ? { ...each, text: intent.text } : each)) : phase.tasks.filter((each) => each.id !== task.id);
     const said = intent.action === "edit" ? `${task.id} reworded` : `dropped ${task.id}`;
     return { phases: withTasks(plan, phase, tasks), line: (version) => `task: phase ${phase.id} · ${said} (plan v${version})` };
