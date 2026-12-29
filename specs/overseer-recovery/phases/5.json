@@ -48,7 +48,21 @@
     {
       "id": "5.3",
       "text": "Carry forward the local per-edit hook work for Claude and Codex, including scripts and tests. Exercise configured rules on a multi-file edit. Keep clean edits silent and customer installations independent of development hooks. [D5]",
-      "done": false
+      "done": true,
+      "evidence": "a68ff44b530d31c8d089bf408cd94e663f04f3e2 on origin/feat/overseer-recovery-pr-d",
+      "doneAt": "2026-12-29T04:05:14.840Z",
+      "doneBy": "cloud-9c8203fd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-9c8203fd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-d"
     },
     {
       "id": "5.4",
