@@ -209,6 +209,7 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
 function canContinue(world: TickWorld, work: Work) {
   const state = world.states.get(work.spec);
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
+  if (world.ready.some(row => row.spec === work.spec && row.next === "review")) return false;
   return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))
     && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
 }

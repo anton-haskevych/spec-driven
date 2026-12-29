@@ -67,11 +67,10 @@ async function launchNamed(named: Named): Promise<string> {
   const { subCommand: kind, spec, target, hold, notes } = request;
   const check = startCheck({ root, deps, request });
   let told: Told = { hold, notes };
-  const since = deps.now().getTime();
   const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: () => told,
     async objection(worker) {
-      const reason = kind === "execute" ? await secondLook({ root, crews, deps, observe, check, since }, worker) : undefined;
+      const reason = kind === "execute" ? await secondLook({ root, crews, deps, observe, check }, worker) : undefined;
       return reason ?? (named.saved && versionProblem(named.saved.versions, worker.cwd ?? root, deps.runner));
     },
   };

@@ -56,3 +56,34 @@ test("preview, tick and named launch all wait for the design approval before imp
   expect(await f.start()).toContain("Launched:");
   expect(f.sent()).toBe(1);
 });
+
+test("waking a worker before its first claim rechecks the producer", async () => {
+  const f = await dependent({ needs: ["beta#1"] });
+  expect(await f.start()).toContain("Launched:");
+  f.later();
+  f.jobs.get("dead0001")!.settled = true;
+  f.die();
+  f.producers[0]!.tasks[0]!.done = false;
+  expect(await f.message("dead0001", "--resume")).toContain("needs beta#1");
+  expect(f.woken).toBeEmpty();
+  f.producers[0]!.tasks[0]!.done = true;
+  expect(await f.message("dead0001", "--resume")).toContain("works again");
+  expect(f.woken).toHaveLength(1);
+});
+
+test.each(["tick", "named"])("%s requires a scan after placement when a producer reopens", async path => {
+  const f = await dependent({ needs: ["beta#1"] });
+  const prior = f.board();
+  const { place } = f.deps;
+  let placement: number | undefined;
+  f.deps.place = async (...args) => {
+    f.later();
+    f.producers[0]!.tasks[0]!.done = false;
+    placement = f.now();
+    return place!(...args);
+  };
+  f.deps.observeBoard = async since => ({ ok: true, value: placement && since && since >= placement ? f.board() : prior });
+  await (path === "tick" ? f.schedule() : f.start());
+  expect(f.sent()).toBe(0);
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+});

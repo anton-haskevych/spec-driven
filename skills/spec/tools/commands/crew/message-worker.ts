@@ -18,6 +18,9 @@ import { describeLiveness } from "../../runtime/liveness";
 import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
+import { boardObserver } from "./observe-board";
+import { secondLook } from "./second-look";
+import { startCheck } from "./start-check";
 import { confirmedBy } from "./confirmed-by";
 
 // `crew message`: the overseer writes to one of its workers, and wakes one that ended when it says so.
@@ -62,6 +65,11 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (worker.message) return `crew message: nobody knows yet whether the last message to ${name} arrived. The next tick checks it. Don't send it again`;
   const against = whyNot(worker, resume, deps) ?? await onlyByHand(worker, workers);
   if (against) return against;
+  if (resume && !occupies(worker) && worker.kind === "execute" && !worker.cloud && worker.claimedAt === undefined) {
+    const check = startCheck({ root, deps, request: { subCommand: "execute", spec: worker.spec, target: worker.target, notes: [], hold: false } });
+    const reason = await secondLook({ root, crews, deps, observe: boardObserver(root, deps), check }, worker);
+    if (reason) return "crew message: " + reason;
+  }
   const plugin = deps.plugin();
   if (!plugin.ok) return `crew message: ${plugin.reason}`;
   const words = messageTo(worker, { text, resume, plugin: plugin.value });
