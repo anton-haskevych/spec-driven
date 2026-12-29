@@ -48,7 +48,21 @@
     {
       "id": "8.3",
       "text": "Replay a timeout with an independent and an overlapping target. Verify progress for the first, protection for the second, no duplicate launch, no lost edits and no unrequested provider fallback. [D8] [D11]",
-      "done": false
+      "done": true,
+      "evidence": "c1ab4dd077a83378ff730f2f11e691d6c993db9d on origin/feat/overseer-recovery-pr-g",
+      "doneAt": "2026-12-29T05:44:11.664Z",
+      "doneBy": "cloud-212fd763",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-212fd763"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-g"
     }
   ],
   "pr": "G",
