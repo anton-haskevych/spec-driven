@@ -6,7 +6,7 @@ import "../dispatch";
 import { checkWorker } from "../commands/crew/check-worker";
 import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
 import { directWork } from "../commands/crew/direct-crew";
-import { previewCrew } from "../commands/crew/preview-crew";
+import { previewCrew, recommendCrew } from "../commands/crew/preview-crew";
 import { crewsCommand } from "../commands/crew/crew-commands";
 import { continueShipping, releaseFinished } from "../commands/crew/ship-crew";
 import { showCrew } from "../commands/crew/show-crew";
@@ -223,4 +223,16 @@ test("nothing ships for a paused crew or a stranger", async () => {
   f.change({ state: "paused" });
   expect(await releaseFinished(f.root, ALPHA, f.crews, f.deps)).toContain("crew release: this crew is paused");
   expect(await releaseFinished(f.root, [...ALPHA, "--attribute", "abcdef1"], f.crews, f.deps)).toStartWith("usage");
+});
+
+test("two inspections recommend the same phase that an ordinary tick starts", async () => {
+  const f = crew = await crewInHub();
+  const board = f.board();
+  const inspect = () => recommendCrew(f.root, "alpha", f.crews, f.deps, { board });
+  const result = await inspect();
+  expect(result).toMatchObject({ ok: true, value: { kind: "picks", here: [{ phase: "1" }] } });
+  expect(await inspect()).toEqual(result);
+  expect(f.workers()).toHaveLength(0);
+  await f.tick();
+  expect(f.workers()).toMatchObject([{ spec: "alpha", target: "1" }]);
 });

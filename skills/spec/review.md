@@ -14,7 +14,7 @@ Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fa
 
 ## 0. Preconditions
 
-For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
+For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Compare the proposed revision with that prediction. For an unstarted spec, expect `review first` until a review lands. A proposed edit leaves unanswered questions open. Preserve ownership and approvals.
 
 **[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 

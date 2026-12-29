@@ -1,19 +1,16 @@
 import type { BoardInputs } from "../../board/inputs";
 import { boardMe, loadBoardInputs } from "../../board/load";
-import { ownerOf } from "../../core/people";
+import type { SpecNode } from "../../graph/nodes";
+import { renderPreview } from "./render-preview";
 import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
 import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps, CrewObservation } from "../../crew/deps";
-import { MACHINE_WORKERS } from "../../crew/machine";
-import { overseerLine } from "../../crew/overseer";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
 import type { Place } from "../../crew/rules/cloud-places";
-import { cloudKey, occupies, phasesOnSlots, type CrewRun, type Crews } from "../../crew/rules/crews";
-import { refillText } from "../../crew/rules/refill";
-import { APP_NAMES } from "../../runtime/identity";
+import { phasesOnSlots, type CrewRun, type Crews } from "../../crew/rules/crews";
 import { freeSlots } from "../../crew/rules/slots";
 import { onTheBoardsCrew } from "../../crew/rules/starting";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
@@ -25,7 +22,6 @@ import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import { inspectionOf } from "./asking-crew";
 import { branchProblem, firstConflict } from "./before-start";
-import { stayLine } from "./cloud-filling";
 import { seenNow } from "./worker-observation";
 import { selectionWorld } from "./tick-ports";
 import { initialPicks } from "./cloud-moves";
@@ -41,15 +37,26 @@ export interface Previewed {
 }
 
 export async function previewCrew(root: string, spec: string, crews: ProjectCrews, deps: Reads, given: Previewed = {}): Promise<string> {
+  return renderPreview(await recommendCrew(root, spec, crews, deps, given));
+}
+
+export type Recommendation =
+  | { kind: "paused"; run: CrewRun; rows: Crews }
+  | { kind: "unavailable"; node: SpecNode }
+  | { kind: "missingLane"; phase: string }
+  | { kind: "blocked"; reason: string }
+  | { kind: "directed"; directing: Extract<ReturnType<typeof whoDirects>, { kind: "other" }>; facts: CrewFacts }
+  | Awaited<ReturnType<typeof choose>>;
+
+export async function recommendCrew(root: string, spec: string, crews: ProjectCrews, deps: Reads, given: Previewed = {}): Promise<Result<Recommendation>> {
   try {
-    const found = await pickedNow(root, spec, crews, deps, given);
-    return found.ok ? found.value : `Crew conditional · ${found.reason}`;
+    return await pickedNow(root, spec, crews, deps, given);
   } catch (error) {
-    return `Crew conditional · ${error instanceof Error ? error.message : String(error)}`;
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
-async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<string>> {
+async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<Recommendation>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
   const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec] }, deps, deps.now());
@@ -57,32 +64,32 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
   if (problem || !node) return { ok: false, reason: problem ?? "plan not published" };
-  const none = (why: string) => ({ ok: true, value: `Crew picks none · ${why}` } as const);
+  const decision = (value: Recommendation) => ({ ok: true as const, value });
 
   const rows = crews.store.read();
   const known = crewOn(rows, crews, spec);
   const open = known?.state === "finished" ? undefined : known;
-  if (open?.state === "paused") return none(["the crew is paused", cloudLine(open, rows)].filter(Boolean).join(" · "));
+  if (open?.state === "paused") return decision({ kind: "paused", run: open, rows });
   const run = open ?? newCrew(root, spec, crews, deps);
   const facts: CrewFacts = open ? factsOf(crews, open.id, rows) : { run, crews: rows, notes: {}, questions: [], instructions: [] };
   if (!run.runner) return { ok: false, reason: "verify the crew runner" };
-  if (!boardSpecOffered(node, run.runner)) return none(`${node.meta.stale ?? "check owner or status"} · ${ownerOf(node.meta) ?? node.status}`);
+  if (!boardSpecOffered(node, run.runner)) return decision({ kind: "unavailable", node });
   const state = inputs.states.get(spec);
   const missing = !node.specBranch && state?.phases.find(({ code, done, edges }) => code && !done && !edges.pr);
-  if (missing) return none(`assign a lane to ${missing.id} before starting`);
+  if (missing) return decision({ kind: "missingLane", phase: missing.id });
 
   const nodes = new Map(inputs.nodes);
   if (!open && !node.specBranch && state) {
     const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, ({ name }) => inputs.states.get(name)));
     const issue = onTheBoardsCrew(rows, run) ?? await branchProblem(root, spec, inputs, deps, shipAlone);
-    if (issue) return none(issue);
+    if (issue) return decision({ kind: "blocked", reason: issue });
     nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });
   }
   const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed, spec), { spec });
   if (!world.sessions.ok) return world.sessions;
   const directing = whoDirects(run.overseer, world.sessions.value, own);
-  if (directing.kind === "other") return none(`${overseerLine(directing)} · ${slotsLine(facts)}`);
-  return { ok: true, value: await describe({ root, spec, crews, deps, facts, world, inputs }) };
+  if (directing.kind === "other") return decision({ kind: "directed", directing, facts });
+  return { ok: true, value: await choose({ root, spec, crews, deps, facts, world, inputs }) };
 }
 
 function unpublished(root: string, spec: string, { plans, base }: BoardInputs): string | undefined {
@@ -105,7 +112,7 @@ interface Preview {
   inputs: BoardInputs;
 }
 
-async function describe({ root, spec, crews, deps, facts, world, inputs }: Preview): Promise<string> {
+async function choose({ root, spec, crews, deps, facts, world, inputs }: Preview) {
   const { run } = facts;
   const workers = facts.crews.workers.filter(({ project }) => project === run.project);
   const seen = await seenNow(crews, deps, workers);
@@ -116,28 +123,15 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
   const notRead = uninspected(inspectionOf(facts), world, spec);
   const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans: inputs.plans.published ?? inputs.plans,
     holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
-  const named = (place: Place) => result.picks.filter((pick) => (places?.placeOf(pick) ?? "here") === place).map((pick) => pick.phase + ("relaunch" in pick ? " (resume)" : ""));
-  const moving = moves.picks.map(p => p.phase + " (move) · " + APP_NAMES[cloudKey(p.move.worker.moveToCloud?.destination?.host ?? "claude")]);
-  const eligible = named("here"), inCloud = named("cloud"), stays = places && stayLine(places.waiting(), run);
-  const held = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })), ...world.claims.map(({ claim }) => claim)].filter((work) => work.spec === spec).map(({ phase }) => phase));
-  const unread = notRead.filter(({ phase }) => !held.has(phase));
-  const [question] = result.questions;
-  return [`Crew picks ${eligible.slice(0, slots).join(", ") || "none"}`, ...moving, inCloud.length && `in the cloud ${inCloud.join(", ")}`, run.runner, slotsLine(facts),
-    eligible.length > slots && `waiting for a slot · eligible ${eligible.slice(slots).join(", ")}`,
-    held.size && `assigned ${[...held].join(", ")} until close-out`,
-    stays, cloud.held, ...moves.waits,
-    result.reasons[0] ?? firstConflict(world, spec) ?? (!room && !moving.length && !inCloud.length && "crew capacity reached"),
-    unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
-    question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,
-    !inputs.plans.isJoined(spec) && "conditional on board enrollment"].filter(Boolean).join(" · ");
-}
-
-function cloudLine(run: CrewRun, crews: Crews): string {
-  const active = crews.workers.filter(w => w.run === run.id && w.cloud && occupies(w));
-  return [refillText(run), ...active.map(w => `${w.state} ${w.target} · ${APP_NAMES[cloudKey(w.host)]}`)].filter(Boolean).join(" · ");
-}
-
-function slotsLine({ run, crews }: CrewFacts): string {
-  const place = crews.queue.places.findIndex(({ demand }) => demand.crew === run.id);
-  return [`${MACHINE_WORKERS - freeSlots(crews).length} of ${MACHINE_WORKERS} slots busy${place < 0 ? "" : `, place ${place + 1} in line`}`, cloudLine(run, crews)].filter(Boolean).join(" · ");
+  const at = (place: Place) => result.picks.filter(pick => (places?.placeOf(pick) ?? "here") === place);
+  const eligible = at("here"), inCloud = at("cloud");
+  const assigned = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })),
+    ...world.claims.map(({ claim }) => claim)].filter(work => work.spec === spec).map(({ phase }) => phase));
+  const reason = result.reasons[0] ?? firstConflict(world, spec)
+    ?? (!room && !moves.picks.length && !inCloud.length ? "crew capacity reached" : undefined);
+  return {
+    kind: "picks" as const, facts, here: eligible.slice(0, slots), waiting: eligible.slice(slots), inCloud, moves,
+    stays: places?.waiting(), cloudHold: cloud.held, assigned: [...assigned], reason, question: result.questions[0],
+    unread: notRead.filter(({ phase }) => !assigned.has(phase)), needsEnrollment: !inputs.plans.isJoined(spec),
+  };
 }

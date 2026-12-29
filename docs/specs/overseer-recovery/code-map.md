@@ -12,7 +12,7 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | Can the reviewed operation still apply? | `commands/plan.ts`, `plan/revision/{preview,save,publication}.ts`, `phases/review-refs.ts`, `plan/plan-diff.ts`, `claims/take-claim.ts`, `record/git-history.ts` | 3 |
 | Which facts are confirmed and which are pending? | `sync/{fetch,round}.ts`, `record/{read,ref,confirmed}.ts`, `plan/read-plans.ts` | 4 |
 | What enforces the dependency rules? | Repository root `bunfig.toml`, `scripts/{contributor-checks,phase-tests}.ts`, `tests/runtime-boundaries.test.ts` | 5, 11 |
-| Is a read capable of starting work? | `commands/crew/{crew-workers,preview-crew,cloud-ports,tick-ports}.ts`, `dispatch.ts` | 6 |
+| Is a read capable of starting work? | `commands/crew/{worker-observation,observe-plans,preview-crew,crew-launcher}.ts`, `runtime/write-guard.ts`, `dispatch.ts` | 6 |
 | Can this worker safely start? | `ready/refs.ts`, `commands/crew/{tick-selection,second-look,cloud-steps}.ts`, `crew/claim-for-worker.ts` | 7 |
 | What does an interrupted folder or launch check mean? | `workspaces/scan.ts`, `hub/change.ts`, `crew/rules/cloud-destination.ts` | 8 |
 | Which work can proceed and what landed? | `crew/{scope,pick}.ts`, `sync/cloud-tips.ts`, `crew/actions/{tick,carry-cloud,deliver-cloud}.ts`, `publish/merge-back.ts`, `core/remote-push.ts` | 9, 10 |
@@ -37,6 +37,11 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | `tests/{module-graph,module-boundaries.test,lint-boundaries.test}.ts` | Detect cycles, indirect workflow calls and configured Bun violations | 5 |
 | `crew/{worker-observer,worker-identity}.ts` | Share worker identity and liveness without importing the launch workflow | 6 |
 | `plan/revision-scope.ts` | Parse revision options outside the workflow so the write guard and plan command agree | 6 |
+| `commands/crew/{worker-observation,crew-launcher}.ts` | Read host liveness and find folders independently. Only tick and launch assemble placement. | 6 |
+| `commands/crew/{observe-board,observe-plans,render-preview}.ts` | Observe a board, share the plan with its recommendation and render typed picks | 6 |
+| `crew/direction.ts`, `commands/crew/prepare-crews.ts` | Classify both overseer spellings before opening the migration and sender path | 6 |
+| `plan/git-ancestry.ts`, `sync/write-ports.ts` | Keep ancestry reads independent of PR publication and compose the sender at writes | 6 |
+| `tests/observation.test.ts` | Catch duplicate observations, skipped incoming references, premature review clearance and sender or placement access | 6 |
 
 ## Existing files touched
 
@@ -54,6 +59,8 @@ Paths below start in `skills/spec/tools/` unless marked repository root. Replace
 | Repository root `scripts/phase-tests.ts`, `tests/{phase-tests,host-decisions}.test.ts` | Every verify includes architecture and the simulator. Migration code keeps only six counted legacy host comparisons. | |
 | Repository root `scripts/contributor-checks.ts`, `AGENTS.md` and `tests/contributor-hooks.test.ts` | Project hook replays catch an omitted tenth path and preserve lint errors ahead of runtime suggestions | |
 | `tests/runtime-boundaries.test.ts`, `bunfig.toml` | No impure rule or private workflow exemptions. Preview checks follow the full import graph. | [Host entries](research/phase-5/2026-12-29-host-entries.md) |
+| `mainline/{load,main-documents,committed-files}.ts`, `plan/state-source.ts` | Select peer documents by plan source and defer joined phase prose. Only complete reads update the document cache. | |
+| `dispatch.ts`, `runtime/write-guard.ts`, `commands/crew/{open-crews,worker-hosts}.ts` | Help leaves worker services unopened. Plan queries leave old files and queued saves in place. | [Directed reads](ledger/gotcha-directed-reads.md) |
 
 ## External references
 
