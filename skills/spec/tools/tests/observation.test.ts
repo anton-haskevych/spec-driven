@@ -1,3 +1,6 @@
+import { hubFolder, valueOf } from "./hub-fixture";
+import { projectHere } from "../workspaces/clone-hub";
+import { loadMainline } from "../mainline/load";
 import { previewCrew } from "../commands/crew/preview-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { questionDocPath } from "../plan/kinds";
@@ -188,4 +191,53 @@ test("pending publication in the observed record holds a pick even if the queue 
     const result = await previewCrew(f.root, "alpha", f.crews, f.deps, { board });
     expect(result).toContain("unpublished board change #17");
   } finally { f.cleanup(); }
+});
+
+test("named session reads resolve published settings before selecting peer phase blobs", () => {
+  const tree = createTree();
+  using home = hubFolder();
+  const before = process.env.SPEC_HUB;
+  process.env.SPEC_HUB = home.root;
+  try {
+    const sha = "b".repeat(40), now = new Date();
+    const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [
+      [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { stdout: sha }],
+      [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
+      [["git", "log", "-1", "--format=%cI", sha], { stdout: now.toISOString() }],
+    ] });
+    const files = withCommits(checkout.runner);
+    files.write(sha, "docs/specs/_playbook/settings.md", "---\nboard:\n  record: on\n---");
+    files.write(sha, "docs/specs/beta/CLAUDE.md", "# Beta");
+    files.write(sha, "docs/specs/beta/phases/phase-1.md", "frozen");
+    files.write(sha, "docs/specs/gamma/CLAUDE.md", "# Gamma");
+    files.write(sha, "docs/specs/gamma/progress.md", "legacy plan");
+    let blobs = 0;
+    const git = gitAt(tree.root, { run(argv, options) {
+      if (argv[1] === "cat-file" && argv[2] === "--batch") blobs += options!.stdin!.trim().split("\n").length;
+      return argv[1] === "remote" ? checkout.runner.run(argv, options) : files.runner.run(argv, options);
+    } });
+    const readAt = now.getTime();
+    const view = viewOf(joinedDocs("beta", [phaseDoc({ needs: ["alpha#1"] })]));
+    const shared = { readAt, record: { view, readAt, unsent: [] }, tips: [], cloudPushes: new Map(),
+      claims: { ok: true as const, value: [] }, pulls: { readAt, lists: { open: [], recent: [] } } };
+    const result = loadMainline(git, "main", { now, from: "hub", timeoutMs: 1000, shared, names: ["alpha"] });
+    if (!result.ok) throw Error(result.reason);
+    expect(result.value.nodes.get("beta")?.phases[0]?.waits).toEqual(["alpha#1"]);
+    expect(result.value.states.get("gamma")?.fileProgress).toBe("legacy plan");
+    expect(blobs).toBe(4);
+    const project = projectHere(git)!.project;
+    home.raw(db => db.run("INSERT INTO synced (project, main_name, main_tip) VALUES (?, 'main', ?)", [project, sha]));
+    const all = () => valueOf(documentsAt(git, sha)).named("beta")[0]!.read("phases/phase-1.md");
+    expect(all()).toBe("frozen");
+    blobs = 0;
+    const cached = valueOf(loadMainline(git, "main", { now, from: "hub", timeoutMs: 1000, shared, names: ["alpha"] }));
+    expect(cached.states.get("beta")?.spec.read("phases/phase-1.md")).toBeUndefined();
+    expect(cached.states.get("gamma")?.fileProgress).toBe("legacy plan");
+    expect(all()).toBe("frozen");
+    expect(blobs).toBe(0);
+  } finally {
+    if (before === undefined) delete process.env.SPEC_HUB;
+    else process.env.SPEC_HUB = before;
+    tree.cleanup();
+  }
 });

@@ -7,7 +7,7 @@ import type { CommittedDocs, SpecDocs } from "../core/spec-docs";
 import type { SpecState } from "../core/spec-state";
 import { nodesFromSpecs, type SpecNode } from "../graph/nodes";
 import { readPlans, type PlanSource } from "../plan/read-plans";
-import { publishedSettings, type ProjectSettings } from "../playbook/settings";
+import { parseSettings, publishedSettings, type ProjectSettings } from "../playbook/settings";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { gitRecordReadPort, type ReadFrom } from "../record/read";
 import { isLive } from "../record/shared-record";
@@ -44,13 +44,18 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   if (!date.ok) return date;
   const commonDir = gitCommonDir(git);
   if (!commonDir.ok) return commonDir;
-  const scope = options.names && { names: new Set(options.names) };
+  const { shared, now } = options;
+  let observed: { plans: PlanSource; settings: ProjectSettings } | undefined;
+  function source(settings: ProjectSettings) {
+    if (observed) return observed;
+    const own = shared && gitRecordReadPort(git);
+    const plans = readPlans(git, { from: settings.board.record ? options.from : "clone", now, ...(own && { read: { ...own, shared: () => shared.record } }) });
+    return observed = { plans, settings };
+  }
+  const scope = options.names && { names: new Set(options.names), joined: (text?: string) => source(parseSettings(text, true).settings).plans.isJoined };
   const docs = documentsAt(git, sha, scope);
   if (!docs.ok) return docs;
-  const { settings } = publishedSettings(docs.value);
-  const { shared, now } = options;
-  const own = shared && gitRecordReadPort(git);
-  const plans = readPlans(git, { from: settings.board.record ? options.from : "clone", now, ...(own && { read: { ...own, shared: () => shared.record } }) });
+  const { settings, plans } = observed ?? source(publishedSettings(docs.value).settings);
   const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString() } : {};
   return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans, scope) } };
 }

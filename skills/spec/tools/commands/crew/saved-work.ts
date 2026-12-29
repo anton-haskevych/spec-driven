@@ -13,7 +13,7 @@ interface CrewWork {
 export async function savedWork(root: string, deps: Pick<CrewDeps, "observeBoard" | "runner" | "asyncRunner" | "claudeHome" | "env" | "now">, work: CrewWork): Promise<string[]> {
   try {
     const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
-      { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));
+      { local: false, ownSessionId: ownSessionId(deps.env), names: work.spec ? [work.spec] : undefined }, deps, deps.now()));
     return observed.ok ? workLines(observed.value, work) : ["Board unavailable · " + observed.reason];
   } catch (error) { return ["Board unavailable · " + String(error)]; }
 }
