@@ -68,7 +68,21 @@
     {
       "id": "1.4",
       "text": "Align both overseer entries and their action tables. Exercise a delayed update, a correctable startup cycle and a repeated failed start. Keep supervising independent work, investigate uncertain sends and retain genuine stops, approval gates and review holds.",
-      "done": false
+      "done": true,
+      "evidence": "3d811722b64bd5eea0e22a9fc0d1224e7942021d on origin/feat/overseer-recovery-pr-a",
+      "doneAt": "2026-12-29T03:01:12.264Z",
+      "doneBy": "01a2bfa5-dd0c-76f3-9cca-b95572949064",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd0c-76f3-9cca-b95572949064"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-a"
     }
   ]
 }
