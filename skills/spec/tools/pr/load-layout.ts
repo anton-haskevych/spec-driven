@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
-import { readPlans, type PlanSource } from "../plan/read-plans";
+import { readPlans, readPlansAt, type PlanSource } from "../plan/read-plans";
 import type { RecordReadOptions } from "../record/read";
 import { specOfBranch } from "../trees/naming";
 import { laneOf, specLayout, type SpecLayout } from "./groups";
@@ -26,7 +26,7 @@ export function laneRefusal(projectDir: string, runner: Runner, command: string,
   const head = gitAt(projectDir, runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const spec = head.ok ? specOfBranch(head.value) : undefined;
   if (!head.ok || spec === undefined) return undefined;
-  const layout = loadSpecLayout(projectDir, runner, spec, { from: "clone", now });
+  const layout = layoutIn(readPlansAt(projectDir, { runner }, now), projectDir, spec);
   if (!layout || laneOf(layout, head.value) === undefined) return undefined;
   return `${command}: ${head.value} is a lane of ${spec}; use merge-back ${spec} --push`;
 }

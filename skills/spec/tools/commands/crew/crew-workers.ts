@@ -17,7 +17,7 @@ import { clashWith, type Worker } from "../../crew/rules/crews";
 import type { CrewStore } from "../../crew/actions/worker-row";
 import { workerPorts, type WorkerPorts, type WorkerWorld } from "../../crew/worker-ports";
 import type { PlaceFn } from "../../launch/place-for-launch";
-import { readLocalPlans } from "../../plan/read-plans";
+import { readPlansAt } from "../../plan/read-plans";
 import { guardedWrite } from "../../runtime/write-guard";
 import { placeTree } from "../../trees/place";
 import { placeDepsFor } from "../../trees/place-system";
@@ -61,7 +61,7 @@ export async function seenNow(crews: ProjectCrews, root: string, deps: CrewDeps,
 }
 
 export const workerWorld = (crews: ProjectCrews, deps: CrewDeps): WorkerWorld => ({ deps, store: crews.store, sight: cloudSight(crews.hub, deps.runner), folderOf: folderFinder(crews),
-  doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, target }) });
+  doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readPlansAt(folder, deps, deps.now()), folder, { kind, spec, target }) });
 
 // The main folder of a worker's own clone. A person's session belongs to no crew, so any clone of its project will do.
 function folderFinder({ hub, store, commonDir }: ProjectCrews): (worker: Worker) => string | undefined {

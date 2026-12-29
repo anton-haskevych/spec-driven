@@ -34,6 +34,8 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
       return { ok: true, value: { commits: [...cloud.lineOf(worker).commits], ...(tip !== undefined && { tip }) } };
     },
     phases: ({ spec }) => plan.filter((phase) => phase.spec === spec).map((phase) => phaseDoc({ id: phase.id, tasks: tasksOf(phase).map((id) => task({ id, done: cloud.isDone(phase, id) })) })),
+    publishedPhases: ({ spec }) => plan.filter(phase => phase.spec === spec).map(phase => phaseDoc({ id: phase.id,
+      tasks: tasksOf(phase).map(id => task({ id, done: cloud.isDone(phase, id) && !cloud.unsent().some(t => t.spec === spec && t.task === id) })) })),
     async land(worker, tip) {
       const luck = await self.outside(`land ${worker.title}`);
       if (luck === "refused" || !isOut(worker)) return waits;

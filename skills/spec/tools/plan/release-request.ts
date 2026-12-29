@@ -15,7 +15,7 @@ import type { JoinedPlan } from "./state-source";
 
 export interface ReleaseRead {
   release: ReleaseReading;
-  // As origin has it, or as this clone last saw it when the release is unread.
+  // As origin has it, or as last confirmed when the release is unread.
   plan?: JoinedPlan;
   docs: readonly PrDoc[];
 }
@@ -27,10 +27,10 @@ const BUSY_TRIES = 3;
 // shared branch or a release is held.
 export function readRelease(projectDir: string, git: Git, deps: Seamed & { runner?: Runner }, spec: string): ReleaseRead {
   const read = recordPortsOf(git, deps)?.read;
-  if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined)) return NOTHING;
+  if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined && read.shared()?.view?.tip.kind !== "at")) return NOTHING;
   const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read) });
   const { record, joined, prs } = plans.published ?? plans;
-  if (record.kind !== "read") return NOTHING;
+  if (record.kind !== "read") return record.kind === "none" && !record.problem ? NOTHING : { release: "unread", docs: [] };
   const plan = joined(spec);
   if (!plan) return record.view.version(specDocPath(spec)) === undefined ? NOTHING : { release: "unread", docs: [] };
   const known = { plan, docs: prs(spec) ?? [] };

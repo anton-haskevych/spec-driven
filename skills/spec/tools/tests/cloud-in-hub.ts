@@ -50,5 +50,5 @@ export async function inCloud(cloud: Partial<CloudRun> = {}, log = "\x1ec1\x1fSt
   };
   round();
   const onPhase = () => f.workers().filter(({ target }) => target === "1");
-  return { ...f, told, replies, origin, round, onPhase, row: () => f.workers().find(({ id }) => id === worker.id)!, giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
+  return { ...f, record, told, replies, origin, round, onPhase, row: () => f.workers().find(({ id }) => id === worker.id)!, giveUp: () => giveUpWorker(f.root, ["execute", "alpha", "1"], f.crews, f.deps) };
 }

@@ -154,6 +154,11 @@ export function readPlansNow(projectDir: string, deps: PlanReadDeps, now: Date):
   return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir, deps.runner).board.record ? "origin" : "clone", now });
 }
 
+export function publishedPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
+  const plans = readPlansNow(projectDir, deps, now);
+  return plans.published ?? plans;
+}
+
 export type SpecPlans = Pick<PlanSource, "state" | "prs" | "joined">;
 
 // Opens the record on the first spec asked for: a command aimed at a PR number never reads it.
