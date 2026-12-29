@@ -1,3 +1,4 @@
+import { crewInHub } from "./crew-in-hub";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { scanListedWorkspaces } from "../workspaces/scan";
@@ -56,5 +57,24 @@ test("a timed out lane waits through a host outage and unreadable edits while it
     await f.dispatch();
     expect(f.workers().filter(w => w.state === "started").map(w => w.target)).toEqual(["2", "1"]);
     expect(f.calls).toEqual(Array(2).fill("codex-cloud" + f.root));
+  } finally { f.cleanup(); }
+});
+
+test("losing the host after issue retains the original assignment through a failed lookup", async () => {
+  const f = await crewInHub();
+  try {
+    const host = f.deps.hosts.claude;
+    let issued = 0;
+    f.deps.hosts.claude = { ...host, async start({ title, cwd }, gate) {
+      await gate({ title, cwd }, () => { issued++; });
+      throw Error("connection closed");
+    }, async find() { throw Error("lookup unavailable"); } };
+    expect(await f.launch("execute", "alpha", "1")).toContain("connection closed");
+    const [assigned] = f.workers();
+    expect(assigned?.state).toBe("uncertain");
+    f.later();
+    await f.pass();
+    expect(f.workers()).toEqual([assigned!]);
+    expect(issued).toBe(1);
   } finally { f.cleanup(); }
 });

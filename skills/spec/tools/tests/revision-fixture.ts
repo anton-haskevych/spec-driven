@@ -1,3 +1,4 @@
+import { encodeRemotePayload } from "../claims/remote-payload";
 import { STUB_ORIGIN } from "./stub-runner";
 import type { ReadClaim } from "../claims/claim-store";
 import { fakeRemote } from "./fake-remote";
@@ -18,6 +19,12 @@ export function revisionFixture(tree: Tree, phases = [
   withSettings(tree);
   tree.write(".git/HEAD", "");
   const commonDir = join(realpathSync(tree.root), ".git");
+  const claims = fakeRemote();
+  const listed = () => [...claims.refs].map(([path, { sha }]) => sha + "\trefs/spec-claims/" + path + "\n").join("");
+  const bodies = () => [...claims.refs.values()].map(({ sha, claim, holder }) => {
+    const body = "tree 1\n\n" + encodeRemotePayload(claim, holder);
+    return sha + " commit " + Buffer.byteLength(body) + "\n" + body + "\n";
+  }).join("");
   const onOrigin = { listed: "", commits: "", asked: 0 };
   const origin = { url: STUB_ORIGIN };
   const checkout = fakeCheckout({ commonDir, answers: [
@@ -26,13 +33,18 @@ export function revisionFixture(tree: Tree, phases = [
     [["git", "remote", "get-url", "--push", "--all", "origin"], { get stdout() { return origin.url; } }],
     [["git", "config", "--get-all", "remote.origin.url"], { get stdout() { return origin.url; } }],
     [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }],
-    [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed; } }],
+    [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed || listed(); } }],
     [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
-    [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits; } }],
+    [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits || bodies(); } }],
   ] });
   joinedFiles(tree, phases);
   seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }) });
-  const claims = fakeRemote();
+  const race = simulatePublication(checkout, claims);
+  const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
+  return { ...checkout, origin, claims, race, run, phases, commonDir, onOrigin };
+}
+
+function simulatePublication(checkout: ReturnType<typeof fakeCheckout>, claims: ReturnType<typeof fakeRemote>) {
   const race = { interrupt: false, beforePush: () => {} };
   const commits = new Map<string, ReadClaim>();
   const { runner, record } = checkout;
@@ -60,18 +72,21 @@ export function revisionFixture(tree: Tree, phases = [
     const reject = (stale: string) => ({ code: 1, stderr: "", stdout: "To origin\n" +
       updates.map(u => "!\t" + u.pair + "\t[rejected] (" + (u.ref === stale ? "stale info" : "atomic push failed") + ")").join("\n") + "\nDone\n" });
     if (conflict) return reject(conflict.ref);
+    const noAnswer = { code: 1, stdout: "", stderr: "no answer" };
+    let lost = false;
     if (board) {
       const answer = record.push(board.sha, { kind: "at", sha: board.expected! });
       if (answer.kind === "refused") return reject(RECORD_REF);
-      if (answer.kind !== "pushed") return { code: 1, stdout: "", stderr: "no answer" };
+      lost = answer.kind !== "pushed";
+      if (lost && record.tip !== board.sha) return noAnswer;
     }
     for (const { sha, ref } of guards) {
       const path = ref.slice("refs/spec-claims/".length);
       if (sha) claims.refs.set(path, commits.get(sha)!);
       else if (!race.interrupt) claims.refs.delete(path);
     }
-    return ok();
+    if (lost) return noAnswer;
+    return ok(updates.map(({ pair }) => " \t" + pair + "\tupdated").join("\n"));
   };
-  const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
-  return { ...checkout, origin, claims, race, run, phases, commonDir, onOrigin };
+  return race;
 }

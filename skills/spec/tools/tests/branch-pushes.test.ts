@@ -34,6 +34,7 @@ class LaneGit implements Git {
     if (command.startsWith("rev-parse --verify")) return answer(this.origin);
     if (command.startsWith("rev-list --count")) return answer(this.origin === this.head ? "0" : "1");
     if (args[0] === "push" && command.includes("--force-with-lease")) return this.moveSpecBranch();
+    if (args[0] === "push") return answer(" \t" + args.at(-1) + "\tupdated");
     return answer();
   }
 

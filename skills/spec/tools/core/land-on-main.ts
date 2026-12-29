@@ -6,7 +6,7 @@ import type { Git } from "./git";
 import { awaitDestination, type DestinationTurn } from "../publish/destination-turn";
 import type { CommittedDocs } from "./spec-docs";
 import { landOnRef, type FileChange, type RefEdit, type RefPort, type Tip } from "./land-on-ref";
-import { leasePushRun, NETWORK, rejectionReason, reply } from "./remote-push";
+import { leasePushRun, NETWORK, reply } from "./remote-push";
 
 // `plan` gets the documents at the freshly fetched tip, not the checkout. A write names one file as they do, relative to
 // the project, or several that land in one commit.
@@ -50,11 +50,11 @@ function branchPort(git: Git, branch: string, turn: DestinationTurn): RefPort {
       turn.check();
       const result = leasePushRun(git, ref, lease.kind === "at" ? lease.sha : "", `${commit}:${ref}`);
       const outcome = reply(result, ref);
-      if (outcome === "race") return { kind: "refused" };
-      if (outcome === "rejected") return { kind: "failed", reason: `push to ${branch} refused: ${rejectionReason(result, ref)}` };
+      if (outcome.kind === "conflict") return { kind: "refused" };
+      if (outcome.kind === "denied") return { kind: "failed", reason: `push to ${branch} refused: ${outcome.reason}` };
       const uncertain = { kind: "offline" as const, reason: `publication unconfirmed for ${commit} on origin/${branch}` };
       try {
-        if (outcome === "unknown") {
+        if (outcome.kind === "unknown") {
           const tip = pinDefault(git, branch);
           if (!tip.ok || (tip.value !== commit && git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip.value]).code !== 0)) return uncertain;
         }

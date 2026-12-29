@@ -13,7 +13,7 @@ export interface SenderPorts {
   hub: Hub;
   project: string;
   pid: number;
-  send(): Promise<Sent>;
+  send(goesOn: () => boolean): Promise<Sent>;
   // Commits and edits that are only in a folder. `goesOn` says before each one whether this process still sends.
   sendWork(goesOn: () => boolean): Promise<Sent>;
   // Phases and session documents of sessions that closed. Last, because others must not see a phase as free before they see
@@ -29,14 +29,18 @@ export interface SenderPorts {
 export async function sendUntilNothingIsLeft({ hub, project, pid, send, sendWork, giveBack, settleClaims, now, pause }: SenderPorts, turn: Lease): Promise<void> {
   const goesOn = () => keepsSending(hub, turn, pid, now());
   for (let failures = 0; goesOn();) {
-    const sent = [await send()], open = settleClaims();
+    const sent = [await send(goesOn)];
+    if (!goesOn()) return;
+    const open = settleClaims();
     sent.push(await sendWork(goesOn));
+    if (!goesOn()) return;
     if (!sent.some(({ kind }) => kind === "problem")) sent.push(await giveBack(goesOn));
     const isStuck = sent.some(({ kind }) => kind === "problem"), isBlocked = sent.some(({ kind }) => kind === "blocked");
     // Without a change to send, only the open claim says that the remote doesn't answer.
     failures = isStuck || isBlocked || open !== undefined ? failures + 1 : 0;
+    if (failures === MOST_FAILURES || !goesOn()) return;
     if (open !== undefined || isBlocked || sent.some(({ kind }) => kind === "sent")) await pause(BETWEEN_PUSHES_MS);
-    if (leavesSending(hub, project, turn, now()) || failures === MOST_FAILURES) return;
-    if (isStuck) await pause(RETRY_MS);
+    if (leavesSending(hub, project, turn, now())) return;
+    if (isStuck && goesOn()) await pause(RETRY_MS);
   }
 }

@@ -113,7 +113,7 @@ export function changesAt({ project, commonDir, on, start, pause, isThere }: Cha
       for (;;) {
         const now = waiting(), left = now.ok ? now.value.filter(these) : [];
         // One that waits for something on the board stays however long anybody looks.
-        if (!left.some(({ held }) => !held) || Date.now() >= began + LEAVE_MS || isSilent()) return left;
+        if (!left.some(({ held, deniedAt }) => !held && !deniedAt) || Date.now() >= began + LEAVE_MS || isSilent()) return left;
         await pause(LOOK_AGAIN_MS);
       }
     },

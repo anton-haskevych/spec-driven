@@ -102,10 +102,10 @@ const NEVER_CAME = "nothing came from the cloud within 15 minutes, so that start
 
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
 export function afterStart(worker: Worker, fate: StartFate, now: number): Worker | undefined {
-  if (fate.kind === "arrived") return arrived(worker, fate.start);
+  if (fate.kind === "confirmed") return arrived(worker, fate.start);
   // Somebody stopped it meanwhile. Closed as "never came", the crew would start its phase again.
   if (worker.cloud?.leaves) return undefined;
-  return fate.kind === "never" ? withdrawn(worker, worker.cloud ? NEVER_CAME : fate.reason, now) : undefined;
+  return fate.kind === "never" || fate.kind === "denied" ? withdrawn(worker, worker.cloud ? NEVER_CAME : fate.reason, now) : undefined;
 }
 
 export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {

@@ -24,8 +24,8 @@ export async function startedChat({ runs, rotations }: Pick<Crews, "runs" | "rot
     const { start, sender } = rotation;
     if (rotation.session !== undefined || !start || !maybe(rotation)) continue;
     const fate = await settleStart(host, start, isGone(sender), now);
-    if (fate.kind === "unknown") return { kind: "unsettled", reason: fate.reason };
-    if (fate.kind === "arrived" && isSession({ session: fate.start.id }, session)) return roleIn(known, rotation, session);
+    if (fate.kind === "unknown" || fate.kind === "outstanding") return { kind: "unsettled", reason: fate.reason };
+    if (fate.kind === "confirmed" && isSession({ session: fate.start.id }, session)) return roleIn(known, rotation, session);
   }
   return undefined;
 }

@@ -3,7 +3,7 @@ import { commitOnto, entriesAt, withoutPaths } from "./commit-onto";
 import { codeOnDefaultBranch, countCommits } from "./push";
 import { remoteLine } from "./render";
 import type { DocsSide } from "./resolve-docs";
-import { mergeIntoCheckout } from "./save";
+import { mergeIntoCheckout } from "./snapshot-checkout";
 import { changedPaths, checkOnlyDocs, requireValue } from "./save-scope";
 import { advertised, send, trackBranch } from "./save-send";
 import { buildSnapshot } from "./snapshot";

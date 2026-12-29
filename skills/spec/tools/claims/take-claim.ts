@@ -37,11 +37,6 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
   const since = newest.value;
   // Another computer can have a session of the same name.
   const isOurs = ({ claim, holder }: RemoteClaim) => claim.sessionId === sessionId && sameHost(holder.host, payload.holder.host);
-  // Attempts of this session are replaced like anybody's claim, but nobody was there.
-  const isAttempt = (sha: string) => {
-    const attempts = attemptsOf(hub, project, now());
-    return attempts.ok && attempts.value.some(({ claim }) => claim.sha === sha);
-  };
   for (let attempt = 0, there = replaces; attempt < TRIES; attempt++) {
     const from = there && !publishedRevision(there.claim.sessionId, there.claim.workspace, there.holder) && !isOurs(there) ? there : undefined;
     const ready = remote.prepare(from ? { ...payload, claim: { ...payload.claim, takenFrom: from.claim.sessionId } } : payload);
@@ -52,6 +47,10 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     const taken = { kind: "taken", claim: ready.value, since, ...(from && { from }) } as const;
     const pushed = remote.push(ready.value, there ? { kind: "at", sha: there.sha } : { kind: "absent" });
     if (pushed.kind === "pushed") return taken;
+    if (pushed.kind === "failed") {
+      forgetAttempt(hub, project, sha);
+      return nothing(pushed.reason);
+    }
     const claims = remote.fetch();
     if (!claims.ok) {
       if (pushed.kind === "refused") forgetAttempt(hub, project, sha);
@@ -72,9 +71,15 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
       there = seen;
       continue;
     }
-    if (seen && isOurs(seen) && !isAttempt(seen.sha)) return { kind: "taken", claim: { ...seen, body: encodeRemotePayload(seen.claim, seen.holder) }, since, isOwn: true };
+    if (seen && isOurs(seen) && !isAttempt(hub, project, now(), seen.sha)) return { kind: "taken", claim: { ...seen, body: encodeRemotePayload(seen.claim, seen.holder) }, since, isOwn: true };
     if (seen && !isOurs(seen)) return { kind: "held", by: seen };
     there = seen;
   }
   return nothing("somebody else was faster each time");
+}
+
+// A claim left by an unfinished attempt still needs confirmation.
+function isAttempt(hub: Hub, project: string, now: number, sha: string) {
+  const attempts = attemptsOf(hub, project, now);
+  return attempts.ok && attempts.value.some(({ claim }) => claim.sha === sha);
 }

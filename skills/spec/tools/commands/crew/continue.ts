@@ -24,7 +24,7 @@ import { failureOf, PLAN_OPS, recordPr } from "../../plan/pr-sync-send";
 import { writeRelease } from "../../plan/write-release";
 import { ghClient, prLookup } from "../../pr/gh";
 import { fetchPrLists } from "../../pr/gh-lists";
-import { staleSpecLease } from "../../publish/lane-rejection";
+import { atomicPush } from "../../publish/lane-rejection";
 import { pinDefault } from "../../publish/snapshot";
 import { RECORD_REF } from "../../record/layout";
 import type { RecordPort } from "../../record/ref";
@@ -45,8 +45,7 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
     const result = git.run(["push", "--porcelain", "--atomic", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
       "--force-with-lease=" + ref + ":", "--force-with-lease=" + RECORD_REF + ":" + lease.sha, "origin", ...refs],
     { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
-    if (!result.code) return { kind: "pushed" };
-    return staleSpecLease(result, refs, RECORD_REF) ? { kind: "refused" } : { kind: "offline", reason: uncertain };
+    return atomicPush(result, refs, RECORD_REF, uncertain);
   } };
 }
 

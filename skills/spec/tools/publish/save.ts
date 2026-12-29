@@ -1,5 +1,5 @@
 import { projectChanged } from "../core/command-change";
-import { fastForward } from "../core/fast-forward";
+import { mergeSnapshotBack } from "./snapshot-checkout";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
@@ -8,7 +8,7 @@ import type { PushWatch } from "./push-watch";
 import { publishLines, remoteLine } from "./render";
 import { openSave, releaseSnapshotTurn, type Save } from "./save-attempt";
 import { changedPaths, commitAt, requireValue } from "./save-scope";
-import { advertised, containsCommit, reconcile, send, trackBranch } from "./save-send";
+import { advertised, reconcile, send, trackBranch } from "./save-send";
 import { pinDefault } from "./snapshot";
 import { syncLine, syncMain } from "./sync-main";
 
@@ -85,19 +85,8 @@ function snapshot(save: Save) {
   return requireValue(result);
 }
 
-export function mergeIntoCheckout(save: Save, target: string) {
-  const { state, git } = save;
-  const head = commitAt(git);
-  if (head !== target) {
-    save.check(state.source);
-    const result = fastForward(git, target);
-    if (!result.ok) throw Error("snapshot merge failed: " + result.reason);
-  }
-  save.check(target);
-}
-
 function finishFeature(save: Save, lines: string[]) {
-  const { scope: { branch, main }, state, git } = save;
+  const { scope: { branch, main }, state } = save;
   const first = state.first!;
   const published = state.accepted === "branch" ? snapshot(save) : state.snapshot!;
   releaseSnapshotTurn(save);
@@ -109,16 +98,9 @@ function finishFeature(save: Save, lines: string[]) {
   lines[0] = remoteLine(first, main, value.sha);
   lines.push(...publishLines({ ...value, kind: "published", snapshotMerged: { ok: true, value: undefined } }, main));
   if (state.accepted !== "final") {
-    if (!state.merge) {
-      const tree = requireValue(git.out(["rev-parse", state.source + "^{tree}"]));
-      state.merge = requireValue(git.out(["commit-tree", tree, "-p", state.source, "-p", value.snapshot,
-        "-m", "Merge document snapshot " + value.snapshot]));
-      save.record();
-    }
-    mergeIntoCheckout(save, state.merge);
-    if (!containsCommit(git, state.merge, value.snapshot)) throw Error("snapshot absent from branch");
-    const proposal = { step: "final" as const, branch, expected: state.source, commit: state.merge, paths: [...value.files, ...value.deleted] };
-    if (send(save, proposal, state.merge) === "race") throw Error("feature branch changed after snapshot");
+    const merge = mergeSnapshotBack(save, value.snapshot);
+    const proposal = { step: "final" as const, branch, expected: state.source, commit: merge, paths: [...value.files, ...value.deleted] };
+    if (send(save, proposal, merge) === "race") throw Error("feature branch changed after snapshot");
   }
   lines[0] = remoteLine({ ...first, commits: first.commits + 1 }, main, value.sha);
 }

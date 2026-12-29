@@ -2,12 +2,12 @@ import { fastForward } from "../../core/fast-forward";
 import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
 import type { PushGate } from "../../publish/push";
-import { staleSpecLease } from "../../publish/lane-rejection";
+import { atomicPush } from "../../publish/lane-rejection";
 import { claimOriginKey } from "../../claims/managed-store";
 import { fullCommit } from "../../core/commit";
 import { RECORD_REF } from "../../record/layout";
 import { clearPublished, revisionClaims, type Target } from "../../claims/revision-claim";
-import { reply, NETWORK, NOTHING_ELSE } from "../../core/remote-push";
+import { NETWORK, NOTHING_ELSE } from "../../core/remote-push";
 import type { RefPush } from "../../core/land-on-ref";
 import { commitChanges } from "../../publish/commit-onto";
 import { blobVersion, isPlainObject } from "../../record/document";
@@ -81,12 +81,9 @@ export function publish(git: Git, docs: Stage | undefined, targets: Target[], bo
   const sent = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(docs ? [] : ["--no-verify"]),
     ...updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected), "origin", ...refs],
     { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
-  if (!sent.code) {
-    clearPublished(git, claims);
-    return { kind: "pushed" };
-  }
-  if (claims.some(({ ref }) => reply(sent, ref) === "race")) return { kind: "failed", reason: "Work assigned during publication" };
-  return board && staleSpecLease(sent, refs, RECORD_REF) ? { kind: "refused" } : unknown;
+  const outcome = atomicPush(sent, refs, RECORD_REF, unknown.reason, claims.map(({ ref }) => ref));
+  if (outcome.kind === "pushed") clearPublished(git, claims);
+  return outcome;
 }
 
 function matches(git: Git, head: string, tip: string, outputs: unknown) {

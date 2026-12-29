@@ -68,3 +68,10 @@ test("clearing the queue is insufficient without the expected task and evidence,
     expect(completionProblem(plan, [], [{ ...kept, args: JSON.stringify({ spec: "checkout", task: "1.1" }) }])?.action).toBe("inspect");
   }
 });
+
+test("denied publication needs inspection until the destination moves", () => {
+  const row = { ...saved(8, "tickWork", tick), deniedAt: "tip", problem: "protected board" };
+  const at = (sha: string) => viewOf(joinedDocs("checkout", [phaseDoc()]), { kind: "at", sha });
+  expect(publication([row], "checkout", at("tip"))).toMatchObject({ kind: "blocked", hold: { action: "inspect", text: expect.stringContaining("protected board") } });
+  expect(publication([row], "checkout", at("peer")).kind).toBe("pending");
+});

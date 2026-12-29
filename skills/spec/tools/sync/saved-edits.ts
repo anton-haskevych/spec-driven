@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
-import { NOTHING_ELSE, pushDeclined, pushOutcome } from "../core/remote-push";
+import { NOTHING_ELSE, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
 import { isJournalPath } from "../core/spec-folders";
@@ -107,9 +107,9 @@ export type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason
 // Replaces or deletes exactly the copy that was sent last. Another one can be the only one that has somebody's edits.
 function pushOver(git: Git, ref: string, last = "", sha: string): Pushed {
   const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, `--force-with-lease=${ref}:${last}`, "origin", `${sha}:${ref}`], PUSH);
-  const declined = pushDeclined(result, ref), outcome = pushOutcome(result, ref);
+  const outcome = pushOutcome(result, ref);
   if (outcome.kind === "pushed") return { kind: "pushed" };
-  if (declined !== undefined) return { kind: "declined", reason: declined };
+  if (outcome.kind === "failed") return { kind: "declined", reason: outcome.reason };
   if (outcome.kind === "offline") return outcome;
   const listed = git.out(["ls-remote", "origin", ref], PUSH);
   if (!listed.ok) return { kind: "offline", reason: listed.reason };

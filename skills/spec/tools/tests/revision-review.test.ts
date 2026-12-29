@@ -127,3 +127,18 @@ test.each(["incoming", "approval", "guidance"])("a changed %s invalidates only t
   expect(answer).toContain("changed");
   expect(record.tip).toBe(before);
 });
+
+test("a hook rejecting the atomic board revision explains the denial without retrying", async () => {
+  const { run, runner, record, claims } = revisionFixture(tree);
+  const before = record.tip, git = runner.run;
+  let pushes = 0;
+  runner.run = (argv, opts) => {
+    if (!argv.includes("--atomic")) return git(argv, opts);
+    pushes++;
+    const rows = argv.slice(argv.indexOf("origin") + 1).map(pair => "!\t" + pair + "\t[remote rejected] (pre-receive hook declined)");
+    return { code: 1, stdout: ["To origin", ...rows, "Done"].join("\n"), stderr: "remote: protected board" };
+  };
+  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
+  expect(await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply")).toContain("protected board");
+  expect([pushes, record.tip, claims.refs.size]).toEqual([1, before, 0]);
+});

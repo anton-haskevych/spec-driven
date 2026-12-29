@@ -31,10 +31,12 @@ type Completion = { changes: FileChange[]; recheck?: string[] } | { wait: string
 export interface Group {
   send: { change: UnsentChange; changes: FileChange[]; message: string; recheck?: string[] }[];
   // `behind`: the remote didn't answer, something on the board is in the way, or older changes that aren't here yet.
-  wait: { id: number; reason: string; behind: "remote" | "publication" | "board" | "older changes" }[];
+  wait: { id: number; reason: string; behind: "denied" | "remote" | "publication" | "board" | "older changes" }[];
   // Without a reason it was on the board already.
   drop: { change: UnsentChange; reason?: string; recover?: true }[];
 }
+
+export const deniedOn = (change: UnsentChange, view: RecordView) => view.tip.kind === "at" && change.deniedAt === view.tip.sha;
 
 export const UNKNOWN_COMMAND = "this version doesn't know it, a newer one sends it";
 const TOO_EARLY = "older changes of the version before this one are still in files here and go first, but ";
@@ -55,7 +57,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       continue;
     }
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
-    const wait = (reason: string, behind: "remote" | "publication" | "board") => {
+    const wait = (reason: string, behind: "denied" | "remote" | "publication" | "board") => {
       group.wait.push({ id: change.id, reason, behind });
       for (const { path } of touched) heldPaths.add(path);
       if (dependency) heldPaths.add(dependency);
@@ -63,24 +65,24 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       const written = planWrites(withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
-    if ((dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path))) {
-      const brought = bring(change, board, group.send);
-      if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
-      else if (brought.kind === "offline") wait(brought.reason, "remote");
-      else wait(BEHIND, "board");
+    if (deniedOn(change, confirmed)) {
+      wait(change.problem ?? "board push denied", "denied");
       continue;
     }
-    const spec = specOf(change);
-    const refuse = (reason: string, final = false) => unplannedSpecs.has(spec) || (!final && heldSpecs.has(spec))
-      ? wait(BEHIND, "board") : void group.drop.push({ change, reason });
-    const written = forDelivery(change, board, plan(board), ports);
-    if ("refused" in written) refuse(written.refused, written.final);
-    else if ("wait" in written) wait(written.wait, "publication");
-    else if (!written.changes.length) group.drop.push({ change });
+    const blocked = (dependency && heldPaths.has(dependency)) || touched.some(({ path }) => heldPaths.has(path));
+    const written = blocked ? undefined : forDelivery(change, board, plan(board), ports);
+    if (written && "refused" in written) {
+      const spec = specOf(change);
+      if (unplannedSpecs.has(spec) || (!written.final && heldSpecs.has(spec))) wait(BEHIND, "board");
+      else group.drop.push({ change, reason: written.refused });
+    } else if (written && "wait" in written) wait(written.wait, "publication");
+    else if (written && !written.changes.length) group.drop.push({ change });
     else {
       const brought = bring(change, board, group.send);
       if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
-      else if (brought.kind !== "pushed") wait(brought.reason, brought.kind === "waits" ? "board" : "remote");
+      else if (brought.kind === "offline") wait(brought.reason, "remote");
+      else if (!written) wait(BEHIND, "board");
+      else if (brought.kind === "waits") wait(brought.reason, "board");
       else {
         group.send.push({ change, ...written });
         board = viewWith(board, written.changes);

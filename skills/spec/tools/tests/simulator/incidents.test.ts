@@ -49,7 +49,7 @@ describe("a crew that got stuck", () => {
   });
 
   test("the reply to a start got lost: the worker is found and never started twice", async () => {
-    const { happens, until, tick, wait, rows, running } = story();
+    const { happens, until, tick, wait, rows, running, hosts } = story();
     await happens({ what: "tick", crew: ALPHA });
     const launching = await until(/^answer to start alpha execute 1/);
     await launching.goesOn("answer lost");
@@ -58,8 +58,14 @@ describe("a crew that got stuck", () => {
     await tick(ALPHA);
     expect(rows("1")).toEqual(["uncertain"]);
     await wait(130);
+    await happens({ what: "take over", crew: ALPHA }, { what: "tick", crew: ALPHA });
+    const lookup = await until(/^find alpha execute 1/);
+    await lookup.goesOn("answer lost");
+    await lookup.finish();
+    expect(rows("1")).toEqual(["uncertain"]);
     await tick(ALPHA);
     expect(rows("1")).toEqual(["started"]);
+    expect(hosts.sessions.filter(s => s.title === "alpha execute 1")).toHaveLength(1);
     expect(running().filter((title) => title === "alpha execute 1")).toHaveLength(1);
   });
 

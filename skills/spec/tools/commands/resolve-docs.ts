@@ -30,7 +30,7 @@ export function resolveDocsReport(projectDir: string, args: readonly string[], d
   if (typeof request === "string") return request;
   const setup = setupHere(projectDir, request.spec, deps);
   if (typeof setup === "string") return setup;
-  return resolutionLines(request.push ? pushResolution(setup) : resolveDocs(setup)).join("\n");
+  return resolutionLines(request.push ? pushResolution(setup) : resolveDocs(setup), setup.spec).join("\n");
 }
 
 function setupHere(projectDir: string, spec: string | undefined, deps: ResolveDocsDeps): ResolveSetup | string {

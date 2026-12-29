@@ -1,3 +1,7 @@
+import { gitAt } from "../core/git";
+import { gitRecordPort } from "../record/ref";
+import { RECORD_REF } from "../record/layout";
+import { stubRunner } from "./stub-runner";
 import { describe, expect, test } from "bun:test";
 import { parseDoc, serializeDoc } from "../record/document";
 import { BOARD_LAYOUT, META_PATH } from "../record/layout";
@@ -97,4 +101,17 @@ describe("writeRecord", () => {
     expect(docAtTip(record, "sessions/s1.json")).toEqual({ at: 1 });
     expect(record.commits.size).toBe(1);
   });
+});
+
+test("a board hook denial reaches the writer once with the server reason", async () => {
+  const runner = stubRunner([
+    [["git", "remote", "get-url"], { stdout: "origin" }],
+    [["git", "push"], { code: 1, stdout: "!\tcommit:" + RECORD_REF + "\t[remote rejected] (pre-receive hook declined)\n", stderr: "remote: board is protected" }],
+  ]);
+  const record = fakeRecord();
+  record.push = gitRecordPort(gitAt("/project", runner))!.push;
+  const written = await writeRecord(record, addItem("mine"), options);
+  expect(runner.calls.filter(args => args[1] === "push")).toHaveLength(1);
+  expect(written).toEqual({ kind: "failed", reason: "remote: board is protected" });
+  expect(record.tip).toBeUndefined();
 });

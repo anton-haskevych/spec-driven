@@ -180,12 +180,16 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     delivering: new Map<string, string>(),
     // By worker and commit.
     writes,
+    snapshots: new Set<string>(),
+    sharedPushes: [] as string[],
     get delivered() { return new Set(writes.map(({ worker, tip }) => worker + " " + tip)); },
     notes: new Map<string, string>(),
+    tickAttempts: [] as string[],
     ticks: () => ticks,
     unsent: () => ticks.filter(({ at }) => at === "here").map((tick) => ({ ...tick, held: false })),
     // The board as this computer shows it, also with what is only saved here.
     tick(tick: Tick) {
+      this.tickAttempts.push(tick.task);
       const phase = phaseOf({ spec: tick.spec, target: tick.phase });
       if (!isDone(phase, tick.task)) ticks.push(tick);
       phase.done = tasksOf(phase).every((task) => isDone(phase, task));
@@ -195,7 +199,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
       ticks = ticks.filter((each) => each !== tick);
       phaseOf({ spec: tick.spec, target: tick.phase }).done = false;
     },
-    laneMoves(row: Worker) { const lane = laneOf(phaseOf(row)); branches.set(lane, commit(branches.get(lane)!)); },
+    advance(branch: string) { branches.set(branch, commit(branches.get(branch)!)); },
+    laneMoves(row: Worker) { this.advance(laneOf(phaseOf(row))); },
     goesWrong(row: Worker, what: Wrong) { const tip = lineOf(row).commits.at(-1)?.sha; if (tip) lineOf(row).wrong = { tip, what }; },
   };
 }

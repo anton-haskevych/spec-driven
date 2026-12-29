@@ -11,6 +11,7 @@ import { staysBecause } from "../workspaces/stays";
 import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
 import { isUnfinished } from "./publications";
+import { resolveDocsCommand } from "./render";
 import { openSave, releaseSnapshotTurn, type Save } from "./save-attempt";
 import { changedPaths, checkScope, commitAt, publicationScope } from "./save-scope";
 import { containsCommit, reconcile, send } from "./save-send";
@@ -58,6 +59,7 @@ export type Resolution =
   | { kind: "refused"; reason: string };
 
 interface Tree {
+  resume: string;
   dir: string;
   branch: string;
   git: Git;
@@ -163,7 +165,7 @@ function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Roun
   const outside = capture ? paths.filter(path => !capture.paths.includes(path)) : pathsOutsideSpecDocs(paths);
   if (outside.length > 0) {
     save.finish();
-    return { kind: "refused", reason: `the resolution changes ${outside.join(", ")}, outside ${capture ? "the selected documents" : "spec docs"} — nothing pushed; take that out in ${tree.dir}, commit, then spec.ts resolve-docs --push` };
+    return { kind: "refused", reason: `the resolution changes ${outside.join(", ")}, outside ${capture ? "the selected documents" : "spec docs"} — nothing pushed; take that out in ${tree.dir}, commit, then ${tree.resume}` };
   }
   if (!containsCommit(tree.git, head, round.tip) || !containsCommit(tree.git, head, round.docs))
     throw Error("resolution lost the original tip or document history");
@@ -181,7 +183,7 @@ function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Roun
 
 function treeOf(setup: ResolveSetup): Tree {
   const dir = join(setup.treesRoot, `.resolve-docs-${setup.session}`);
-  return { dir, branch: `${RESOLVE_DOCS_BRANCH_PREFIX}${setup.session}`, git: setup.gitIn(dir) };
+  return { dir, branch: `${RESOLVE_DOCS_BRANCH_PREFIX}${setup.session}`, git: setup.gitIn(dir), resume: resolveDocsCommand(setup.spec) + " --push" };
 }
 
 function mergeDocs(tree: Tree, round: Round, commit: string): Resolution | "clean" {
@@ -197,7 +199,7 @@ function mergeDocs(tree: Tree, round: Round, commit: string): Resolution | "clea
 function nextRound(setup: ResolveSetup, tree: Tree, round: Round, resolution: string, changed: string[]): Resolution {
   if (round.round >= MAX_ROUNDS) return { kind: "stuck", tree: tree.dir, paths: changed };
   const tip = pinDefault(setup.git, setup.defaultBranch, NETWORK);
-  if (!tip.ok) return { kind: "unfinished", tree: tree.dir, reason: `can't reach origin (${tip.reason}); run spec.ts resolve-docs --push again` };
+  if (!tip.ok) return { kind: "unfinished", tree: tree.dir, reason: `can't reach origin (${tip.reason}); run ${tree.resume} again` };
   const reset = tree.git.out(["reset", "-q", "--hard", tip.value]);
   if (!reset.ok) return { kind: "unfinished", tree: tree.dir, reason: reset.reason };
   const next: Round = { ...round, tip: tip.value, round: round.round + 1 };
@@ -220,12 +222,12 @@ function whereItStands(tree: Tree, round: Round): Resolution {
 
 function notCommitted(tree: Tree, tip: string): string | undefined {
   const commit = `git -C ${tree.dir} commit -a --no-edit`;
-  if (tree.git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return `the merge in ${tree.dir} isn't committed — resolve, then ${commit}, then spec.ts resolve-docs --push`;
+  if (tree.git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return `the merge in ${tree.dir} isn't committed — resolve, then ${commit}, then ${tree.resume}`;
   const edits = uncommitted(tree.git);
   if (!edits.ok) return edits.reason;
-  if (edits.value.paths.length) return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
+  if (edits.value.paths.length) return `uncommitted edits in ${tree.dir} — ${commit}, then ${tree.resume}`;
   const markers = markerFiles(tree.git, tip);
-  if (markers.length > 0) return `conflict markers left in ${markers.map((path) => join(tree.dir, path)).join(", ")} — fix them, commit, then spec.ts resolve-docs --push`;
+  if (markers.length > 0) return `conflict markers left in ${markers.map((path) => join(tree.dir, path)).join(", ")} — fix them, commit, then ${tree.resume}`;
   return undefined;
 }
 
