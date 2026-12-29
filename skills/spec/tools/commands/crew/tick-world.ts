@@ -33,7 +33,7 @@ export interface TickWorld {
 }
 
 export interface TickBoards {
-  world(spec?: string): Promise<Result<TickWorld>>;
+  world(spec?: string, refresh?: true): Promise<Result<TickWorld>>;
   lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 

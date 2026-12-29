@@ -9,10 +9,16 @@ import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../state-source
 import { isArchivedPr, readSpecPrDocs } from "../pr-sync";
 import { specBranchPlan, type SpecBranchIntent } from "./spec-branch";
 import type { RecordPlan } from "../../record/write";
+import type { RecordView } from "../../record/view";
 
 // Lanes with work no PR has shipped: open phases, and phases finished after the merge.
 export function unfinishedGroups(plan: JoinedPlan, docs: readonly PrDoc[]) {
   return new Set(plan.phases.flatMap(p => p.code && !p.retired && p.pr && (!phaseDocDone(p) || !phaseShipped(p, docs)) ? [p.pr] : []));
+}
+
+export function unchangedDelivery(view: RecordView, before: JoinedPlan, docs: PrDoc[]) {
+  const spec = before.spec.name;
+  return isDeepStrictEqual(readWritablePlan(view, spec), before) && isDeepStrictEqual(readSpecPrDocs(view, spec), docs);
 }
 
 // Continue a merged delivery without rewriting any task, approval or assignment.
@@ -21,8 +27,8 @@ export function unfinishedGroups(plan: JoinedPlan, docs: readonly PrDoc[]) {
 export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string): RecordPlan {
   return view => {
     const { spec } = intent;
-    const plan = readWritablePlan(view, spec);
-    if (!plan || !isDeepStrictEqual(plan, before) || !isDeepStrictEqual(readSpecPrDocs(view, spec), docs))
+    const plan = before;
+    if (spec !== before.spec.name || !unchangedDelivery(view, before, docs))
       return { refused: "The spec changed. Check current work before continuing." };
     const prior = docs.find(d => d.group === DEFAULT_PR_GROUP);
     const groups = unfinishedGroups(plan, docs);

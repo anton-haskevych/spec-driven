@@ -89,8 +89,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
   let decided: Decided | undefined;
   let problem: string | undefined;
 
-  async function read(facts: CrewFacts): Promise<TickWorld | undefined> {
-    const loaded = await boards.world(facts.run.spec);
+  async function read(facts: CrewFacts, refresh?: true): Promise<TickWorld | undefined> {
+    const loaded = await boards.world(facts.run.spec, refresh);
     problem = !loaded.ok ? loaded.reason : loaded.value.sessions.ok ? undefined : `can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
     return loaded.ok && !problem ? loaded.value : undefined;
   }
@@ -100,20 +100,22 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { run } = facts;
     if (!releaseIn(world, run.spec)) return world;
     const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
-    if (!step.ok) report.forYou.push(`Release of ${run.spec} · ${step.reason}. The next tick tries again.`);
-    if (!step.ok) return world;
+    if (!step.ok) { problem = step.reason; return; }
     report.done.push(...step.value.done);
     report.forYou.push(...step.value.forYou);
-    return step.value.wrote ? read(facts) : world;
+    return step.value.needsRefresh ? read(facts, true) : world;
   }
 
   async function choose(rows: Crews, { seen, wordsOf }: Asked): Promise<Iterable<Choice>> {
-    const facts = factsOf(crews, pass.run, rows);
-    const { run } = facts;
+    const before = factsOf(crews, pass.run, rows);
     const at = deps.now().getTime();
-    const loaded = await read(facts);
-    const fresh = loaded && await afterRelease(loaded, facts);
+    const loaded = await read(before);
+    const fresh = loaded && await afterRelease(loaded, before);
     if (!fresh) return [];
+    if (releaseIn(loaded, before.run.spec)) rows = crews.store.read();
+    const facts = rows === before.crews ? before : factsOf(crews, pass.run, rows);
+    const { run } = facts;
+    if (run.overseer !== by || run.state === "finished") { problem = "this crew changed during the release"; return []; }
     const scope = scopeOf(facts, fresh.layouts);
     const world = scopeWorld(fresh, scope);
     const workers = rows.workers.filter(({ project }) => project === run.project);

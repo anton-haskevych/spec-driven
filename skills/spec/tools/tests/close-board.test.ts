@@ -1,9 +1,13 @@
+import { nextGroup } from "../record/next-group";
+import { completionProblem, publication } from "../crew/publication";
+import { readWritablePlan } from "../plan/state-source";
+import { sendPlanning } from "../sync/sender-ports";
 import { expect, test } from "bun:test";
 import { cardDocPath } from "../cards/paths";
 import { pendingFor } from "../close/board";
 import type { UnsentChange } from "../record/unsent";
 import { viewOf } from "./fake-record";
-import { cardDoc } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc, releaseRequest, sealedRelease, task } from "./record-factories";
 
 const view = viewOf({
   [cardDocPath("c1")]: cardDoc({ id: "c1", coveredBy: ["alpha#2"] }),
@@ -28,4 +32,39 @@ test("a card change covers a phase by its stored link or by a saved change to th
 
 test("a change nobody can place can't be ruled out", () => {
   expect(pendingFor([saved(1, "future", {})], "alpha", view)).toEqual({ ok: false, reason: "can't identify the spec for board change #1" });
+});
+
+const evidence = "a".repeat(40) + " on origin/feat/checkout";
+const tick = { spec: "checkout", phase: "1", task: "1.1", tree: "lane", session: "worker", evidence, unpushed: true, at: "2026-12-28T10:00:00Z" };
+
+test("a same-session retry with different proof must give the sender a reason to retain the conflict", () => {
+  const board = viewOf(joinedDocs("checkout", [phaseDoc({ tasks: [task({ done: true, evidence, doneBy: "worker" })] })]));
+  const changes = [saved(1, "tick", tick), saved(2, "tickWork", { ...tick, evidence: "b".repeat(40) + " on origin/feat/checkout" })];
+  const group = nextGroup(board, changes, { ...sendPlanning, bring: () => ({ kind: "pushed" }) });
+  expect(group.drop.map(({ reason }) => reason)).toEqual([undefined, expect.stringContaining("1.1")]);
+});
+
+test("a sealed commit and its dependent wait never hide an unsupported hold", () => {
+  const board = viewOf(joinedDocs("checkout", [phaseDoc({ tasks: [task(), task({ id: "1.2" })] })],
+    { layout: 6, release: releaseRequest({ sealed: sealedRelease() }) }));
+  const own = saved(1, "tick", tick, true);
+  const behind = saved(2, "tickWork", { ...tick, task: "1.2", evidence: evidence + "-pr-b" }, true);
+  const other = { ...saved(3, "future", { spec: "checkout" }, true), problem: "needs upgrade" };
+  expect(publication([own, behind], "checkout", board).kind).toBe("clear");
+  expect(publication([behind], "checkout", board).kind).toBe("blocked");
+  for (const rows of [[own, other], [other, own]]) {
+    expect(publication(rows, "checkout", board)).toMatchObject({ kind: "blocked", hold: { text: expect.stringMatching(/#3.*needs upgrade/) } });
+  }
+});
+
+test("clearing the queue is insufficient without the expected task and evidence, including on later attempts", () => {
+  const pending = { ...saved(8, "tickWork", tick), problem: "remote offline" };
+  expect(publication([pending], "checkout", view)).toMatchObject({ kind: "pending", hold: { text: expect.stringMatching(/#8.*1\.1.*remote offline/) } });
+  const kept = { id: 97, command: "tick", marker: pending.marker, args: JSON.stringify(tick), author: "{}", madeAt: 0, reason: "rejected", shownTo: [] };
+  for (const item of [task(), task({ done: true, evidence, unpushed: true }), task({ done: true, evidence: "other" })]) {
+    const plan = readWritablePlan(viewOf(joinedDocs("checkout", [phaseDoc({ tasks: [item] })])), "checkout")!;
+    expect(completionProblem(plan, [pending], [])?.action).toBe("inspect");
+    expect(completionProblem(plan, [], [kept])?.text).toContain("rejected");
+    expect(completionProblem(plan, [], [{ ...kept, args: JSON.stringify({ spec: "checkout", task: "1.1" }) }])?.action).toBe("inspect");
+  }
 });

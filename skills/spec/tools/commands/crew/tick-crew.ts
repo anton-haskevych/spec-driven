@@ -115,7 +115,7 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   report.forYou.push(...about.forYou);
   const decided = board.decided();
   // What ended is told by the next tick then.
-  if (!decided) return unavailable([...report.done, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
+  if (!decided) return unavailable([...report.done, ...report.forYou, `crew tick: ${board.problem() ?? "the board can't be read"}`].join("\n"));
   const facts = factsOf(crews, pass.run);
   const { run, notes } = facts;
   const before = heardIn(notes.told);
