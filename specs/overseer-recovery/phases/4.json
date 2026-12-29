@@ -48,7 +48,21 @@
     {
       "id": "4.3",
       "text": "Keep review work in the existing object store. Bind the authorized document destination and base explicitly when files change. Preserve atomic publication, genuine joins and frozen-plan protections. [D3]",
-      "done": false
+      "done": true,
+      "evidence": "22f5a273db992df136762a1c798c505636e3c876 on origin/feat/overseer-recovery-pr-c",
+      "doneAt": "2026-12-29T02:57:58.418Z",
+      "doneBy": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2bfa5-dd2d-7583-bc60-e0b9eba43150"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-recovery-pr-c"
     },
     {
       "id": "4.4",
