@@ -27,8 +27,13 @@ interface Entry {
   id: string;
 }
 
-// Every spec document of a commit.
-export function filesAt(git: Git, sha: string, folder?: string, include?: (path: string) => boolean): Result<CommittedFiles> {
+export interface Selection {
+  first: string;
+  include(first: string | undefined): (path: string) => boolean;
+}
+
+// One tree listing. A named view can use the published settings to decide which phase files still carry plan edges.
+export function filesAt(git: Git, sha: string, folder?: string, selection?: Selection): Result<CommittedFiles> {
   if (!fullCommit(sha)) return unsafe;
   const scope = folder ? ["--", ":(literal)" + folder] : [];
   const listing = git.run(["ls-tree", "-r", "--full-tree", "-z", sha, ...scope], PUBLISHED_OBJECTS);
@@ -38,9 +43,15 @@ export function filesAt(git: Git, sha: string, folder?: string, include?: (path:
   for (const row of rows) {
     const [, mode, id, path] = /^(\d{6}) (?:blob|commit) ([a-f0-9]+)\t(.+)$/s.exec(row) ?? [];
     if (!path || !mode || !id) return unsafe;
-    if (path.includes("docs/specs/") && (!include || include(path))) entries.push({ path, mode, id });
+    if (path.includes("docs/specs/")) entries.push({ path, mode, id });
   }
-  return textsOf(git, sha, entries);
+  if (!selection) return textsOf(git, sha, entries);
+  const header = textsOf(git, sha, entries.filter(row => row.path === selection.first));
+  if (!header.ok) return header;
+  const include = selection.include(header.value.get(selection.first) ?? undefined);
+  const rest = textsOf(git, sha, entries.filter(row => row.path !== selection.first && include(row.path)));
+  if (!rest.ok) return rest;
+  return { ok: true, value: new Map([...header.value, ...rest.value]) };
 }
 
 // What another commit has differently. A moved file is one that is gone and one that is new.

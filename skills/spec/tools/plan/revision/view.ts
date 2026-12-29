@@ -59,7 +59,7 @@ type Nodes = Map<string, SpecNode<AnySpec>>;
 // one that main doesn't have yet is read here.
 function nodesAround(root: string, folder: SpecFolder, plans: PlanSource, deps: PlanReadDeps, observed?: ReadonlyMap<string, SpecNode<AnySpec>>): Nodes {
   const branch = observed ? undefined : defaultBranch(root, deps.runner);
-  const scope = { names: new Set([folder.name]), joined: plans.isJoined };
+  const scope = { names: new Set([folder.name]), joined: () => plans.isJoined };
   const docs = branch && mainDocuments(gitAt(root, deps.runner), branch, scope);
   const main = observed ?? nodesFromSpecs(docs ? docs.specs() : [], plans);
   const here = listSpecs(root).filter(({ name }) => name !== folder.name && !main.has(name));
