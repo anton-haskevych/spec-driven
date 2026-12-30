@@ -63,7 +63,21 @@
     {
       "id": "1.1",
       "text": "One table says for each work kind whether a crew worker runs it here and in the cloud: by itself, only when named, or never; a phase without a kind has an answer of its own, and one function turns the answer into the reason every message uses",
-      "done": false
+      "done": true,
+      "evidence": "845579eca756cd9d85e6bde944a4a7cf91e6c987 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:16:44.588Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.11",
