@@ -1,10 +1,12 @@
 import { basename } from "node:path";
+import { onDemand } from "../core/on-demand";
 import type { PrCell, SessionCell } from "./model";
 
 export const EMPTY = "—";
 const UNKNOWN = "?";
 const MINUTE_MS = 60_000;
-const DURATION = new Intl.DurationFormat("en", { style: "narrow" });
+// Takes 60 ms to make, and most commands print no age.
+const duration = onDemand(() => new Intl.DurationFormat("en", { style: "narrow" }));
 
 export function lane(title: string, lines: readonly string[]): string {
   return [title, ...(lines.length > 0 ? lines : ["none"]).map((line) => `  ${line}`)].join("\n");
@@ -29,16 +31,16 @@ export function stamp(date: Date): string {
 
 export function ago(then: Date, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - then.getTime()) / MINUTE_MS));
-  if (minutes >= 24 * 60) return DURATION.format({ days: Math.floor(minutes / (24 * 60)) });
-  if (minutes >= 60) return DURATION.format({ hours: Math.floor(minutes / 60) });
-  return minutes > 0 ? DURATION.format({ minutes }) : "<1m";
+  if (minutes >= 24 * 60) return duration().format({ days: Math.floor(minutes / (24 * 60)) });
+  if (minutes >= 60) return duration().format({ hours: Math.floor(minutes / 60) });
+  return minutes > 0 ? duration().format({ minutes }) : "<1m";
 }
 
 // For what is read every few seconds.
 export function agoInSeconds(then: Date, now: Date): string {
   const seconds = Math.max(0, Math.round((now.getTime() - then.getTime()) / 1000));
   if (seconds >= 60) return ago(then, now);
-  return seconds > 0 ? DURATION.format({ seconds }) : "<1s";
+  return seconds > 0 ? duration().format({ seconds }) : "<1s";
 }
 
 export interface Checkouts {

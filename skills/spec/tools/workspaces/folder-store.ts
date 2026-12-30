@@ -15,7 +15,8 @@ export function knownFolders(git: Git): ReadonlyMap<string, FolderFacts> {
 
 // A read ends after 10 s and a look after 15 s. What a process holds that died is free at once.
 const READ_MS = 30_000;
-// Folders whose turn has come are read this often in a clone, whoever looks and however many do.
+// Folders whose turn has come are read this often in a clone, whoever looks and however many do. A command ends long before
+// that, so its end frees nothing.
 const PERIOD_MS = 15_000;
 
 // What only one look at a time does. Nobody waits for a turn that somebody else has. Without a hub there is nobody to share
@@ -32,12 +33,12 @@ export interface FolderTurns {
 export function folderTurns(git: Git, now: number): FolderTurns {
   const common = gitCommonDir(git), clone = common.ok ? common.value : "";
   const held: Lease[] = [];
-  const taken = (names: readonly string[], ms: number): readonly Lease[] | undefined => {
-    const leases = names.length ? fromHub(git, (hub) => bookkeeping.takeLeases(hub, names, processHolder(process.pid), now, ms, processGone)) : undefined;
+  const taken = (names: readonly string[], ms: number, isFree?: (holder: string) => boolean): readonly Lease[] | undefined => {
+    const leases = names.length ? fromHub(git, (hub) => bookkeeping.takeLeases(hub, names, processHolder(process.pid), now, ms, isFree)) : undefined;
     return leases?.ok ? leases.value : undefined;
   };
   const take = (names: readonly string[]) => {
-    const leases = taken(names, READ_MS);
+    const leases = taken(names, READ_MS, processGone);
     held.push(...leases ?? []);
     return leases ? new Set(leases.map(({ name }) => name)) : new Set(names);
   };

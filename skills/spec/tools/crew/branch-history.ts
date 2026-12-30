@@ -26,9 +26,15 @@ export async function branchHistory(git: Git, origin: OriginBranches, base: stri
   if (rows.some(row => row.branch === branch && row.state === "OPEN"))
     return { reason: "An open PR still uses " + branch };
   const merged = rows.filter(row => row.state === "MERGED" && (row.branch === branch || row.branch.startsWith(branch + "-pr-")));
-  const landed = (head: string) => ancestor(head, base) || merged.some(row =>
+  const shipped = merged.flatMap(({ headRefOid: head }) => head && validClaimSha(head) ? [head] : []);
+  // Each question below walks the whole history when the answer is no, so one asks for all of them first.
+  const isNowhere = (head: string) => {
+    const left = git.run(["rev-list", "-1", "--ignore-missing", head, "--not", base, ...shipped]);
+    return left.code === 0 && left.stdout.trim() !== "";
+  };
+  const landed = (head: string) => !isNowhere(head) && (ancestor(head, base) || merged.some(row =>
     row.headRefOid && validClaimSha(row.headRefOid) && row.mergeCommit && validClaimSha(row.mergeCommit)
-    && ancestor(head, row.headRefOid) && ancestor(row.mergeCommit, base));
+    && ancestor(head, row.headRefOid) && ancestor(row.mergeCommit, base)));
   if (old.where.includes("origin")) {
     const remote = origin.tip(branch);
     if (!remote.ok || !landed(remote.value)) return { reason: "Unverified work on origin/" + branch };

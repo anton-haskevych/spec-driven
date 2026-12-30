@@ -1,3 +1,4 @@
+import { onDemand } from "../core/on-demand";
 import { prClaimGroup } from "../claims/pr-claim";
 import type { ClaimStatus } from "../claims/rules";
 import type { SpecState } from "../core/spec-state";
@@ -18,7 +19,8 @@ interface FlightClaim {
 
 export type FlightTargetRow = Omit<FlightRow, "session" | "pr">;
 
-const KEY_ORDER = new Intl.Collator("en", { numeric: true });
+// Takes 60 ms to make.
+const keyOrder = onDemand(() => new Intl.Collator("en", { numeric: true }));
 const NO_ACTIVITY: PhaseActivity = { tickedIn: [], wipIn: [] };
 
 export function flightTargets<Claim extends FlightClaim>(
@@ -28,7 +30,7 @@ export function flightTargets<Claim extends FlightClaim>(
   return [...new Set([...activity.keys(), ...claims.keys()])]
     .map((key) => ({ ...splitKey(key), ...(activity.get(key) ?? NO_ACTIVITY), held: claims.get(key) }))
     .filter(({ spec, built }) => isOnBoard(specNode(spec, scope)) || (built !== undefined && stillOpen(specNode(spec, scope))))
-    .toSorted((a, b) => KEY_ORDER.compare(rowKey(a), rowKey(b)))
+    .toSorted((a, b) => keyOrder().compare(rowKey(a), rowKey(b)))
     .map(({ spec, phase, tickedIn, wipIn, built, held }): FlightTargetRow => {
       const [workspace = held?.status === "remote" ? "" : (held?.claim.workspace ?? ""), ...alsoIn] = tickedIn.length > 0 ? tickedIn : wipIn;
       const node = specNode(spec, scope);

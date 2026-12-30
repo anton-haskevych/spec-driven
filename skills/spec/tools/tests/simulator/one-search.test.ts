@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { knownFolders } from "../../workspaces/folder-store";
 import { loadBoardInputs } from "../../board/load";
 import { gitAt } from "../../core/git";
+import { change } from "../../hub/change";
 import type { ObserveBoard } from "../../commands/crew/tick-world";
+import { readWaitingFolders } from "../../workspaces/shared-look";
 import { valueOf } from "../hub-fixture";
 import { manyFolders } from "../many-folders";
 
@@ -36,6 +38,35 @@ test("six crews search no more than one, and 300 worktrees make a look no more e
   expect(large).toMatchObject({ first: 301, statuses: 10, history: 5 });
   expect(large.perLook).toBe(one.perLook);
   expect(six.perLook).toBeLessThanOrEqual(one.perLook);
+});
+
+test("commands that end at once share the turns of 15 seconds like crews that stay", async () => {
+  using at = manyFolders(30);
+  const command = () => at.during(async () => {
+    await look(at.crew());
+    // Its process is gone, as after every command.
+    valueOf(change(at.hub, (db) => (db.run("UPDATE leases SET holder = 'process 999999999'"), { ok: true, value: undefined, events: "bookkeeping" })));
+  }).then(({ statuses }) => statuses.length);
+  await command();
+  at.later(70);
+  expect([await command(), await command()]).toEqual([2, 0]);
+  at.later(16);
+  expect(await command()).toBe(2);
+});
+
+test("whoever waits for an answer reads no folder whose turn has come. The look behind it does, one after the other", async () => {
+  using at = manyFolders(30);
+  await look(at.crew());
+  at.later(70);
+  at.folders.get("/w/3")!.edits = " M docs/specs/beta/design.md\0";
+  const show = () => at.during(async () => valueOf(await loadBoardInputs(at.root, { local: false, readNow: "nothing", onlyShows: true, turnsLater: true, names: ["alpha"] }, at.deps, at.deps.now())));
+  expect((await show()).statuses).toEqual([]);
+  const git = gitAt(at.root, at.deps.runner);
+  const behind = () => at.during(() => readWaitingFolders(git, at.deps.asyncRunner, at.now)).then(({ statuses }) => statuses.length);
+  expect([await behind(), await behind()]).toEqual([8, 0]);
+  for (let round = 0; round < 3; round++) { at.later(16); await behind(); }
+  expect(knownFolders(git).get("/w/3")?.files).toMatchObject({ specs: ["beta"], busy: false });
+  expect((await show()).statuses).toEqual([]);
 });
 
 test("a look during another one waits for nobody, reads the rest, and both are remembered", async () => {
