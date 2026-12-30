@@ -5,7 +5,7 @@
   "file": "phases/phase-3-one-spec-one-read.md",
   "needs": [],
   "sameFilesAs": [
-    "1"
+    "5a"
   ],
   "pr": "C",
   "work": "code",
@@ -18,12 +18,12 @@
     },
     {
       "id": "3.2",
-      "text": "Use it in status, execute, preview, card and doctor",
+      "text": "Use it in status, execute, plan show, preview, card and doctor",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "Read the origin address and settings once per process",
+      "text": "Read the origin address and settings once per command",
       "done": false
     }
   ]

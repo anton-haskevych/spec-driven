@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "local-first-commands",
   "mode": "review",
-  "lastWriteAt": "2026-12-29T19:52:40-08:00",
+  "lastWriteAt": "2026-12-29T20:00:32-08:00",
   "spec": "local-first-commands",
   "branch": "docs/local-first-commands",
   "title": "review local-first-commands",
-  "planVersion": 2,
+  "planVersion": 3,
   "ahead": 0,
-  "edited": 0
+  "edited": 15
 }

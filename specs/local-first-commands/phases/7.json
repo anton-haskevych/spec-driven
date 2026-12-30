@@ -37,6 +37,6 @@
   "why": {
     "2": "The Git types and the list of exceptions",
     "6": "Plan changes that no longer push",
-    "6a": "New plans that no longer push, in the same command files"
+    "6a": "plan and session no longer push, so they can get the local Git"
   }
 }

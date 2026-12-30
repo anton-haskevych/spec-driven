@@ -1,0 +1,17 @@
+{
+  "id": "4a",
+  "title": "One row for each kind of saved change",
+  "outcome": "",
+  "file": "phases/phase-4a-one-row-for-each-kind-of-saved-change.md",
+  "needs": [],
+  "pr": "J",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.9",
+      "text": "Give each kind of saved change one row with everything the sender, the news and the starts ask about it",
+      "done": false
+    }
+  ]
+}

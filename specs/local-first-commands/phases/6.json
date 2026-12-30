@@ -5,6 +5,7 @@
   "file": "phases/phase-6-save-here-send-later.md",
   "needs": [],
   "needsMerged": [
+    "4a",
     "5",
     "5a"
   ],
@@ -14,7 +15,7 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "Decide a revision from the board and the facts its preview checked, without Git or files [D5]",
+      "text": "Decide a revision from the board and the facts its preview checked, without Git or files, and leave out tasks that were finished meanwhile [D5]",
       "done": false
     },
     {
@@ -24,7 +25,7 @@
     },
     {
       "id": "6.3",
-      "text": "Keep the numbers and file names of new phases when the change arrives later",
+      "text": "Keep the numbers and file names of new phases when the change arrives later, also for phase add",
       "done": false
     },
     {
@@ -34,23 +35,19 @@
     },
     {
       "id": "6.7",
-      "text": "Prove that the later edit still counts when a 2.119.1 sender delivers around a saved revision",
-      "done": false
-    },
-    {
-      "id": "6.9",
-      "text": "Keep what each kind of saved change needs in one place",
+      "text": "Prove beside a 2.119.1 crew and sender that a newer sender delivers a saved revision and that edits saved after it still count",
       "done": false
     },
     {
       "id": "6.10",
-      "text": "Play saved revisions in the simulator with a crash, a lost answer and two people",
+      "text": "Play saved revisions in the simulator with a tick in between, a crash, a lost answer, a repeated command and two people",
       "done": false
     }
   ],
   "why": {
     "5": "Starts that send unsent changes first, because local saves make them normal",
-    "5a": "Revision code without locks and without the refusal of assigned work"
+    "5a": "Revision code without locks and without the refusal of assigned work",
+    "4a": "The row that a new kind of saved change fills in"
   },
   "sameFilesAs": [
     "3"

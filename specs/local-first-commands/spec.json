@@ -1,11 +1,12 @@
 {
   "name": "local-first-commands",
-  "planVersion": 2,
+  "planVersion": 3,
   "phases": [
     "1",
     "2",
     "3",
     "4",
+    "4a",
     "5",
     "5a",
     "6",
@@ -16,5 +17,5 @@
   "joinedFrom": "4e46e89da4ad316673d048b03727b803b4cf0e3e",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "ab168b4faf3f187fa43b4e5139d4211aabcfbc528fea5565fcb60d9eedd467bb:f3a47ed891a9661b4eaa9c71d5cabd0882194915"
+  "lastRevision": "30856cf2888ef7747795edae6c39a94db1417dd6298f6f4db2a8aaacd581ef60:257d5a45ea3586e9e31aa01defd7e5fbc47851e9"
 }

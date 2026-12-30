@@ -15,7 +15,7 @@
     },
     {
       "id": "1.2",
-      "text": "Answer show, list, preview and --local from the remembered folders [D2] [D3]",
+      "text": "Answer show, list, preview and --local from the remembered folders, also when nobody can tell who is at work [D2] [D3]",
       "done": false
     },
     {
@@ -25,12 +25,12 @@
     },
     {
       "id": "1.4",
-      "text": "Read each folder once when several crews look at the same moment [D10]",
+      "text": "Read each folder once when several crews look at the same moment, and keep what overlapping looks found [D10]",
       "done": false
     },
     {
       "id": "1.5",
-      "text": "Check only the spec's own folders before work starts, by plain path and with nested spec roots [D9]",
+      "text": "Check the folders of the spec and of those that share its files before work starts, by plain path and with nested spec roots [D9]",
       "done": false
     },
     {
