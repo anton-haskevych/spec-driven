@@ -1,8 +1,6 @@
 import { phaseFinished } from "../core/spec-state";
 import { gitAt } from "../core/git";
-import { networkGit } from "../core/remote-git";
 import type { Runner } from "../core/run";
-import { NETWORK } from "../core/remote-push";
 import { fullCommit } from "../core/commit";
 import { uncommitted } from "../workspaces/changes";
 import { shareFiles } from "../ready/ready-set";
@@ -16,10 +14,12 @@ import type { PlanSource } from "../plan/read-plans";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import type { SpecLayout } from "../pr/groups";
+import { askedTips, type OriginTips } from "./origin-branches";
 import { containsCommit } from "./read-landed-work";
 
 interface LaneWorld extends Pick<BoardInputs, "claims">, Partial<Pick<BoardInputs, "joinedActivity">> {
   layouts?: ReadonlyMap<string, SpecLayout>;
+  origin?: OriginTips;
   plans?: PlanSource;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
 }
@@ -62,14 +62,14 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
   if (world.claims.some(({ claim }) => paths.has(claim.workspace) ||
     (claim.spec === row.spec && claims.has(claim.phase)))) return "shared work still claimed";
   const git = gitAt(root, runner);
-  const refs = new Set([...branches].map(name => "refs/heads/" + name));
-  const remote = networkGit(git).out(["ls-remote", "--refs", "origin", ...refs, ...[...claims].map(id => claimRef(row.spec, id))], NETWORK);
-  if (!remote.ok) return "cannot verify published shared branches";
+  const refs = new Map([...branches].map(name => ["refs/heads/" + name, name]));
+  const listed = (world.origin ?? askedTips(git)).tips([...refs.keys(), ...[...claims].map(id => claimRef(row.spec, id))]);
+  if (!listed.ok) return `cannot verify published shared branches (${listed.reason})`;
   const tips = new Map<string, string>();
-  for (const line of remote.value.split("\n")) {
-    const [sha, ref, extra] = line.split("\t");
-    if (!sha || !fullCommit(sha) || !ref || extra !== undefined || !refs.delete(ref)) return "shared claim or unexpected branch evidence";
-    tips.set(ref.slice("refs/heads/".length), sha);
+  for (const [ref, sha] of listed.value) {
+    const name = refs.get(ref);
+    if (!fullCommit(sha) || name === undefined) return "shared claim or unexpected branch evidence";
+    tips.set(name, sha);
   }
   const base = tips.get(group.base.branch);
   if (!base) return "shared feature branch unavailable";

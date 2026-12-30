@@ -7,6 +7,7 @@ import { contains } from "../../crew/read-landed-work";
 import { defaultBranch } from "../../core/run";
 import { type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";
+import { listedTips } from "../../crew/listed-branches";
 import { keptWorkLines, readKeptWork } from "../../crew/kept-work";
 import { whileRunning, type ReleasingCrew } from "./releasing-crew";
 import { afterSender, currentPlan, held, type Continuation, type Held, type Snapshot } from "./continuation-plan";
@@ -113,9 +114,10 @@ function verified(run: Run, now: Snapshot, expected?: Transition): Continued {
   }
   const lanes = [...unfinishedGroups(now.plan, now.docs).groups].filter(group => !shipsAloneIn(cut, group)).map(group => prBranch(spec, group));
   const shipped = now.docs.filter(isArchivedPr).toSorted((a, b) => (b.number ?? 0) - (a.number ?? 0))[0];
+  const kept = (branches: readonly string[]) => readKeptWork(git, deps.runner, branches, tip.value, listedTips(git));
   return { kind: "published", text: ["Spec branch: " + head + " verified from " + cut.cutFrom + ". Workers keep their assignments and use merge-back for the lanes.",
-    ...keptWorkLines({ lanes: readKeptWork(git, deps.runner, lanes, tip.value),
-      ...(shipped?.number && { shipped: { number: shipped.number, branch: readKeptWork(git, deps.runner, [shipped.branch], tip.value) } }) })].join("\n") };
+    ...keptWorkLines({ lanes: kept(lanes),
+      ...(shipped?.number && { shipped: { number: shipped.number, branch: kept([shipped.branch]) } }) })].join("\n") };
 }
 
 async function publishNext(run: Run, before: Snapshot, expected?: Transition): Promise<Continued> {

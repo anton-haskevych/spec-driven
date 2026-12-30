@@ -3,10 +3,12 @@ import { isGoodToShow } from "../../record/read";
 import { boardMe, loadBoardInputs } from "../../board/load";
 import type { SpecNode } from "../../graph/nodes";
 import { renderPreview } from "./render-preview";
+import { gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
 import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps, CrewObservation } from "../../crew/deps";
+import { listedTips } from "../../crew/listed-branches";
 import { stuckOn } from "../../crew/publication";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
@@ -87,7 +89,8 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
     if (issue) return decision({ kind: "blocked", reason: issue });
     nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });
   }
-  const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed, spec), { spec });
+  // It only shows what would start, so it asks nobody.
+  const world = { ...scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed, spec), { spec }), origin: listedTips(gitAt(root, deps.runner)) };
   if (!world.sessions.ok) return world.sessions;
   const directing = whoDirects(run.overseer, world.sessions.value, own);
   if (directing.kind === "other") return decision({ kind: "directed", directing, facts });

@@ -13,12 +13,15 @@ import { showCrew } from "../commands/crew/show-crew";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { takeTurn } from "../crew/coordinator-turn";
+import { planSourceOf } from "../plan/read-plans";
+import { RECORD_LAYOUT } from "../record/layout";
 import { joinedPhaseMarks, joinedSpecState } from "../plan/state-source";
 import { boardInputs, NOW, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { heldClaim, liveSession, phaseState } from "./factories";
-import { phaseDoc, specDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, specDoc, task } from "./record-factories";
+import { viewOf } from "./fake-record";
 import { FIX } from "./lane-world";
 
 let crew: CrewInHub | undefined;
@@ -215,6 +218,25 @@ test("a preview tells a shared file, somebody else's spec and an unread host apa
   delete own.node.meta.owner;
   board.sessions = { ok: false, reason: "host offline" };
   expect(await preview()).toBe("Crew conditional · host offline");
+});
+
+test("a preview asks origin for nothing, also when finished work waits for the shared branch", async () => {
+  const f = crew = await crewInHub();
+  const specBranch = { cutFrom: "main", shipAlone: [] };
+  const phases = [phaseDoc({ id: "1", pr: "A", tasks: [task({ id: "1.1", done: true, evidence: "a".repeat(40) + " on origin/feat/alpha-pr-a" })] }), phaseDoc({ id: "2", pr: "A", needs: ["1"] })];
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, specBranch })) });
+  const own = specFixture("alpha");
+  own.state = plans.state(own.node.spec);
+  own.node.phases = joinedPhaseMarks(plans.joined("alpha")!);
+  own.node.specBranch = specBranch;
+  const { run } = f.deps.runner, asked: string[] = [];
+  f.deps.runner.run = (argv, options) => {
+    if (argv.some((word) => /^(gh|ls-remote|fetch|push)$/.test(word))) asked.push(argv.join(" "));
+    return run(argv, options);
+  };
+  const text = await previewCrew(f.root, "alpha", f.crews, f.deps, { board: boardInputs([own], { plans, sessions: { ok: true, value: [] } }) });
+  expect(text).toContain("assigned 1 until close-out");
+  expect(asked).toEqual([]);
 });
 
 test("nothing ships for a paused crew or a stranger", async () => {

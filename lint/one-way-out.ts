@@ -92,7 +92,7 @@ function create(context: Context) {
     },
     "CallExpression[callee.name=/^(remoteGit|networkGit)$/]": remote,
     // They ask origin or push for whoever calls them.
-    "CallExpression[callee.name=/^(pinDefault|pinBranch|bringCommit|leasePush|leasePushRun|fetchClaims|boardBase)$/]": remote,
+    "CallExpression[callee.name=/^(pinDefault|pinBranch|bringCommit|leasePush|leasePushRun|fetchClaims|boardBase|askedTips|askedOrigin)$/]": remote,
     // What reads the hub has a variant beside it that waits.
     "CallExpression[callee.name=/^(readPlansNow|originPlans|publishedPlansNow)$/]": remote,
     'CallExpression[callee.property.name="fetchTip"]': remote,
