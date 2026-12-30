@@ -1,4 +1,5 @@
 import { isCardWork, reserved, type CardWork } from "./work-tag";
+import { kindOf, type ChangeKindName } from "../record/change-kinds";
 import type { SavedChange } from "../record/unsent";
 import { isPlainObject } from "../record/document";
 import type { CloseCardIntent } from "./close";
@@ -7,14 +8,12 @@ import { readSourceDoc, type SourceDoc } from "./source-doc";
 import type { SetTagIntent, TagCardIntent, TagFields } from "./tags";
 import type { CardFields, UpdateCardIntent } from "./plans";
 
-export const CARD_COMMAND = "card";
-export const CARD_WORK_COMMAND = "cardWork";
+export const CARD_COMMAND = "card" satisfies ChangeKindName;
+export const CARD_WORK_COMMAND = "cardWork" satisfies ChangeKindName;
 
-export function isCardCommand(command: string): boolean {
-  return command === CARD_COMMAND || command === CARD_WORK_COMMAND;
-}
+export const isCardCommand = (command: string) => kindOf(command)?.about === "card";
 
-export function commandForCard(intent: CardIntent, pending: readonly SavedChange[] = []): string {
+export function commandForCard(intent: CardIntent, pending: readonly SavedChange[] = []): ChangeKindName {
   if (intent.action === "work" || (intent.action === "tag" && [...intent.add, ...intent.remove].some(reserved))) return CARD_WORK_COMMAND;
   // An older sender cannot see which path an unknown command holds. Keep later edits behind it.
   if ("id" in intent && pending.some(({ command, args }) => command === CARD_WORK_COMMAND && isPlainObject(args) && args.id === intent.id)) return CARD_WORK_COMMAND;

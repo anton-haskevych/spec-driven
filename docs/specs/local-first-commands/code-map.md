@@ -34,7 +34,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/hub/change.ts` | Writes what looks found | `gotcha-a-later-look-voids-the-earlier-one.md` |
 | `skills/spec/tools/plan/plan-diff.ts` | What counts as a changed phase | |
 | `skills/spec/tools/plan/revision/save.ts` | Saves a plan change | |
-| `skills/spec/tools/publish/revision.ts` | Pushes a plan change with its locks | |
+| `skills/spec/tools/publish/revision.ts` | Pushes the documents of a plan change together with the board | |
 | `skills/spec/tools/sessions/news-rules.ts` | What a session is told | |
 | `bunfig.toml` | Lint rules | |
 

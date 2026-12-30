@@ -16,12 +16,12 @@ A handoff covers the note, its commit, the send and giving the phase back. Ask o
 
 ## 1. Run the update flow
 
-If there is any implementation work to record (commits since last session, unchecked items that are now done, uncommitted changes):
+If there is implementation work that isn't recorded yet (new commits, unchecked items that are now done, uncommitted changes):
 
-- Read the [update overview](update.md#overview) and follow `update.md` from *Load current state* through *Report and nudge* fully: load state, cross-reference git, tick and change tasks through the commands ([Plan changes](references/plan-changes.md)), capture durable learnings into the ledger, update `code-map.md`.
+- Read [update.md](update.md) whole unless this chat has it, and follow it from *Load current state* (§2) through *Update frontmatter* (§7). Then come back here. Skip its report and *Close the phase* (§8 and §9), also when a tick completes the phase: the steps below reflect, commit and report once. Do in those sections: load state, cross-reference git, tick and change tasks through the commands ([Plan changes](references/plan-changes.md)), capture durable learnings into the ledger, update `code-map.md`.
 - Leave `pr-opening.md` alone: phases done / left live in the phase state, status and the board. Do **not** tick the pre-PR checkboxes here; those are ticked only when the PR is about to open.
 
-If there is NO implementation work (e.g., you only added spec details, did research, or had a design conversation):
+If there is none (e.g., it is recorded already, or you only added spec details, did research, or had a design conversation):
 
 - Skip to section 2, but still check `git status` — if spec files were modified, note that.
 

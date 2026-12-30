@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import type { CrewJob } from "./crew-delivery";
@@ -49,40 +48,60 @@ export function openingOf(markdown: string): string | undefined {
   return paragraphs.slice(0, opening[1] ? 2 : 1).join("\n\n");
 }
 
-// The modes whose whole procedure arrives at the start, beside execute and oversee-crew, whose job decides it. The others name their guide
-// and open it later.
+// What a mode needs beside its own guide, from the first step on.
 // Create's templates are missing here: all of it is more than Claude shows, and nobody writes before the phases are agreed.
-const WHOLE_PROCEDURE: Record<string, readonly string[]> = {
-  prep: ["prep.md", "references/send.md"],
-  create: ["create.md", "references/phases.md", "references/send.md"],
-  review: ["review.md", "references/specialists.md"],
-  babysit: ["babysit.md"],
+// Handoff reads update.md itself, when there is work to record. Both are more than Claude shows.
+const BESIDE_ITS_GUIDE: Record<string, readonly string[]> = {
+  prep: ["references/send.md"],
+  create: ["references/phases.md", "references/send.md"],
+  review: ["references/specialists.md"],
+  update: ["references/send.md"],
 };
 
-export function withWorkflow(said: string, skill: string, mode: string, execution?: string): string {
-  if (!SUB_COMMANDS.has(mode)) return said;
-  const pointer = `Workflow: ${mode}. Follow ${join(skill, guideFile(mode))}.`;
-  if (execution) return [pointer, execution, said].filter(Boolean).join("\n\n");
-  const parts = WHOLE_PROCEDURE[mode]?.map(file => join(skill, file));
-  const answer = parts ? [pointer, deliveryCheck(parts), said, ...parts.map(wholeGuide)] : [pointer, openingIn(skill, mode), said];
-  return answer.filter(Boolean).join("\n\n");
+// Of every mode but execute and oversee-crew, whose job decides it.
+export function procedureOf(mode: string): string[] {
+  return [guideFile(mode), ...BESIDE_ITS_GUIDE[mode] ?? []];
 }
 
-function openingIn(skill: string, mode: string): string | undefined {
+export function withWorkflow(said: string, skill: string, mode: string, { execution, room = Infinity }: { execution?: string; room?: number } = {}): string {
+  if (!SUB_COMMANDS.has(mode)) return said;
+  const pointer = `Workflow: ${mode}. Follow ${join(skill, guideFile(mode))}.`;
+  if (execution) return paragraphs([pointer, execution, said]);
+  const files = procedureOf(mode).map(file => join(skill, file)), blocks = guidesBeside(said, files);
+  const answer = (count: number) => paragraphs([pointer, deliveryCheck(files, count), said, ...blocks.slice(0, count)]);
+  return answer(mostThatFit(files.length, count => answer(count).length <= room));
+}
+
+const paragraphs = (parts: readonly string[]) => parts.filter(Boolean).join("\n\n");
+
+// How many of the files, from the first on, can stand in the answer. The others are only named there.
+export function mostThatFit(files: number, fits: (count: number) => boolean): number {
+  let count = files;
+  while (count > 0 && !fits(count)) count--;
+  return count;
+}
+
+// What was already read stays in the answer, because asking again may not show it again.
+function guidesBeside(said: string, files: readonly string[]): string[] {
   try {
-    return openingOf(readFileSync(join(skill, guideFile(mode)), "utf8"));
-  } catch {
-    return undefined;
+    return files.map(wholeGuide);
+  } catch (cause) {
+    throw Error(paragraphs([cause instanceof Error ? cause.message : String(cause), said]), { cause });
   }
 }
 
-function deliveryCheck(files: readonly string[]): string {
-  return `The whole procedure is below, in one \`<procedure>\` block for each of these files:\n${files.map(file => `- ${file}`).join("\n")}
-Work from the blocks and resolve a link from the file its block names. If a notice says that this answer was cut or saved to a file, or a block is incomplete, read these files whole before you act. A cut in the middle leaves every tag in place.`;
+function deliveryCheck(files: readonly string[], shown: number): string {
+  const listed = (some: readonly string[]) => some.map(file => `- ${file}`).join("\n");
+  return paragraphs([
+    shown < files.length ? `These files did not fit. Read them whole before you act:\n${listed(files.slice(shown))}` : "",
+    shown > 0 ? `The ${shown === files.length ? "whole " : ""}procedure is below, in one \`<procedure>\` block for each of these files:\n${listed(files.slice(0, shown))}
+Work from the blocks and resolve a link from the file its block names.` : "",
+    "If a notice says that this answer was cut or saved to a file, or a block is incomplete, recover the answer from there and read these files whole before you act. A cut in the middle leaves every tag in place.",
+  ]);
 }
 
 export function wholeGuide(file: string): string {
   const text = readTextIfExists(file)?.trim();
-  if (!text) throw Error(`Stop before you register, claim or delegate. The procedure is incomplete: ${file} is missing or empty. Start a fresh session with the complete plugin.`);
+  if (!text) throw Error(`Stop before you change, claim or delegate anything. The procedure is incomplete: ${file} is missing or empty. Start a fresh session with the complete plugin.`);
   return `<procedure file="${file}">\n${text}\n</procedure>`;
 }

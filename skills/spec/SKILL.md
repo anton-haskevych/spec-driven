@@ -64,22 +64,22 @@ With Bun, `spec.ts context` applies these rules and a pack's `spec=` wins. Witho
 
 If `feature` is empty after extraction, resolve it as in the no-spec rule above. **Exceptions:** for `list`, the remaining text is an optional filter; do not infer from context. For `card` or `idea`, use the remaining original text as the card request. Preserve punctuation and spacing. `oversee-crew` takes an optional spec, only when named: never infer one.
 
-**Dispatch:** Start with the selected guide's Overview and follow the applicable procedure. A completed report, refusal or stop ends the request first, subject to the same overseer exception. An overview grants no authority.
+**Dispatch:** Follow the procedure in the answer above. A finished report, refusal or stop there ends the request first, subject to the same overseer exception. Only when the answer has neither, open the file in the table and follow it whole. A procedure grants no authority.
 
 | Token | Action |
 |-------|--------|
-| `prep` | Read [prep.md](prep.md) and follow it. Pre-spec reconnaissance: align on the real change, scaffold the folder + `product-brief.md`, then fan out recon waves into `research/`. Hands off to `create`. |
-| `create` | If `docs/specs/<feature>/` already exists **as a full spec** (has `progress.md`), refuse with: `Spec '<feature>' already exists at docs/specs/<feature>/. Use /spec <feature> to resume, or remove the folder first.` If it exists in **prep stage** (only `product-brief.md`/`research/`, no `progress.md`), proceed — read [create.md](create.md); it consumes the prep output. Otherwise (fresh) read [create.md](create.md) and follow it. |
-| `resume` | Read [resume.md](resume.md) and follow it. |
-| `execute` | Read [execute.md](execute.md). Direct entry confirms the requested work and skips Stage A. Respect the limits of a verified assignment. |
-| `review` | Read [review.md](review.md) and follow it. |
-| `update` | Read [update.md](update.md) and follow it. |
-| `handoff` | Read [handoff.md](handoff.md) and follow it. |
-| `status` | Read [status.md](status.md) and follow it. |
-| `list` | Read [list.md](list.md) and follow it. The feature name is optional — when omitted, list open specs and cards; when present, treat it as a filter. |
-| `card` | Read [card.md](card.md) to capture a card or act on an explicit request to change one. |
-| `idea` | Follow the same [card.md](card.md) procedure. |
-| `babysit` | Follow the procedure in the answer above, from [babysit.md](babysit.md). If the answer has neither a procedure nor a stop, read that file. `rest` is `<spec> <group> [hold]`: carries that PR group's PR to merged, or with `hold` to green and held for review. Launched by execute's PR gate (`launch babysit`); the user doesn't type it. |
+| `prep` | [prep.md](prep.md). Pre-spec reconnaissance: align on the real change, scaffold the folder + `product-brief.md`, then fan out recon waves into `research/`. Hands off to `create`. |
+| `create` | If `docs/specs/<feature>/` already exists **as a full spec** (has `progress.md`), refuse with: `Spec '<feature>' already exists at docs/specs/<feature>/. Use /spec <feature> to resume, or remove the folder first.` If it exists in **prep stage** (only `product-brief.md`/`research/`, no `progress.md`), or not at all, follow [create.md](create.md). It uses the prep output when there is one. |
+| `resume` | [resume.md](resume.md) |
+| `execute` | [execute.md](execute.md). Direct entry confirms the requested work and skips Stage A. Respect the limits of a verified assignment. |
+| `review` | [review.md](review.md) |
+| `update` | [update.md](update.md) |
+| `handoff` | [handoff.md](handoff.md) |
+| `status` | A table above is final. Otherwise [status.md](status.md). |
+| `list` | [list.md](list.md). The feature name is optional — when omitted, list open specs and cards; when present, treat it as a filter. |
+| `card` | [card.md](card.md), to capture a card or act on an explicit request to change one. |
+| `idea` | The same [card.md](card.md). |
+| `babysit` | [babysit.md](babysit.md). `rest` is `<spec> <group> [hold]`: carries that PR group's PR to merged, or with `hold` to green and held for review. Launched by execute's PR gate (`launch babysit`); the user doesn't type it. |
 | `oversee-crew` | Run the briefing that the answer above names and follow the procedure it brings, from [oversee-crew.md](oversee-crew.md). Turns this session into an overseer that keeps background workers busy and writes no code: on the board's ready work, or with `<spec>` on that spec alone (several such overseers can run at once, one per spec). |
 
 `resume`, `execute`, `review`, `update`, `handoff`, `status`, and `babysit` each start by running *Preconditions* (below). `prep`, `create`, `list`, `card`, `idea` and `oversee-crew` carry their own checks.
@@ -88,9 +88,14 @@ After dispatching, **stop**. Do not also evaluate the routing section below.
 
 ## Changing modes in this chat
 
-Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Prep and create need more than an Overview: read `prep.md` with [Send to origin](references/send.md), or `create.md` with [phase rules](references/phases.md) and Send to origin, whole unless this chat has them. Never repeat the source request, registration or claim just to change guides.
+Keep the original arguments, phase, hold, revision, user decisions, role and limits, and every input this chat already has. Then get the destination's procedure in one of two ways. Never repeat a request, registration, claim or approval just to get instructions.
 
-For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs the whole procedure and its *Reviewers* list before registration or delegation. Without them enter the review once for the resolved spec: on Codex as in [Changing modes](native-entry.md#changing-modes), on Claude by pasting `review <spec>` into the context command at the top of this skill, `spec.ts context -`, which reads it from standard input.
+- **Read its guide whole**, unless all of it is still in view here. Beside its own file prep needs [Send to origin](references/send.md), create the [phase rules](references/phases.md) and Send to origin, update Send to origin. Handoff names what it takes from update.
+- **Enter it once** when it needs what only its entry gives: work on a phase (its pack and the steps for its kind of work), a PR, a crew, an independent review, and in Codex the lists that [its page](native-entry.md#changing-modes) names. Enter with the resolved job, for example `execute <spec> <phase>`. For an automatic pick use `execute <spec>`, because its pack chooses the phase. In Codex send it as the request. In Claude paste it into the context command at the top of this skill, `spec.ts context -`, which reads it from standard input.
+
+When you don't know the destination yet, settle that first ([Routing](#routing)). Open no guide on a guess.
+
+For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs the whole procedure and its *Reviewers* list before registration or delegation. Without them enter `review <spec>` once. Reviewers that another mode listed don't count.
 
 ## Session lifecycle
 
@@ -118,7 +123,7 @@ Use the supplied context pack for the reads it covers. A completed status needs 
 
 Fix blocking edit feedback before continuing. During prep and create check every changed spec file together with `doctor <name> --file …` before saving, even when hooks are silent. A reminder grants no permission to commit or publish. Report any finished folder that stays and why. Remove a retained folder only with the user’s permission for that exact folder.
 
-Before acting, read only the section for the operation you need. Follow links relative to the guide that contains them. Keep project paths relative to the working directory.
+Of a reference, read only the section for the operation you need. Follow links relative to the guide that contains them. Keep project paths relative to the working directory.
 
 With `origin`, the board is on by default and docs live on main, even with existing settings or file plans. The default branch’s playbook settings govern board writes. Explicit `board.record: off` or `docs: branch` keeps the board off. Without `origin`, plans stay in files.
 
@@ -154,10 +159,10 @@ For a bare name, use the conversation and folder to choose the mode, then follow
 
 At `docs/specs/$ARGUMENTS/`, follow [create.md](create.md) for a missing folder and [prep.md](prep.md) to resume reconnaissance without `progress.md`. When the index exists, including a board stub, use the conversation.
 
-- User mentions "handoff", "hand off", "wrap up", "pass to next agent", or "closing session" → read [handoff.md](handoff.md)
-- User mentions "review", "critique", "evaluate", "collegium", or asks for agents to review the spec → read [review.md](review.md)
-- User just finished implementation, mentions updating/checking off items, or says "update" → read [update.md](update.md)
-- Otherwise (session start, wants to work on it, mentions it by name) → read [resume.md](resume.md)
+- User mentions "handoff", "hand off", "wrap up", "pass to next agent", or "closing session" → [handoff.md](handoff.md)
+- User mentions "review", "critique", "evaluate", "collegium", or asks for agents to review the spec → [review.md](review.md)
+- User just finished implementation, mentions updating/checking off items, or says "update" → [update.md](update.md)
+- Otherwise (session start, wants to work on it, mentions it by name) → [resume.md](resume.md)
 
 ## Preconditions
 

@@ -163,7 +163,7 @@ Don't bump `updated:` for an ordinary session: parallel sessions on one spec eac
 
 ## 8. Report and nudge
 
-After writing changes, print what was done. A standalone update opens with SKILL.md → *Reports*; when handoff runs this flow, skip it (handoff prints it once):
+After writing changes, print what was done. It opens with SKILL.md → *Reports*. When handoff runs this flow, skip this section and the next: handoff reports once. When a phase just completed, do §9 first and print one report that ends with its lines:
 
 ```
 Updated: docs/specs/<name>/
@@ -188,7 +188,7 @@ You have uncommitted changes — consider committing the implementation + spec u
 
 ## 9. Close the phase
 
-If `phase tick` just said `Phase <N> complete` (all its tasks are done), **do not just report it** — close the phase so the spec is resumable at the boundary and phase N's durable learnings reach the ledger:
+Outside a handoff: if `phase tick` just said `Phase <N> complete` (all its tasks are done), **do not just report it** — close the phase so the spec is resumable at the boundary and phase N's durable learnings reach the ledger:
 
 1. Read [handoff.md](handoff.md) and run its *Reflect and redirect* and *Commit* sections, and stop there. Never `finish`: it gives the phase back and ends the session.
 2. Send it as [*Send to origin*](references/send.md) says.

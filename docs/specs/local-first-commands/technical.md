@@ -83,7 +83,9 @@ News is decided in `sessions/news-rules.ts` by comparing what a session last hea
 
 **A clash.** What arrives last counts. That is not always what was typed last: a Mac that was offline for an hour delivers an older edit on top. When a saved change lands, walk the versions between `seen` and the landed commit (`history.versions`, with markers) for changes to the same field that its author had not seen. Their own and those in `after` don't count. If there is one, its author is told what they replaced. Hand-off notes do this in `sync/note-stands.ts` with `BasedOn`, only there it decides who wins. Work it out where the landing is read and store the news in `storeStep`, before the row is deleted. The words go in a rules file of their own (`sessions/clash-rules.ts`). News keeps only digests, so the words come from that history. Whoever was replaced hears it as a changed phase, with the old words too.
 
-`preview.ts` stops refusing "Cannot change assigned work". Then who works there only says whom to tell, so saving reads it from the hub and no longer fails when it is unknown (`current.warnings` in `plan/revision/authority.ts`). A cloud worker is told through its overseer with today's `crew message`.
+Since phase 5a the preview refuses nothing because of who works there, and saving takes no locks. `commands/who-works-there.ts` reads the workers and claims from the hub after a confirmed save and tells the author. For a cloud worker it prints `crew message` for that crew's overseer, and names the overseer for anybody else. When somebody can't be read, the change stays saved.
+
+What a session heard is in `sessions/heard-phases.ts`. New facts are in `details`, which counts only when both sides have it. A new one needs another `HEARS` in `sessions/listeners.ts` ([why](../_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md)). A tick or note between preview and apply still refuses with "Reviewed inputs changed", until the replay above.
 
 ## Ports and enforcement
 

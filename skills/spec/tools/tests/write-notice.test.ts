@@ -7,7 +7,8 @@ import type { SessionRef } from "../runtime/sessions";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, type FakeCheckout } from "./command-deps";
-import { seedRecord } from "./fake-record";
+import { fakeChanges, seedRecord } from "./fake-record";
+import { valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, sessionDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
@@ -53,5 +54,6 @@ test("a change that no longer fits is told to its session with its next one, onc
   const next = () => phaseCommand(tree.root, ["set", "alpha", "2", "--title", "Next"], { ...checkout, now, env: envOf(claude) });
   await next();
   expect(await next()).toContain("Your set on alpha phase 1 (title Mine) was not kept");
+  expect(valueOf(fakeChanges(checkout.record).displaced())).toEqual([]);
   expect(await next()).not.toContain("not kept");
 });
