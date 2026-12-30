@@ -9,6 +9,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/workspaces/shared-look.ts` | Who reads which folder in a look, and what is remembered after it | 1 |
 | `skills/spec/tools/workspaces/remembered-scan.ts` | The folders as earlier looks found them. An unread one stays unknown | 1 |
 | `skills/spec/tools/workspaces/history.ts` | One question to Git about the commits of all folders | 1 |
+| `skills/spec/tools/sync/look-soon.ts` | When a process behind a command starts, for the remote or only for folders (`readFoldersSoon`) | 7a |
+| `skills/spec/tools/sessions/proc-starts.ts` | Whether a session runs, asked once a minute | 7a |
+| `skills/spec/tools/crew/crew-store.ts` | The crews' rows, parsed once per change of the hub (`readRows`) | 7a |
 | `skills/spec/tools/tests/many-folders.ts` | A made-up clone with any number of folders that counts every Git command | 1 |
 | `lint/one-way-out.ts` | The lint rule that names the one allowed path | 2 |
 | `lint/exceptions.json` | What may still go around it, with counts | 2 |
