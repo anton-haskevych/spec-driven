@@ -21,7 +21,7 @@ The plain `crew overseer` prints what it did before. The takeover of a named cre
 
 ## PR sitters
 
-- The request a crew generates and the typed one give the same answer on Codex: `babysit.md` whole, beside the pack. Claude uses the same renderer. Its generated prompt is the ordinary command.
+- The request a crew generates and the typed one give the same answer on both hosts: `babysit.md` whole, beside the pack.
 - `babysit alpha B hold`, `babysit alpha B HOLD` and `babysit alpha hold` are refused at the merge before anything but the PR is read. `babysit hold B` sets no hold.
 - A hold saved with the launch shows in the pack and stops the merge without the word.
 - An open phase or an unknown group gives no procedure.

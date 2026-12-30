@@ -129,19 +129,6 @@ test("a babysitter that was told to hold can't merge, whatever its command says"
   for (const free of ["babysit alpha A", "babysit hold B"]) expect(await merge(free), free).not.toContain("started with hold");
 });
 
-test("a sitter's saved hold wins over a request that leaves it out", async () => {
-  const f = await crewWith({ kind: "babysit", target: "A", title: "alpha babysit A", slot: undefined, session: ME, turn: "turn-1", launch: { revision: REVISION, hold: true } });
-  process.env.SPEC_HUB = f.hub.root;
-  const gh = stubRunner([[["gh", "pr", "view"], { stdout: ghPrViewJson({ number: 7, headRefName: "feat/alpha-pr-a" }) }]]);
-  const deps: CrewDeps = { ...f.deps, plugin, runner: routeGh(gh, f.deps.runner) };
-  f.tree.spec("alpha", { "CLAUDE.md": "# Alpha", "ledger/INDEX.md": "# Ledger", "progress.md": "- [x] Phase 1 — Cart → `phases/phase-1.md`\n", "phases/phase-1.md": "---\npr: A\n---\n- [x] total\n" });
-  const type = (...argv: string[]) => runCodexCommand(argv, f.root, deps, (...given) => runForSession(given[0], given[1], given[2], { ...given[3], tell: () => {} }));
-  const pack = await type("spec", "babysit alpha A");
-  expect(pack).toContain("Mode: hold-for-review");
-  expect(pack).toContain("## 3b. Hold for review");
-  expect(await type("spec", "babysit alpha A", "--", "pr", "merge", "7")).toContain("started with hold");
-});
-
 test("switching to review validates project roles even after prep supplied delegates", async () => {
   const tree = createTree();
   try {

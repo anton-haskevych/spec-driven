@@ -27,6 +27,7 @@ function instructionChecks(path: string) {
   if (references.match(path)) checks.push("codex-candidate");
   if (/\/(oversee-crew|execute|start-phase|merge-back|worker|handoff|babysit|pr-gate)\.md$|\/references\/crew\//.test(path)) checks.push("crew-one-spec-wiring");
   if (/\/oversee-crew\.md$|\/references\/crew\//.test(path)) checks.push("crew-delivery");
+  if (/\/babysit\.md$/.test(path)) checks.push("babysit-delivery");
   if (/\/(cloud-worker|principles)\.md$/.test(path)) checks.push("cloud-brief");
   if (/\/(oversee-crew|rotation)\.md$/.test(path)) checks.push("crew-rotation-due");
   if (/\/(oversee-crew|cloud)\.md$/.test(path)) checks.push("cloud-arrivals");

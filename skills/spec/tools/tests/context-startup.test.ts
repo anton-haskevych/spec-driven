@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, statSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
-import { renderBrief } from "../crew/brief";
-import { workerStart } from "../crew/start-request";
 import type { Assignment } from "../crew/assignment";
 import { contextPack } from "../commands/context";
 import { runCodexCommand } from "../codex";
@@ -36,7 +33,6 @@ function load(hint?: string, deps = contextDeps()) {
 
 const withOrigin = stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]);
 
-const BABYSIT = join(import.meta.dir, "../../babysit.md");
 const opening = "Verify the target and authority in Stage B.";
 function enter(request: string, deps = contextDeps()) {
   const host = crewDepsOn(deps.runner, { env: { CODEX_THREAD_ID: "test" } });
@@ -69,12 +65,6 @@ test("only a ready sitter gets the opening and keeps its hold", async () => {
   fixture.write("phases/phase-1.md", "---\npr: A\n---\n- [x] first\n");
   const held = await enter("babysit checkout A hold");
   expect(held).toContain(guide);
-  expect(held.split(readFileSync(BABYSIT, "utf8").trim())).toHaveLength(2);
-  expect(held).toContain('codex.ts spec "<your request, word for word>" [<revision>] -- X`');
-  // A crew's sitter types the request of its first message.
-  const { prompt } = workerStart({ runtime: "codex", cwd: fixture.project, title: "", revision: "r", request: { subCommand: "babysit", spec: name, target: "A", hold: true },
-    brief: { file: "", text: renderBrief({ overseer: "o1", spec: name, target: { group: "A" }, tree: fixture.project, notes: [], instructions: [] }) } });
-  expect(await enter(/^Request: (.+)$/m.exec(prompt)![1]!)).toBe(held);
   expect(held).toContain("Mode: hold-for-review");
 });
 
