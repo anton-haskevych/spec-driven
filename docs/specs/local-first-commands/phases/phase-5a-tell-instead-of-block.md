@@ -20,6 +20,7 @@ code: true
 - `skills/spec/tools/tests/simulator/news.test.ts`
 - `skills/spec/oversee-crew.md`
 - `skills/spec/references/crew/one-spec.md`
+- `skills/spec/references/crew/dead-ends.md`
 
 ## Implementation guidance
 
@@ -29,7 +30,7 @@ Read [Telling instead of blocking](../technical.md#telling-instead-of-blocking).
 
 Once the refusal is gone, news is the only thing that tells a worker. It misses the title, the outcome, the kind, the gate and which sort of wait changed. Close that first, with cases in the simulator.
 
-`one-spec.md` still says "Hand off assigned phases first". That goes too.
+`references/crew/dead-ends.md` still says "Hand off assigned phases first". That goes too.
 
 `publishedRevision` stays, because older versions can still leave such a marker.
 

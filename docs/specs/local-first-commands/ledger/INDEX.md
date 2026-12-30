@@ -7,6 +7,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-a-later-look-voids-the-earlier-one.md` — [phase 1] — rows are guarded one by one, the lease only removes
 - `gotcha-numbers-given-again-on-the-way.md` — [phase 6] — save the number, in a new kind
 - `gotcha-a-row-does-not-say-everything-about-revise.md` — [phase 6] — several specs, 500 operations and the words are still open
+- `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
 
 ## Principles
 ## Domain
