@@ -9,11 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "local-first-commands",
-  "mode": "prep",
-  "lastWriteAt": "2026-12-29T19:08:42-08:00",
+  "mode": "create",
+  "lastWriteAt": "2026-12-29T19:36:14-08:00",
   "spec": "local-first-commands",
   "branch": "docs/local-first-commands",
-  "title": "prep local-first-commands",
+  "title": "create local-first-commands",
   "ahead": 0,
-  "edited": 1
+  "edited": 0
 }
