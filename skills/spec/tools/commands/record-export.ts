@@ -10,7 +10,7 @@ import { planBanner } from "../plan/banner";
 import { hasPhaseLines, planExport, type ExportPlan } from "../plan/export";
 import { frozenProgress } from "../plan/frozen-progress";
 import type { RecordView } from "../record/view";
-import { planWriteProblem, originPlans } from "../plan/read-plans";
+import { hubPlans, planWriteProblem } from "../plan/read-plans";
 import { aboutSpec, sendFirst } from "../plan/send-first";
 import type { JoinedPlan } from "../plan/state-source";
 import { recordPortsOf } from "../sync/write-ports";
@@ -26,7 +26,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   // Waits: after it the plan is only in files, and a change that comes later would have no board to go to.
   const left = unjoin ? await sendFirst(git, deps, aboutSpec(spec)) : undefined;
   if (left) return `export: refused, nothing written. ${left}.`;
-  const plans = originPlans(git, deps, deps.now());
+  const plans = hubPlans(git, deps, deps.now());
   const problem = planWriteProblem(projectDir, plans, spec);
   if (problem) return `export: refused, nothing written. ${problem}`;
   const plan = plans.joined(spec);

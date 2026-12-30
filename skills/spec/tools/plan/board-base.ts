@@ -22,11 +22,11 @@ export function boardBase(git: Git, branch: string, neverQueued: string): Result
 }
 
 // The same by the newest main that this computer knows, for what is saved here first. Its documents are only the settings and
-// what a board shows of each spec.
-export function boardBaseHere(git: Git, branch: string): Result<BoardBase> {
+// what a board shows of each spec, and all of those in `whole`.
+export function boardBaseHere(git: Git, branch: string, whole: readonly string[] = []): Result<BoardBase> {
   const { sha } = newestMain(git, branch, sharedMain(git), hasCommit);
   if (sha === undefined) return { ok: false, reason: `This clone has no origin/${branch} yet.` };
-  return withBoardOn(branch, sha, documentsAt(git, sha, { names: new Set(), joined: () => () => true }));
+  return withBoardOn(branch, sha, documentsAt(git, sha, { names: new Set(whole), joined: () => () => true }));
 }
 
 function withBoardOn(branch: string, tip: string, docs: Result<CommittedDocs>): Result<BoardBase> {

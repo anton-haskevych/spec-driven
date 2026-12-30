@@ -9,6 +9,7 @@ import { heldPlans } from "../plan/upkeep-holders";
 import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
 import { SETTINGS_FILE as SETTINGS } from "../playbook/settings";
+import { afterRound } from "./after-round";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { specFiles, SPEC } from "./join-fixtures";
 import { BOARD_ON, checkAmbiguousCopies, mergedEdits, PHASES, SPEC_DIR, traceJoinReads, writeSpec } from "./join-read-fixture";
@@ -58,7 +59,7 @@ describe("spec.ts join (real git)", () => {
 
   test("a complete joined plan remains readable after tidy", async () => {
     await joinIn(repo);
-    expect(await joinCommand(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
+    expect(await afterRound(repo.dir, joinCommand)(repo.dir, [SPEC, "--tidy"], deps())).toContain("tidied");
     const { traced, calls } = traceJoinReads(deps());
     const repeat = await joinCommand(repo.dir, [SPEC, "--tidy"], traced);
     expect(calls.filter(call => /worktree list|\bstatus\b|refs\/heads\/feat\//.test(call))).toEqual([]);

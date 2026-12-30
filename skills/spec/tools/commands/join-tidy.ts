@@ -6,7 +6,7 @@ import { isoTimestamp } from "../core/schedule";
 import type { SpecDocs } from "../core/spec-docs";
 import { joinSnapshot, progressChanged, snapshotProblem } from "../plan/join-snapshot";
 import type { JoinedPlan } from "../plan/state-source";
-import { planWriteProblem, originPlans } from "../plan/read-plans";
+import { hubPlans, planWriteProblem } from "../plan/read-plans";
 import { planTidy, type TidiedFile } from "../plan/tidy";
 import { tidyHolders, type TidyHolders } from "../plan/tidy-holders";
 import type { JoinDeps } from "./join";
@@ -31,7 +31,7 @@ export async function joinTidy(projectDir: string, spec: string, deps: JoinDeps)
     const folders = docs.named(spec);
     const folder = folders[0];
     if (!folder || folders.length !== 1) return { kind: "refused", reason: "Cannot locate a unique folder for " + spec };
-    const source = originPlans(git, deps, deps.now());
+    const source = hubPlans(git, deps, deps.now());
     const plans = source.published ?? source;
     const problem = planWriteProblem(docs, plans, spec);
     if (problem) return { kind: "refused", reason: problem };

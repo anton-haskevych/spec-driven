@@ -140,6 +140,11 @@ export function originPlans(git: Git, deps: Seamed, now: Date): PlanSource {
   return readPlans(gitRecordReadPort(git, deps), { from: "origin", now });
 }
 
+// The board in the hub, whatever this folder's settings say: it can be older than the switch on main.
+export function hubPlans(git: Git, deps: Seamed, now: Date): PlanSource {
+  return readPlans(gitRecordReadPort(git, deps), { from: "hub", now });
+}
+
 function projectPlans(projectDir: string, deps: PlanReadDeps, now: Date, from: "origin" | "hub") {
   const port = gitRecordReadPort(gitAt(projectDir, deps.runner), deps);
   if (!port) return FILES_ONLY;

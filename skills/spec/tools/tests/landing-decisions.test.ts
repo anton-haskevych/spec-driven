@@ -7,6 +7,7 @@ import { phaseCommand } from "../commands/phase";
 import { publishDocsReport } from "../commands/publish-docs";
 import { shipCommand } from "../commands/ship";
 import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
 import { landFocus } from "../focus/land";
 import { bannerLine } from "../plan/banner";
 import { SETTINGS_FILE } from "../playbook/settings";
@@ -42,10 +43,7 @@ function published(files: readonly PhaseSpec[] = phases) {
   tree.write(SETTINGS_FILE, "---\ndocs: branch\n---\n");
   writeMain(SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
   writeMain(dir + "/CLAUDE.md", meta);
-  for (const [name, body] of specFiles(files)) {
-    const text = name === "progress.md" ? bannerLine("2026-11-11") + "\n" + body : body;
-    writeMain(dir + "/" + name, text);
-  }
+  for (const [name, body] of specFiles(files)) writeMain(dir + "/" + name, body);
   return { ...checkout, runner };
 }
 
@@ -54,7 +52,7 @@ describe("join uses the published plan", () => {
   test("a spec with more phases than one edit takes still joins whole", async () => {
     const checkout = published(Array.from({ length: 60 }, (_, index) => ({ id: String(index + 1), edges: "needs: []", tasks: ["Task"] })));
     const output = await joinCommand(tree.root, [SPEC], joinDeps({ ...checkout, now }));
-    expect(output).toBe(`join: ${SPEC} is on the board (60 phases, 60 tasks, 0 worktrees read)`);
+    expect(output).toStartWith(`join: ${SPEC} is on the board (60 phases, 60 tasks, 0 worktrees read)`);
     expect(docOf(checkout.record, `specs/${SPEC}/phases/60.json`)).toMatchObject({ tasks: [{ id: "60.1", text: "Task" }] });
     expect(commitLog(checkout.record)).toEqual([`record: join ${SPEC}`]);
   });
@@ -79,6 +77,30 @@ describe("join uses the published plan", () => {
     expect(await joinCommand(tree.root, [SPEC], joinDeps({ ...checkout, now }))).toContain("is on the board");
     expect(docOf(checkout.record, `specs/${SPEC}/phases/2.json`)).toMatchObject({ handoff: { at: "2026-11-11T12:00:00+00:00", by: "unknown", note: "# In-flight — phase 2\n\nPick up at Beta.\n" } });
     expect(docOf(checkout.record, `specs/${SPEC}/questions/q1.json`)).toEqual({ id: "q1", about: `${SPEC}#2`, kind: "question", askedAt: "2026-11-10T09:00:00Z", askedBy: "unknown", question: "Ship Beta today?", recommend: "yes" });
+  });
+
+  // What origin is asked after the spec is on the board. `banner`: whether main says so too.
+  async function joinedAgain({ banner = true, isBehind = false } = {}) {
+    const checkout = published();
+    await joinCommand(tree.root, [SPEC], joinDeps({ ...checkout, now }));
+    if (banner) writeMain(dir + "/progress.md", bannerLine("2026-11-11") + "\n");
+    if (isBehind) checkout.record.observed = { tip: undefined };
+    const { fetches } = checkout.record, asked: string[] = [];
+    const runner: Runner = { run(argv, options) {
+      asked.push(...argv.filter((word) => word === "ls-remote" || word === "fetch"));
+      return checkout.runner.run(argv, options);
+    } };
+    const said = await joinCommand(tree.root, [SPEC], joinDeps({ ...checkout, runner, now }));
+    return { said, asked: [...asked, ...checkout.record.fetches > fetches ? ["board"] : []] };
+  }
+
+  test("a spec that is on the board is answered from this computer, and only then", async () => {
+    const already = `join: ${SPEC} is already on the board`;
+    expect(await joinedAgain()).toEqual({ said: already, asked: [] });
+    // Somebody joined it elsewhere, and no round has seen it yet.
+    expect(await joinedAgain({ isBehind: true })).toEqual({ said: already, asked: ["ls-remote", "fetch", "board"] });
+    // Its banner never landed. Joining again is how that is made good.
+    expect((await joinedAgain({ banner: false })).asked).toContain("ls-remote");
   });
 
   test("a spec that is not on the board is refused", async () => {
@@ -123,5 +145,5 @@ test("branch docs stay on the feature PR even if main uses another policy", () =
   const runner = stubRunner([]);
   published();
   expect(publishDocsReport(tree.root, [], runner)).toBe("publish-docs: docs: branch — spec docs ride the feature PR; use spec.ts push");
-  expect(runner.calls).toEqual([]);
+  expect(runner.calls).toEqual([["git", "remote", "get-url", "origin"]]);
 });
