@@ -42,7 +42,7 @@ function reading() {
     if (command) asked.push(command);
     return isolatedRunner.run(argv, options);
   } };
-  return { asked, at: (commit: string, cwd = repo.dir) => valueOf(documentsAt(gitAt(cwd, runner), commit)) };
+  return { asked, runner, at: (commit: string, cwd = repo.dir) => valueOf(documentsAt(gitAt(cwd, runner), commit)) };
 }
 
 test("the documents of both spec roots come as they were committed, and a review is only known to be there", () => {
@@ -62,7 +62,7 @@ test("main's documents are read once per tip, and the next tip costs what is dif
   mainIs(first);
   // Sessions of an older version still read this one.
   mkdirSync(join(repo.dir, ".git/spec-board/base/old"), { recursive: true });
-  const { at, asked } = reading();
+  const { at, asked, runner } = reading();
   expect(at(first).read("docs/specs/a/revision.json")).toBe("first");
   expect(asked).toEqual(["ls-tree", "cat-file"]);
   expect(existsSync(join(repo.dir, ".git/spec-board/base/old"))).toBeTrue();
@@ -89,6 +89,19 @@ test("main's documents are read once per tip, and the next tip costs what is dif
   asked.length = 0;
   expect(expected()).toEqual(moved);
   expect(at(second).read("docs/specs/moved/revision.json")).toBe("second");
+  expect(asked).toEqual([]);
+
+  // Whoever needs only one spec gets the next tip as cheaply, and keeps it for everybody.
+  repo.write("docs/specs/moved/progress.md", "- [ ] Again\n");
+  repo.commitAll("again");
+  const third = repo.git("rev-parse", "HEAD");
+  mainIs(third);
+  const scope = { names: new Set(["b"]), joined: () => () => true };
+  const some = valueOf(documentsAt(gitAt(repo.dir, runner), third, scope));
+  expect([some.read("docs/specs/moved/progress.md"), some.read("docs/specs/moved/CLAUDE.md"), some.read("landing/docs/specs/b/phases/phase-2/plan.md")]).toEqual([undefined, "# a — “quoted” →\n", "  $Format:%H$ — kept as it is\n\n"]);
+  expect(asked).not.toContain("ls-tree");
+  asked.length = 0;
+  expect(at(third).read("docs/specs/moved/progress.md")).toBe("- [ ] Again\n");
   expect(asked).toEqual([]);
 });
 

@@ -34,7 +34,7 @@ export function documentsAt(git: Git, commit: string, scope?: ReadingPlans): Res
   const prefix = git.out(["rev-parse", "--show-prefix"]);
   if (!prefix.ok) return prefix;
   const selection = scope && selected(scope, prefix.value);
-  const files = fromHub(git, (hub, project) => selection ? namedFiles(hub, project, commit, selection) : filesFrom(git, hub, project, commit))
+  const files = fromHub(git, (hub, project) => selection ? namedFiles(hub, project, commit, selection) ?? someOf(sinceKept(git, hub, project, commit), selection) : filesFrom(git, hub, project, commit))
     ?? filesAt(git, commit, undefined, selection);
   return files.ok ? { ok: true, value: committedDocs(commit, files.value, prefix.value) } : files;
 }
@@ -69,26 +69,40 @@ function namedFiles(hub: Hub, project: string, commit: string, selection: Select
   }
 }
 
-// Only a complete snapshot or a delta against one can update the shared cache.
-function filesFrom(git: Git, hub: Hub, project: string, commit: string): Result<CommittedFiles> {
+function someOf(files: CommittedFiles | undefined, { first, include }: Selection): Result<CommittedFiles> | undefined {
+  if (!files) return undefined;
+  const isWanted = include(files.get(first) ?? undefined);
+  return { ok: true, value: new Map([...files].filter(([path]) => path === first || isWanted(path))) };
+}
+
+const keptOf = (db: Hub["db"], project: string) =>
+  db.query<Kept, [string]>("SELECT docs_tip AS tip, docs_layout AS layout, main_tip AS main FROM synced WHERE project = ?").get(project);
+
+// The kept documents with what this commit has differently. Undefined: nothing that helps is kept.
+function sinceKept(git: Git, hub: Hub, project: string, commit: string): CommittedFiles | undefined {
   const found = read(hub, (db) => {
-    const kept = db.query<Kept, [string]>("SELECT docs_tip AS tip, docs_layout AS layout, main_tip AS main FROM synced WHERE project = ?").get(project);
-    const usable = kept?.layout === FILES_LAYOUT && kept.tip;
-    const rows = usable ? db.query<{ path: string; body: string | null }, [string]>("SELECT path, body FROM main_documents WHERE project = ?").all(project) : [];
-    return { kept, tip: usable || undefined, files: new Map(rows.map(({ path, body }): [string, string | null] => [path, body])) };
+    const kept = keptOf(db, project);
+    if (kept?.layout !== FILES_LAYOUT || !kept.tip) return undefined;
+    const rows = db.query<{ path: string; body: string | null }, [string]>("SELECT path, body FROM main_documents WHERE project = ?").all(project);
+    return { tip: kept.tip, isMain: kept.main === commit, files: new Map(rows.map(({ path, body }): [string, string | null] => [path, body])) };
   });
-  if (!found.ok) return filesAt(git, commit);
-  const { kept, tip, files } = found.value;
-  if (tip === commit) return { ok: true, value: files };
-  const changed = tip !== undefined && hasCommit(git, tip) ? changesBetween(git, tip, commit) : undefined;
-  if (!changed?.ok) {
-    const all = filesAt(git, commit);
-    if (all.ok && kept?.main === commit) bookkeeping.keepMainDocuments(hub, project, { was: kept.tip, tip: commit, layout: FILES_LAYOUT, files: all.value });
-    return all;
-  }
+  if (!found.ok || !found.value) return undefined;
+  const { tip, isMain, files } = found.value;
+  if (tip === commit) return files;
+  const changed = hasCommit(git, tip) ? changesBetween(git, tip, commit) : undefined;
+  if (!changed?.ok) return undefined;
   const { files: newer, gone } = changed.value;
-  if (kept?.main === commit) bookkeeping.keepMainDocuments(hub, project, { was: kept.tip, tip: commit, layout: FILES_LAYOUT, files: newer, gone });
+  if (isMain) bookkeeping.keepMainDocuments(hub, project, { was: tip, tip: commit, layout: FILES_LAYOUT, files: newer, gone });
   for (const path of gone) files.delete(path);
   for (const [path, text] of newer) files.set(path, text);
-  return { ok: true, value: files };
+  return files;
+}
+
+// Only a complete snapshot or a delta against one can update the shared cache.
+function filesFrom(git: Git, hub: Hub, project: string, commit: string): Result<CommittedFiles> {
+  const known = sinceKept(git, hub, project, commit);
+  if (known) return { ok: true, value: known };
+  const all = filesAt(git, commit), kept = read(hub, (db) => keptOf(db, project));
+  if (all.ok && kept.ok && kept.value?.main === commit) bookkeeping.keepMainDocuments(hub, project, { was: kept.value.tip, tip: commit, layout: FILES_LAYOUT, files: all.value });
+  return all;
 }

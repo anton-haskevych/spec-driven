@@ -45,13 +45,15 @@ export function startReads({ git, asyncRunner, trees, own, now, saves }: ReadsRe
 }
 
 const READ_BEHIND = 8;
+// One thread took 9 s on a busy Mac. A folder that isn't read in time holds the phases that may touch it.
+const READ_BEHIND_MS = 25_000;
 
 // For a process that nobody waits for. A folder that waited long is not in memory any more, so its read takes seconds. One
 // thread leaves the cores to whoever is at work. Who works there isn't known here, so what was known of that stays.
 export async function readWaitingFolders(git: Git, asyncRunner: AsyncRunner, now: () => number): Promise<void> {
   const trees = loadWorkspaces(git), known = knownFolders(git);
   if (!trees.ok || !folderTurns(git, now()).takePeriod()) return;
-  const quiet: AsyncRunner = { run: (argv, options = {}) => asyncRunner.run(argv, withGitSetting(options, "core.preloadIndex", "false")) };
+  const quiet: AsyncRunner = { run: (argv, options = {}) => asyncRunner.run(argv, { ...withGitSetting(options, "core.preloadIndex", "false"), timeoutMs: READ_BEHIND_MS }) };
   for (const path of waitingLongest(toCheck(trees.value, known).filter(({ files }) => files), now(), READ_BEHIND)) {
     const at = now(), turns = folderTurns(git, at), facts = known.get(path)!;
     if (!turns.take([path]).size) continue;
