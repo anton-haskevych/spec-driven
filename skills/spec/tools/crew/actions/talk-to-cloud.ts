@@ -4,11 +4,11 @@ import type { Result } from "../../core/result";
 import { answerText, askAgain, BEGIN_NOW, cameBackText, STILL_THERE } from "../message-text";
 import { hasArrived } from "../rules/cloud-arrivals";
 import { questionIn } from "../rules/cloud-question";
-import { withReturned, type CloudRun, type OpenQuestion, type Returned } from "../rules/cloud-run";
+import { withQuestion, withReturned, type CloudRun, type OpenQuestion, type Returned } from "../rules/cloud-run";
 import { whoHears } from "../rules/cloud-step";
 import type { Worker } from "../rules/crews";
 import type { EndPorts } from "./deliver-cloud";
-import { tell, type MessagePorts, type Telling } from "./message";
+import { settleMessage, tell, type MessagePorts, type Telling } from "./message";
 
 // What a cloud worker is told and what is asked for it. One message is on its way at a time.
 
@@ -51,7 +51,7 @@ export async function askFor({ ports, worker, gate }: Talking, { sha, question: 
   if (unpassed) return wait(unpassed);
   if (!ports.isOnBoard(worker)) return askPerson(ports, worker, sha, `The cloud worker on ${worker.title} asks: ${words}`);
   // Saved first: whoever dies after the board has it finds it by its time.
-  const at = isoTimestamp(new Date(ports.now())), row = withCloud(worker, { question: { sha, on: { board: at } } });
+  const at = isoTimestamp(new Date(ports.now())), row = { ...worker, cloud: withQuestion(worker.cloud!, { sha, on: { board: at } }) };
   const refused = gate(row, () => {});
   if (refused !== undefined) return wait(refused);
   const unasked = await ports.askOnBoard(row, { ...questionIn(words), at });
@@ -60,7 +60,7 @@ export async function askFor({ ports, worker, gate }: Talking, { sha, question: 
 
 function askPerson(ports: TalkPorts, worker: Worker, sha: string, text: string, also = (row: Worker) => row): Answer<Worker> {
   const asked = ports.ask(worker, text);
-  return asked.ok ? next(also(withCloud(worker, { question: { sha, on: { crew: asked.value } } }))) : wait(asked.reason);
+  return asked.ok ? next(also({ ...worker, cloud: withQuestion(worker.cloud!, { sha, on: { crew: asked.value } }) })) : wait(asked.reason);
 }
 
 const send = async ({ ports, worker, gate, confirmed, boundary }: Talking, text: string, telling: Telling & { resume?: true }): Promise<Answer<Worker>> => {
@@ -95,14 +95,17 @@ export async function nudge(talking: Talking): Promise<Answer<Worker>> {
   return said;
 }
 
+const isAnswerOnItsWay = ({ message, cloud }: Worker) => message?.number !== undefined && message.number === cloud?.question?.answerNumber;
+
 export interface CameBack extends Pick<Returned, "about" | "tip"> { text: string }
 
 // It goes back to whoever can judge it: the worker once, a person when it comes back for the same reason.
 export async function turnBack(talking: Talking, { text, ...returned }: CameBack): Promise<Answer<Worker>> {
-  const { ports, worker, isLastChance } = talking, back = (row: Worker, message?: string) => withCloud(row, withReturned(row.cloud!, { ...returned, ...(message !== undefined && { message }) }));
+  const { ports, worker, gate, isLastChance } = talking, back = (row: Worker, message?: string) => withCloud(row, withReturned(row.cloud!, { ...returned, ...(message !== undefined && { message }) }));
   switch (whoHears(worker.cloud!, returned)) {
     case "nobody": return next(back(worker));
-    case "person": return askPerson(ports, worker, returned.tip, askAgain(worker, text), back);
+    // Another question takes the place of the one before, so its answer has to be out of the way first.
+    case "person": return (isAnswerOnItsWay(worker) && settleMessage(ports)(worker)?.(gate)) || askPerson(ports, worker, returned.tip, askAgain(worker, text), back);
     case "worker": return send(talking, cameBackText(text, returned.tip), { also: (row, { input }) => { const now = back(row, input); return isLastChance ? asLastChance(now, ports.now()) : now; } });
   }
 }

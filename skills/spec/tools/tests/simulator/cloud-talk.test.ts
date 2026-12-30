@@ -77,6 +77,29 @@ test("a second question while the first is open takes its place, and one after a
   expect([it.cloud.questions.all().length, it.cloud.questions.open().length]).toEqual([2, 1]);
 });
 
+test.each([["done too early", undefined], ["finishes", "conflict"], ["finishes", "key"]] as const)("a question that was answered is not asked again after a person is asked about its work (%s, %s)", async (does, wrong) => {
+  const it = withWorker(), { itself, row } = it.worker;
+  it.cloud.act(itself, "asks");
+  await it.look();
+  it.answer();
+  await it.look();
+  for (const _ of ["the worker hears it", "a person hears it"]) {
+    it.cloud.act(itself, does);
+    if (wrong) it.cloud.goesWrong(row()!, wrong);
+    await it.look();
+    await it.look();
+  }
+  it.answer();
+  await it.look();
+  it.cloud.act(itself, "claims");
+  await it.look();
+  await it.look();
+  expect(it.cloud.questions.all().map(({ by }) => by)).toEqual([it.worker.session, "crew"]);
+  expect(itself.told.map((text) => /came back, at|The answer to your question "(?:Which one|The cloud worker)/.exec(text)?.[0])).toEqual([
+    'The answer to your question "Which one', "came back, at", 'The answer to your question "The cloud worker']);
+  expect([...it.cloud.lineOf(row()!).mind.answers.values()]).toEqual([1, 1]);
+});
+
 test("45 quiet minutes give one nudge, 30 more close the launch, and the phase goes on here", async () => {
   const it = withWorker();
   it.cloud.act(it.worker.itself, "one task");
