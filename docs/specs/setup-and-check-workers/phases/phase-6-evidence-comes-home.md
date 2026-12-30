@@ -23,7 +23,7 @@ A cloud machine can only push its own branch, and a commit can't close these tas
 
 Today a `Spec-Evidence` line sends the worker back for good ("nobody reads Spec-Evidence"). Seven places have to know it, listed in the [recon](../research/2026-12-30-wave-1-lanes-cloud-lifecycle-versions.md) and the craft note. The kind is saved with the launch since phase 2. Compare it before each tick.
 
-`cloudLane` (`commands/crew/cloud-steps.ts`) finds a phase only in a PR group and refuses these. It asks `placeOf` from here on. With a shared branch `deliverPhase` would wait forever ([technical.md](../technical.md#what-leaves)), and the probe had none, so test both. The cloud opens to these phases only in phase 7, so tests start one directly.
+`cloudLane` (`commands/crew/cloud-steps.ts`) already finds these through `assignedPlace` since phase 2. Only its test was missing. With a shared branch `deliverPhase` would wait forever ([technical.md](../technical.md#what-leaves)), and the probe had none, so test both. The cloud opens to these phases only in phase 7, so tests start one directly.
 
 The probe's path worked end to end with `tests/cloud-lane.ts`. Its evidence text had no words of the worker, so that part is new. The words come from the commit's text, never from the note.
 
