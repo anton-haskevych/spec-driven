@@ -1,6 +1,7 @@
 import { fullCommit } from "../core/commit";
 import { runsFromSource } from "../core/from-source";
 import { gitAt, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import { allowedStatuses } from "../core/taxonomy";
 import type { Hub } from "../hub/open";
@@ -17,7 +18,7 @@ import { settleLive } from "./settle-live";
 interface Main { name: string; tip: string }
 
 export function stillPublished(git: Git, main: Main): boolean {
-  const listed = git.out(["ls-remote", "--symref", "origin", "HEAD"], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "--symref", "origin", "HEAD"], NETWORK);
   return listed.ok && listed.value === `ref: refs/heads/${main.name}\tHEAD\n${main.tip}\tHEAD`;
 }
 

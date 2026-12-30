@@ -6,7 +6,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "card-command.git.test.ts": "independent numbering, published settings and real cross-host source replay",
   "card-load-command.git.test.ts": "a bulk import and number reassignment land as one published record commit",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
-  "claims-live.git.test.ts": "independent origins, published status and release after lost replies",
   "claims-remote.git.test.ts": "remote port contract on gitRemotePort; the holder from git; pushers racing on a bare origin",
   "cloud-launch.git.test.ts": "what a cloud launch takes on origin for its worker, and what a refused one leaves: claim refs, the phase's branch, the worker's own",
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
@@ -27,12 +26,10 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "main-documents.git.test.ts": "main's documents: raw blobs of a commit, and what differs between two",
   "mainline-load.git.test.ts": "loadMainline: fetches origin and reads its spec docs, not the checkout's",
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
-  "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one page server per clone, keyed by git's common dir",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
   "plan-frozen-progress.git.test.ts": "frozenProgress: the newest progress.md in git history that still lists its phases",
-  "pr-log.git.test.ts": "shared logs across linked worktrees and the pushed HEAD subject",
   "pr-merge.git.test.ts": "head-pinned merge, main branch landing and joined record readback",
   "pr-open.git.test.ts": "branch publication and a competing claim during PR registration",
   "pr-status-command.git.test.ts": "merged GitHub observation updates a joined record on origin",
@@ -59,8 +56,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "saved-edits.git.test.ts": "a private index beside the real one, what a pushed copy leads to, an unfinished merge, and what Git overwrites when it is restored",
   "session-command.git.test.ts": "registration against main, host identity and publication replay",
   "session-facts.git.test.ts": "sessionFactsOf: the tree, its branch and what no remote holds, from git",
-  "session-stamp-command.git.test.ts": "late writer replacement, branch activity and independent host receipts",
-  "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
   "snapshot.git.test.ts": "specDocChanges: spec docs changed since a base, from git's NUL-separated name-status",
   "sender.git.test.ts": "a tick's commit pushed from the clone that made it, before its change",
   "spec-list.git.test.ts": "what a checkout has beside main: commits, moved and untracked files, and a main that went on",
@@ -76,12 +71,13 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 74;
+export const REAL_GIT_CAP = 69;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "board-inputs.git.test.ts": "one repo per file in phase 9",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
+  "cloud-launch.git.test.ts": "every case changes origin, the lane and the crew, so each needs its own",
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",
   "commit-onto.git.test.ts": "one repo per file in phase 9",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
@@ -94,11 +90,9 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "join-command.git.test.ts": "joined banner, linked HEAD, concurrent joins and approved cross-host publication",
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
   "land-on-main.git.test.ts": "one repo per file in phase 9",
-  "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one repo per file in phase 9",
   "plan-changed-writes.git.test.ts": "plan version attribution across a published checkout and another actor",
   "plan-command.git.test.ts": "creation on the published base and a competing progress file during send",
-  "pr-log.git.test.ts": "shared logs across linked worktrees and the pushed HEAD subject",
   "pr-merge.git.test.ts": "head-pinned merge, main branch landing and joined record readback",
   "pr-open.git.test.ts": "branch publication and a competing claim during PR registration",
   "pr-status-command.git.test.ts": "merged GitHub observation updates a joined record on origin",
@@ -112,7 +106,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "saved-edits.git.test.ts": "a copy is restored in clones that each differ in what they already have",
   "session-command.git.test.ts": "registration against main, host identity and publication replay",
   "session-facts.git.test.ts": "one repo per file in phase 9",
-  "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
   "spec-list.git.test.ts": "what a checkout has beside main: commits, moved and untracked files, and a main that went on",
   "spec-field-commands.git.test.ts": "installed replay, layout upgrade and real main versus record publication",
   "tree-work.git.test.ts": "one repo per file in phase 9",

@@ -4,7 +4,7 @@ import exceptions from "./exceptions.json";
 
 // Commands read and save in the hub. Only the sync, publishing and the host adapters go out from here, and what
 // lint/exceptions.json lists.
-export const ADAPTERS = /^(sync|publish|runtime\/(claude|codex))\/|^(core\/(run|run-in-terminal|remote-git|remote-push|bring-commit)|record\/ref)\.ts$/;
+export const ADAPTERS = /^(sync|publish|runtime\/(claude|codex))\/|^(core\/(git|run|run-in-terminal|remote-git|remote-push|bring-commit)|record\/ref)\.ts$/;
 
 export type Way = "remote" | "process";
 
@@ -23,7 +23,7 @@ export function wayOf(words: readonly string[], run: boolean): Way | undefined {
 
 const ADVICE: Record<Way, string> = {
   remote: "This waits for GitHub. Read from the hub with readPlansAt or readShared and save through recordPortsOf. What has to stay live uses RemoteGit in sync/ or publish/. Last resort: lint/exceptions.json, with the reason.",
-  process: "This starts a program. Git in this clone goes through localGitAt, an app through its adapter in runtime/, work in the background through sync/. Last resort: lint/exceptions.json, with the reason.",
+  process: "This starts a program. Git in this clone goes through gitAt, an app through its adapter in runtime/, work in the background through sync/. Last resort: lint/exceptions.json, with the reason.",
 };
 
 interface Node {
@@ -65,6 +65,12 @@ function isGlobal(name: string, from: Scope): boolean {
   return true;
 }
 
+// Words that somebody handed over, behind "git" alone. A Git types them.
+const hidesWords = ({ elements = [] }: Node) => elements[0]?.value === "git" && elements[1]?.type === "SpreadElement";
+
+// networkGit(git).run([…]) counts once, by its name.
+const isNetworkRun = ({ parent }: Node) => parent.type === "CallExpression" && parent.callee?.object?.callee?.name === "networkGit";
+
 const wordsOf = ({ elements = [] }: Node) => elements.map((word) => typeof word?.value === "string" ? word.value : "");
 
 const listed = new Map<string, { remote?: number; process?: number }>(Object.entries(exceptions.counts));
@@ -76,13 +82,17 @@ function create(context: Context) {
   const remote = (node: Node) => void found.remote.push(node), starts = (node: Node) => void found.process.push(node);
   return {
     ArrayExpression(node: Node) {
-      const way = wayOf(wordsOf(node), isRun(node));
+      const isRunHere = isRun(node);
+      if (isRunHere && hidesWords(node)) return remote(node);
+      const way = isNetworkRun(node) ? undefined : wayOf(wordsOf(node), isRunHere);
       if (way) found[way].push(node);
     },
     'CallExpression[callee.name="fetch"]'(node: Node) {
       if (isGlobal("fetch", context.sourceCode.getScope(node))) remote(node);
     },
-    'CallExpression[callee.name="remoteGit"]': remote,
+    "CallExpression[callee.name=/^(remoteGit|networkGit)$/]": remote,
+    // They ask origin or push for whoever calls them.
+    "CallExpression[callee.name=/^(pinDefault|pinBranch|bringCommit|leasePush|leasePushRun|fetchClaims|boardBase|askedTips|askedOrigin)$/]": remote,
     // What reads the hub has a variant beside it that waits.
     "CallExpression[callee.name=/^(readPlansNow|originPlans|publishedPlansNow)$/]": remote,
     'CallExpression[callee.property.name="fetchTip"]': remote,

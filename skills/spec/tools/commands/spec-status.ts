@@ -3,10 +3,11 @@ import { recordPortsOf } from "../sync/write-ports";
 import { isoTimestamp } from "../core/schedule";
 import { hasFinishedStatus } from "../graph/nodes";
 import { coverPublishedSpec } from "../plan/published-coverage";
-import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import type { SpecFieldEdit } from "../core/land-spec-field";
+import { systemRunner, type Runner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { allowedStatuses } from "../core/taxonomy";
-import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart } from "./spec-field-write";
+import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart, landFileField } from "./spec-field-write";
 
 export const SPEC_STATUS_USAGE = "spec-status <spec> <status>";
 
@@ -20,7 +21,7 @@ export async function specStatusCommand(projectDir: string, args: readonly strin
   const landed = (sha?: string) => `spec-status: ${spec} is ${value}${shaPart(sha)}`;
   const joined = await writeJoinedField(projectDir, { spec, key: "status", value }, deps);
   if (joined) return fieldLine("spec-status", joined, landed, edit.already);
-  const outcome = await landSpecField(projectDir, runner, edit);
+  const outcome = await landFileField(projectDir, runner, edit);
   const line = outcome.kind === "landed" ? landed(outcome.sha.slice(0, 7)) : `spec-status: ${outcome.reason}`;
   if (hasFinishedStatus({ status: value }) || (outcome.kind !== "landed" && outcome.kind !== "unchanged")) return line;
   const git = gitAt(projectDir, runner), branch = defaultBranch(projectDir, runner);

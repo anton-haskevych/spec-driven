@@ -2,7 +2,7 @@ import { prClaimGroup } from "../claims/pr-claim";
 import { systemClaimsHere } from "../context/claims-here";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
-import { defaultBranch } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import type { PushGate } from "../publish/push";
 import { ownSessionId } from "../sessions/own";
 import { lostWorkIn } from "../sessions/phase-folders";

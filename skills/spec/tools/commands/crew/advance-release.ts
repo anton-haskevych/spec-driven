@@ -2,7 +2,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { readReleaseSituation, type ReleaseNow } from "../../crew/read-release-situation";
 import { namePhases, releaseStepLines, type ReleaseLines } from "../../crew/release-step-lines";
 import { releaseStep, type ReleaseStep } from "../../crew/rules/release-step";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { dropSeal, endRelease, finishFirst, savePrNumber, sealRelease } from "../../plan/ops/release";
 import { recordPr } from "../../plan/pr-sync-send";

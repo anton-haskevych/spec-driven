@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { authorName, checkoutPaths, gitAt, gitCommonDir, gitFailureReason, runnerName, stateDir, stateDirIn } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { commonDirOnDisk, gitExecutable } from "../core/git-process";
 import { systemRunner } from "../core/run";
 import { anonymousRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -19,7 +20,7 @@ describe("gitAt", () => {
 
   test("a failure names the git sub-command and git's reason", () => {
     const runner = stubRunner([[["git", "push"], { code: 1, stderr: "fatal: no remote\nhint: add one\n" }]]);
-    expect(gitAt("/repo", runner).out(["push", "origin"])).toEqual({ ok: false, reason: "git push failed: fatal: no remote" });
+    expect(networkGit(gitAt("/repo", runner)).out(["push", "origin"], {})).toEqual({ ok: false, reason: "git push failed: fatal: no remote" });
   });
 });
 
@@ -47,7 +48,7 @@ describe("gitFailureReason", () => {
       other.git("push", "-q", "origin", "main");
       repo.write("ours.md", "y");
       repo.commitAll("ours");
-      const pushed = gitAt(repo.dir, isolatedRunner).out(["push", "origin", "main"]);
+      const pushed = networkGit(gitAt(repo.dir, isolatedRunner)).out(["push", "origin", "main"], {});
       expect(pushed.ok).toBe(false);
       expect(!pushed.ok && pushed.reason).toMatch(/^git push failed: ! \[rejected\]\s+main -> main \(fetch first\)$/);
     } finally {

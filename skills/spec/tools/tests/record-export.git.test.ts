@@ -5,6 +5,7 @@ import { rehearse } from "../../../../scripts/rehearse-plan-move";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import { recordCommand, systemRecordDeps, type RecordDeps } from "../commands/record";
 import { RECORD_REF } from "../record/layout";
+import { afterRound } from "./after-round";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
 
@@ -19,7 +20,7 @@ describe("spec.ts record export (real git)", () => {
   let repo: TestRepo;
   const joinDeps: JoinDeps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW };
   const deps: RecordDeps = { ...systemRecordDeps(), runner: isolatedRunner, env: {}, now: () => NOW };
-  const exportSpec = (...flags: string[]) => recordCommand(repo.dir, ["export", SPEC, ...flags], deps);
+  const exportSpec = (...flags: string[]) => afterRound(repo.dir, recordCommand)(repo.dir, ["export", SPEC, ...flags], deps);
   const inTree = (path: string) => readFileSync(join(repo.dir, SPEC_DIR, path), "utf8");
   const recordPaths = () => repo.git("--git-dir", repo.origin, "ls-tree", "-r", "--name-only", RECORD_REF);
 
@@ -31,7 +32,7 @@ describe("spec.ts record export (real git)", () => {
     repo.commitAll("spec");
     repo.git("push", "-q", "origin", "main");
     await joinCommand(repo.dir, [SPEC], joinDeps);
-    await joinCommand(repo.dir, [SPEC, "--tidy"], joinDeps);
+    await afterRound(repo.dir, joinCommand)(repo.dir, [SPEC, "--tidy"], joinDeps);
     repo.git("pull", "-q", "--no-rebase", "origin", "main");
   });
 

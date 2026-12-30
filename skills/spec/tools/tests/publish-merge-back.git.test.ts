@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { gitAt, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { gatherCloseFacts } from "../close/gather";
 import type { CloseScope } from "../close/scope";
 import { closeVerdict } from "../close/verdict";
@@ -156,7 +157,7 @@ describe("merge-back (real git)", () => {
     repo.commitAll("work");
     const raw = git();
     let broken = true;
-    const unread: Git = { ...raw, out: (args, opts) => broken && args.includes("--count") ? { ok: false, reason: "unreadable" } : raw.out(args, opts) };
+    const unread: Git = { ...raw, out: (args: readonly string[], opts = {}) => broken && args.includes("--count") ? { ok: false, reason: "unreadable" } : networkGit(raw).out(args, opts) };
     expect(mergeLane(unread, lane).kind).toBe("refused");
     expect(pushLane(unread, lane, open).kind).toBe("refused");
     expect(onOrigin(lane.specBranch)).toBe(base);
@@ -177,8 +178,8 @@ describe("merge-back (real git)", () => {
     repo.write("first", "my work");
     repo.commitAll("first");
     const raw = git(), writes: string[] = [];
-    const lost: Git = { ...raw, run(args, opts) {
-      const result = raw.run(args, opts);
+    const lost: Git = { ...raw, run(args: readonly string[], opts = {}) {
+      const result = networkGit(raw).run(args, opts);
       if (args[0] !== "push") return result;
       writes.push(args.at(-1)!);
       if (!args.at(-1)?.endsWith(":" + "refs/heads/" + lane.specBranch)) return result;
@@ -234,10 +235,10 @@ describe("merge-back (real git)", () => {
 
 function beforeLease(git: Git, race: () => void): Git {
   return {
-    run(args, options) {
+    run(args: readonly string[], options = {}) {
       if (args[0] === "push" && args.some((arg) => arg.startsWith("--force-with-lease="))) race();
-      return git.run(args, options);
+      return networkGit(git).run(args, options);
     },
-    out: (args, options) => git.out(args, options),
+    out: (args: readonly string[], options = {}) => networkGit(git).out(args, options),
   };
 }

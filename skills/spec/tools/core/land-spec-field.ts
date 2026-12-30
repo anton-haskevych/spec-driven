@@ -1,8 +1,7 @@
 import { parseFrontmatter } from "./frontmatter";
 import { removeFrontmatterLine, setFrontmatterLine } from "./frontmatter-patch";
-import { gitAt } from "./git";
+import type { Git } from "./git";
 import { landOnMain, type MainEditPlan, type MainLanding } from "./land-on-main";
-import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "./run";
 import type { CommittedDocs } from "./spec-docs";
 
 // One key in a spec's CLAUDE.md, set (value) or removed (no value).
@@ -20,10 +19,8 @@ export interface SpecFieldEdit {
 export type SpecFieldPlan = { kind: "write"; text: string; message: string; landed: SpecFieldEdit } | { kind: "unchanged" | "refused"; reason: string };
 
 // Commits the edit onto a freshly fetched origin/<default> and pushes it; the checkout is never touched.
-export async function landSpecField(projectDir: string, runner: Runner, edit: SpecFieldEdit): Promise<MainLanding<SpecFieldEdit>> {
-  const branch = defaultBranch(projectDir, runner);
-  if (!branch) return { kind: "failed", reason: NO_DEFAULT_BRANCH };
-  return landOnMain(gitAt(projectDir, runner), branch, (docs) => specFieldEdit(docs, branch, edit));
+export function landSpecField(git: Git, branch: string, edit: SpecFieldEdit): Promise<MainLanding<SpecFieldEdit>> {
+  return landOnMain(git, branch, (docs) => specFieldEdit(docs, branch, edit));
 }
 
 export function planSpecField(edit: SpecFieldEdit, claudeMd: string): SpecFieldPlan {

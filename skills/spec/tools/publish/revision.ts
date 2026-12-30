@@ -1,5 +1,6 @@
 import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import type { FileChange, Tip } from "../core/land-on-ref";
 import type { PushGate } from "./push";
 import { pushTogether } from "./atomic-push";
@@ -78,7 +79,7 @@ export function reconcile(git: Git, base: Publication, key: string, outputs: unk
   const tip = base.remote ? advertised(git, base.branch) : paired ?? current.head;
   if (!tip) return uncertain;
   if (tip === base.head) return;
-  if (base.remote && !git.out(["fetch", "--no-tags", "--no-write-fetch-head", "origin", tip], NETWORK).ok) return uncertain;
+  if (base.remote && !networkGit(git).out(["fetch", "--no-tags", "--no-write-fetch-head", "origin", tip], NETWORK).ok) return uncertain;
   if (!Array.isArray(outputs) || !outputs.length || outputs.some(o => typeof o?.path !== "string")) return uncertain;
   const paths = outputs.map(o => o.path);
   const accepted = publishedCommit(git, base, tip, key, paths, paired);

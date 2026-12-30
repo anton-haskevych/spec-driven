@@ -7,7 +7,7 @@ import { storeTaken } from "../claims/claim-store";
 import { remoteHolderName } from "../claims/holder";
 import { gitRemotePort } from "../claims/remote";
 import { takeOnRemote } from "../claims/take-claim";
-import { defaultBranch } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { gitAt } from "../core/git";
 import type { Seamed } from "../core/git-seams";
 import type { Result } from "../core/result";

@@ -8,6 +8,8 @@ import { readCardDoc } from "../cards/card-doc";
 import { checkedTable } from "../commands/list";
 import { readPlansAt } from "../plan/read-plans";
 import { cardCommand } from "../commands/card";
+import { legacyClaudeRef } from "../sessions/own";
+import { sessionDocPath } from "../sessions/session-doc";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { fakeCheckout, phaseDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
@@ -22,7 +24,7 @@ afterEach(() => tree.cleanup());
 const path = "cards/0/c1.json";
 const add = ["add", "Switch on", "--quote", "Enable it", "--app", "codex"];
 
-function board() {
+function board(env = {}) {
   withSettings(tree);
   const tip = "a".repeat(40);
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git"), answers: [...fetchMain(tip), [["git", "rev-parse", "--show-prefix"], {}]] });
@@ -40,7 +42,7 @@ function board() {
     return args[0][1] === "remote" ? checkout.runner.run(args[0]) : committed.run(...args);
   } };
   write(tip, SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
-  const deps = phaseDeps({ ...checkout, runner, env: {} });
+  const deps = phaseDeps({ ...checkout, runner, env });
   const table = (...args: string[]) => checkedTable(tree.root, args, "2026-12-26", readPlansAt(tree.root, deps, deps.now()), runner);
   return { table, record: checkout.record, card: (...args: string[]) => cardCommand(tree.root, args, deps) };
 }
@@ -49,6 +51,13 @@ test("add stores the kind as one tag readable by the strict card reader", async 
   const { card, record } = board();
   expect(await card(...add, "--tag", "Area", "--work", "setup")).toContain("c1 added");
   expect(readCardDoc(docOf(record, path)).doc?.tags).toEqual(["Area", "Work: setup"]);
+});
+
+test("a card that is added on the remote at once stamps its session too", async () => {
+  const { card, record } = board({ CLAUDE_CODE_SESSION_ID: "s3" });
+  expect(await card(...add)).toContain("c1 added");
+  expect(docOf(record, sessionDocPath(legacyClaudeRef("s3")))).toMatchObject({ who: "spec-tests", branch: "feat/x", mode: "execute" });
+  expect(record.commits.size).toBe(1);
 });
 
 test("questions, checks and conflicting tags never create a card or origin", async () => {

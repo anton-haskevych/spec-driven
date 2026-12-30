@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { attemptsOf } from "../claims/claim-attempts";
 import { claimRef } from "../claims/remote-payload";
 import { gitAt } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Hub } from "../hub/open";
@@ -31,7 +32,7 @@ export function reconcileLaunch(hub: Hub, root: string, deps: CrewObservation, w
     return refuse("the previous claim is still being settled");
   const claim = claimRef(spec, target), original = "refs/heads/" + cloud.branch;
   const lane = branch && cloud.base ? ["refs/heads/" + branch] : [];
-  const refs = gitAt(root, deps.runner).out(["ls-remote", "--refs", "origin", original, claim, ...lane], NETWORK);
+  const refs = networkGit(gitAt(root, deps.runner)).out(["ls-remote", "--refs", "origin", original, claim, ...lane], NETWORK);
   if (!refs.ok) return refs;
   if (refs.value !== (lane.length ? cloud.base + "\t" + lane[0] : ""))
     return refuse(`cannot confirm that ${original} and ${claim} are clear and the phase branch is unchanged`);

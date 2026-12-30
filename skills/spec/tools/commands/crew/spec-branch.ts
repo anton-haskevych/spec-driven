@@ -15,7 +15,7 @@ import { previewJoin } from "../join";
 import { JOIN_MAX_OPS, newSpecPlan } from "../../plan/new-spec";
 import { gitAt, type Git } from "../../core/git";
 import { recordPortsOf } from "../../sync/write-ports";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
 import { boardGraph, type BoardGraph } from "../../ready/board-graph";
 import { boardBase, type BoardBase } from "../../plan/board-base";

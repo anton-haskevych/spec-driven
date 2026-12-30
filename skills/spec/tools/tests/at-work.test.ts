@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { atWorkNow } from "../crew/at-work";
+import type { OriginTips } from "../crew/origin-branches";
 import type { Worker } from "../crew/rules/crews";
 import { specLayout } from "../pr/groups";
 import { specFixture } from "./board-factories";
@@ -27,4 +28,15 @@ test("a ticked phase still owned by its worker holds consumers without another s
     phaseTasks: () => [task({ done: true, evidence: "a".repeat(40) + " on origin/feat/tags-pr-a" })] };
   const active = atWorkNow({ workers: [row("1")], seen: new Map(), world, specs: ["tags"], root: "/crm", runner: strictRunner([]) });
   expect(active.awaited).toMatchObject([{ spec: "tags", phase: "1" }]);
+});
+
+test("a preview goes by the branches that were listed last, and one that nobody listed leaves the work unread", () => {
+  const { state } = specFixture("tags", { phases: [phaseState({ id: "1", done: true, edges: phaseEdges({ declared: true, pr: "A" }) })] });
+  const recorded = "a".repeat(40), tip = "b".repeat(40);
+  const runner = strictRunner([[["git", "--no-replace-objects", "merge-base", "--is-ancestor", recorded, tip], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/tags^{commit}"], { code: 1 }]]);
+  const awaited = (listed: OriginTips["tip"]) => atWorkNow({ workers: [], seen: new Map(), specs: ["tags"], root: "/crm", runner, world: { states: new Map([["tags", state]]), claims: [],
+    layouts: new Map([["tags", specLayout(state, { cutFrom: "base", shipAlone: [] })]]), phaseTasks: () => [task({ done: true, evidence: recorded + " on origin/feat/tags-pr-a" })],
+    origin: { tip: listed, tips: () => { throw Error("not asked"); } } } }).awaited;
+  expect(awaited(() => ({ ok: true, value: tip }))).toEqual([]);
+  expect(awaited(() => ({ ok: false, reason: "not listed yet" }))).toMatchObject([{ phase: "1", reason: expect.stringContaining("not listed yet") }]);
 });

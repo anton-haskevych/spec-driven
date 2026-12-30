@@ -1,10 +1,10 @@
 import { parseArgs } from "node:util";
 import { gitAt, runnerName } from "../core/git";
-import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
+import type { SpecFieldEdit } from "../core/land-spec-field";
 import { hasMatchKey } from "../core/people";
 import type { Result } from "../core/result";
 import { systemRunner, type Runner } from "../core/run";
-import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart } from "./spec-field-write";
+import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart, landFileField } from "./spec-field-write";
 
 export type OwnerWho = { kind: "me" } | { kind: "none" } | { kind: "name"; name: string };
 
@@ -37,7 +37,7 @@ export async function ownerCommand(projectDir: string, args: readonly string[], 
   const landed = (sha?: string) => `owner: ${request.spec} ${owner.value === undefined ? "has no owner" : `is ${owner.value}`}${shaPart(sha)}`;
   const joined = await writeJoinedField(projectDir, { spec: request.spec, key: "owner", value: owner.value ?? null }, deps);
   if (joined) return fieldLine("owner", joined, landed, edit.already);
-  const outcome = await landSpecField(projectDir, runner, edit);
+  const outcome = await landFileField(projectDir, runner, edit);
   return outcome.kind === "landed" ? landed(outcome.sha.slice(0, 7)) : `owner: ${outcome.reason}`;
 }
 

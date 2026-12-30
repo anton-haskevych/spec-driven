@@ -1,7 +1,8 @@
 import { heldClaims } from "../claims/held";
 import { gitAt } from "../core/git";
 import { isOffered } from "../core/people";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import type { SpecState, PhaseState } from "../core/spec-state";
 import { unsavedNotice } from "../crew/left-work";
 import type { Assignment } from "../crew/assignment";

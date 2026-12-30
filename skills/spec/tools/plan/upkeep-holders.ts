@@ -3,6 +3,7 @@ import { fetchClaims } from "../claims/remote";
 import { bringCommit } from "../core/bring-commit";
 import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
@@ -26,7 +27,7 @@ export async function heldPlans(git: Git, runner: AsyncRunner, main: string): Pr
 }
 
 function pushedChanges(git: Git, main: string): Result<Set<string>> {
-  const listed = git.out(["ls-remote", "--heads", "origin"], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "--heads", "origin"], NETWORK);
   if (!listed.ok) return listed;
   const heads = new Set(listed.value.split("\n").filter(Boolean).map(row => row.split("\t")[0]!));
   const changed = new Set<string>();

@@ -1,5 +1,6 @@
 import { distanceFrom, fastForward } from "../core/fast-forward";
 import { activeBranch, originUrl, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import type { Result } from "../core/result";
 import { leasePush, NETWORK } from "../core/remote-push";
 import { pushBranch, SAVE, type PushGate } from "../publish/push";
@@ -63,13 +64,13 @@ export function restoreCheckout(git: Git, cwd: string, branch: string) {
 export function deleteCloudBranch(git: Git, ref: string, at: string): Result<void> {
   const removed = leasePush(git, ref, at, `:${ref}`);
   if (removed.kind === "pushed") return { ok: true, value: undefined };
-  const listed = git.out(["ls-remote", "origin", ref], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "origin", ref], NETWORK);
   if (!listed.ok) return listed;
   return listed.value ? { ok: false, reason: "the worker branch still exists. Check its latest push before closing" } : { ok: true, value: undefined };
 }
 
 function published(git: Git, branch: string): Result<string> {
-  const ref = `refs/remotes/origin/${branch}`, fetched = git.out(["fetch", "-q", "origin", `+refs/heads/${branch}:${ref}`], NETWORK);
+  const ref = `refs/remotes/origin/${branch}`, fetched = networkGit(git).out(["fetch", "-q", "origin", `+refs/heads/${branch}:${ref}`], NETWORK);
   return fetched.ok ? git.out(["rev-parse", "--verify", "-q", `${ref}^{commit}`]) : { ok: false, reason: `${branch} could not be read on origin (${fetched.reason})` };
 }
 

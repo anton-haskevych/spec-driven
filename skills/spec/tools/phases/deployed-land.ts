@@ -1,6 +1,8 @@
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
-import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import type { CommittedDocs } from "../core/spec-docs";
 import { planDeployed, type DeployedRequest } from "./deployed";
 

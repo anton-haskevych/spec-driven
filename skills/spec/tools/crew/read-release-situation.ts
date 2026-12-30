@@ -3,7 +3,7 @@ import { fetchClaims } from "../claims/remote";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { defaultBranch } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { deliveryBranch, type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { ReleaseRequest, SealedRelease } from "../plan/docs/release-doc";

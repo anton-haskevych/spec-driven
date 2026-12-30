@@ -1,4 +1,4 @@
-import { FETCH_COMMITS } from "../core/remote-git";
+import { FETCH_COMMITS, networkGit } from "../core/remote-git";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import type { RefPort, Tip, TipRead } from "../core/land-on-ref";
@@ -69,7 +69,7 @@ export function fetchRecordTip(git: Git, timeoutMs?: number, shared?: string): T
   const before = directRecordTip(git);
   if (!before) return UNSAFE_TRACKING;
   const network = { ...NETWORK, timeoutMs: timeoutMs ?? REMOTE_TIMEOUT_MS };
-  const listed = git.run(["ls-remote", "--refs", "--exit-code", "origin", RECORD_REF], network);
+  const listed = networkGit(git).run(["ls-remote", "--refs", "--exit-code", "origin", RECORD_REF], network);
   if (listed.code === LS_REMOTE_NO_MATCH && !listed.stdout) return moveTracking(git, RECORD_TRACKING_REF, before, { kind: "absent" });
   if (listed.code) return { kind: "offline", reason: listed.stderr.trim() || `git ls-remote exit ${listed.code}` };
   const [sha] = listed.stdout.split("\t");
@@ -78,7 +78,7 @@ export function fetchRecordTip(git: Git, timeoutMs?: number, shared?: string): T
   if (sha === shared) return { kind: "at", sha };
   if (!hasBoardCommit(git, sha)) {
     const transfer = before.kind === "absent" && timeoutMs === undefined ? { ...network, timeoutMs: FIRST_HISTORY_MS } : network;
-    const fetched = git.run([...FETCH_COMMITS, "origin", sha], transfer);
+    const fetched = networkGit(git).run([...FETCH_COMMITS, "origin", sha], transfer);
     if (ranOutOfTime(fetched)) return { kind: "offline", reason: fetched.stderr };
     if (fetched.code) return { kind: "failed", reason: fetched.stderr.trim() || `git fetch exit ${fetched.code}` };
     if (!hasBoardCommit(git, sha)) return { kind: "failed", reason: "cannot verify origin board commit" };

@@ -102,7 +102,7 @@ describe("existingSpecBranches", () => {
 
   test("gathers the spec's branches from origin, local branches and trees", () => {
     const runner = strictRunner([
-      [["git", "ls-remote", "--heads", "origin"], { stdout: `aaa\trefs/heads/main\nbbb\trefs/heads/feat/checkout-pr-a\nccc\trefs/heads/feat/checkout-v2\n` }],
+      [["git", "ls-remote", "--refs", "origin", "refs/heads/*"], { stdout: `aaa\trefs/heads/main\nbbb\trefs/heads/feat/checkout-pr-a\nccc\trefs/heads/feat/checkout-v2\n` }],
       [["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], { stdout: "main\nfeat/checkout-pr-a\nfeat/checkout\n" }],
       [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: "worktree /nowhere/main\nHEAD aaa\nbranch refs/heads/main\n\nworktree /nowhere/lane\nHEAD bbb\nbranch refs/heads/feat/checkout-pr-a\n\n" }],
     ]);
@@ -116,7 +116,7 @@ describe("existingSpecBranches", () => {
   });
 
   test("origin not answering is a refusal, not an empty list", () => {
-    const runner = strictRunner([[["git", "ls-remote", "--heads", "origin"], { code: 128, stderr: "fatal: unable to access" }]]);
+    const runner = strictRunner([[["git", "ls-remote", "--refs", "origin", "refs/heads/*"], { code: 128, stderr: "fatal: unable to access" }]]);
     const found = branchesNow(runner);
     expect(found.ok).toBe(false);
   });
@@ -167,7 +167,7 @@ describe("startSpecBranch", () => {
       [["git", "rev-parse", "--show-prefix"], {}],
       [["git", "ls-tree", "-r", "--full-tree", "-z", MAIN], { stdout: files.map(({ path, id }) => `100644 blob ${id}\t${path}\0`).join("") }],
       [["git", "cat-file", "--batch"], { stdout: files.map(({ text, id }) => `${id} blob ${Buffer.byteLength(text)}\n${text}\n`).join("") }],
-      [["git", "ls-remote", "--heads", "origin"], { stdout: old }],
+      [["git", "ls-remote", "--refs", "origin", "refs/heads/*"], { stdout: old }],
       [["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], {}],
       [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree /nowhere\nHEAD ${MAIN}\nbranch refs/heads/main\n` }],
     ]);
@@ -189,7 +189,7 @@ describe("startSpecBranch", () => {
     const result = await start({
       spec: { specBranch: { cutFrom: MAIN, shipAlone: [] } },
       answers: [
-        [["git", "ls-remote", "--heads", "origin"], { code: 128 }],
+        [["git", "ls-remote", "--refs", "origin", "refs/heads/*"], { code: 128 }],
         ...publishedBranch(head, tip),
         [["git", "--no-replace-objects", "merge-base", "--is-ancestor", MAIN, tip], { code }],
       ],

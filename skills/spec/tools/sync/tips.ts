@@ -29,11 +29,11 @@ export function storeTips(hub: Hub, project: string, { main, branches, has = new
     if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
     const events: NewEvent[] = [];
     if (main) {
-      const stored = db.query<{ tip: string | null }, [string]>("SELECT main_tip AS tip FROM synced WHERE project = ?").get(project)?.tip;
-      if (stored !== main.tip) {
+      const stored = db.query<{ name: string | null; tip: string | null }, [string]>("SELECT main_name AS name, main_tip AS tip FROM synced WHERE project = ?").get(project);
+      if (stored?.tip !== main.tip || stored.name !== main.name) {
         db.run(`INSERT INTO synced (project, main_name, main_tip) VALUES (?, ?, ?)
           ON CONFLICT (project) DO UPDATE SET main_name = excluded.main_name, main_tip = excluded.main_tip`, [project, main.name, main.tip]);
-        events.push(tipEvent(project, "main-moved", main));
+        if (stored?.tip !== main.tip) events.push(tipEvent(project, "main-moved", main));
       }
     }
     for (const branch of branches) {

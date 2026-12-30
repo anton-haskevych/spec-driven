@@ -1,6 +1,7 @@
 import { systemClaimsHere } from "../context/claims-here";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";

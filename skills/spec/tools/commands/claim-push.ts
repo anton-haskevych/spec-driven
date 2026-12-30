@@ -1,5 +1,6 @@
 import { gitAt, type Git } from "../core/git";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import type { Hub } from "../hub/open";
 import { pushGate } from "../plan/push-gate";
 import { seenPulls } from "../pr/seen-pulls";

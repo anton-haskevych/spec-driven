@@ -114,6 +114,25 @@ describe("pr log", () => {
     expect(prLog(tree.root, [], withGh([[["gh", "pr", "view"], { code: 1, stderr: "no pull requests found" }]]), at)).toBe("pr log: no pull requests found");
   });
 
+  test("--start, --pushed and --stopped write the events the babysit limits count from", () => {
+    tree = createTree("spec-pr-log-events-");
+    const { root } = tree;
+    const runner = gitStub({ commonDir: join(root, ".git"), answers: [
+      [["git", "rev-parse", "--short=7", "HEAD"], { stdout: "5e6f7a8\n" }],
+      [["git", "log", "-1", "--format=%s"], { stdout: "fix: reset the simulated reader\n" }],
+    ] });
+    const log = (...args: string[]) => prLog(root, ["921", ...args], runner, at, ZONE);
+    expect(log("--start", "fast-parallel-backend-tests", "--group", "B")).toBe("PR #921: babysit started");
+    expect(log("--pushed")).toBe("PR #921: push logged · 5e6f7a8");
+    expect(log("--stopped", "fails on main too")).toBe("PR #921: stop logged");
+    expect(log().split("\n")).toEqual([
+      "PR #921 babysit · B · fast-parallel-backend-tests · started 21:18 · 0 reruns · 1 fix push",
+      "21:18 babysit-start",
+      "21:18 pushed · 5e6f7a8 · fix: reset the simulated reader",
+      "21:18 stopped · fails on main too",
+    ]);
+  });
+
   test("--start needs its group, and one write per call", () => {
     expect(prLog("/nowhere", ["921", "--start", "x"], noCommands, at)).toBe("pr log: --start needs --group <group>");
     expect(prLog("/nowhere", ["921", "--pushed", "--add", "n"], noCommands, at)).toBe("pr log: one of --add, --start, --pushed, --stopped per call");

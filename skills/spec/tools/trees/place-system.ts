@@ -5,10 +5,11 @@ import { joinedActivity } from "../board/joined-activity";
 import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
 import { claimsHere } from "../claims/on-this-computer";
-import { gitAt, gitCommonDir, gitFailureReason } from "../core/git";
+import { gitAt, gitCommonDir } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { writeRefusal } from "../runtime/write-guard";
 import { ownerOf } from "../core/people";
 import { resolveSpec } from "../core/spec-folders";
@@ -44,10 +45,7 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
     keepFolder: (path) => existsSync(path) ? keepFolder(path) : "it was just removed. Try again in a moment",
-    fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
-      const result = await deps.asyncRunner.run(["git", ...args], { ...NETWORK, cwd: projectDir });
-      return result.code === 0 ? { ok: true, value: result.stdout.trim() } : { ok: false, reason: gitFailureReason(result.stderr) || "git " + args[0] + " exit " + result.code };
-    }),
+    fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, deps.asyncRunner, { ...NETWORK, cwd: projectDir }),
     bringForward: (folder, published, stay) => bringForward(folder, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
   };
 }

@@ -1,6 +1,6 @@
 import type { Env } from "../../core/env";
 import type { Seamed } from "../../core/git-seams";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import type { CrewDeps } from "../../crew/deps";
 import type { PhaseBranch } from "../../crew/land-cloud";
 import type { ProjectCrews } from "../../crew/project-crews";

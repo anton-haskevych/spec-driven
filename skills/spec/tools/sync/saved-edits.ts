@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitFailureReason, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { parsePorcelainZ } from "../core/git-status";
 import { NOTHING_ELSE, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -106,12 +107,12 @@ export type Pushed = { kind: "pushed" } | { kind: "offline" | "declined"; reason
 
 // Replaces or deletes exactly the copy that was sent last. Another one can be the only one that has somebody's edits.
 function pushOver(git: Git, ref: string, last = "", sha: string): Pushed {
-  const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, `--force-with-lease=${ref}:${last}`, "origin", `${sha}:${ref}`], PUSH);
+  const result = networkGit(git).run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, `--force-with-lease=${ref}:${last}`, "origin", `${sha}:${ref}`], PUSH);
   const outcome = pushOutcome(result, ref);
   if (outcome.kind === "pushed") return { kind: "pushed" };
   if (outcome.kind === "failed") return { kind: "declined", reason: outcome.reason };
   if (outcome.kind === "offline") return outcome;
-  const listed = git.out(["ls-remote", "origin", ref], PUSH);
+  const listed = networkGit(git).out(["ls-remote", "origin", ref], PUSH);
   if (!listed.ok) return { kind: "offline", reason: listed.reason };
   const found = listed.value.split("\t")[0] ?? "";
   if (found === sha) return { kind: "pushed" };

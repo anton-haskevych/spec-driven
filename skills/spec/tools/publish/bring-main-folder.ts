@@ -1,6 +1,7 @@
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { hasCommit } from "../core/local-commits";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { read } from "../hub/open";
 import { newestMain } from "../mainline/newest-main";
 import { sharedMain } from "../sync/shared";

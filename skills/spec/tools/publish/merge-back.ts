@@ -1,5 +1,6 @@
 import { uncommitted } from "../workspaces/changes";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { isJournalPath } from "../core/spec-folders";
 import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK } from "../core/remote-push";
@@ -33,7 +34,7 @@ export type LanePush =
 export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
   const blocked = notReady(git);
   if (blocked) return { kind: "refused", reason: blocked };
-  const fetched = git.out(["fetch", "-q", "origin", lane.specBranch, lane.defaultBranch], NETWORK);
+  const fetched = networkGit(git).out(["fetch", "-q", "origin", lane.specBranch, lane.defaultBranch], NETWORK);
   if (!fetched.ok) return { kind: "refused", reason: `fetching ${lane.specBranch} and ${lane.defaultBranch} failed (${fetched.reason})` };
   const counts: number[] = [];
   for (const name of [lane.specBranch, lane.defaultBranch]) {

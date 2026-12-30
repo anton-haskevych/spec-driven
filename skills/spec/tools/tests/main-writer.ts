@@ -17,12 +17,10 @@ function checkout(folder: string, name: string, origin: string, path: string, sh
     [["git", "remote", "get-url"], { stdout: origin }],
     [["git", "remote"], { stdout: "origin" }],
     [["git", "config"], { stdout: origin }],
-    [["git", "rev-parse", "--verify", "HEAD^{commit}"], { stdout: "f".repeat(40) }],
     [["git", "merge-base"], { stdout: base }],
     [["git", "log"], {}],
     [["git", "diff", "--name-status"], { stdout: "M\0" + path + "\0" }],
     [["git", "--literal-pathspecs", "diff"], { stdout: path + "\0" }],
-    [["git", "merge"], {}],
     [["git", "--no-replace-objects", "diff"], { stdout: path + "\0" }],
     [["git", "--literal-pathspecs", "ls-tree"], { stdout: "100644 blob " + sha + "\t" + path + "\0" }],
     [["git", "hash-object"], { stdout: sha }],
@@ -39,7 +37,7 @@ export function writer(root: string, name: string, origin = "https://example.tes
   const output = (stdout: string, code = 0) => ({ code, stdout, stderr: "" });
   const stub = checkout(folder, name, origin, path, sha);
   const reads: string[] = [];
-  let parent = "";
+  let parent = "", head = "f".repeat(40);
   const runner: Runner = { run(argv, options) {
     const tip = readFileSync(remote, "utf8");
     if (argv[1] === "ls-remote") {
@@ -48,6 +46,8 @@ export function writer(root: string, name: string, origin = "https://example.tes
     }
     if (argv[1] === "rev-parse" && argv.includes("--quiet")) return output(tip);
     if (argv[2] === "merge-base") return output("", argv.at(-2) === base || argv.at(-2) === tip && [tip, sha].includes(argv.at(-1)!) ? 0 : 1);
+    if (argv[1] === "merge") head = argv.at(-1)!;
+    if (argv[1] === "merge" || argv[1] === "rev-parse" && /^HEAD(\^\{commit\})?$/.test(argv.at(-1)!)) return output(head);
     if (argv[1] === "commit-tree") {
       parent = argv[argv.indexOf("-p") + 1]!;
       return output(sha);

@@ -3,7 +3,7 @@ import { claimRef } from "../../claims/remote-payload";
 import { gitAt } from "../../core/git";
 import { leasePush } from "../../core/remote-push";
 import type { Result } from "../../core/result";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { docsOf } from "../../core/spec-docs";
 import { resolveSpec } from "../../core/spec-folders";
 import type { CloudSteps } from "../../crew/actions/launch-cloud";

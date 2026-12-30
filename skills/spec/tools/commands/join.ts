@@ -1,19 +1,22 @@
 import { hasBoardBanner } from "../plan/banner";
 import { JOIN_MAX_OPS, newSpecPlan } from "../plan/new-spec";
-import { planWriteProblem, originPlans } from "../plan/read-plans";
+import { hubPlans, planWriteProblem, originPlans } from "../plan/read-plans";
 import type { Env } from "../core/env";
 import { gitAt, type Git } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import type { Result } from "../core/result";
 import { isoTimestamp } from "../core/schedule";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { boardWriter } from "../sessions/facts";
 import { stampedBy } from "../sessions/facts";
+import { isGoodToShow } from "../record/read";
 import type { RecordPort } from "../record/ref";
 import type { Seamed } from "../core/git-seams";
 import { recordPortsOf } from "../sync/write-ports";
 import { writeRecord, type StoreWrite } from "../record/write";
-import { boardBase, type BoardBase } from "../plan/board-base";
+import { boardBase, boardBaseHere, type BoardBase } from "../plan/board-base";
 import { planJoin, type JoinPlan } from "../plan/join";
 import { copyFromFiles } from "../plan/upgrade-read";
 import { ghClient, type GhClient } from "../pr/gh";
@@ -58,6 +61,7 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "join: this repo has no origin; the board's record lives there";
+  if (isJoinedHere(git, branch, spec, deps)) return alreadyJoined(spec);
   const joining = { git, branch, port, spec, gh: ghClient(projectDir, deps.runner) };
   const base = boardBase(git, branch, "a join");
   if (!base.ok) return "join: refused, nothing written. " + base.reason;
@@ -67,7 +71,7 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
     const plans = read.published ?? read;
     const problem = planWriteProblem(base.value.docs, plans, spec);
     if (problem) return "join: refused, nothing written. " + problem;
-    return plans.record.kind === "read" && plans.record.live ? "join: " + spec + " is already on the board" : "join: cannot confirm the board";
+    return plans.record.kind === "read" && plans.record.live ? alreadyJoined(spec) : "join: cannot confirm the board";
   }
   const preview = await previewJoin(joining, deps, base.value);
   if (!preview.ok) return `join: refused, nothing written. ${preview.reason}`;
@@ -79,6 +83,19 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   });
   const lines = (written.kind === "landed" ? planned.recorded : []).map((line) => `join: ${line}`);
   return [...lines, await resultLine(joining, planned, written, treesRead)].join("\n");
+}
+
+const alreadyJoined = (spec: string) => "join: " + spec + " is already on the board";
+
+// Every start asks this first, so it waits for nobody. Only a plan on the board with its banner on main settles it. Whatever
+// else this computer has can be behind, or a banner that still has to land.
+function isJoinedHere(git: Git, branch: string, spec: string, deps: JoinDeps): boolean {
+  const read = hubPlans(git, deps, deps.now()), plans = read.published ?? read;
+  if (!isGoodToShow(plans.record) || !plans.isJoined(spec)) return false;
+  const base = boardBaseHere(git, branch, [spec]);
+  if (!base.ok || planWriteProblem(base.value.docs, plans, spec)) return false;
+  const [folder, ...others] = base.value.docs.named(spec);
+  return !!folder && !others.length && hasBoardBanner(folder.read("progress.md") ?? "");
 }
 
 export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh"> & { landed?: (head: string) => boolean },
@@ -110,7 +127,7 @@ async function resultLine(joining: Joining, planned: JoinPlan, written: StoreWri
     return `join: ${spec} is on the board (${counts})${await bannerPart(joining)}`;
   }
   if (written.kind === "unchanged" || (written.kind === "conflict" && written.path === specDocPath(spec))) {
-    return "join: " + spec + " is already on the board" + await bannerPart(joining);
+    return alreadyJoined(spec) + await bannerPart(joining);
   }
   if (written.kind === "offline") return `join: refused, nothing written. Can't reach origin (${written.reason}); a join is never queued.`;
   if (written.kind === "invalid") return `join: refused, nothing written. ${written.problems.join("; ")}`;

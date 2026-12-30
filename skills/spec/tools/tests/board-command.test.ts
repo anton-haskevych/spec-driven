@@ -53,12 +53,12 @@ describe("when the board can't be built", () => {
   afterAll(() => rmSync(project, { recursive: true, force: true }));
 
   test("board --json says why, with a null board", async () => {
-    expect(JSON.parse(await boardCommand(project, ["--json"], deps))).toEqual({ board: null, error: "no default branch (origin/HEAD is unset and gh did not answer)" });
+    expect(JSON.parse(await boardCommand(project, ["--json"], deps))).toEqual({ board: null, error: "no default branch yet (origin/HEAD is unset and nobody read origin)" });
   });
 
   test("list falls back to the table and says why", async () => {
     const output = await listCommand(project, [], deps);
     expect(output).toContain("## Open specs (1)");
-    expect(output).toEndWith("board unavailable: no default branch (origin/HEAD is unset and gh did not answer)");
+    expect(output).toEndWith("board unavailable: no default branch yet (origin/HEAD is unset and nobody read origin)");
   });
 });

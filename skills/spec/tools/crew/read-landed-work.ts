@@ -1,6 +1,5 @@
 import { originTip } from "../core/local-commits";
 import { gitAt, type Git } from "../core/git";
-import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { parseRef } from "../core/phase-ref";
@@ -11,8 +10,8 @@ import { recordedCommit } from "../plan/docs/task-evidence";
 import type { PlanSource } from "../plan/read-plans";
 import type { Unread } from "../runtime/liveness";
 import type { SpecLayout } from "../pr/groups";
-import { pinDefault } from "../publish/snapshot";
 import { hasLanded, unlandedPhases, type LandedWork, type OnBranch, type PhaseCommits, type ReachedCommits, type UnlandedPhase } from "./landed-work";
+import { askedTips, type OriginTips } from "./origin-branches";
 import { lastEnded } from "./closed-work";
 import type { Pick } from "./pick";
 import { occupies, type Worker } from "./rules/crews";
@@ -23,6 +22,8 @@ export interface LandedWorld {
   layouts: ReadonlyMap<string, SpecLayout>;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
   plans?: PlanSource;
+  // Where to look for origin's branches. Without it origin is asked, as a start needs it.
+  origin?: OriginTips;
 }
 
 interface LaunchHistory {
@@ -46,12 +47,12 @@ function containment(git: Git, tip: string, commit: string): number {
 
 // Origin is asked only once a commit has to be found, so old plans without recorded commits cost nothing.
 // `released`: heads of merged PRs. A lane that goes on after a squash still has that history.
-export function reachedOn(git: Git, branch: string, released: readonly string[] = []): ReachedCommits {
+export function reachedOn(git: Git, branch: string, released: readonly string[] = [], origin = askedTips(git)): ReachedCommits {
   let shared: ReturnType<typeof sharedBranch> | undefined;
   const known = new Map<string, OnBranch>();
   const gone = (sha: string) => ({ unread: "commit " + sha + " is not in this clone" });
   const commit = (sha: string) => {
-    const { tip, missing } = shared ??= sharedBranch(git, branch);
+    const { tip, missing } = shared ??= sharedBranch(git, branch, origin);
     if (tip === undefined) return missing;
     const code = containment(git, tip, sha);
     if (code === 0) return true;
@@ -68,7 +69,7 @@ export function reachedOn(git: Git, branch: string, released: readonly string[] 
     // first commit is no limit: it can already hold an earlier worker's unmerged fix.
     launch(endHead) {
       const whole = memo(endHead);
-      const { tip, missing } = shared ??= sharedBranch(git, branch);
+      const { tip, missing } = shared ??= sharedBranch(git, branch, origin);
       if (whole === true || tip === undefined) return whole;
       const own = git.out(["--no-replace-objects", "rev-list", "--first-parent", "--no-merges", endHead, "^" + tip, ...released.filter(head => containment(git, head, head) === 0).map(head => "^" + head)]);
       if (!own.ok) return gone(endHead);
@@ -78,8 +79,8 @@ export function reachedOn(git: Git, branch: string, released: readonly string[] 
 }
 
 // An old copy of the branch can miss commits but never invent them, so its "yes" still counts after a failed read.
-function sharedBranch(git: Git, branch: string): { tip?: string; missing: false | Unread } {
-  const pinned = pinDefault(git, branch, NETWORK);
+function sharedBranch(git: Git, branch: string, origin: OriginTips): { tip?: string; missing: false | Unread } {
+  const pinned = origin.tip(branch);
   if (pinned.ok) return { tip: pinned.value, missing: false };
   const old = originTip(git, branch);
   return { ...(old.ok && { tip: old.value }), missing: { unread: "cannot read " + branch + " on origin (" + pinned.reason + ")" } };
@@ -133,7 +134,7 @@ export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits
   if (!commits) return unread("the board does not show this phase");
   if (!commits.done || commits.unpushed || commits.shipped) return hasLanded(commits, { commit: () => true, launch: () => true });
   const branch = destinationOf(world, work);
-  return branch ? hasLanded(commits, reachedOn(gitAt(root, runner), branch, releasedHeads(world, work.spec))) : unread("its PR group has no branch");
+  return branch ? hasLanded(commits, reachedOn(gitAt(root, runner), branch, releasedHeads(world, work.spec), world.origin)) : unread("its PR group has no branch");
 }
 
 // These specs and the ones their phases need. Only a lane can be done before its work is shared.
@@ -158,6 +159,6 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
       const commits = phaseCommits(world, work, lastLaunch(history, work));
       return commits?.done && !commits.shipped ? [commits] : [];
     });
-    return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head, releasedHeads(world, spec))) : [];
+    return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head, releasedHeads(world, spec), world.origin)) : [];
   });
 }

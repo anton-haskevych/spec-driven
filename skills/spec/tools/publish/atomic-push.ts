@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply, type PushOutcome } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 
@@ -26,7 +27,7 @@ export function pushTogether(git: Git, updates: readonly Update[], board: string
   { hooks, uncertain }: { hooks: boolean; uncertain: string }): PushOutcome {
   const refs = updates.map(({ sha, ref }) => sha + ":" + ref);
   const leases = updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected);
-  const result = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(hooks ? [] : ["--no-verify"]), ...leases, "origin", ...refs],
+  const result = networkGit(git).run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(hooks ? [] : ["--no-verify"]), ...leases, "origin", ...refs],
     { ...NETWORK, ...(hooks && PUSH_WITH_HOOKS), env: { ...NETWORK.env, LC_ALL: "C" } });
   return atomicPush(result, refs, board, uncertain);
 }

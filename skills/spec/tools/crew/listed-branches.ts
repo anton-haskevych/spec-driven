@@ -4,20 +4,35 @@ import { hasCommit } from "../core/local-commits";
 import { HEADS } from "../sync/fetch";
 import { remoteRefs } from "../sync/remote-refs";
 import { fromHub } from "../workspaces/clone-hub";
-import type { OriginBranches } from "./origin-branches";
+import type { OriginBranches, OriginTips } from "./origin-branches";
 
 const NOT_LISTED = { ok: false, reason: "origin's branches were not listed yet" } as const;
+export const NOT_HERE = "its newest commit is not on this computer yet";
 
-// Origin as the last round listed it, for whoever only wants to see what a start would meet.
-export function listedOrigin(git: Git, prs: BoardInputs["prs"]): OriginBranches {
-  const refs = fromHub(git, remoteRefs), listed = refs?.ok && refs.value.readAt ? refs.value.tips : undefined;
+const listedIn = (git: Git) => {
+  const refs = fromHub(git, remoteRefs);
+  return refs?.ok && refs.value.readAt ? refs.value.tips : undefined;
+};
+
+// Origin as the last round listed it, for whoever only wants to see what a start would meet. A round lists no claims here:
+// those are on the board that the caller has.
+export function listedTips(git: Git, listed = listedIn(git)): OriginTips {
   return {
-    names: () => listed ? { ok: true, value: [...listed.keys()].flatMap((ref) => ref.startsWith(HEADS) ? [ref.slice(HEADS.length)] : []) } : NOT_LISTED,
     tip(branch) {
-      const tip = listed?.get(HEADS + branch);
-      if (tip === undefined) return NOT_LISTED;
-      return hasCommit(git, tip) ? { ok: true, value: tip } : { ok: false, reason: "its newest commit is not on this computer yet" };
+      if (!listed) return NOT_LISTED;
+      const tip = listed.get(HEADS + branch);
+      if (tip === undefined) return { ok: false, reason: "origin has no branch " + branch };
+      return hasCommit(git, tip) ? { ok: true, value: tip } : { ok: false, reason: NOT_HERE };
     },
+    tips: (refs) => listed ? { ok: true, value: new Map(refs.flatMap((ref) => listed.has(ref) ? [[ref, listed.get(ref)!]] : [])) } : NOT_LISTED,
+  };
+}
+
+export function listedOrigin(git: Git, prs: BoardInputs["prs"]): OriginBranches {
+  const listed = listedIn(git);
+  return {
+    tip: listedTips(git, listed).tip,
+    names: () => listed ? { ok: true, value: [...listed.keys()].flatMap((ref) => ref.startsWith(HEADS) ? [ref.slice(HEADS.length)] : []) } : NOT_LISTED,
     prs: async () => prs === "local" ? { ok: false, reason: "PRs were not read" } : prs,
   };
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Tree } from "./tree";
 
-export type Exceptions = { commands: string[]; waitFirst: string[]; counts: Record<string, { remote?: number; process?: number; why: string }> };
+export type Exceptions = { commands: string[]; waitFirst: string[]; counts: Record<string, { remote?: number; process?: number; kind: string; why: string }> };
 
 // The project's own rules in a temporary project, with a list of exceptions that is its own.
 export function lintConfig(tree: Tree, counts: Exceptions["counts"] = {}) {

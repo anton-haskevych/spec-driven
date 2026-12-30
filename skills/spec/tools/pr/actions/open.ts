@@ -1,7 +1,8 @@
 import { relative } from "node:path";
 import { activeBranch, headCommit, gitAt, type Git } from "../../core/git";
 import { resolveSpec } from "../../core/spec-folders";
-import { defaultBranch, type Runner } from "../../core/run";
+import type { Runner } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import type { Result } from "../../core/result";
 import { pushBranch, pushResult, type PushGate } from "../../publish/push";
 import { writeRefusal } from "../../runtime/write-guard";

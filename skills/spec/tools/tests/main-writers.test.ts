@@ -6,6 +6,7 @@ import { change } from "../hub/change";
 import { inHub } from "../hub/open";
 import { receipts } from "../publish/doc-receipts";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { isUnfinished } from "../publish/publications";
 import { publishDocs } from "../publish/publish";
 import { base, writer } from "./main-writer";
@@ -16,8 +17,8 @@ test("a sender replaced during a hook cannot credit the push or discard its evid
   try {
     tree.write("tip", base);
     const { git, publish } = writer(tree.root, "second", "https://example.test/o/replaced.git");
-    const replaced: Git = { ...git, run(args, options) {
-      const result = git.run(args, options);
+    const replaced: Git = { ...git, run(args: readonly string[], options = {}) {
+      const result = networkGit(git).run(args, options);
       if (args[0] === "push") {
         const taken = inHub(hub => change(hub, db => ({
           ok: true, events: "bookkeeping",
@@ -44,9 +45,9 @@ test("a second missing reply cannot credit a different plan with the first deliv
     const timeout = { code: 124, stdout: "", stderr: "timed out" };
     let offline = false;
     const disconnected = (git: Git): Git => ({
-      out: (args, options) => offline && args[0] === "ls-remote" ? { ok: false, reason: "offline" } : git.out(args, options),
-      run(args, options) {
-        const result = git.run(args, options);
+      out: (args: readonly string[], options = {}) => offline && args[0] === "ls-remote" ? { ok: false, reason: "offline" } : networkGit(git).out(args, options),
+      run(args: readonly string[], options = {}) {
+        const result = networkGit(git).run(args, options);
         if (args[0] === "push") { offline = true; return timeout; }
         return result;
       },
@@ -63,8 +64,8 @@ test.each(["field", "lane"])("a lost reply on a %s write is checked against the 
   try {
     tree.write("tip", base);
     const { git } = writer(tree.root, name);
-    const lost: Git = { ...git, run(args, options) {
-      const result = git.run(args, options);
+    const lost: Git = { ...git, run(args: readonly string[], options = {}) {
+      const result = networkGit(git).run(args, options);
       return args[0] === "push" ? { code: 124, stdout: "", stderr: "timed out" } : result;
     } };
     if (name === "lane") {
