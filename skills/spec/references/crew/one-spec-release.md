@@ -6,7 +6,7 @@ The [rules for one spec](one-spec.md) and the [common crew rules](../../oversee-
 
 When the user asks for a PR with the work finished so far, run `crew release --spec <spec>` at once, also while workers run. That one request is enough: never ask for it again, nor for a branch, a phase list or a command. Without the user's own request the final PR waits for the code in its group and all required inputs.
 
-From then on no new phase of the spec starts. Running workers go on to their handoff, and a phase that is complete by then is included. Phases that ship alone and other specs go on. Every tick takes the release one step further and prints `Release of <spec> · …`:
+From then on no new code phase of the spec starts. Setup and checks go on. Running workers go on to their handoff, and a phase that is complete by then is included. Phases that ship alone and other specs go on. Every tick takes the release one step further and prints `Release of <spec> · …`:
 
 | Line | Do |
 |---|---|
@@ -47,6 +47,7 @@ Running workers keep their assignments. Tell them the new branch, which their me
 
 | Line | Do |
 |---|---|
-| `Release check: <spec> <phase> can be verified now · <name> records it · …` | No worker runs it. The named person looks at the real release and records what they saw through their ordinary `/spec update <spec>`, with the printed `phase tick … --evidence`. Ask them once in *Needs you*. Nobody records a result they did not see, you neither |
+| `Release check: <spec> <phase> can be verified now. Next: …`, `… can start now. Next: …` | Run the printed launch once the release is the one to look at. Its worker looks and records what it saw. You record nothing. After a break it goes on by itself |
+| `<spec> <phase> is ready after its release · …` | No worker does it. The line says who does |
 
-**A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait, and the next tick starts what waited.
+**A release check blocks nothing it shouldn't.** The board records a merge, `phase deployed` a deployment on the release owner's word. Both end a wait. The next tick starts the code that waited, and names setup and checks that did.

@@ -24,7 +24,7 @@ An approved current head gets a fresh launch without `hold`. Never lift a delive
 | `PR group ready: <spec> <group> → the PR moment` | Only a ship-alone group prints it: §4, with this section's ship mode |
 | `Dead end · …` | *Dead ends* above. Only the phases on that path wait |
 | `Read before it starts: …` | Read those tasks as [Dead ends](dead-ends.md#a-changed-plan) says. Only they wait |
-| `Release check: …` | No worker runs it and you never record it. Ask the named person once ([release checks](one-spec-release.md#release-checks)) |
+| `Release check: …` | Run the launch it names ([release checks](one-spec-release.md#release-checks)) |
 | `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6. While a phase is open and nobody asked for a release, this launch starts nothing and names what is in the way |
 | `<spec> held · <what>` | Report the missing delivery evidence or obligation and what clears it |

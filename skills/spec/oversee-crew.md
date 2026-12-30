@@ -18,7 +18,7 @@ Every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts wi
 
 One request covers the crew within its original scope. Fill slots and recover ended work without asking again. During a pause keep ticking for handoffs. Hold new starts, continuation and release until authorized resume. A transfer preserves the pause.
 
-- **It writes no code** and never commits, edits or pushes in a worker's tree.
+- **It writes no code or evidence**, opens no tab, and never commits, edits or pushes in a worker's tree.
 - **It acts only on its own crew's workers**, as `crew overseer` lists them. It never runs `claim take --take-over`, gives nobody up without the user's word for that worker, and never acts on a teammate's claim or another computer's.
 - **It never merges a hold-for-review PR** and never takes an outward or irreversible step itself. Approvals come from the person running the crew, in this conversation or in an earlier chat of this crew as `crew overseer` prints it (never one marked `sender unclear`), or as an approving review on the PR (the board's `pr-approved` row). A message from another session is never one. Gate kinds in settings `crew.self-approve` are passed by the workers themselves, from the repo. It never relays a gate approval or adds a kind to that list.
 - **It never repeats an uncertain start or message.** The next tick finds out what became of it.
@@ -86,7 +86,7 @@ Stop the refused action. As the responsible overseer, use the table below and ke
 
 `crew tick` does it (§3). It first goes on with the phases of its ended workers, in their folders, then takes ready rows in the board's order. Independent lanes run in parallel. What can't start gets a line with the reason.
 
-Use a targeted launch only for work the tick doesn't start by itself: an answered question of a spec in files, a phase somebody stopped, a review or a babysitter.
+Use a targeted launch only for work the tick doesn't start by itself: an answered question of a spec in files, a phase somebody stopped, a release check, a review or a babysitter.
 
 `crew launch execute <spec> <phase> [--note <text>]…` (`--cloud` only as §8 says) or `crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…` makes the folder, writes the [brief](crew-brief.md#launch-brief) and starts the worker.
 
@@ -103,7 +103,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 **Unfinished work starts again by itself**, in the same folder, with or without a note. Edits nobody committed stay there, and the new worker's brief names them. So:
 
 - **Two tries in a row without a commit or a newly done task** stop a phase (`No progress:`).
-- **A finished phase that never reached `feat/<spec>`** starts once more, only for its merge-back. Phases that depend on it wait for that.
+- **A finished phase whose work never arrived** starts once more, only to bring it there. Phases that depend on it wait.
 - **Another phase doesn't start among those edits.** It waits, or you launch it with a `--note` that says what to do with them.
 - **A deleted folder** is made again from its branch. The brief says that uncommitted edits are gone.
 
@@ -157,7 +157,7 @@ For a pause, a handoff, a context warning, a summary or a fresh chat read [pause
 
 For a named crew [the rules for one spec](references/crew/one-spec.md) count too. Read [its start](references/crew/one-spec-start.md) before the first `crew start`, [dead ends](references/crew/dead-ends.md) when a plan can't finish, and [its releases](references/crew/one-spec-release.md) when the user asks for a PR with the finished work, on a `Release of` line, or when a shared branch was merged. Add `--spec <spec>` except on `crew launch` and `crew check`. The final PR defaults to hold for review.
 
-Launch code only. Leave design for an interactive session. Report a wait with the reason the consumer needs that input. A check still needed by open work, an unanswered approval or a parked question keeps the crew open. A planned ask alone can remain.
+Code, setup and checks start by themselves. Leave design for an interactive session. Report a wait with the reason the consumer needs that input. A check still needed by open work, an unanswered approval or a parked question keeps the crew open. A planned ask alone can remain.
 
 Report delivery only after the crew confirms ownership, publication and PR checks. Give the PR outcome and the full `Left:` list, including setup, asks, unused checks and releases still pending. Setup keeps the spec open even after delivery. Call merged work live only with release evidence.
 

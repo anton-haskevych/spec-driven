@@ -74,6 +74,14 @@ test("a direct phase, its alias and an assigned one get the same steps, and only
   expect(assigned.indexOf("Leave the PR to the overseer")).toBeLessThan(assigned.indexOf("## 10. The PR gate"));
 });
 
+test("a crew's setup worker may do what its phase names, and still parks at a gate, a merge and what the phase doesn't name", async () => {
+  fixture.write("phases/phase-2.md", "---\nwork: setup\ncode: false\ngate: outward\n---\n- [ ] Create the test account\n- [ ] Gate: Anton approves the mailing\n");
+  const said = await enter(["spec", "execute checkout 2"], sent());
+  expect(said).toContain("**What a setup or check phase names is authorised**");
+  expect(said).toContain("any other open `Gate:` item, a merge, `--take-over`, or a deploy or another outward or irreversible step that the phase doesn't name: park the phase");
+  expect(said).toContain("Only spec documents leave it for main");
+});
+
 test("work without code gets its evidence rules and no implementation loop", async () => {
   fixture.write("phases/phase-2.md", "---\nwork: ask\n---\n- [ ] Confirm the column names\n");
   for (const worker of [undefined, sent()]) {

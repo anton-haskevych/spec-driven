@@ -2,7 +2,7 @@
 
 The [common crew rules and commands](../../oversee-crew.md) hold here. The section numbers are theirs.
 
-What can need a person: an open question on the board, a parked phase of a spec in files, a session stuck on a prompt, a refused launch, a babysitter that stopped to ask, a ship mode.
+What can need a person: an open question on the board, a parked phase of a spec in files, a session stuck on a prompt, a refused launch, a babysitter that stopped to ask, a ship mode, an ask phase that is ready. They record what came of an ask with `/spec update <spec>`.
 
 For a spec on the board the tick prints the open questions of every computer, each with the command that answers it. For a spec in files they are the board's `question` rows (`board you --json`), read from the worker's tree. A worker whose tree isn't on this computer shows only once its branch's docs land: until then read `git show origin/<branch>:docs/specs/<spec>/in-flight/phase-<id>.md`. No slot picks a parked phase.
 
