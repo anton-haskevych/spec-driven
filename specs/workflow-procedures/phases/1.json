@@ -11,7 +11,21 @@
     {
       "id": "1.1",
       "text": "Serve the review procedure once through the existing Codex and Claude entries, preserving exact reports and stops.",
-      "done": false
+      "done": true,
+      "evidence": "4b2bb79d65e2381c5fa4981a79833b94d227ca86 on origin/feat/workflow-procedures-pr-a",
+      "doneAt": "2026-12-30T02:57:39.347Z",
+      "doneBy": "cloud-b6b6a2d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-b6b6a2d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-a"
     },
     {
       "id": "1.2",
