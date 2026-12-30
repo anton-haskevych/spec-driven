@@ -97,6 +97,21 @@ docs/specs/<name>/
 - **Record ordering edges** in the phase file's frontmatter ([Phase edges](phases.md#phase-edges)). Never hand-write "parallelizable with"; it is computed.
 - **On the board**, a phase's tasks, edges, PR group and deployed day live in its record document; the phase file keeps the goal, Outcome, guidance, files to touch and notes, with one sentence where the Deliverables were. Task ids are `<phase>.<n>` and stay with a task that moves.
 
+## Requested deliverables
+
+When the user asked for a specific result, list it in the spec's `CLAUDE.md`, one line each. Keep their words and qualifications. “Compare X” isn't “ship X”. An idea of an agent or a reviewer isn't a request until the user takes it up. A spec without such results has no list.
+
+```markdown
+## Requested deliverables
+
+- [D1] Compare a persistent reader with the current one and recommend whether to switch.
+```
+
+- **The task that delivers it carries the label**, such as `Compare both readers on the same traces and save the recommendation [D1]`. Several tasks can share one. An approval, a heading or a bare label delivers nothing. The label belongs to the request and stays through moves, splits and new wording.
+- **A plan starts only when every request has a task.** After that no edit takes the last one away, also when two people edit at once. Label another task that delivers it first.
+- **When the user drops, defers or moves a request**, record the decision and where it went. Then change the list and publish it, then change the tasks. Never remove a line to make a check pass.
+- **The doctor** warns about a request without a task, and says so when it can't read the whole plan. It reads labels, not meaning. Whether the task really delivers what was asked is for the author and the review.
+
 ## Priority, due dates and owners
 
 A spec's `CLAUDE.md` may carry `priority: p0 | p1 | p2 | p3` (`p0` is the most urgent; cards and tags use the same scale) and `due: YYYY-MM-DD`; a phase file may carry `due:`. All optional, and only set when someone actually decided them. With the board on, a spec's priority and due date come from the open cards that cover it (the best priority, the earliest day; `card update` changes them), and `CLAUDE.md`'s only count while no card covers the spec or it is joined but not yet upgraded to record layout 4. The list view sorts by them, the status table shows an open phase's due day, and the doctor warns when a date has passed on unfinished work. A spec's `CLAUDE.md` may carry `owner: <name>`, set only on someone's word ("that's mine", "assign this to Taras") through `spec.ts owner`, never by hand and never to the spec's creator: a spec ships with no owner, and no owner means anyone may take it. Phases and cards carry no owner. The board marks an owned ready row `(<owner>)` and a malformed owner `(owner?)`. A spec's `CLAUDE.md` may also carry `focus: must | should | could`, its band in the team's focus set ([list.md](../list.md) → *Focus*); `spec.ts focus` writes it, never a hand edit. A 2.37.0 number reads as `should`, and the doctor warns.
