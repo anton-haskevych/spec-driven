@@ -23,6 +23,7 @@ import { phaseEdgeIssues } from "./phase-edges";
 import { phaseGateIssues } from "./phase-gates";
 import { phaseScheduleIssues, specOverdueIssues } from "./schedule";
 import { taskPhaseIssues } from "./task-phases";
+import { requestedIssues } from "./requested";
 import { phasePlaybookIssues } from "./playbooks";
 import { checkIndentedPhaseLines, checkInFlight, checkPhases } from "./phases";
 import { checkSpecMeta } from "./spec-meta";
@@ -70,7 +71,7 @@ function planIssues(spec: SpecFolder, { plans, readOnlyBoard }: DoctorContext): 
 function metaIssues(spec: SpecFolder, context: DoctorContext): Issue[] {
   const file = join(spec.dir, "CLAUDE.md");
   const text = readTextIfExists(file);
-  return text === undefined ? [] : checkSpecMeta(file, text, context.statuses);
+  return text === undefined ? [] : [...checkSpecMeta(file, text, context.statuses), ...requestedIssues(context.projectDir, spec, text, context.plans)];
 }
 
 function ledgerIssues(spec: SpecFolder, projectDir: string): Issue[] {

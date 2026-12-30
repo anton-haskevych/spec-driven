@@ -25,6 +25,7 @@ import { phaseEdgeIssues } from "./phase-edges";
 import { phaseGateIssues } from "./phase-gates";
 import { phaseScheduleIssues } from "./schedule";
 import { taskPhaseIssues } from "./task-phases";
+import { requestedIssues } from "./requested";
 import { checkPlaybook, phasePlaybookIssues } from "./playbooks";
 import { checkSettings } from "./settings";
 import { loadGates } from "../playbook/gates";
@@ -93,7 +94,7 @@ function specFileIssues(location: SpecFileLocation, filePath: string, text: stri
     const links = linkIssues(check.guideNodes(location.spec.name), location.spec.name, filePath);
     const plan = check.plans().joined(location.spec.name)?.spec;
     const moved = plan && plan.layout >= FIELDS_LAYOUT ? movedFieldIssues(plan, filePath, text, check) : [];
-    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...moved];
+    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...moved, ...requestedIssues(projectDir, location.spec, text, check.plans())];
   }
   if (location.pathInSpec.startsWith("phases/") || location.pathInSpec === "progress.md") {
     const plans = check.plans();

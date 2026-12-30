@@ -13,6 +13,7 @@ import { planApply } from "../plan/apply";
 import { hasBoardBanner, progressStub } from "../plan/banner";
 import { boardBaseHere } from "../plan/board-base";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { readRequested, named, uncovered } from "../plan/requested";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
 import { isPlainObject } from "../record/document";
@@ -98,6 +99,8 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   // An earlier try saved it and ended before it wrote progress.md.
   const wasSaved = there !== undefined && isDeepStrictEqual(there.phases, phases);
   if (there && !wasSaved) return refused(`${name} is already on the board; change its plan with phase add / split / move / set / task.`);
+  const unplanned = wasSaved ? undefined : requestProblem(claudeMd, phases);
+  if (unplanned) return refused(unplanned);
   const written = wasSaved ? undefined : await savePlan(projectDir, world, { spec: name, plan, phases, card: specCardSeed(claudeMd, name, readTextIfExists(join(folder.dir, "product-brief.md"))) }, draft, deps);
   if (written && written.kind !== "saved" && written.kind !== "landed") return writtenRefusal(name, written);
   try {
@@ -109,6 +112,13 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const after = new Map([[name, { spec: plan, phases }]]);
   const readiness = await planReadiness(projectDir, name, await observePlans(projectDir, deps, [name]), after);
   return (written?.kind === "saved" ? asSaved(created) : created) + "\n" + readiness;
+}
+
+// The guide names what the user asked for. A plan that starts without a task for it loses it before anybody looks.
+function requestProblem(guide: string, phases: readonly PhaseDoc[]): string | undefined {
+  const { requests, problems } = readRequested(guide), missing = uncovered(requests, phases);
+  if (problems.length) return `${problems.join("; ")}.`;
+  return missing.length ? `No task delivers ${named(requests, missing)}. Put the label on the task that does, such as "Compare both and recommend one [D1]".` : undefined;
 }
 
 function savePlan(projectDir: string, world: RecordWorld, saved: NewPlan, draft: unknown, deps: JoinDeps) {

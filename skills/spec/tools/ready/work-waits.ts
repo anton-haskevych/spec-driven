@@ -80,7 +80,7 @@ export function unusedChecks(graph: WaitGraph, name: string) {
       }
     }
   }
-  return [...checks].map(id => ({ id, problem: `phase ${id} is a check whose answer changes nothing here: drop it, or let the phase it decides wait for it` }));
+  return [...checks].map(id => ({ id, problem: `phase ${id} is a check whose answer changes nothing here: drop it, or let the phase it decides wait for it. An analysis that the user asked for is work: design` }));
 }
 
 export function draftWaitProblems(graph: WaitGraph, name: string, phases: readonly WorkPhase[]) {

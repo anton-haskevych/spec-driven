@@ -65,8 +65,8 @@ test("plan apply checks file waits and the card origin before publishing either"
     const git = withCommits(runner);
     git.write(head, "docs/specs/input/CLAUDE.md", "# Input");
     const deps = joinDeps({ runner: git.runner, seams });
-    const apply = (why?: Record<string, string>) => {
-      const phase = { id: "1", file, title: "Design", work: "design", gate: "design", needs: ["input#1"], why, tasks: ["Gate: Approve design"] };
+    const apply = (why?: Record<string, string>, tasks = ["Gate: Approve design"]) => {
+      const phase = { id: "1", file, title: "Design", work: "design", gate: "design", needs: ["input#1"], why, tasks };
       const draft = tree.write("draft.json", JSON.stringify({ phases: [phase] }));
       return planCommand(tree.root, ["apply", "beta", "--file", draft], deps);
     };
@@ -79,10 +79,16 @@ test("plan apply checks file waits and the card origin before publishing either"
     expect(await apply(why)).toContain("Cannot make a valid card and origin");
     expect(record.tip).toBeUndefined();
     expect(existsSync(progress)).toBeFalse();
-    tree.write("docs/specs/beta/CLAUDE.md", "# Design");
-    expect(await apply(why)).toContain("beta is on the board");
+    const asking = (line: string) => tree.write("docs/specs/beta/CLAUDE.md", `# Design\n## Requested deliverables\n${line}\n`);
+    asking("- D1 Compare both importers");
+    expect(await apply(why)).toContain("- D1 Compare both importers");
+    asking("- [D1] Compare both importers");
+    expect(await apply(why, ["Look at speed", "Gate: Approve design [D1]"])).toContain("Compare both importers");
+    expect(record.tip).toBeUndefined();
+    expect(existsSync(progress)).toBeFalse();
+    expect(await apply(why, ["Gate: Approve design", "Compare both importers and say which one to keep [D1]"])).toContain("beta is on the board");
     expect(existsSync(progress)).toBeTrue();
-    expect(docOf(record, "specs/beta/phases/1.json")).toMatchObject({ work: "design", why, gate: "design", tasks: [{ id: "1.1", gate: true, done: false }] });
+    expect(docOf(record, "specs/beta/phases/1.json")).toMatchObject({ work: "design", why, gate: "design", tasks: [{ id: "1.1", gate: true, done: false }, { id: "1.2" }] });
     expect(docOf(record, "cards/0/c1.json")).toMatchObject({ title: "Design", coveredBy: ["beta"] });
     expect(docOf(record, "sources/c1/a.json")).toMatchObject({ card: "c1", quote: "Match the sample" });
   } finally { tree.cleanup(); }

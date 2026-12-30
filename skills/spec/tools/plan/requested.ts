@@ -1,6 +1,6 @@
 import { approvalTask } from "../core/gate";
 import { linesOutsideFences } from "./deliverables";
-import type { PhaseDoc, Task } from "./docs/phase-doc";
+import type { Task } from "./docs/phase-doc";
 
 // What the user asked for by name, by its label: `- [D1] Compare both readers` in the guide. A task that delivers it carries [D1].
 export type Requests = Readonly<Record<string, string>>;

@@ -1,3 +1,5 @@
+import { tasksInFiles } from "../plan/entry-tasks";
+import { lostRequests, readRequested } from "../plan/requested";
 import { projectWaits } from "../plan/wait-graph";
 import { changedWaits, fileWaits } from "../ready/work-waits";
 import type { SpecSource } from "../plan/state-source";
@@ -21,8 +23,11 @@ export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], no
   const folder = { name: spec.name, dir: path };
   const next = (each: string) => planned.get(join(path, each)) ?? read(each);
   const introduced = newIssues(phaseIssues(folder, read, nodes), phaseIssues(folder, next, nodes));
-  const was = fileWaits(specStateFrom(folder, read));
-  const now = fileWaits(specStateFrom(folder, next));
+  const stateWas = specStateFrom(folder, read), stateNow = specStateFrom(folder, next);
+  const lost = lostRequests(readRequested(read("CLAUDE.md") ?? ""), tasksInFiles(stateWas), tasksInFiles(stateNow));
+  if (lost) introduced.push({ file: path, severity: "error", problem: lost });
+  const was = fileWaits(stateWas);
+  const now = fileWaits(stateNow);
   if (JSON.stringify(was) !== JSON.stringify(now)) {
     const before = projectWaits(nodes, source);
     before.set(spec.name, was);

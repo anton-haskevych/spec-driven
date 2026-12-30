@@ -1,6 +1,7 @@
 import { hasEvidence } from "../core/checkbox";
 import { parseFrontmatter } from "../core/frontmatter";
 import { isGateItem } from "../core/gate";
+import type { SpecState } from "../core/spec-state";
 
 // A deliverable as its phase file writes it: markdown kept, the ` — ` evidence split off a ticked one.
 export interface EntryTask {
@@ -23,6 +24,8 @@ export function entryTasks(entry: string): EntryTask[] {
   const deliverables = items.filter((item) => DELIVERABLES.test(item.section));
   return (deliverables.length > 0 ? deliverables : items).map(({ text, done }) => ({ ...splitEvidence(text, done), done, gate: isGateItem(text) }));
 }
+
+export const tasksInFiles = ({ phases }: Pick<SpecState, "phases">): { tasks: EntryTask[] }[] => phases.map(({ entry }) => ({ tasks: entryTasks(entry ?? "") }));
 
 // What two copies of one task share however each was formatted.
 export function taskKey(text: string): string {

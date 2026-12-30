@@ -54,6 +54,16 @@ describe("phase task on a spec in files", () => {
     expect(read(spec.dir, "progress.md")).toContain("- [x] Phase 3 — Sync");
   });
 
+  test("the last task for a requested result stays, in words that still name it", () => {
+    const spec = checkout(), asked = SYNC.replace("read path", "read path [D1]");
+    tree.write("docs/specs/checkout/CLAUDE.md", "# Checkout\n## Requested deliverables\n- [D1] Fast reads\n");
+    tree.write("docs/specs/checkout/phases/phase-3-sync.md", asked);
+    expect(phase(["task", "checkout", "3", "--drop", "#1"])).toContain("[D1] Fast reads");
+    expect(phase(["task", "checkout", "3", "--edit", "#1", "read faster"])).toContain("[D1] Fast reads");
+    expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(asked);
+    expect(phase(["task", "checkout", "3", "--edit", "#1", "batch reads [D1]"])).toContain("batch reads");
+  });
+
   test("one action per call; a done item can't be selected", () => {
     checkout();
     expect(phase(["task", "checkout", "3", "--add", "x", "--drop", "#1"])).toStartWith("usage: phase task");

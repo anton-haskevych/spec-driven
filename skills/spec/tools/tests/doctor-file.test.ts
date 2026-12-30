@@ -4,7 +4,8 @@ import { join } from "node:path";
 import * as plans from "../plan/read-plans";
 import * as graph from "../graph/nodes";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { progressStub } from "../plan/banner";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
 import { formatIssues } from "../doctor/issue";
 import { doctorCommand } from "../commands/doctor";
@@ -113,5 +114,39 @@ test("guide links see frozen files while both phases see one board graph and the
   } finally {
     nodes.mockRestore();
     read.mockRestore();
+  }
+});
+
+const GUIDE = "---\nstatus: active\ncreated: a\nupdated: b\n---\n## Requested deliverables\n- [D1] Compare both importers\n";
+const boardSays = (docs: Record<string, unknown>) => spyOn(plans, "readLocalPlans").mockReturnValue(plans.planSourceOf({ kind: "read", live: true, view: viewOf(docs) }));
+
+test("a requested result needs a task on the board, whatever the frozen file says, and a finished one is enough", () => {
+  fixture.write("CLAUDE.md", GUIDE);
+  fixture.write("phases/phase-2.md", "- [ ] Compare importers [D1]\n");
+  const phases = (text: string) => joinedDocs("checkout", [phaseDoc({ work: "design", code: false, tasks: [task({ text, done: true, evidence: "research/importers.md [D1]" })], retired: { reason: "Decided" } })]);
+  for (const [text, says] of [["Look at speed", "no task delivers [D1] Compare both importers"], ["Keep the current importer [D1]", "doctor: "]] as const) {
+    const read = boardSays(phases(text));
+    try {
+      for (const report of [doctor(["checkout"]), doctor(["checkout", "--file", "CLAUDE.md"])]) {
+        expect(report).toContain(says);
+        if (says === "doctor: ") expect(report).not.toContain("[D1]");
+      }
+    } finally { read.mockRestore(); }
+  }
+});
+
+test("without the whole plan nobody is told that a requested result has no task", () => {
+  fixture.write("CLAUDE.md", GUIDE + "- D2 Forgotten brackets\n");
+  fixture.write("progress.md", progressStub("# Checkout\n", "checkout", "2026-11-12"));
+  const docs = joinedDocs("checkout", [phaseDoc(), phaseDoc({ id: "2" })]);
+  for (const broken of [{}, { ...docs, "specs/checkout/phases/2.json": { id: "2" } }]) {
+    const read = boardSays(broken);
+    try {
+      for (const report of [doctor(["checkout"]), doctor(["checkout", "--file", "CLAUDE.md"])]) {
+        expect(report).toContain("can't tell whether the requested deliverables have tasks");
+        expect(report).not.toContain("no task delivers");
+        expect(report).toContain("- D2 Forgotten brackets");
+      }
+    } finally { read.mockRestore(); }
   }
 });
