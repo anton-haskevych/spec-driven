@@ -11,7 +11,21 @@
     {
       "id": "1.1",
       "text": "Play one crew and six crews with 18 local and cloud workers over 3 and 300 worktrees while main moves, in a test that verify always runs, and fail when more crews or worktrees mean more searches [D10] [D3]",
-      "done": false
+      "done": true,
+      "evidence": "bf6bebd780e737519cfd44cf19775926e4fdaa17 on origin/feat/local-first-commands-pr-a",
+      "doneAt": "2026-12-30T04:44:03.996Z",
+      "doneBy": "301af19c-a45b-4023-82c1-e37da7af0058",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "301af19c-a45b-4023-82c1-e37da7af0058"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-a"
     },
     {
       "id": "1.2",
