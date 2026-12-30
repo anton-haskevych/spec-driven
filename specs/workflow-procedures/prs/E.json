@@ -1,5 +1,9 @@
 {
   "group": "E",
   "branch": "feat/workflow-procedures-pr-e",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 200,
+  "mergedAt": "2026-12-29",
+  "mergedSha": "2a262dc5f26d649106ffcf54853fa05e88c7310c",
+  "method": "squash"
 }

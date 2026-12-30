@@ -12,38 +12,5 @@
   "joinedFrom": "e67ccd6c599da7046c0b9073a7b9cb7353de92b4",
   "layout": 8,
   "status": "active",
-  "specBranch": {
-    "cutFrom": "5ab70748a209cb9299b779015191ece011fcacc3",
-    "cutAt": "2026-12-30T02:40:24.426Z",
-    "shipAlone": [
-      "A",
-      "B",
-      "C",
-      "D"
-    ],
-    "pushes": [
-      {
-        "from": "5ab70748a209cb9299b779015191ece011fcacc3",
-        "to": "89d6019709441222dcac1042985af6dcf88e296d",
-        "by": {
-          "lane": "E",
-          "phase": "5"
-        }
-      },
-      {
-        "from": "89d6019709441222dcac1042985af6dcf88e296d",
-        "to": "04703c939dbc40eecd6d75d78e4f4076e54abbd0",
-        "by": {
-          "lane": "E",
-          "phase": "5"
-        }
-      },
-      {
-        "from": "04703c939dbc40eecd6d75d78e4f4076e54abbd0",
-        "to": "473d099ebf6ca609f1e92c4747e7f1134b623851",
-        "by": "sitter"
-      }
-    ]
-  },
   "ship": "auto"
 }
