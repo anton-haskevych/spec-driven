@@ -24,7 +24,7 @@ A cloud worker is told to build, to write a failing test first and to have a dif
 
 Phase 2 closed the cloud to setup and checks in `ready/who-runs.ts`. Open it here, after the text fits.
 
-Phase 5 says what a machine there can reach. Write it into the short text. The short text also has the two rules of phase 3: note before an outside change, look first after a break. There the note is a commit, pushed before the change.
+Phase 5 looked at what a machine there can reach ([result](../ledger/domain-what-a-cloud-check-reaches.md)): no websites, `gh api` but not `gh pr`, and a browser for pages it serves itself. Write that into the short text. Where an author picks the kind, say that a check which needs a website gets `cloud: false`. The short text also has the two rules of phase 3: note before an outside change, look first after a break. There the note is a commit, pushed before the change.
 
 ## Deliverables
 
