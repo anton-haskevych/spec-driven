@@ -37,6 +37,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/commands/crew/observe-board.ts` | How a crew looks at the board | |
 | `skills/spec/tools/graph/nodes.ts` | Loads every spec | |
 | `skills/spec/tools/dispatch.ts` | Says what each command needs of the board | |
+| `skills/spec/tools/context/on-origin.ts` | What others left on origin, for whoever opens a spec, from the hub | 4 |
+| `skills/spec/tools/sync/left-work.ts` | Brings the commits of others that a round only listed | 4 |
 | `skills/spec/tools/sync/cloud-tips.ts` | What cloud workers pushed | |
 | `skills/spec/tools/commands/crew/cloud-steps.ts` | What a cloud worker gets before it starts | |
 | `skills/spec/tools/commands/crew/tick-selection.ts` | Holds a phase whose spec has unsent changes | |
