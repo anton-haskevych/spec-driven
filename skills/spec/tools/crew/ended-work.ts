@@ -1,14 +1,18 @@
 import { existsSync } from "node:fs";
 import { gitAt } from "../core/git";
+import { hasCommit } from "../core/local-commits";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
+import { knownDefaultBranch } from "../mainline/default-branch";
 import type { PrRow } from "../pr/checks/rollup";
 import { uncommitted } from "../workspaces/changes";
 import type { ClosedWork } from "./closed-work";
 import { delivered } from "./completion";
 import { offerAgain, unlandedReason, type LandedWork } from "./landed-work";
 import { files } from "./left-work";
-import { phaseLanded, type LandedWorld } from "./read-landed-work";
+import { finishedLine } from "./finished-line";
+import { ownPlacesHere } from "./own-place-landed";
+import { phaseLanded, releasedHeads, type LandedWorld } from "./read-landed-work";
 import { hasArrived } from "./rules/cloud-arrivals";
 import { stopStatus, type Leaving } from "./rules/cloud-run";
 import type { Worker } from "./rules/crews";
@@ -54,9 +58,19 @@ export function endLine(worker: Worker, { world, root, runner, closed, words, li
   const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
   const edits = cwd === undefined || !existsSync(cwd) ? undefined : uncommitted(gitAt(cwd, runner));
   const said = words?.trim().replace(/\s+/g, " ");
-  const parts = [(again ? "Ready again: " : "Settled: ") + title, "worker " + leftWhy, outcome(world, worker, landed, again), told,
+  const finished = kind === "execute" && landed.kind !== "unfinished" ? finishedWork(worker, world, landed, gitAt(root, runner)) : undefined;
+  const parts = [...finished ? [finished] : [(again ? "Ready again: " : "Settled: ") + title, "worker " + leftWhy, outcome(world, worker, landed, again), told],
     edits && (edits.ok ? edits.value.paths.length > 0 && `${files(edits.value.paths.length)} with unsaved edits in ${cwd}` : `its folder ${cwd} can't be read (${edits.reason})`), listed].filter(Boolean);
   return parts.join(" · ") + "." + (said ? " Last words: " + said : "");
+}
+
+// Said from its tasks, also while the last of it is being sent, because an end is told once.
+function finishedWork({ spec, target, cwd, closing }: Worker, world: EndedWorld, landed: LandedWork, git: ReturnType<typeof gitAt>): string | undefined {
+  const { states, layouts } = worldOf(world, spec, cwd), layout = layouts.get(spec), place = layout?.ownPlaces.get(target);
+  if (!layout || !place || !states.get(spec)?.phases.some(({ id, done }) => id === target && done)) return undefined;
+  const here = ownPlacesHere(git)(place.branch);
+  return finishedLine(git, { spec, layout, place, landed, tasks: world.phaseTasks?.(spec, target) ?? [], head: here.ok && here.value ? here.value.head : closing?.endHead },
+    { main: knownDefaultBranch(git), mergedShared: releasedHeads(world, spec).filter((sha) => hasCommit(git, sha)) });
 }
 
 // Somebody closed its launch, though it may still run. So nothing here says that it ended.
@@ -72,7 +86,8 @@ function leftCloud(worker: Worker, why: Leaving["why"], progress: string, again:
 
 function outcome(world: EndedWorld, { kind, spec, target }: Worker, landed: LandedWork, again: boolean): string {
   if (landed.kind === "landed") return "all work on origin";
-  if (landed.kind === "unknown" || landed.missing === "merge-back")
+  if (landed.kind === "unfinished" && landed.missing === "finish" && again) return "every task is done, but its documents are not on main or its branch is not on origin. The next worker only finishes";
+  if (landed.kind === "unknown" || landed.missing !== "tasks")
     return again ? "its commits have not reached the shared branch. The next worker runs merge-back" : unlandedReason(spec, landed).replace(/\.$/, "");
   if (kind === "babysit") return "its PR is not delivered yet. The PR moment offers it again";
   const tasks = world.phaseTasks?.(spec, target) ?? [];

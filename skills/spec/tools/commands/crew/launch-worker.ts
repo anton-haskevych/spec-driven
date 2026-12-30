@@ -96,7 +96,7 @@ async function launchNamed(named: Named): Promise<string> {
     if (notReady) return "crew launch: " + notReady;
     const against = request.cloud && cloudObjection({ root, crews, deps, request, selection: first });
     if (against) return `crew launch: ${against}`;
-    told = { ...told, ...(first.mergeBack && { mergeBack: true }), ...(first.review && { review: first.review }) };
+    told = { ...told, ...(first.facts.work && { work: first.facts.work }), ...(first.mergeBack && { mergeBack: true }), ...(first.review && { review: first.review }) };
   } else {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };

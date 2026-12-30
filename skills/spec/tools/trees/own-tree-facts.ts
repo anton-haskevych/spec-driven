@@ -1,6 +1,6 @@
 import { gitAncestry } from "../plan/git-ancestry";
 import type { Git } from "../core/git";
-import { originTip } from "../core/local-commits";
+import { hasCommit, originTip } from "../core/local-commits";
 import { pendingSpecDocs } from "../publish/snapshot";
 import { ownCommitPaths } from "../workspaces/changes";
 import type { BranchHead } from "./lane-facts";
@@ -24,14 +24,14 @@ export function ownTreeFacts(git: Git, { branch, head }: BranchHead, { main, sha
     const tip = tipOf(name);
     return tip !== undefined && isIn(head, tip);
   });
-  return { isOnOrigin, hasUnpublishedDocs: isOnOrigin && hasUnpublishedDocs(git, head, main, shared) };
+  const lanes = shared === undefined ? undefined : originTip(git, shared);
+  return { isOnOrigin, hasUnpublishedDocs: isOnOrigin && hasUnpublishedDocs(git, head, main, [...(lanes?.ok ? [lanes.value] : []), ...mergedShared]) };
 }
 
 // A folder cut from the shared branch also has the documents of other lanes. Those are theirs to publish, also after origin
 // deleted that branch, so its last known tip will do here.
-function hasUnpublishedDocs(git: Git, head: string, main: string, shared: string | undefined): boolean {
-  const lanes = shared === undefined ? undefined : originTip(git, shared);
-  const own = ownCommitPaths(git, head, [main, ...(lanes?.ok ? [lanes.value] : [])]), pending = pendingSpecDocs(git, main, head);
+function hasUnpublishedDocs(git: Git, head: string, main: string, ofLanes: readonly string[]): boolean {
+  const own = ownCommitPaths(git, head, [main, ...ofLanes.filter((sha) => hasCommit(git, sha))]), pending = pendingSpecDocs(git, main, head);
   if (!own.ok || !pending.ok) return true;
   const unpublished = new Set([...pending.value.publish, ...pending.value.deleted]);
   return own.value.some((path) => unpublished.has(path));

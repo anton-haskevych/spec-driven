@@ -246,8 +246,8 @@ test("a finished phase is offered once origin can be read, although nobody could
   Object.assign(f.git, { head: FIX, own: 2, offline: true });
   f.state.done = ["1"];
   f.die();
-  expect(await f.tick()).toContain("cannot tell whether it reached the shared branch");
-  expect(await f.launch("execute", "alpha", "1", "--note", "go")).toContain("cannot tell whether it reached the shared branch");
+  expect(await f.tick()).toContain("cannot tell whether all of its work arrived");
+  expect(await f.launch("execute", "alpha", "1", "--note", "go")).toContain("cannot tell whether all of its work arrived");
   expect(f.sent()).toBe(1);
   f.git.offline = false;
   expect(await f.tick()).toContain("1 launched");

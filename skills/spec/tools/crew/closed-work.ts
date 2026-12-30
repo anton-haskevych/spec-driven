@@ -15,7 +15,7 @@ export interface ClosedWork {
   // Whoever worked in this folder last, babysitters included. Edits left there are theirs.
   lastIn(cwd: string): Worker | undefined;
   stopped(work: Pick): boolean;
-  // Finished phases of ended workers whose commits are not on the shared branch.
+  // Finished phases of ended workers whose work did not arrive yet.
   mergeBacks: readonly Pick[];
   // Phases a crew's worker left unfinished. The crew goes on with them first.
   again: readonly Pick[];
@@ -37,7 +37,7 @@ export const workedOn = ({ kind, spec, target }: Worker, work: Pick) => kind ===
 
 export function awaitsMergeBack(unlanded: readonly UnlandedPhase[], { spec, phase }: Pick): boolean {
   return unlanded.some(work => work.spec === spec && work.phase === phase
-    && work.landed.kind === "unfinished" && work.landed.missing === "merge-back");
+    && work.landed.kind === "unfinished" && work.landed.missing !== "tasks");
 }
 
 // Whoever left without a look at what it made, or never started, says nothing about its phase.

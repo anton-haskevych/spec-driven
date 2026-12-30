@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, renameSync } from "node:fs";
+import { heldClaim } from "./factories";
 import { gitAt } from "../core/git";
-import { phaseLanded, reachedOn } from "../crew/read-landed-work";
+import { phaseLanded, reachedOn, unlandedWork } from "../crew/read-landed-work";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { prDocPath } from "../plan/kinds";
@@ -108,3 +109,64 @@ test("a lane that went on after a squash merge owes only what came later", () =>
   const alone = phaseDoc({ id: "1", pr: "S", tasks: [done("1.1", later), task({ id: "1.2", done: true, evidence: "seen by Anton" })] });
   expect(landed([alone], "e".repeat(40), [prDoc({ group: "S", number: 5, state: "merged", mergedSha: "f".repeat(40) })])).toEqual({ kind: "landed" });
 }, 30_000);
+
+describe.each([["one shared branch", "gamma", { cutFrom: "c".repeat(40), shipAlone: [] }], ["no shared branch", "delta", undefined]])("a finished check with %s", (_, spec, specBranch) => {
+  const branch = `work/${spec}/9`, DOC = `docs/specs/${spec}/research/seen.md`;
+  let tree: WorkingCopy, main: WorkingCopy;
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs(spec, [phaseDoc({ id: "1", pr: "A" }),
+    phaseDoc({ id: "9", work: "check", code: false, tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 seen" })] })], specBranch && { specBranch })) });
+  const state = plans.state({ name: spec, dir: "/nowhere/" + spec }), layouts = new Map([[spec, specLayout(state, plans.joined(spec)?.spec.specBranch)]]);
+  const asked = (claims = [] as ReturnType<typeof heldClaim>[]) => {
+    const world = { plans, claims, states: new Map([[spec, state]]), layouts };
+    const landed = phaseLanded(world, { spec, phase: "9" }, undefined, repo.dir, isolatedRunner);
+    // Whoever waits for the phase hears the same.
+    expect(unlandedWork(world, [spec], { workers: [] }, repo.dir, isolatedRunner).map((work) => work.landed)).toEqual(landed.kind === "landed" ? [] : [landed]);
+    return landed;
+  };
+  const LANDED = { kind: "landed" } as const, UNFINISHED = { kind: "unfinished", missing: "finish" } as const;
+
+  beforeAll(() => {
+    main = repo.clone(spec + "-main");
+    main.write(`docs/specs/${spec}/design.md`, "the design");
+    main.commitAll("design");
+    main.git("push", "-q", "origin", "HEAD:main", `HEAD:refs/heads/feat/${spec}`);
+    repo.git("fetch", "-q", "origin");
+    repo.git("reset", "-q", "--hard", "origin/main");
+  });
+
+  test("it landed once its branch is on origin and its documents are on main, and a script beside them changes nothing", () => {
+    expect(asked()).toEqual(LANDED);
+    tree = repo.addWorktree(spec, branch);
+    tree.write(DOC, "March is there");
+    tree.write("scripts/look.ts", "look();");
+    expect(asked()).toEqual(UNFINISHED);
+    tree.commitAll("what it saw");
+    expect(asked()).toEqual(UNFINISHED);
+    tree.git("push", "-q", "origin", branch);
+    expect(asked()).toEqual(UNFINISHED);
+    main.write(DOC, "March is there");
+    main.commitAll("publish");
+    main.git("push", "-q", "origin", "HEAD:main");
+    expect(asked()).toEqual(LANDED);
+    // Two later documents that nobody sent: one is not even committed.
+    tree.write(DOC, "April too");
+    expect(asked()).toEqual(UNFINISHED);
+    tree.git("checkout", "-q", "--", DOC);
+    expect(asked()).toEqual(LANDED);
+  });
+
+  test("while a session has it, or origin can't be read, nobody can tell", () => {
+    expect(asked([heldClaim("remote", { spec, phase: "9" })])).toMatchObject({ kind: "unknown" });
+    renameSync(repo.origin, repo.origin + ".away");
+    try { expect(asked()).toMatchObject({ kind: "unknown" }); } finally { renameSync(repo.origin + ".away", repo.origin); }
+  });
+
+  test("a folder that somebody removed leaves its branch, and what is only there did not land", () => {
+    tree.write("late.txt", "late");
+    tree.commitAll("late");
+    repo.git("worktree", "remove", tree.dir);
+    expect(asked()).toEqual(UNFINISHED);
+    repo.git("branch", "-q", "-D", branch);
+    expect(asked()).toEqual(LANDED);
+  });
+});

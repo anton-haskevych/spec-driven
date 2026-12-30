@@ -19,13 +19,17 @@ const BRANCH = "feat/alpha-pr-a";
 const session = (id: string) => id + "-1234-4567-8912-123456789abc";
 
 // One lane with phases 1 and 2, and a Claude that starts what it is told to. A worker that was sent runs until die() is
-// called, and the lane's Git answers are set by hand.
-export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[] } = { spec: "alpha" }) {
+// called, and the lane's Git answers are set by hand. With `work` phase 1 is no code: it has the folder and phase 2 waits.
+export function laneWorld({ spec, needs = [], work = "code" }: { spec?: string; needs?: string[]; work?: "code" | "setup" | "check" } = { spec: "alpha" }) {
   const tree = createTree("restart-");
   const root = realpathSync(tree.root);
   const lane = join(root, "lane");
   mkdirSync(join(lane, ".git"), { recursive: true });
-  const git = { head: START, status: "", code: 0, own: 0, merged: false, offline: false };
+  const isOwn = work !== "code", branch = isOwn ? "work/alpha/1" : BRANCH;
+  const kindOf = (id: string) => isOwn && id === "1" ? { work, code: false } : { pr: "A" };
+  // `left`: the branch of phase 1 is still here. Cleanup takes it once everything arrived.
+  // `extra`: what its commits changed beside the documents.
+  const git = { left: false, extra: [] as string[], head: START, status: "", code: 0, own: 0, merged: false, offline: false };
   const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false, lost: false };
   let clock = NOW.getTime();
   let sent = 0;
@@ -36,21 +40,21 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
   // The crew of the whole board leaves specs with a spec branch alone.
   const specBranch = spec ? { cutFrom: START, shipAlone: [] } : undefined;
   const board = () => {
-    const phases = ["1", "2"].map(id => phaseState({ id, done: state.done.includes(id), edges: phaseEdges({ declared: true, pr: "A", needs: id === "2" ? needs : [] }) }));
+    const phases = ["1", "2"].map(id => phaseState({ id, done: state.done.includes(id), ...(isOwn && id === "1" && { work, code: false }), edges: phaseEdges({ declared: true, ...(!isOwn || id === "2") && { pr: "A" }, needs: id === "2" ? needs : [] }) }));
     const fixture = specFixture("alpha", { phases });
     if (specBranch) fixture.node.specBranch = specBranch;
-    const docs = joinedDocs("alpha", ["1", "2"].map(id => phaseDoc({ id, pr: "A",
-      tasks: [1, 2].map(n => task({ id: id + "." + n, ...((state.done.includes(id) || n <= (state.tasks[id] ?? 0)) && { done: true, evidence: FIX + " on origin/" + BRANCH }) })) })), specBranch && { specBranch });
+    const docs = joinedDocs("alpha", ["1", "2"].map(id => phaseDoc({ id, ...kindOf(id), needs: id === "2" ? needs : [],
+      tasks: [1, 2].map(n => task({ id: id + "." + n, ...((state.done.includes(id) || n <= (state.tasks[id] ?? 0)) && { done: true, evidence: isOwn && id === "1" ? `2026-12-29 looked at ${n}` : FIX + " on origin/" + BRANCH }) })) })), specBranch && { specBranch });
     const partial = Object.keys(state.tasks).filter(id => state.tasks[id] && !state.done.includes(id));
-    return boardInputs([fixture], { sessions: { ok: true, value: [] }, workspaces: existsSync(lane) ? [workspaceView(lane, [], { branch: BRANCH })] : [],
+    return boardInputs([fixture], { sessions: { ok: true, value: [] }, workspaces: existsSync(lane) ? [workspaceView(lane, [], { branch })] : [],
       plans: planSourceOf({ kind: "read", live: true, view: viewOf(docs) }),
-      joinedActivity: new Map<string, PhaseActivity>([...partial.map(id => ["alpha#" + id, { wipIn: [lane], tickedIn: [] }] as [string, PhaseActivity]),
-        ...state.done.map(id => ["alpha#" + id, { wipIn: [], tickedIn: [lane], built: { prGroup: "A", prNotOpened: false } }] as [string, PhaseActivity])]) });
+      joinedActivity: new Map<string, PhaseActivity>([...partial.filter(id => !isOwn || id !== "1").map(id => ["alpha#" + id, { wipIn: [lane], tickedIn: [] }] as [string, PhaseActivity]),
+        ...state.done.filter(id => !isOwn || id !== "1").map(id => ["alpha#" + id, { wipIn: [], tickedIn: [lane], built: { prGroup: "A", prNotOpened: false } }] as [string, PhaseActivity])]) });
   };
   const deps = fastCrewDeps(root, { env, now: () => new Date(clock), observeBoard: async () => ({ ok: true, value: board() }),
     hosts: { claude: claudeIn(() => deps, () => snapshotOf({ jobs, processes }, new Date(clock))), codex: noCodex, "claude-cloud": forbiddenCloud, "codex-cloud": forbiddenCodexCloud },
-    place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", freshness: { kind: "behind", commits: 2, why: "it also has 1 commit of its own", merge: true }, branch: BRANCH, path: lane, setup: { copied: [] } } }
-      : { ok: true, value: { kind: "found", branch: BRANCH, path: lane } } });
+    place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", freshness: { kind: "behind", commits: 2, why: "it also has 1 commit of its own", merge: true }, branch, path: lane, setup: { copied: [] } } }
+      : { ok: true, value: { kind: "found", branch, path: lane } } });
   const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });
   const pinned = strictRunner(publishedBranch("feat/alpha", SHARED));
   const { run } = deps.runner;
@@ -75,12 +79,16 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
       removed.push(argv[1] + " " + argv[2]);
       return ok();
     }
-    if (options?.cwd === lane && words.includes("status --porcelain")) return { stdout: git.status, stderr: git.code ? "fatal: bad index" : "", code: git.code };
+    if ((options?.cwd === lane || words.includes(" -C " + lane + " ")) && words.includes("status --porcelain")) return { stdout: git.status, stderr: git.code ? "fatal: bad index" : "", code: git.code };
     if (words === "git rev-parse HEAD") return ok(options?.cwd === lane ? git.head : START);
-    if (words.includes("branch --show-current")) return ok(BRANCH);
+    if (words.includes("branch --show-current")) return ok(branch);
     if (words.includes("merge-base --is-ancestor")) return { ...ok(), code: git.merged ? 0 : 1 };
     if (words.startsWith("git rev-list --count --first-parent")) return ok(String(git.own));
     if (words.includes("rev-list --first-parent --no-merges")) return ok(git.merged ? "" : FIX);
+    if (words.startsWith("git rev-parse --verify --quiet refs/heads/work/")) return git.left && words.includes("/" + branch + "^") ? ok(git.head) : { ...ok(), code: 1 };
+    if (isOwn && words === "git symbolic-ref --short refs/remotes/origin/HEAD") return ok("origin/main");
+    if (isOwn && words === "git rev-parse --verify --quiet refs/remotes/origin/main^{commit}") return ok(START);
+    if (words.startsWith("git log --no-merges --format= --name-only -z")) return ok(git.extra.join("\0"));
     if (words === "git remote get-url origin") return { ...ok(), code: 2 };
     if (git.offline && argv[1] === "ls-remote") return { stdout: "", stderr: "unreachable", code: 128 };
     if (/refs\/(heads|remotes\/origin)\/feat\/alpha(\^|$)/.test(words) || words.endsWith(" " + SHARED)) return pinned.run(argv, options);

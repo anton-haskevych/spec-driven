@@ -21,17 +21,17 @@ describe("a phase's code flag", () => {
 });
 
 describe("renderPrGroups", () => {
-  test("leaves task phases out of the PR split and names them separately", () => {
+  test("leaves work without code out of the PR split and names it separately, with its kind", () => {
     const state = {
       spec: { name: "ballroom", dir: "/specs/ballroom" },
       hasProgress: true,
       phases: [
         phaseState({ id: "1", edges: phaseEdges({ pr: "A" }) }),
-        phaseState({ id: "2", code: false }),
+        phaseState({ id: "2", code: false, work: "setup" }),
         phaseState({ id: "3", done: true, code: false }),
       ],
     };
-    expect(renderPrGroups(state)).toBe("PR A: phases 1\nTask phases (no PR): 2, 3 ✓");
+    expect(renderPrGroups(state)).toBe("PR A: phases 1\nWithout code (no PR): 2 (setup), 3 ✓ (no kind)");
   });
 });
 

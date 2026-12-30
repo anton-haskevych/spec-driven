@@ -1,6 +1,8 @@
 import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import { gitAt } from "../../core/git";
 import { localHeads } from "../../plan/merge-proof";
+import { readySet } from "../../ready/ready-set";
+import { startsByItself } from "../../ready/who-runs";
 import { pendingDocumentWork } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
@@ -191,11 +193,17 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
-  function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {
+  function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded, closed }: AtWork): boolean {
     const { spec } = run;
     const isOut = (rows: Pick<Crews, "workers">) => workersOfRun(rows, run).some(occupies);
     if (spec === undefined || releaseIn(world, spec) || isOut(crews.store.read()) || questions.some(({ answer }) => answer === undefined)) return false;
     if (pendingDocumentWork(crews.hub.db, crews.project, spec)) return false;
+    // Open setup is no obligation of the crew's, but it goes on with what it would start by itself.
+    const state = world.states.get(spec);
+    if (state && world.nodes && readySet(state, world.nodes).ready.some((phase) => {
+      const work = { spec, phase: phase.id };
+      return startsByItself(spec, phase) && !closed.stopped(work) && !closed.stoodDown(work);
+    })) return false;
     const missing = completionProblem(spec, { ...world, unlanded }, root, deps);
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;
@@ -218,7 +226,10 @@ export function crewBoard(pass: CrewPass, report: Report) {
   }
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
-    toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
+    toldTo(worker) {
+      const pick = pickOf(worker), work = pick?.facts?.work;
+      return { hold: false, notes: notesFor(pick), ...(work && { work }), ...(pick?.mergeBack && { mergeBack: true }) };
+    },
     async objection(worker, remember) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";

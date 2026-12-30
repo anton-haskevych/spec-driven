@@ -1,4 +1,5 @@
 import { prClaimId } from "../../claims/pr-claim";
+import type { WorkKind } from "../../core/work-kind";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
@@ -47,8 +48,10 @@ export type WorkerState =
   // It never started.
   | "withdrawn";
 
-// What a worker was given when it was sent. No rule looks inside.
+// What a worker was given when it was sent.
 export interface LaunchFacts {
+  // The kind its phase had then. None: a babysitter, or an older version sent it.
+  work?: WorkKind;
   head?: string;
   // A digest of the phase's tasks as they stood.
   progress?: string;

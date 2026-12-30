@@ -24,7 +24,7 @@ import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
-import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
+import { boardSpecOffered, directCommand, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
 import type { Placing } from "../../crew/rules/cloud-places";
 import type { UnsentChange } from "../../record/unsent";
@@ -70,13 +70,16 @@ interface Selection {
 export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, places, observedPlans, unsent, target, exceptional, placed, closed, noted, lastWords }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
-  const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
   const wanted = (w: Work) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
   const offered = new Map(closed.again.map(work => [rowKey(work), work]));
   for (const [key, work] of merging) offered.set(key, work);
   const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
   const eligible = eligibleWorld(world, run, closed, retries, exceptional);
+  const isTaken = (work: Work) => offered.has(rowKey(work)) || !eligible.available(work, true) || holds.some(({ target: { kind, spec, id } }) => kind === "execute" && spec === work.spec && id === work.phase)
+    || world.claims.some(({ claim }) => claim.spec === work.spec && claim.phase === work.phase);
+  const followUps = target ? [] : [...world.states.keys()].filter(spec => inScope(spec, scope) && eligible.isOpen(spec))
+    .flatMap(spec => releaseFollowUps(world, spec, { isTaken: phase => isTaken({ spec, phase }), direct: directCommand(run.spec) }));
   const unfinished = (work: Work) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, unsent, observedPlans);
@@ -210,7 +213,7 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
     return true;
   };
   const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
-  return { ...world, available, ready, questions };
+  return { ...world, available, isOpen: open, ready, questions };
 }
 
 function canContinue(world: TickWorld, work: Work) {

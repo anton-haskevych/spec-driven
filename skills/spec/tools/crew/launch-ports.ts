@@ -1,5 +1,6 @@
 import type { StartFacts } from "./start-evidence";
 import type { Result } from "../core/result";
+import type { WorkKind } from "../core/work-kind";
 import { launchRequest } from "../launch/request";
 import type { PlaceFn } from "../launch/place-for-launch";
 import type { LaunchObjection } from "./actions/launch-cloud";
@@ -17,6 +18,7 @@ import { workerStart } from "./start-request";
 // this lives as long as that process and is never saved.
 
 export interface Told extends Omit<Assignment, "overseer" | "instructions"> {
+  work?: WorkKind;
   // The PR's changes request it is sent for, as its marker.
   review?: string;
 }
@@ -62,9 +64,9 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
     }
     folders.set(worker.id, placed.value);
     const { tree, branch, head, progress } = placed.value;
-    const { hold, review, mergeBack } = toldTo(worker);
+    const { hold, review, mergeBack, work } = toldTo(worker);
     return { ok: true, value: { cwd: tree, branch, launch: {
-      revision: plugin.value.revision, ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(mergeBack && { mergeBack }), ...(!worker.cloud?.profile && traitsOf(worker).hasFolders && { home: deps.claudeHome }),
+      revision: plugin.value.revision, ...(work && { work }), ...(head && { head }), ...(progress && { progress }), ...(hold && { hold }), ...(review && { review }), ...(mergeBack && { mergeBack }), ...(!worker.cloud?.profile && traitsOf(worker).hasFolders && { home: deps.claudeHome }),
     } } };
   };
   return {

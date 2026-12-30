@@ -7,7 +7,11 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import { readySet } from "../ready/ready-set";
 import { boardFacts } from "../crew/wait-board";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { closedWork } from "../crew/closed-work";
+import type { Worker } from "../crew/rules/crews";
+import { specLayout } from "../pr/groups";
 import { readyRow } from "./board-factories";
+import { heldClaim } from "./factories";
 import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, task } from "./record-factories";
 import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { planSourceOf } from "../plan/read-plans";
@@ -15,7 +19,7 @@ import { viewOf } from "./fake-record";
 import { planned, SPEC } from "./release-world";
 
 const build = phaseDoc({ id: "11", pr: "A", tasks: [task({ id: "11.1", text: "Build the reader", done: true, evidence: "a".repeat(40) })] });
-const check = phaseDoc({ id: "11a", code: false, needsMerged: ["11"], tasks: [task({ id: "11.2", text: "Read the installed version" })] });
+const check = phaseDoc({ id: "11a", work: "check", code: false, needsMerged: ["11"], tasks: [task({ id: "11.2", text: "Read the installed version" })] });
 const merges = [{ number: 7, head: "b", mergedSha: "c", tasks: ["11.1"] }];
 
 describe("what a tick says about releases", () => {
@@ -35,10 +39,30 @@ describe("what a tick says about releases", () => {
     expect(tick(looped().world, { paused: true })).toMatchObject({ starts: [], text: expect.stringContaining("Dead end") });
   });
 
-  test("an ordinary wait says nothing; a verified merge names who records the check", () => {
+  test("an ordinary wait says nothing; a verified merge names the launch, and nothing starts by itself", () => {
     expect((tick(planned([build, check], ["A"], [prDoc({ group: "A", number: 7, state: "green" })]).world)).text).not.toContain("11a");
-    const { text } = tick(planned([{ ...build, merges }, check], ["A"]).world);
-    expect(text).toContain("Release check: alpha 11a can be verified now · anton-haskevych records it · 11.2 Read the installed version");
+    const { world } = planned([{ ...build, merges }, check], ["A"]), ready = [readyRow({ spec: SPEC, phase: "11a" })];
+    const line = "Release check: alpha 11a can be verified now. Next: crew launch execute alpha 11a";
+    expect(tick({ ...world, ready })).toMatchObject({ starts: [], notices: [line] });
+    // The crew of the whole board hears it too, for a spec that has no crew of its own.
+    const { plans: _, ...alone } = world, layouts = new Map([[SPEC, specLayout(alone.states!.get(SPEC)!)]]);
+    expect(crewChoices({ ...alone, layouts, ready }, { run: { runner: "anton-haskevych" } })).toMatchObject({ starts: [], notices: [line] });
+  });
+
+  test("the line is silent while a worker or a claim has the check, and after a break it goes on by itself", () => {
+    const { world: { plans: _, ...world } } = planned([{ ...build, merges }, check], ["A"]), ready = [readyRow({ spec: SPEC, phase: "11a" })];
+    const holds: Hold[] = [{ source: "worker", target: { kind: "execute", spec: SPEC, id: "11a" }, liveness: { kind: "running" } }];
+    expect(tick({ ...world, ready }, { holds })).toMatchObject({ starts: [], notices: [] });
+    expect(tick({ ...world, claims: [heldClaim("remote", { spec: SPEC, phase: "11a" })] }).notices).toEqual([]);
+    const ended: Worker = { id: "w", project: "crm", run: "r", host: "claude", kind: "execute", spec: SPEC, target: "11a", title: "alpha execute 11a", madeAt: 0, state: "ended", leftAt: 1, closing: { ownCommits: 0 } };
+    expect(tick({ ...world, ready }, { closed: closedWork({ ok: true, value: [ended] }, []) })).toMatchObject({ starts: [`${SPEC} 11a`], notices: [] });
+  });
+
+  test("an ask or a phase without a kind that waited for a release names its own next step", () => {
+    const line = (extra: Partial<PhaseDoc>) => tick(planned([{ ...build, merges }, { ...check, ...extra }], ["A"]).world).notices[0];
+    expect(line({ work: "ask" })).toBe("alpha 11a is ready after its release · it is an ask, which a person answers. Next: put it to the user in Needs you");
+    expect(line({ work: undefined })).toContain("crew direct --spec alpha phase set alpha 11a --work <setup|check|ask>");
+    expect(line({ work: "setup" })).toStartWith("Release check: alpha 11a can start now. Next: crew launch");
   });
 
   test("after an external merge the check comes first, and its evidence starts the consumer once", () => {

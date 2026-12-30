@@ -165,7 +165,7 @@ describe("renderBuildOrder", () => {
   test("prints order, longest chain, lanes, suggestions, unlaned phases, same files and waits", () => {
     expect(render({ cutFrom: "abc", shipAlone: ["D"] })).toBe(
       [
-        "Order: [2 · 3a · 5 (task) · 9 (waiting)] → 4 → 6 → 11",
+        "Order: [2 · 3a · 5 (no kind) · 9 (waiting)] → 4 → 6 → 11",
         "Longest: 2 → 4 → 6 → 11 (4 phases)",
         "Lanes: A 2,4 · D 3a (ships alone) · P 6 · J 9",
         "No lane: 11 (give them a pr: group before spec-branch mode)",
