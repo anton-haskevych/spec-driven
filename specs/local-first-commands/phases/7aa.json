@@ -3,10 +3,11 @@
   "title": "Claims are taken here first",
   "outcome": "",
   "file": "phases/phase-7aa-claims-are-taken-here-first.md",
-  "needs": [],
-  "needsMerged": [
-    "7",
+  "needs": [
     "7a"
+  ],
+  "needsMerged": [
+    "7"
   ],
   "pr": "L",
   "work": "code",
