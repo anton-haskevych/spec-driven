@@ -19,6 +19,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/crew/origin-branches.ts` | Where origin's branches are read: asked for a start | 7 |
 | `skills/spec/tools/board/catch-up.ts` | What the process behind a command reads: changed folders, then those that waited | `decision-waiting-folders-are-read-behind.md` |
 | `skills/spec/tools/crew/listed-branches.ts` | The same from the hub, for a preview | 7 |
+| `skills/spec/tools/claims/unsent-claims.ts` | Claims taken here that origin doesn't have yet | 7aa |
+| `skills/spec/tools/sync/send-claims.ts` | Brings them there, and `claim-outcome.ts` settles who has the phase | 7aa |
 | `skills/spec/tools/mainline/default-branch.ts` | The default branch that this computer knows | 7 |
 | `skills/spec/tools/core/local-verbs.ts` | The Git words that stay in this clone, for the type and the rule | 2 |
 | `skills/spec/tools/tests/one-way-out.test.ts` | Follows commands through their helpers | 2 |

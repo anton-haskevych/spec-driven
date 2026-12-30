@@ -93,6 +93,17 @@ Since phase 5a the preview refuses nothing because of who works there, and savin
 
 What a session heard is in `sessions/heard-phases.ts`. New facts are in `details`, which counts only when both sides have it. A new one needs another `HEARS` in `sessions/listeners.ts` ([why](../_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md)).
 
+## Claims through the hub
+
+Built in phase 7aa. The [council note](research/phase-7aa/2026-12-30-claims-here-first-council-plan.md) has the reasons.
+
+- `takeUnsent` decides in one hub transaction and writes a row of `unsent_claims`. `sync/send-claims.ts` brings it to origin, first in the sender's loop, and moves it to `claims`. The view `claims_now` shows both. Older versions don't see an unsent claim ([why](ledger/decision-an-unsent-claim-stands-in-one-table.md)).
+- `standingOf` (`claims/unsent-rules.ts`) says what a claim on origin means for ours. `replaces` names whose place it may take. A push without an answer is repeated only after two minutes ([why](ledger/gotcha-a-late-push-brings-a-claim-back.md)).
+- The release is asked twice: by what the hub knows before the take (`knownHold`), and on origin once the claim is there (`mayKeep`). When it came first, the claim goes and the session reads `claim-lost`.
+- `claim release` always leaves a closing, or drops a claim that origin never heard of. Crews release the claims of ended sessions live, because their starts ask GitHub anyway.
+- `phase_folders` gets its row when origin decided, also for whoever lost. That row stops their ticks and pushes.
+- A cloud start still uses `takeOnRemote`. It and a take here exclude each other in `saveAttempt` and `takeUnsent`.
+
 ## Ports and enforcement
 
 - **Two capabilities, told apart by type.** Since phase 7 `Git` is the local one: `run` and `out` take `LocalWords` (`core/local-verbs.ts`). `RemoteGit` has named actions, and `networkGit` takes any words. Both are asked for where the call goes out ([why](ledger/decision-git-is-the-local-one.md)).
@@ -101,4 +112,4 @@ What a session heard is in `sessions/heard-phases.ts`. New facts are in `details
 - **Reach through helpers** is checked in `tests/one-way-out.test.ts`: a command's imports to a file that goes out, stopping at the modules that read or save in the hub ([doors](ledger/decision-doors-of-the-one-way-out.md)). Commands are listed by name.
 - **Exceptions** are a list with exact counts, like `REAL_GIT_CAP` in `tests/real-git-allowlist.test.ts`. The lint rule compares each file with its own number. `one-way-out.test.ts` checks the list itself and runs in every `verify`. 171 files start a process or reach outside today, about a dozen without `Runner`.
 - `lint-boundaries.test.ts` and `contributor-hooks.test.ts` copy `bunfig.toml` into a temporary project, so both have to copy the plugin too. `tsconfig.json` has to include `lint/`.
-- **What stays live:** claims until phase 7aa, starts, merges, releases, pushes, publication on main, new cards, the sync itself, and programs on this computer. `kind` in `lint/exceptions.json` names one of them for each file, and `one-way-out.test.ts` holds the set.
+- **What stays live:** claims of cloud starts, starts, merges, releases, pushes, publication on main, new cards, the sync itself, and programs on this computer. `kind` in `lint/exceptions.json` names one of them for each file, and `one-way-out.test.ts` holds the set.

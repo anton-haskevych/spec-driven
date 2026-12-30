@@ -14,10 +14,12 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
 - `docs/specs/_ledger/gotcha-a-profile-under-git-status-blames-everything.md` — [general] — list the programs first, then switch each fix on and off
 - `gotcha-an-undone-change-keeps-its-count.md` — [phase 7a+] — rows read inside a change are never kept
+- `gotcha-a-late-push-brings-a-claim-back.md` — [phase 7aa+] — no second push for two minutes after one without an answer
 
 ## Principles
 ## Domain
 ## Decisions
+- `decision-an-unsent-claim-stands-in-one-table.md` — [phase 7aa+] — older versions would delete it, forget its give-back or drop its ticks
 - `decision-git-is-the-local-one.md` — [phase 7+] — the type lists the words, `remoteGit` and `networkGit` go out, the rule counts helpers by name
 - `decision-the-entry-says-where-branches-are-read.md` — [phase 7+] — `listedTips` for a preview, `askedTips` for a start, gone is not unknown
 - `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — whoever only shows reads its own folder, one process behind reads the rest
