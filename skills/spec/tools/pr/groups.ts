@@ -53,6 +53,7 @@ export interface GroupLayout {
 
 // Where a setup or check phase works. It never ships, so no group and no PR knows it.
 export interface OwnPlace extends TreeName {
+  phase: PhaseState;
   base: GroupBase;
 }
 
@@ -95,7 +96,7 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
 // What waits for a merge or a deployment looks at what is on the default branch by then.
 function ownPlacesOf(state: SpecState, shared: GroupBase): SpecLayout["ownPlaces"] {
   return new Map(state.phases.filter(worksApart).map((phase) =>
-    [phase.id, { ...workTreeName(state.spec.name, phase.id), base: waitsForRelease(phase.edges) ? DEFAULT_BASE : shared }]));
+    [phase.id, { ...workTreeName(state.spec.name, phase.id), phase, base: waitsForRelease(phase.edges) ? DEFAULT_BASE : shared }]));
 }
 
 // The one group-to-branch lookup: `default` is feat/<spec>, never treeName's feat/<spec>-pr-default.

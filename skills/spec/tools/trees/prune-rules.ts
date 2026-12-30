@@ -16,6 +16,13 @@ export interface TreeFacts {
   carriesWork: boolean;
   busy?: string;
   lane?: LaneTreeFacts;
+  own?: OwnTreeFacts;
+}
+
+// The folder of one finished setup or check phase. Its branch never merges, so nothing else says that it can go.
+export interface OwnTreeFacts {
+  isOnOrigin: boolean;
+  hasUnpublishedDocs: boolean;
 }
 
 // A tree on a lane branch (oversee-one-spec), or on a group whose document reads merged.
@@ -48,11 +55,11 @@ export interface PruneCandidate {
 // Either way every local commit is on origin: nothing unpushed is ever pruned. Edits aren't checked here
 // (a clean check stats every file of every tree, ~9 s on CRM). Check index flags and visible edits at removal.
 export function pruneCandidates(trees: readonly TreeFacts[], mergedHeads: ReadonlyMap<string, readonly MergedHead[]> | undefined, defaultBranch: string): PruneCandidate[] {
-  return trees.flatMap(({ worktree, inBase, placed, carriesWork, busy, lane }) => {
+  return trees.flatMap(({ worktree, inBase, placed, carriesWork, busy, lane, own }) => {
     if (busy || !placed || lane?.laneOpen) return [];
     const branch = worktree.branch;
     const pr = branch ? mergedHeads?.get(branch)?.find((merged) => merged.head === worktree.head) : undefined;
-    const evidence = inBase && carriesWork ? `in origin/${defaultBranch}` : pr ? `#${pr.number} merged` : lane && laneEvidence(lane);
+    const evidence = inBase && carriesWork ? `in origin/${defaultBranch}` : pr ? `#${pr.number} merged` : lane ? laneEvidence(lane) : own?.isOnOrigin && !own.hasUnpublishedDocs ? `finished, its documents in origin/${defaultBranch}` : undefined;
     return evidence ? [{ head: worktree.head, path: worktree.path, ...(branch ? { branch } : {}), evidence }] : [];
   });
 }
@@ -67,7 +74,8 @@ function laneEvidence(lane: LaneTreeFacts): string | undefined {
 // work for a later phase after its PR was merged. Known without a spec: somebody may still need it.
 export function finishedWork(layouts: ReadonlyMap<string, SpecLayout>, prDocs: (spec: string) => readonly PrDoc[] | undefined): (branch: string) => { isKnown: boolean; spec?: string } {
   const owners = new Map<string, string | undefined>();
-  for (const [spec, { groups, finalPr }] of layouts) {
+  for (const [spec, { groups, ownPlaces, finalPr }] of layouts) {
+    for (const { branch, phase } of ownPlaces.values()) owners.set(branch, phaseFinished(phase) ? spec : undefined);
     for (const { branch, phases } of groups.values()) owners.set(branch, !owners.has(branch) && phases.length > 0 && phases.every(phaseFinished) ? spec : undefined);
     if (finalPr) owners.set(finalPr.head, finalPr.phases.every(phaseFinished) && prDocs(spec)?.some(({ branch, state }) => branch === finalPr.head && state === "merged") ? spec : undefined);
   }
@@ -78,6 +86,12 @@ export function finishedWork(layouts: ReadonlyMap<string, SpecLayout>, prDocs: (
     const earlier = continuedSpec(branch);
     return earlier !== undefined && layouts.has(earlier) ? { isKnown: true, spec: earlier } : { isKnown: false };
   };
+}
+
+// The branch of every finished setup and check phase, with the one its spec's lanes meet on.
+export function finishedOwnBranches(layouts: ReadonlyMap<string, SpecLayout>): Map<string, { shared?: string }> {
+  return new Map([...layouts.values()].flatMap(({ ownPlaces, finalPr }) => [...ownPlaces.values()].filter(({ phase }) => phaseFinished(phase))
+    .map(({ branch }) => [branch, finalPr ? { shared: finalPr.head } : {}] as const)));
 }
 
 // Never by ancestry against main alone (squash merges): a lane is found through its spec's layout and documents.

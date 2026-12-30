@@ -32,7 +32,7 @@ export function waitsForFolder(world: Observed & { ready: readonly ReadyRow[] })
 function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, specs }: IncompleteFolder) {
   const target = world.states.get(spec)?.phases.find(p => p.id === phase);
   if (!target || !world.nodes || !world.plans?.isJoined(spec)) return "cannot verify phase activity";
-  const placed = ownPlaceOn(world, workspace.branch);
+  const placed = ownPlaceOn(world.layouts, workspace.branch);
   if (placed?.spec === spec && (placed.phase.id === phase || shareFiles(target, placed.phase))) return "shared checkout or files";
   const owners = new Set<string>();
   for (const { claim } of world.claims) if (claim.workspace === workspace.path && !(claim.spec === placed?.spec && claim.phase === placed.phase.id)) owners.add(claim.spec);
@@ -58,9 +58,9 @@ function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, sp
   if (overlap) return `shares ${overlap.shared.join(", ")} with ${overlap.other}`;
 }
 
-function ownPlaceOn({ layouts, states }: Observed, branch: string | undefined) {
+function ownPlaceOn(layouts: Observed["layouts"], branch: string | undefined) {
   for (const [spec, { ownPlaces }] of layouts) {
-    const phase = states.get(spec)?.phases.find(({ id }) => ownPlaces.get(id)?.branch === branch);
-    if (branch !== undefined && phase) return { spec, phase };
+    const place = [...ownPlaces.values()].find((own) => own.branch === branch);
+    if (place) return { spec, phase: place.phase };
   }
 }
