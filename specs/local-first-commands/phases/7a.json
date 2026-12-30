@@ -38,5 +38,20 @@
       "text": "Show with a count that verify always runs that eight crews at once start no more Git processes than the work needs [D10] [D3]",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-30T00:28:29-08:00",
+    "by": "5ee5ca35-37fa-4f21-96b8-12e401a96095",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-30\n**Active phase:** 7a — Crew commands cost little, also with eight overseers\n\n## Where things stand\n\n- 7a.1 is done and measured (`research/phase-7a/2026-12-30-measured-after.md`). `bun run verify` passed on it (11.9 s, a little over the ten it aims for).\n- 7a.2 is open: no test counts what eight crews start together. The fixture has a first part, `looks` and `lookBehind()` in `tests/many-folders.ts`.\n- `tests/observation.test.ts`, \"show and revision agree before and after review\", fails, and fails the same way on the code of #214: \"origin's branches were not listed yet\". `verify` doesn't select it. The test has to list origin's branches first, as `listed()` in `tests/no-waiting.test.ts` does.\n\n## Implicit context\n\n- Recon, preflight and council for 7a.2 are done. Their notes in `research/phase-7a/` hold for it.\n- `list` is not faster. Most of its cost is the `git status` of its own folder.\n\n## Pick up from here\n\n- Write `tests/simulator/eight-crews.test.ts` with a real `crewPass` (`noLaunch: true`) for eight crews on `manyFolders()`. What the fixture lacks: crew and worker rows (`crews.store.change`, see `crewAtWork` in `tests/release-crew.ts`), session files in `claude/sessions/` plus `claude/jobs/` with shapes from `tests/claude-workers.test.ts`, the overseer's own session among them, a Claude host over `readClaudeWorkers` (`claudeIn` in `tests/crew-fake-deps.ts`), `ps` answers in both forms, and `ps` counted by itself in `during()`.\n- Each crew needs a runner of its own, because each tick is a process of its own and `ps` answers are remembered by runner. Include workers that ended or left lately, or the old code asks `ps` only once.\n- Assert: the first eight together read each folder once. 70 s later and with a new main they read none, ask as much history as one crew, and start one look that reads eight. `ps` per crew is at most 2, with one worker or three. All other programs of eight are at most eight times those of one. Break it once on purpose: without the memory in `checkSessionProcesses` it has to fail.\n- Then `bun run verify`, tick 7a.2 and hand off. 7aa follows in the same PR.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "5ee5ca35-37fa-4f21-96b8-12e401a96095"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
