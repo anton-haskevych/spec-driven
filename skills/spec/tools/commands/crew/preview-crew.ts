@@ -6,6 +6,7 @@ import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
 import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps, CrewObservation } from "../../crew/deps";
+import { stuckOn } from "../../crew/publication";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
@@ -59,7 +60,7 @@ export async function recommendCrew(root: string, spec: string, crews: ProjectCr
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<Recommendation>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec] }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec], readNow: "nothing" }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
@@ -121,7 +122,8 @@ async function choose({ root, spec, crews, deps, facts, world, inputs }: Preview
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);
-  const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans: inputs.plans.published ?? inputs.plans,
+  const observedPlans = inputs.plans.published ?? inputs.plans, { record } = observedPlans;
+  const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans, unsent: record.kind === "read" ? stuckOn(record.unsent ?? [], record.view) : undefined,
     holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
   const at = (place: Place) => result.picks.filter(pick => (places?.placeOf(pick) ?? "here") === place);
   const eligible = at("here"), inCloud = at("cloud");

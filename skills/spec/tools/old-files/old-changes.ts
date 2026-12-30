@@ -1,3 +1,4 @@
+import { OLDER_PLUGIN } from "../record/layout";
 import { hostname } from "node:os";
 import { isDeepStrictEqual } from "node:util";
 import { isPlainObject, parseDoc } from "../record/document";
@@ -5,7 +6,6 @@ import { digest } from "../core/digest";
 import { changeWords } from "../record/change-words";
 import type { ChangePlanners } from "../record/next-group";
 import type { MarkedChange, SavedChange } from "../record/unsent";
-import { OLDER_PLUGIN } from "../record/write";
 import { legacyClaudeRef } from "../sessions/own";
 import { readActor, sameHost } from "../sessions/session-doc";
 import { replay } from "../record/replay";

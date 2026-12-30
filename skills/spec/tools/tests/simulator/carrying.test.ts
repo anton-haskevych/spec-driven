@@ -236,6 +236,17 @@ test("the final PR waits for a paused cloud worker to hand back its phase after 
   ], withCloud);
 });
 
+// #203, seed 189047540, case 285. What it is told goes out one at a time, so it takes ten hours until it is closed.
+test("a cloud worker that asked twice and died is closed after everything it was to hear", async () => {
+  await play<CloudEvent>(withTwo(), [
+    { what: "lane moves", which: 0 },
+    { what: "cloud", which: 0, does: "asks" },
+    { what: "whole tick", crew: ALPHA },
+    { what: "cloud", which: 0, does: "asks" },
+    { what: "cloud", which: 0, does: "dies" },
+  ], withCloud);
+});
+
 test("whatever happens in whatever order, what cloud workers pushed gets home once and nobody is stuck", async () => {
   const reached = new Set<string>();
   // Half of them begin with two at work, and the others with nobody in the cloud.

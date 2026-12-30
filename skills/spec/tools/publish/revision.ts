@@ -7,7 +7,6 @@ import { checkout, type Publication } from "./revision-checkout";
 import { advertised } from "./save-send";
 import { fullCommit } from "../core/commit";
 import { RECORD_REF } from "../record/layout";
-import { clearPublished, revisionClaims, type Target } from "../claims/revision-claim";
 import { NETWORK } from "../core/remote-push";
 import type { RefPush } from "../core/land-on-ref";
 import { commitChanges } from "./commit-onto";
@@ -38,21 +37,15 @@ export function stage(git: Git, base: Publication, files: FileChange[], key: str
 
 type Stage = ReturnType<typeof stage>;
 
-export function publish(git: Git, docs: Stage | undefined, targets: Target[], board?: { commit: string; lease: Tip }): RefPush {
+export function publish(git: Git, docs: Stage, board?: { commit: string; lease: Tip }): RefPush {
   const unknown = { kind: "offline", reason: "Atomic publication unconfirmed" } as const;
-  if (docs) {
-    const current = checkout(git);
-    if (current.branch !== docs.branch || current.head !== docs.head || current.destination !== docs.destination) throw Error("Checkout changed");
-    clean(git, docs.paths);
-    if (!docs.remote) return board ? unknown : { kind: "pushed" };
-  }
-  const claims = revisionClaims(git, targets);
-  const updates = [...claims];
-  if (docs) updates.push({ ref: docs.ref, sha: docs.commit, expected: docs.head });
+  const current = checkout(git);
+  if (current.branch !== docs.branch || current.head !== docs.head || current.destination !== docs.destination) throw Error("Checkout changed");
+  clean(git, docs.paths);
+  if (!docs.remote) return board ? unknown : { kind: "pushed" };
+  const updates = [{ ref: docs.ref, sha: docs.commit, expected: docs.head }];
   if (board) updates.push({ ref: RECORD_REF, sha: board.commit, expected: board.lease.kind === "at" ? board.lease.sha : "" });
-  const outcome = pushTogether(git, updates, RECORD_REF, { hooks: !!docs, uncertain: unknown.reason, claims: claims.map(({ ref }) => ref) });
-  if (outcome.kind === "pushed") clearPublished(git, claims);
-  return outcome;
+  return pushTogether(git, updates, RECORD_REF, { hooks: true, uncertain: unknown.reason });
 }
 
 function matches(git: Git, head: string, tip: string, outputs: unknown) {
@@ -67,7 +60,10 @@ function matches(git: Git, head: string, tip: string, outputs: unknown) {
   });
 }
 
-const uncertain = "plan: publication unconfirmed, preserve preview";
+// `confirmed`: the change is where everybody reads it, also when this command only found it there.
+export interface Saved { confirmed: boolean; line: string }
+
+const uncertain: Saved = { confirmed: false, line: "plan: publication unconfirmed, preserve preview" };
 
 function publishedCommit(git: Git, base: Publication, tip: string, key: string, paths: string[], paired?: string) {
   if (paired) return fullCommit(paired) ? paired : undefined;
@@ -76,7 +72,7 @@ function publishedCommit(git: Git, base: Publication, tip: string, key: string, 
   return log.ok && fullCommit(log.value) ? log.value : undefined;
 }
 
-export function reconcile(git: Git, base: Publication, key: string, outputs: unknown, paired?: string) {
+export function reconcile(git: Git, base: Publication, key: string, outputs: unknown, paired?: string): Saved | undefined {
   const current = checkout(git);
   if (!fullCommit(base.head) || current.branch !== base.branch || current.destination !== base.destination) throw Error("Checkout changed");
   const tip = base.remote ? advertised(git, base.branch) : paired ?? current.head;
@@ -89,13 +85,14 @@ export function reconcile(git: Git, base: Publication, key: string, outputs: unk
   if (!accepted || (tip !== accepted && git.run(["--no-replace-objects", "merge-base", "--is-ancestor", accepted, tip]).code)) return uncertain;
   const proof = git.out(["--no-replace-objects", "show", "-s", "--format=%P %s", accepted, "--"]);
   if (!proof.ok || proof.value !== base.head + " plan revision " + key || !matches(git, base.head, accepted, outputs)) return uncertain;
+  const confirmed = (line: string): Saved => ({ confirmed: true, line });
   let result = "plan: revision confirmed at " + accepted;
   if (tip !== accepted) {
     const later = git.run(["--no-replace-objects", "diff", "--quiet", accepted, tip, "--", ...paths]);
     if (later.code === 1) result += " · reviewed files subsequently changed";
     else if (later.code) return uncertain;
   }
-  if (current.head === tip || current.head === accepted) return result;
-  if (current.head !== base.head || !fastForward(git, accepted).ok) return result + " · checkout pending";
-  return result;
+  if (current.head === tip || current.head === accepted) return confirmed(result);
+  if (current.head !== base.head || !fastForward(git, accepted).ok) return confirmed(result + " · checkout pending");
+  return confirmed(result);
 }

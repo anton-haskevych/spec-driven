@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { lookAtFolders, startReads, type SeenSession } from "../board/folder-look";
+import { lookAtFolders, type SeenSession } from "../board/folder-look";
+import { startReads } from "../workspaces/shared-look";
+import { fakeHistory } from "./fake-history";
 import { knownFolders } from "../workspaces/folder-store";
 import { gitAt } from "../core/git";
 import type { AsyncRunner } from "../core/run";
@@ -15,12 +17,15 @@ beforeEach(() => { home = hubFolder(); process.env.SPEC_HUB = home.root; });
 afterEach(() => { process.env.SPEC_HUB = shared; home[Symbol.dispose](); });
 
 // A clone whose folders are only what these say. `asked` holds each command as "folder command".
-function clone(names: readonly string[]) {
+function clone(names: readonly string[], origin = true) {
   const folders = new Map(names.map((name) => [`/w/${name}`, { head: `${name}-1`, base: "main-1", commits: "", edits: "", ahead: 1 }]));
+  // Everybody began at the first main, and nobody has a later one.
+  const history = fakeHistory(new Map<string, readonly string[]>([["main-1", []], ["main-2", ["main-1"]], ...names.map((name) => [`${name}-1`, ["main-1"]] as [string, string[]])]));
   const asked: string[] = [], slow = new Set<string>();
   const asyncRunner: AsyncRunner = { async run(argv, options) {
     const folder = folders.get(options?.cwd ?? "")!;
     const command = argv.find((each) => ["merge-base", "diff", "status", "rev-list"].includes(each))!;
+    if (argv.includes("--parents")) { asked.push("history"); return history.answer(argv)!; }
     asked.push(`${options?.cwd?.slice(3)} ${command}`);
     if (slow.has(asked.at(-1)!)) return { code: 124, stdout: "", stderr: "timed out after 1 ms" };
     const known = argv.includes("pushed-elsewhere") ? 0 : folder.ahead;
@@ -28,19 +33,19 @@ function clone(names: readonly string[]) {
     return { code: 0, stdout, stderr: "" };
   } };
   const git = gitAt("/w/main", stubRunner([
-    [["git", "remote", "get-url", "origin"], { stdout: "https://example.test/o/r.git\n" }],
+    [["git", "remote", "get-url", "origin"], { code: origin ? 0 : 1, stdout: "https://example.test/o/r.git\n" }],
     [["git", "remote"], { stdout: "origin\n" }],
     [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], { stdout: "/w/main/.git\n" }],
   ]));
   let now = 1_000_000_000;
   return {
     git, asyncRunner, folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
-    async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string; own?: string } = {}) {
+    async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; saves?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
-      const { main = "main-1", own = "/elsewhere", remembers = true, ...request } = rest;
-      const about = { git, asyncRunner, now: new Date(now), trees };
-      const found = valueOf(await lookAtFolders({ ...about, baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], ...(remembers && { started: startReads({ ...about, own }) }), ...request }));
+      const { main = "main-1", own = "/elsewhere", saves = true, ...request } = rest;
+      const about = { git, asyncRunner, trees };
+      const found = valueOf(await lookAtFolders({ ...about, now: new Date(now), baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], started: startReads({ ...about, now, own, saves }), ...request }));
       return { ...found, specs: Object.fromEntries(found.scans.map(({ workspace, specs }) => [workspace.path.slice(3), specs])), asked: [...asked].sort() };
     },
   };
@@ -71,7 +76,9 @@ test("a commit, work that stopped and main moving are each looked at in the one 
   expect(await at.look({ sessions: busy })).toMatchObject({ specs: { a: ["billing"], b: [] }, asked: ["a diff", "a merge-base", "a status"] });
   // Its session closed.
   expect(await at.look()).toMatchObject({ specs: { a: ["billing"], b: ["auth"] }, asked: ["b status"] });
-  expect((await at.look({ main: "main-2" })).asked).toEqual(FOUR.map((name) => `${name} merge-base`).sort());
+  // None of them has the new commit, so one question is enough.
+  expect((await at.look({ main: "main-2" })).asked).toEqual(["history"]);
+  expect((await at.look({ main: "main-2" })).asked).toEqual([]);
 });
 
 test("an edit by hand shows once its folder is the one that waited longest", async () => {
@@ -80,21 +87,36 @@ test("an edit by hand shows once its folder is the one that waited longest", asy
   at.folders.get("/w/c")!.edits = " M docs/specs/auth/design.md\0";
   at.later(2);
   expect((await at.look()).asked).toEqual(["a status", "main status"]);
+  expect((await at.look()).asked).toEqual([]);
+  at.later(0.3);
   expect(await at.look()).toMatchObject({ specs: { c: ["auth"] }, asked: ["b status", "c status"] });
 });
 
-test("a look that ran out of time keeps what it read, and the next one carries on from there", async () => {
+test("one slow folder is unknown, never clean, and the others are answered and remembered", async () => {
   const at = clone(FOUR);
+  at.folders.get("/w/c")!.commits = "docs/specs/auth/design.md\0";
   at.slow.add("c status");
-  await expect(at.look()).rejects.toThrow("timed out in /w/c");
+  const unknown = { incomplete: [{ workspace: { path: "/w/c" }, kind: "timeout" }], counts: { unreadable: 1 } };
+  expect(await at.look()).toMatchObject({ ...unknown, specs: { main: [], a: [], b: [] } });
+  expect(await at.look()).toMatchObject({ ...unknown, asked: [] });
   at.slow.clear();
-  expect((await at.look()).asked).toEqual(["c diff", "c merge-base", "c status"]);
+  at.later(1);
+  expect(await at.look()).toMatchObject({ incomplete: [], specs: { c: ["auth"] }, asked: expect.arrayContaining(["c diff", "c merge-base", "c status"]) });
 });
 
 test("without a hub every folder is read each time", async () => {
-  const at = clone(["main", "a"]);
-  await at.look({ remembers: false });
-  expect((await at.look({ remembers: false })).asked).toHaveLength(5);
+  const at = clone(["main", "a"], false);
+  await at.look();
+  expect((await at.look()).asked).toHaveLength(5);
+});
+
+test("a look that saves nothing answers from what others found and takes nobody's turn", async () => {
+  const at = clone(FOUR);
+  at.folders.get("/w/b")!.edits = " M docs/specs/auth/design.md\0";
+  await at.look();
+  at.later(2);
+  expect(await at.look({ saves: false, main: "main-2" })).toMatchObject({ specs: { b: ["auth"] }, asked: ["history"] });
+  expect((await at.look()).asked).toEqual(["a status", "main status"]);
 });
 
 test("an edit in the folder the command runs in shows at once", async () => {
@@ -140,7 +162,7 @@ test("a session's folder is counted as it is now, also when main has all its com
   expect((await at.look({ docs, tips: ["pushed-elsewhere"] })).sessionDocs[0]).toMatchObject({ ahead: 0 });
 });
 
-test("an older partial scan cannot overwrite a newer head, forget edits or recreate a removed folder", async () => {
+test("a look whose turn ended before it finished cannot overwrite a newer head, forget edits or recreate a removed folder", async () => {
   const at = clone(FOUR);
   const paused = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
   const run = at.asyncRunner.run;
@@ -155,18 +177,20 @@ test("an older partial scan cannot overwrite a newer head, forget edits or recre
   };
   const older = at.look();
   await paused.promise;
-  at.later(0.1);
+  at.later(0.6);
   at.folders.get("/w/a")!.head = "a-2";
   at.folders.get("/w/b")!.edits = " M docs/specs/auth/design.md\0";
   await at.look();
   at.folders.delete("/w/c");
   await at.look();
   resume.resolve();
-  await expect(older).rejects.toThrow("timed out");
+  await older;
   const known = knownFolders(at.git);
   expect(known.get("/w/a")?.head).toBe("a-2");
   expect(known.get("/w/b")?.files?.specs).toEqual(["auth"]);
-  expect(known.has("/w/c")).toBeFalse();
+  // What the older look knew of a folder that is gone can come back until the next look.
+  await at.look();
+  expect(knownFolders(at.git).has("/w/c")).toBeFalse();
 });
 
 test("a failed refresh retains existing edits until the worktree leaves the list", async () => {
@@ -175,7 +199,7 @@ test("a failed refresh retains existing edits until the worktree leaves the list
   await at.look();
   at.later(2);
   at.slow.add("b status");
-  await expect(at.look({ own: "/w/b" })).rejects.toThrow("timed out");
+  expect(await at.look({ own: "/w/b" })).toMatchObject({ specs: { b: ["auth"] }, incomplete: [{ workspace: { path: "/w/b" }, specs: ["auth"] }] });
   expect(knownFolders(at.git).get("/w/b")?.files?.specs).toEqual(["auth"]);
   at.folders.delete("/w/b");
   await at.look();

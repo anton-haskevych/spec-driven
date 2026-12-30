@@ -46,10 +46,9 @@ test("plan show combines only an exact local worker and claim, keeping both prev
     expect(shown[0].assignments[0]).toContain("spec-tests@" + hostname());
     expect(shown[1].assignments).toEqual([expect.stringContaining("Claude Code")]);
     expect(shown[2].assignments).toHaveLength(2);
-    const preview = readAssignments(gitAt(root, checkout.runner), "origin").rows.filter(r => r.phase === "1");
-    expect(preview).toEqual([
-      { spec: "alpha", phase: "1", version: "worker", holder: "alpha execute 1 (started)" },
-      { spec: "alpha", phase: "1", version: sha, holder: '["claude","claude-code","' + session + '"] at spec-tests@' + hostname() },
+    const preview = readAssignments(gitAt(root, checkout.runner)).rows.filter(r => r.phase === "1");
+    expect(preview.map(({ kind, holder }) => [kind, holder])).toEqual([
+      ["worker", "alpha execute 1 (started) · Codex"], ["claim", expect.stringContaining(" at spec-tests@" + hostname())],
     ]);
   } finally {
     process.env.SPEC_HUB = before;

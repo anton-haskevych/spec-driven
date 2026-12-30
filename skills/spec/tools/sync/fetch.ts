@@ -2,7 +2,7 @@ import type { RemoteClaims } from "../claims/claim-store";
 import { claimBodies, claimMessages, type ClaimTip } from "../claims/origin-claims";
 import { remoteClaims } from "../claims/remote";
 import { CLAIM_REFS } from "../claims/remote-payload";
-import { FETCH_COMMITS } from "../core/bring-commit";
+import { FETCH_COMMITS } from "../core/remote-git";
 import { fullCommit } from "../core/commit";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";

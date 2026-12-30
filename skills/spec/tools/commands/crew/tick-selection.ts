@@ -26,6 +26,7 @@ import { startOf } from "../../plan/release-request";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
 import type { Placing } from "../../crew/rules/cloud-places";
+import type { UnsentChange } from "../../record/unsent";
 import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -57,13 +58,15 @@ interface Selection {
   exceptional?: boolean;
   placed?: string;
   observedPlans?: TickWorld["plans"];
+  // The unsent changes that can hold a phase. Absent: whatever waits when it is asked.
+  unsent?: readonly UnsentChange[];
   closed: ClosedWork;
   // A targeted launch that says what to change. It goes past two failed tries and past another phase's edits.
   noted?: boolean;
   lastWords?(worker: Worker): string | undefined;
 }
 
-export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, places, observedPlans, target, exceptional, placed, closed, noted, lastWords }: Selection) {
+export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, places, observedPlans, unsent, target, exceptional, placed, closed, noted, lastWords }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
@@ -75,7 +78,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const eligible = eligibleWorld(world, run, closed, retries, exceptional);
   const unfinished = (work: Work) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
-  const published = publishedWork(world, projectDir, deps, reasons, observedPlans);
+  const published = publishedWork(world, projectDir, deps, reasons, unsent, observedPlans);
   const why = (work: Work, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const release = (work: Work) => {
     const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
@@ -154,14 +157,13 @@ function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own:
   if (edits.value.paths.length && !own(path)) return "handoff checkout has edits";
 }
 
-function publishedWork(world: TickWorld, root: string, deps: SelectionReads, reasons: string[], source?: TickWorld["plans"]) {
-  const observed = source?.record.kind === "read" ? source.record.unsent : undefined;
+function publishedWork(world: TickWorld, root: string, deps: SelectionReads, reasons: string[], unsent?: readonly UnsentChange[], source?: TickWorld["plans"]) {
   const plans = world.plans;
   const git = gitAt(root, deps.runner);
   const checked = new Map<string, string | undefined>();
   const problem = (spec: string) => {
     if (!plans) return;
-    if (!checked.has(spec)) checked.set(spec, unpublishedPlan(source ?? plans, git, root, spec, observed));
+    if (!checked.has(spec)) checked.set(spec, unpublishedPlan(source ?? plans, git, root, spec, unsent));
     return checked.get(spec);
   };
   return ({ spec, phase }: Work) => {

@@ -7,7 +7,7 @@ import type { Result } from "../../core/result";
 import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import { atWorkNow, type AtWork } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
-import { closedWork, type ClosedWork } from "../../crew/closed-work";
+import { closedWork } from "../../crew/closed-work";
 import { completionProblem, finishedLine } from "../../crew/completion";
 import type { CrewDeps } from "../../crew/deps";
 import type { LaunchWorld } from "../../crew/launch-ports";
@@ -35,6 +35,8 @@ import { initialPicks, type MovePick } from "./cloud-moves";
 import { renewLimit } from "./known-limit";
 import { checkPreviousDelivery, deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
+import { wordsOfStopped } from "./last-words";
+import { sendBeforeStart } from "./send-before-start";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
 import type { ObserveBoard, Report, TickBoards, TickWorld } from "./tick-world";
@@ -111,6 +113,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   async function choose(rows: Crews, { seen, wordsOf }: Asked): Promise<Iterable<Choice>> {
     const before = factsOf(crews, pass.run, rows);
     const at = deps.now().getTime();
+    const unsent = startsWork(before) && canStart() ? await sendBeforeStart({ root, deps, spec: before.run.spec }) : undefined;
     const loaded = await read(before);
     const fresh = loaded && await afterRelease(loaded, before);
     if (!fresh) return [];
@@ -128,8 +131,8 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (run.state === "running") report.forYou.push(...deliveryNotices({ world, evidence: localHeads(gitAt(root, runner)), run: terms, scope, unlanded: others.unlanded, lookup: boards.lookup, assigned: workers.filter(occupies) }));
     const { unread, toRead } = inspect(facts, world, others);
     const words = await wordsOfStopped(world, others.closed, wordsOf);
-    const paused = pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished;
-    const asked = { world, run: terms, unread, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
+    const paused = !startsWork(facts) || finished;
+    const asked = { world, run: terms, unread, unsent, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
     const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
     const { moves, places, cloud, result } = await initialPicks({ ...asked, slots: here }, run, workers,
       ({ host, home }) => renewLimit(crews.hub, deps, host, home));
@@ -169,6 +172,14 @@ export function crewBoard(pass: CrewPass, report: Report) {
   function roomNow(): Room {
     const { runs, workers } = crews.store.read(), run = runs.find(({ id }) => id === pass.run);
     return { here: isFull() ? 0 : 1, cloud: run ? roomInCloud(workers, run, deps).free : 0 };
+  }
+
+  const startsWork = ({ run }: CrewFacts) => !pass.noLaunch && crews.heldUp === undefined && run.state === "running";
+
+  // Workers save all the time. A crew without room doesn't wait for that.
+  function canStart(): boolean {
+    const { here, cloud } = roomNow();
+    return here > 0 || cloud > 0 || crews.store.read().workers.some(({ run, moveToCloud }) => run === pass.run && moveToCloud !== undefined);
   }
 
   function choiceOf(pick: Picked): Choice {
@@ -235,15 +246,4 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const pickOf = ({ spec, target }: Worker) => picks.get(rowKey({ spec, phase: target }));
 
   return { choose, starting, decided: () => decided, problem: () => problem };
-}
-
-// What the last worker of each phase that is not started again said.
-async function wordsOfStopped({ ready }: TickWorld, closed: ClosedWork, wordsOf: Asked["wordsOf"]): Promise<Map<Worker, string>> {
-  const words = new Map<Worker, string>();
-  for (const { spec, phase } of ready) {
-    const last = phase !== undefined && closed.stopped({ spec, phase }) ? closed.last({ spec, phase }) : undefined;
-    const said = last && await wordsOf(last);
-    if (last && said) words.set(last, said);
-  }
-  return words;
 }

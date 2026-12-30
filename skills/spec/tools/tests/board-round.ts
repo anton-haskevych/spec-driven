@@ -26,7 +26,7 @@ async function observe(dir: string, now: Date) {
   const watch = (argv: readonly string[]) => { if (REMOTE.some((word) => argv.slice(0, 6).includes(word))) asked.push(argv.join(" ")); };
   const runner: Runner = { run: (argv, options) => { watch(argv); return isolatedRunner.run(argv, options); } };
   const asyncRunner: BoardRunners["asyncRunner"] = { run: (argv, options) => { watch(argv); return isolatedAsyncRunner.run(argv, options); } };
-  const result = await loadBoardInputs(dir, { local: false }, { claudeHome: "/no/claude/home", runner, asyncRunner }, now);
+  const result = await loadBoardInputs(dir, { local: false, readNow: "own" }, { claudeHome: "/no/claude/home", runner, asyncRunner }, now);
   const runtime = await loadRuntimeBoardInputs(dir, { local: false }, { runner, asyncRunner, readers: [] }, now);
   if (!result.ok || !runtime.ok) throw new Error(JSON.stringify([result, runtime]));
   expect(asked).toEqual([]);

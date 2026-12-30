@@ -40,8 +40,9 @@ test("the import scan agrees with Bun's graph from every live entry", async () =
   for (const [file, imports] of graph) expect(scanned(file), file).toEqual(expect.arrayContaining(imports));
   const reached = new Set(entries);
   for (const file of reached) for (const next of scanned(file)) reached.add(next);
-  // What only the scan reaches is imported for its types. Code there would never run.
-  expect([...reached].filter(file => !graph.has(file) && !onlyTypes(file))).toEqual([]);
+  // What only the scan reaches is imported for its types. Code there would never run, unless a lint rule uses it.
+  const lint = [...new Bun.Glob("lint/*.ts").scanSync({ cwd: source })].flatMap(scanned);
+  expect([...reached].filter(file => !graph.has(file) && !onlyTypes(file) && !lint.includes(file))).toEqual([]);
 });
 
 let tree: Tree;

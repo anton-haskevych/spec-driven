@@ -5,7 +5,7 @@ import { heldClaims } from "../claims/held";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
+import { defaultBranch, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { sourceProblem } from "../plan/read-plans";
@@ -15,6 +15,7 @@ import { parseJson } from "../core/json";
 import type { LiveSession } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
+import { headsOnMain } from "../workspaces/history";
 import { ownerOf } from "../workspaces/owner";
 import { treeOccupant } from "./find";
 import type { PlaceDeps } from "./place";
@@ -42,7 +43,6 @@ export interface PruneReport {
   sessionsUnread?: string;
 }
 
-const SCAN_CONCURRENCY = 8;
 const MERGED_PR_LIMIT = "200";
 
 // Only finished work: of one spec, or of all of them.
@@ -104,17 +104,16 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const paths = worktrees.map((worktree) => worktree.path);
   const here = ownerOf(canonicalPath(projectDir), paths);
   const eligible = worktrees.filter((worktree) => !worktree.isMain && !worktree.prunable && worktree.path !== here && existsSync(worktree.path));
-  const jobs = eligible.map((worktree) => ({ argv: ["git", "--no-replace-objects", "merge-base", "--is-ancestor", worktree.head, baseSha], options: { cwd: projectDir } }));
-  const results = await runAll(deps.asyncRunner, jobs, SCAN_CONCURRENCY);
+  const onMain = await headsOnMain(deps.asyncRunner, projectDir, eligible.map(({ head }) => head), baseSha);
   const root = placementRoot(git, deps.home);
   const upstreams = branchUpstreams(git);
   const claims = heldClaims(git, { own: ownSessionId(deps.env), sessions, baseStates: new Map() });
   const view = { sessions, claims, worktreePaths: paths };
   // A closed claim's phase is still pending in that tree; placement would hand it to the next session.
   const pending = new Map(claims.filter(({ status }) => status === "closed").map(({ claim }) => [claim.workspace, `pending ${claim.spec} ${claim.phase}`]));
-  return eligible.map((worktree, index) => {
+  return eligible.map((worktree) => {
     const busy = treeOccupant(worktree.path, view) ?? pending.get(worktree.path);
-    const inBase = results[index]?.code === 0;
+    const inBase = onMain.has(worktree.head);
     const placed = root !== undefined && isInside(canonicalPath(worktree.path), root);
     const carriesWork = inBase && placed && carriesOwnWork(gitAt(worktree.path, deps.runner), worktree, upstreams);
     return { worktree, inBase, placed, carriesWork, ...(busy ? { busy } : {}) };

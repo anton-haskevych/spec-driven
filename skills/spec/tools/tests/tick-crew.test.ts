@@ -203,7 +203,7 @@ test("a delivered crew stays while a worker is out or a question is open", async
 
 test("a crew with room for two makes both folders at the same time", async () => {
   const f = crew = await crewInHub({ workers: 2 });
-  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec, target: { newWorktree: spec } }));
   f.extra.nodes = undefined;
   const bothAsked = Promise.withResolvers<void>();
   let asked = 0;
@@ -288,7 +288,7 @@ test("the last words of a worker that got nowhere are passed on", async () => {
 test("work that can't be prepared gives its slot to the next, and a start without an answer keeps it", async () => {
   const f = crew = await crewInHub({});
   const asked: string[] = [];
-  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec, target: { newWorktree: spec } }));
   f.extra.nodes = undefined;
   f.deps.place = async (spec) => { asked.push(spec); return { ok: false, reason: "disk full" }; };
   await f.tick();
@@ -363,4 +363,19 @@ test("a start that failed never takes the session of the next try for its own", 
   expect(await f.tick()).toContain("0 for you");
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { state: "started", session }]);
   expect(f.workers()[0]?.astray).toBeUndefined();
+});
+
+test("work that waits for a folder nobody could read is tried again, although nothing on the board changes", async () => {
+  const f = crew = await crewInHub();
+  const workspace = { path: "/w/stray", head: "e".repeat(40), branch: "stray", detached: false, locked: false, prunable: false, isMain: false };
+  f.extra.incomplete = [{ workspace, kind: "timeout", reason: "git status timed out", specs: [] }];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([0, true]);
+  // One that is gone stays so until somebody removes it, which is a change.
+  f.extra.incomplete = [{ workspace: { ...workspace, prunable: true }, kind: "missing", reason: "worktree is missing", specs: [] }];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([0, undefined]);
+  f.extra.incomplete = [];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([1, undefined]);
 });

@@ -23,7 +23,7 @@ test("a named look shares immutable history but reads status independently and r
     return { code: 0, stdout: args.includes("merge-base") ? "main" : "", stderr: "" };
   } };
   const trees = [tree("alpha"), tree("beta"), { ...tree("lost"), prunable: true }];
-  const request = { git: gitAt("/repo", stubRunner([])), baseSha: "main", names: ["alpha"], now: new Date(),
+  const request = { git: gitAt("/repo", stubRunner([])), baseSha: "main", names: ["alpha"], started: "all" as const, now: new Date(),
     forceLive: new Set<string>(), thisHost: "here", sessions: [], docs: [], tips: [], trees, asyncRunner };
   const result = valueOf(await lookAtFolders(request));
   expect(result.scans.map(s => s.specs)).toEqual([["alpha"]]);
@@ -51,10 +51,10 @@ test("concurrent requests share one observation only within scope and after the 
       return { ok: true, value: f.board() };
     };
     const observe = boardObserver(f.root, f.deps);
-    const alpha = () => observe(undefined, undefined, "alpha");
-    const first = [alpha(), alpha(), observe(undefined, undefined, "beta")];
+    const alpha = () => observe({ readNow: "nothing", spec: "alpha" });
+    const first = [alpha(), alpha(), observe({ readNow: "nothing", spec: "beta" })];
     f.later();
-    const fresh = observe(f.now(), undefined, "alpha");
+    const fresh = observe({ after: f.now(), readNow: "nothing", spec: "alpha" });
     finish.resolve();
     await Promise.all([...first, fresh]);
     expect(reads).toBe(3);

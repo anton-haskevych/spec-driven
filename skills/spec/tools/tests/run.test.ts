@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { localDaemon } from "../runtime/codex/daemon";
 import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
-import { defaultBranch, runAll, systemAsyncRunner, systemRunner, type AsyncRunner, type RunResult } from "../core/run";
-import { asyncStubRunner, stubRunner } from "./stub-runner";
+import { defaultBranch, limited, systemAsyncRunner, systemRunner, type AsyncRunner } from "../core/run";
+import { stubRunner } from "./stub-runner";
 
 describe("systemRunner", () => {
   test("returns exit code and output of an argv command, without a shell", () => {
@@ -109,7 +109,7 @@ describe("systemAsyncRunner", () => {
   });
 });
 
-describe("runAll", () => {
+describe("limited", () => {
   function gatedRunner() {
     let running = 0;
     let peak = 0;
@@ -125,15 +125,10 @@ describe("runAll", () => {
     return { runner, peak: () => peak };
   }
 
-  test("keeps results in job order whatever order they finish in", async () => {
-    const { runner } = gatedRunner();
-    const results = await runAll(runner, [{ argv: ["a", "30"] }, { argv: ["b", "1"] }, { argv: ["c", "10"] }], 3);
-    expect(results.map((result) => result.stdout)).toEqual(["a", "b", "c"]);
-  });
-
   test("never runs more jobs at once than the concurrency cap", async () => {
     const { runner, peak } = gatedRunner();
-    await runAll(runner, Array.from({ length: 9 }, (_, index) => ({ argv: [String(index), "5"] })), 3);
+    const shared = limited(runner, 3);
+    await Promise.all(Array.from({ length: 9 }, (_, index) => shared.run([String(index), "5"])));
     expect(peak()).toBe(3);
   });
 
@@ -144,19 +139,9 @@ describe("runAll", () => {
         return { code: 0, stdout: "ok", stderr: "" };
       },
     };
-    const results = await runAll(runner, [{ argv: ["boom"] }, { argv: ["fine"] }], 2);
+    const shared = limited(runner, 2);
+    const results = await Promise.all([shared.run(["boom"]), shared.run(["fine"])]);
     expect(results).toEqual([{ code: 127, stdout: "", stderr: "spawn failed" }, { code: 0, stdout: "ok", stderr: "" }]);
-  });
-
-  test("passes each job's options through", async () => {
-    const runner = asyncStubRunner([[["git"], { stdout: "x" }]]);
-    const results: RunResult[] = await runAll(runner, [{ argv: ["git", "status"], options: { cwd: "/w" } }], 8);
-    expect(results[0]?.stdout).toBe("x");
-    expect(runner.calls).toEqual([{ argv: ["git", "status"], cwd: "/w" }]);
-  });
-
-  test("returns nothing for no jobs", async () => {
-    expect(await runAll(asyncStubRunner([]), [], 8)).toEqual([]);
   });
 });
 

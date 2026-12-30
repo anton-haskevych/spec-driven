@@ -1,6 +1,6 @@
 import type { FileChange } from "../core/land-on-ref";
-import { isPlainObject } from "./document";
-import { planWrites, type RecordOp, type Validate } from "./plan-writes";
+import { namedSpec } from "./change-kinds";
+import { planSaved, type RecordOp, type Validate } from "./plan-writes";
 import type { UnsentChange } from "./unsent";
 import { viewWith, type RecordView } from "./view";
 import type { RecordPlan } from "./write";
@@ -62,7 +62,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       for (const { path } of touched) heldPaths.add(path);
       if (dependency) heldPaths.add(dependency);
       heldSpecs.add(specOf(change));
-      const written = planWrites(withWaiting, touched, validate);
+      const written = planSaved(change, withWaiting, touched, validate);
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
     if (deniedOn(change, confirmed)) {
@@ -97,7 +97,7 @@ function forDelivery(change: UnsentChange, board: RecordView, planned: ReturnTyp
   if ("refused" in planned) return planned;
   const ops = "ops" in planned ? planned.ops : [];
   const stamp = ops.length ? ports.stamp?.(change, board, ops) : undefined;
-  const written = planWrites(board, ops, ports.validate, stamp);
+  const written = planSaved(change, board, ops, ports.validate, stamp);
   if (written.kind === "invalid") return { refused: written.problems.join("; ") };
   if (written.kind === "conflict") return { refused: `${written.path} changed since it was read` };
   const extra = ports.complete?.(change, board, viewWith(board, written.changes));
@@ -121,6 +121,4 @@ function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, 
   unplanned.add(specOf(change));
 }
 
-function specOf({ args, id }: UnsentChange): unknown {
-  return isPlainObject(args) && typeof args.spec === "string" ? args.spec : id;
-}
+const specOf = ({ args, id }: UnsentChange): string | number => namedSpec(args) ?? id;

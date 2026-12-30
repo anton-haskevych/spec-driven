@@ -101,6 +101,8 @@ Where a reviewer's recommendation conflicts with the project's own rules (CLAUDE
 
 A reviewer finding that undoes a council change already applied (§2) stands only if it shows, verified in code, that the change breaks something; otherwise the council's change stays.
 
+**True isn't the same as needed.** A finding that adds a block, limit, wait, warning, check, approval or task needs a [reason](create.md#cut-what-nobody-asked-for): asked, helps, or can't be fixed later. Without one it stays in the review file. What `design.md` lists as left out comes back only with a new reason.
+
 ### Sort forks: yours vs. the user's
 
 SKILL.md → *Say if wrong* decides which is which. Resolve the defaults yourself (SSM parameter vs. context value; ship the shared-file change ahead of the phase vs. inside it): pick, state the reason in one sentence, move on; the final report lists them as "resolved by me". Its forks go to the user, and for a review two more:

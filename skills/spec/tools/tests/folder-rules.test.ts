@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { changedSince, turnsNow, type Activity, type FolderToCheck } from "../workspaces/folder-rules";
+import { changedSince, waitingLongest, type Activity, type FolderToCheck } from "../workspaces/folder-rules";
 
 const NOW = 10_000_000;
 const minutes = (count: number) => NOW - count * 60_000;
@@ -13,12 +13,16 @@ test("a folder is read at once when nobody read it at its commit, and when work 
   expect(changed([...folders, { path: "new" }, { path: "new-too" }, { path: "new-as-well" }], activity)).toEqual(["closed", "new", "new-as-well", "new-too", "went-idle"]);
 });
 
-test("nobody knows who is at work, or the clock went back: read it", () => {
-  expect(changed([read("a", minutes(0.1)), read("b", minutes(0.1)), read("c", NOW)], "unknown")).toEqual(["a", "b"]);
+test("nobody knows who is at work: only a folder that nobody read, or that was read later than now, can't wait", () => {
+  expect(changed([read("a", minutes(0.1)), read("b", minutes(0.1), true), { path: "new" }, read("c", NOW)], "unknown")).toEqual(["new"]);
   expect(changed([read("a", minutes(-5))])).toEqual(["a"]);
 });
 
-test("the others take turns, whoever waited longest first, and the own folder doesn't wait", () => {
-  const folders = [read("a", minutes(3), true), read("b", minutes(9), true), read("quiet", minutes(12)), read("fresh", minutes(0.5)), read("own", minutes(0.5)), { path: "new" }];
-  expect([...turnsNow(folders, NOW, "own")].sort()).toEqual(["b", "own", "quiet"]);
+test("one that couldn't be read is left alone for a minute", () => {
+  expect(changed([{ path: "just-failed", unreadAt: minutes(0.5) }, { ...read("stopped-since", minutes(3), true), unreadAt: minutes(0.5) }, { path: "failed", unreadAt: minutes(1) }])).toEqual(["failed"]);
+});
+
+test("the others take turns, whoever waited longest first, and a failed try counts as one", () => {
+  const folders = [read("a", minutes(3), true), read("b", minutes(9), true), read("quiet", minutes(12)), { ...read("broken", minutes(30)), unreadAt: minutes(2) }, read("fresh", minutes(0.5)), { path: "new" }];
+  expect(waitingLongest(folders, NOW)).toEqual(["quiet", "b"]);
 });

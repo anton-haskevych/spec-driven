@@ -1,4 +1,4 @@
-import { FETCH_COMMITS } from "../core/bring-commit";
+import { FETCH_COMMITS } from "../core/remote-git";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import type { RefPort, Tip, TipRead } from "../core/land-on-ref";

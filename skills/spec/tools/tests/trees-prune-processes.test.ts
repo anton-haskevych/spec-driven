@@ -37,6 +37,7 @@ describe("prune checks every process of a resumed Claude session", () => {
     home.write("spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
     home.write(`sessions/${newer.pid}.json`, JSON.stringify({ ...newer, cwd: join(root, "main") }));
     published = withCommits({ run: (argv, options) => git.run(argv, options) });
+    published.write(head, "docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     published.write(head, "docs/specs/parked/CLAUDE.md", "# Parked");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }]))
       published.write(head, "docs/specs/parked/" + file, text);
@@ -67,7 +68,7 @@ describe("prune checks every process of a resumed Claude session", () => {
     let calls = 0;
     const runner: Runner = { run: (argv, options) => argv[0] === "ps" && argv[1] !== PROGRAMS ? ps(++calls) : published.runner.run(argv, options) };
     return treesCommand(join(home.root, "main"), ["prune", ...args], {
-      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "merge-base"], {}]]),
+      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "cat-file", "--batch-check"], { stdout: `${head} commit 200\n` }], [["git", "--no-replace-objects", "rev-list"], {}]]),
       home: home.root, claudeHome: home.root, env: { CLAUDE_CODE_SESSION_ID: caller },
     });
   }

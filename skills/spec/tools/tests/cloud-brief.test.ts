@@ -96,7 +96,6 @@ test("without a gate for commits the worker runs the tests its change affects", 
 
 test.each<[string, PhaseState, string]>([
   ["a plan in files, whose tasks have no ids", { ...phase, liveTasks: undefined }, "is not on the board"],
-  ["a phase whose text is missing", { ...phase, liveTasks: { record: "r", lines: ["- [ ] 2.2 Skip days away"] } }, "can't be read"],
   ["a phase without tasks", { ...phase, liveTasks: { record: "r", prose, lines: [] } }, "can't be read"],
   ["a phase that is done", { ...phase, done: true }, "nothing left to build"],
 ])("%s gets no brief", (_, chosen, reason) => {
