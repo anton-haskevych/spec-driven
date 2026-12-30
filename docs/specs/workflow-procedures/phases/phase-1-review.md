@@ -12,7 +12,7 @@ code: true
 **Files to touch** (relative to `skills/spec/`)
 
 - `review.md`, `references/specialists.md`, `SKILL.md`, `native-entry.md`, `../persona-council/SKILL.md`, `../../agents/code-quality-reviewer.md`
-- `tools/context/{overview,request}.ts`, `tools/{spec,codex}.ts`, `tools/runtime/codex/{entry,personas}.ts`, `tools/launch/open-chat.ts`
+- `tools/context/{overview,request}.ts`, `tools/{spec,codex}.ts`, `tools/runtime/{codex/entry,personas}.ts`, `tools/launch/open-chat.ts`
 - `tools/runtime/package/{contents,candidate}.ts` and the existing selection in `../../scripts/phase-tests.ts` if new assets require it
 - `tools/tests/{codex-entry,codex-review,launch-command,skill-hook-wiring,codex-candidate,workflow-parity}.test.ts`
 

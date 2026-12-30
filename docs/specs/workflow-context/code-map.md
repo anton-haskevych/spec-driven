@@ -42,7 +42,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/context/{phase-block,in-flight}.ts` | Distinguish missing tasks and handoffs from recoverable links | |
 | `skills/spec/tools/runtime/codex/invocation.ts` | Native routing, decoration and overrides | |
 | `skills/spec/tools/runtime/codex/entry.ts` | Native routing, decoration and overrides | |
-| `skills/spec/tools/runtime/codex/personas.ts` | Native routing, decoration and overrides | |
+| `skills/spec/tools/runtime/personas.ts` | Reviewer selection for both hosts, decoration and overrides | |
 | `skills/spec/tools/context/request.ts` | Recognized modes, no-pack results, live briefing and standing ship mode | |
 | `skills/spec/tools/commands/context.ts` | Recognized modes, no-pack results and live briefing | |
 | `skills/spec/tools/commands/crew/show-crew.ts` | Recognized modes, no-pack results and live briefing | |
