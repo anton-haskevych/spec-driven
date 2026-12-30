@@ -1,5 +1,28 @@
 {
   "group": "A",
   "branch": "feat/workflow-procedures-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 196,
+  "headRefOid": "81727bbbc4912376817f0687dcce8ba5e9039815",
+  "delivery": {
+    "number": 196,
+    "base": "main",
+    "head": "81727bbbc4912376817f0687dcce8ba5e9039815",
+    "phases": [
+      {
+        "id": "1",
+        "tasks": [
+          "1.1",
+          "1.2",
+          "1.3",
+          "1.4"
+        ],
+        "commits": [
+          "4b2bb79d65e2381c5fa4981a79833b94d227ca86",
+          "6525d777cfcc2caee3946a109fe98bceabc9c6f6",
+          "3745629ede77f41d9635463faa58e57c73a8c430"
+        ]
+      }
+    ]
+  }
 }
