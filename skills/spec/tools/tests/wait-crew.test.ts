@@ -178,8 +178,8 @@ function sharedBoard(f: CrewInHub) {
 async function heldPr() {
   const f = await ticked();
   const shared = sharedBoard(f);
-  const see = (id: string) => { f.extra.prs = toPrRows([review(id)], [], []); return f.tick(); };
-  const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...review(id), state }], [])[0]!, repository: "o/r" });
+  const see = (id: string) => { f.extra.prs = toPrRows([review(id)], []); return f.tick(); };
+  const github = (id: string, state: "OPEN" | "MERGED" = "OPEN") => shared.origin.pulls.set(41, { ...toPrRows([], [{ ...review(id), state }])[0]!, repository: "o/r" });
   await see("first");
   github("first");
   f.waiting.upkeep = shared.upkeep(f.clock);
@@ -189,7 +189,7 @@ async function heldPr() {
 test("a second review of the same held commit ends a wait once somebody looked, and so does its merge", async () => {
   using f = await heldPr();
   const other = { ...review("elsewhere"), number: 42, headRefName: "feat/beta" };
-  f.shared.after(10_000, () => f.shared.origin.pulls.set(42, { ...toPrRows([], [other], [])[0]!, repository: "o/r" }));
+  f.shared.after(10_000, () => f.shared.origin.pulls.set(42, { ...toPrRows([], [other])[0]!, repository: "o/r" }));
   f.shared.after(40_000, () => f.github("second"));
   expect(await f.wait()).toBe("PR #41 review changed");
   expect(f.clock.now()).toBeGreaterThanOrEqual(40_000);

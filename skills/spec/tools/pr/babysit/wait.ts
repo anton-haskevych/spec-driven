@@ -5,7 +5,7 @@ import type { Upkeep } from "../../sync/keep-current";
 import { loadSettings } from "../../playbook/settings";
 import type { PrView } from "../checks/types";
 import { withUnlistedRuns } from "../checks/unlisted-runs";
-import { externalMatcher } from "../checks/verdict";
+import { checkRules } from "../checks/verdict";
 import { shortDuration } from "../durations";
 import { ghClient, type GhClient } from "../gh";
 import { GH_TIMEOUT_MS } from "../gh-lists";
@@ -55,7 +55,7 @@ export async function waitForPr(projectDir: string, request: WaitRequest, deps: 
   const context: WaitContext = {
     ...(sha ? { sha } : {}),
     ...withSince(request.since ?? lastPushOrRerun(readEvents(logDir.value, view.number).events)),
-    isExternal: externalMatcher(loadSettings(projectDir).checks.external),
+    rules: checkRules(loadSettings(projectDir).checks),
     startedMs: clock.now(),
   };
   log({ event: "waiting", detail: `${view.checks.length} checks${sha ? ` · for ${sha.slice(0, SHORT_SHA)}` : ""}` }, view.headRefOid);
@@ -66,7 +66,7 @@ export async function waitForPr(projectDir: string, request: WaitRequest, deps: 
     if (upkeep?.ok) await upkeep.value.current({ every: ROUND_EVERY_MS });
     const fresh = gh.prView(view.number);
     if (!fresh.ok) return { step: { waiting: `gh: ${fresh.reason}` } };
-    const listed = withUnlistedRuns(fresh.value, context.isExternal, gh.commitRuns);
+    const listed = withUnlistedRuns(fresh.value, context.rules, gh.commitRuns);
     return { step: waitStep(listed, context, clock.now()), head: listed.headRefOid };
   };
   const { value: last } = await pollUntil(poll, ({ step }) => "settle" in step, { intervalMs: request.intervalMs, timeoutMs: request.timeoutMs, clock })

@@ -21,7 +21,7 @@ export interface ProjectSettings {
   file?: string;
   docs: (typeof DOCS_HOMES)[number];
   pr: { draft: boolean; merge?: MergeMethod; ship?: ShipMode };
-  checks: { external: string[]; infraSignatures: string[] };
+  checks: { external: string[]; required: string[]; infraSignatures: string[] };
   gates: { afterMergeMain?: string; bootstrap?: string; perCommit?: string; ciTriage?: string };
   deploy?: DeploySetting;
   crew: CrewSetting;
@@ -54,7 +54,7 @@ export interface ParsedSettings {
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
   docs: "branch", pr: { draft: true },
-  checks: { external: [], infraSignatures: [] }, gates: {},
+  checks: { external: [], required: [], infraSignatures: [] }, gates: {},
   crew: { workers: 3, babysitters: 2, selfApprove: [] },
   board: { record: false, people: [] },
 };
@@ -63,7 +63,7 @@ const SWITCH = ["on", "off"] as const;
 
 const SECTION_KEYS: Record<string, readonly string[]> = {
   pr: ["draft", "merge", "ship"],
-  checks: ["external", "infra-signatures"],
+  checks: ["external", "required", "infra-signatures"],
   gates: ["after-merge-main", "bootstrap", "per-commit", "ci-triage"],
   deploy: ["paths", "gate"],
   crew: ["workers", "babysitters", "self-approve"],
@@ -112,6 +112,7 @@ function settingsFrom(data: FrontmatterData, origin: boolean | undefined): Parse
     },
     checks: {
       external: stringArray(checks.external, "checks.external", problems),
+      required: requiredChecks(checks.required, problems),
       infraSignatures: infraSignatures(checks["infra-signatures"], problems),
     },
     gates: {
@@ -139,6 +140,7 @@ export function describeSettings(settings: ProjectSettings): string {
     ...(defaultCaps ? [] : [`crew ${crew.workers} workers, ${crew.babysitters} babysitters`]),
     ...(crew.selfApprove.length > 0 ? [`self-approve gates ${crew.selfApprove.join(", ")}`] : []),
     ...(checks.external.length > 0 ? [`external checks ${checks.external.join(", ")}`] : []),
+    ...(checks.required.length > 0 ? [`required checks ${checks.required.join(", ")}`] : []),
     ...(checks.infraSignatures.length > 0 ? [`${checks.infraSignatures.length} infra ${checks.infraSignatures.length === 1 ? "signature" : "signatures"}`] : []),
     ...(gates.perCommit ? [`each commit: gate ${gates.perCommit}`] : []),
     ...(gates.afterMergeMain ? [`after merging main: gate ${gates.afterMergeMain}`] : []),
@@ -149,6 +151,12 @@ export function describeSettings(settings: ProjectSettings): string {
     ...(settings.board.record ? ["board record on"] : []),
     ...(settings.board.people.length > 0 ? [`people ${settings.board.people.join(", ")}`] : []),
   ].join(" · ");
+}
+
+// A name without its brackets still counts: read as an empty list it would switch the requirement off.
+function requiredChecks(value: unknown, problems: string[]): string[] {
+  const names = stringArray(value, "checks.required", problems, "Build");
+  return typeof value === "string" ? [value] : names;
 }
 
 function infraSignatures(value: unknown, problems: string[]): string[] {

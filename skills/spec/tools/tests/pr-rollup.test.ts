@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { checkBucket, rollupToChecks, toPrRows } from "../pr/checks/rollup";
 import type { Bucket } from "../pr/checks/types";
+import { rules } from "./pr-factories";
 
 const fixture = async (name: string) => JSON.parse(await Bun.file(join(import.meta.dir, "fixtures", name)).text());
 
@@ -83,7 +84,7 @@ describe("rollupToChecks", () => {
 
 describe("toPrRows", () => {
   test("open PRs carry their check summary; merged and closed ones come from the recent list", async () => {
-    const rows = toPrRows(await fixture("gh-pr-list-open.json"), await fixture("gh-pr-list-all.json"), []);
+    const rows = toPrRows(await fixture("gh-pr-list-open.json"), await fixture("gh-pr-list-all.json"), rules());
     const byNumber = new Map(rows.map((row) => [row.number, row]));
     expect(byNumber.get(874)).toMatchObject({ branch: "dependabot/github_actions/all-actions-e71a03c6fe", state: "OPEN", draft: false });
     expect(byNumber.get(874)?.checks?.counts.fail).toBeGreaterThan(0);
@@ -98,7 +99,7 @@ describe("toPrRows", () => {
       { number: 5, headRefName: "feat/a", headRefOid: "aaa111", state: "MERGED", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z", mergeCommit: { oid: "fff999" } },
       { number: 6, headRefName: "feat/b", headRefOid: "bbb222", state: "OPEN", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z" },
     ];
-    const rows = toPrRows([], recent, []);
+    const rows = toPrRows([], recent);
     expect(rows[0]).toMatchObject({ headRefOid: "aaa111", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z", mergeCommit: "fff999" });
     expect(rows[1]).toMatchObject({ headRefOid: "bbb222" });
     expect(rows[1]?.mergedAt).toBeUndefined();
@@ -107,18 +108,18 @@ describe("toPrRows", () => {
 
   test("external check globs are left out of the counts", async () => {
     const open = await fixture("gh-pr-list-open.json");
-    const counted = toPrRows(open, [], [])[0]?.checks;
-    const external = toPrRows(open, [], ["Vercel*"])[0]?.checks;
+    const counted = toPrRows(open, [], rules())[0]?.checks;
+    const external = toPrRows(open, [], rules({ external: ["Vercel*"] }))[0]?.checks;
     expect(external?.external).toBeGreaterThan(0);
     expect((external?.external ?? 0) + Object.values(external?.counts ?? {}).reduce((a, b) => a + b, 0)).toBe(Object.values(counted?.counts ?? {}).reduce((a, b) => a + b, 0));
   });
 
   test("open PRs carry their author's login; a record without one has none", async () => {
-    const rows = toPrRows(await fixture("gh-pr-list-open.json"), await fixture("gh-pr-list-all.json"), []);
+    const rows = toPrRows(await fixture("gh-pr-list-open.json"), await fixture("gh-pr-list-all.json"));
     const byNumber = new Map(rows.map((row) => [row.number, row]));
     expect(byNumber.get(566)?.author).toBe("anton-haskevych");
     expect(byNumber.get(879)?.author).toBe("app/dependabot");
-    expect(toPrRows([{ number: 1, headRefName: "x", author: null }, { number: 2, headRefName: "y", author: { login: 3 } }], [], []).map((row) => row.author)).toEqual([undefined, undefined]);
+    expect(toPrRows([{ number: 1, headRefName: "x", author: null }, { number: 2, headRefName: "y", author: { login: 3 } }], []).map((row) => row.author)).toEqual([undefined, undefined]);
   });
 
   test("open PRs carry their review decision and label names; an empty decision or label list adds nothing", () => {
@@ -128,7 +129,7 @@ describe("toPrRows", () => {
       { number: 3, headRefName: "c", reviewDecision: "REVIEW_REQUIRED" },
       { number: 4, headRefName: "d", reviewDecision: "", labels: [] },
     ];
-    expect(toPrRows(open, [], []).map(({ review, labels }) => ({ review, labels }))).toEqual([
+    expect(toPrRows(open, []).map(({ review, labels }) => ({ review, labels }))).toEqual([
       { review: "approved", labels: ["hold-for-review", "ui"] },
       { review: "changes-requested", labels: undefined },
       { review: "review-required", labels: undefined },
@@ -137,6 +138,6 @@ describe("toPrRows", () => {
   });
 
   test("records without a number or branch are dropped", () => {
-    expect(toPrRows([{ headRefName: "x" }, { number: 1 }], [{ number: 2, state: "MERGED" }], [])).toEqual([]);
+    expect(toPrRows([{ headRefName: "x" }, { number: 1 }], [{ number: 2, state: "MERGED" }])).toEqual([]);
   });
 });

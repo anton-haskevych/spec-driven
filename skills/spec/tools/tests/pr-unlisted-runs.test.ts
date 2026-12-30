@@ -1,21 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import type { Result } from "../core/result";
-import type { Check, CommitRun, PrView } from "../pr/checks/types";
+import type { CommitRun, PrView } from "../pr/checks/types";
 import { withUnlistedRuns } from "../pr/checks/unlisted-runs";
-import { check, prView } from "./pr-factories";
+import { check, prView, rules } from "./pr-factories";
 
 const HEAD = "1a2b3c4d5e6f";
-const isExternal = (row: Check) => row.name.startsWith("Vercel");
 const run = (id: number, status: string): CommitRun => ({ id, status, conclusion: status === "completed" ? "success" : "" });
 const names = (view: PrView) => view.checks.map((row) => `${row.name}: ${row.bucket}`);
 
-function complete(view: Partial<PrView>, runs: Result<CommitRun[]>) {
+function complete(view: Partial<PrView>, runs: Result<CommitRun[]>, required: string[] = []) {
   const asked: string[] = [];
   const read = (sha: string) => {
     asked.push(sha);
     return runs;
   };
-  return { view: withUnlistedRuns(prView({ headRefOid: HEAD, ...view }), isExternal, read), asked };
+  return { view: withUnlistedRuns(prView({ headRefOid: HEAD, ...view }), rules({ external: ["Vercel*"], required }), read), asked };
 }
 
 describe("withUnlistedRuns", () => {
@@ -40,7 +39,12 @@ describe("withUnlistedRuns", () => {
     expect(names(view)).toEqual(["Backend Tests: pass", "runs of 1a2b3c4 (gh: timed out after 10000 ms): queued"]);
   });
 
-  test("only a green list asks GitHub", () => {
+  test("a required check the list lacks waits for the run that may still bring it", () => {
+    const { view } = complete({ checks: [check({ name: "Docs", runId: 1 })] }, { ok: true, value: [run(1, "completed"), run(2, "queued")] }, ["Detect Changes"]);
+    expect(names(view)).toEqual(["Docs: pass", "run 2 (its checks are not listed yet): queued"]);
+  });
+
+  test("a list that is not green for any other reason doesn't ask GitHub", () => {
     const runs: Result<CommitRun[]> = { ok: true, value: [run(2, "queued")] };
     for (const view of [{ checks: [check({ bucket: "fail" })] }, { checks: [check({ bucket: "running" })] }, { checks: [] }, { state: "MERGED", checks: [check()] }])
       expect(complete(view, runs).asked).toEqual([]);

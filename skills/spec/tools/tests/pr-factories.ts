@@ -1,4 +1,5 @@
 import type { Check, PrView } from "../pr/checks/types";
+import { checkRules, type CheckRules } from "../pr/checks/verdict";
 
 export function prView({ checks = [], ...overrides }: Partial<PrView> = {}): PrView {
   return {
@@ -60,3 +61,6 @@ export function phasedSpecFiles(phases: readonly PhaseSketch[]): Record<string, 
   });
   return { "progress.md": `# Progress\n\n## Phases\n\n${progress}\n`, ...Object.fromEntries(entries) };
 }
+
+// What a settings.md with only these names gives.
+export const rules = (names: { external?: string[]; required?: string[] } = {}): CheckRules => checkRules({ external: [], required: [], ...names });

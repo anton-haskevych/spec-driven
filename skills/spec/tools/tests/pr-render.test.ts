@@ -3,7 +3,7 @@ import { summarizeChecks } from "../pr/checks/checks";
 import type { Check } from "../pr/checks/types";
 import { renderReport } from "../pr/render";
 import type { PrReport } from "../pr/report";
-import { check, prView } from "./pr-factories";
+import { check, prView, rules } from "./pr-factories";
 
 const NOW = new Date("2026-10-10T21:16:00Z");
 const at = (minute: number, second = 0) => `2026-10-10T21:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}Z`;
@@ -12,8 +12,9 @@ const passed = (name: string, minutes: number) => check({ name, bucket: "pass", 
 const skipped = (name: string) => check({ name, bucket: "skipping" });
 
 function report(checks: Check[], overrides: Partial<PrReport> = {}): PrReport {
-  const summary = summarizeChecks(checks, ["Vercel*"]);
-  return { view: prView({ number: 921, headRefOid: "1a2b3c4d5e6f", checks }), state: summary.verdict.kind, summary, externalPatterns: ["Vercel*"], failures: [], otherPrs: [], ...overrides };
+  const checkRules = overrides.rules ?? rules({ external: ["Vercel*"] });
+  const summary = summarizeChecks(checks, checkRules);
+  return { view: prView({ number: 921, headRefOid: "1a2b3c4d5e6f", checks }), state: summary.verdict.kind, summary, rules: checkRules, failures: [], otherPrs: [], ...overrides };
 }
 
 describe("renderReport", () => {
@@ -113,6 +114,11 @@ describe("renderReport: none and many failures", () => {
   test("none says why, and an empty PR has no table", () => {
     expect(renderReport(report([]), NOW).split("\n").slice(1)).toEqual(["verdict: none · no checks"]);
     expect(renderReport(report([skipped("E2E")]), NOW).split("\n").slice(1, 2)).toEqual(["verdict: none · every check skipped · 1 skipped"]);
+  });
+
+  test("a required check that didn't pass is named beside what did", () => {
+    const text = renderReport(report([passed("Lint", 1), skipped("E2E")], { rules: rules({ required: ["Build", "E2E"] }) }), NOW);
+    expect(text.split("\n")[1]).toBe("verdict: none · required: Build missing, E2E skipped · 1 passed · 1 skipped");
   });
 
   test("past the tailed failures, one note instead of a line per failure", () => {

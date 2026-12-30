@@ -79,6 +79,13 @@ describe("pr wait", () => {
     expect(clock.now() - START).toBe(180_000);
   });
 
+  test("a required check that never started is not green, and the wait names it", async () => {
+    tree.write("docs/specs/_playbook/settings.md", "---\nchecks:\n  required: [Detect Changes]\n---\n");
+    const { clock, run } = waitWith([{ checks: [check({ name: "Docs" })] }]);
+    expect(await run()).toBe("PR #921: none · required checks not passed on ccccccc: Detect Changes missing");
+    expect(clock.now() - START).toBe(180_000);
+  });
+
   test("merged mid-wait reports the merge commit", async () => {
     expect(await waitWith([{ checks: [running] }, { state: "MERGED", mergeCommit: "9b0c1d2e3f4a" }]).run()).toBe("PR #921: merged · 9b0c1d2");
     expect(events().at(-1)).toMatchObject({ event: "merged", detail: "9b0c1d2" });

@@ -89,6 +89,7 @@ Polling leaves unrelated crew writes available. On a writer or assignment refusa
 | `PR #<n>: conflicting` | *Conflict* below |
 | `PR #<n>: none · no checks on <sha> …` | `git fetch origin` and `git merge-tree --write-tree origin/<default> HEAD`: a conflict → *Conflict*; a draft → `pr open <spec> <group>`; else *Retrigger* |
 | `PR #<n>: none · CI skipped itself …` | *Retrigger* (a re-run doesn't fix a skip) |
+| `PR #<n>: none · required checks not passed on <sha>: <name> missing/skipped …` | First as for `no checks`: a conflict or a draft. Else compare the name in settings `checks.required` with the job's name in the workflow, and read that workflow's trigger and the job's condition. The branch lacks a fix that is on `origin/<default>` → merge it, run `gates.after-merge-main`, push. The name and the trigger are right → *Retrigger* once. Wrong name, or a trigger that leaves this PR out → §4 with the check's name; never drop it from the setting |
 | `PR #<n>: timeout · …` | `pr status <n>` for what is still running, then one more wait; a second timeout in a row → §4 |
 | `PR #<n>: merged · …` / `closed` | Someone else finished it: `pr merge <n>` lands a missing merge line (a joined spec: the PR document) on a merged PR; report (§3) and end |
 

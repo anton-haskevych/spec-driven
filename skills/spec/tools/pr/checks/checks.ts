@@ -1,5 +1,5 @@
 import { BUCKETS, type Bucket, type Check, type PrView } from "./types";
-import { checksVerdict, externalMatcher, type Verdict, type VerdictKind } from "./verdict";
+import { checksVerdict, type CheckRules, type Verdict, type VerdictKind } from "./verdict";
 
 export interface CheckSummary {
   counts: Record<Bucket, number>;
@@ -12,16 +12,15 @@ export type PrState = "merged" | "closed" | "conflicting" | "draft" | VerdictKin
 
 const ACTIONS_JOB = /\/actions\/runs\/(\d+)\/job\/(\d+)/;
 
-export function summarizeChecks(checks: readonly Check[], externalPatterns: readonly string[]): CheckSummary {
-  const isExternal = externalMatcher(externalPatterns);
-  const counted = checks.filter((check) => !isExternal(check));
+export function summarizeChecks(checks: readonly Check[], rules: CheckRules): CheckSummary {
+  const counted = checks.filter((check) => !rules.isExternal(check));
   const counts = Object.fromEntries(BUCKETS.map((bucket) => [bucket, 0])) as Record<Bucket, number>;
   for (const check of counted) counts[check.bucket] += 1;
   return {
     counts,
     external: checks.length - counted.length,
     failing: counted.filter((check) => check.bucket === "fail"),
-    verdict: checksVerdict(checks, isExternal),
+    verdict: checksVerdict(checks, rules),
   };
 }
 

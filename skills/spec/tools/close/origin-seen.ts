@@ -34,7 +34,7 @@ export function originSeen(git: Git, session: string | undefined): Result<Origin
     if (!found.ok || !lists.ok || !folders.ok) return [found, lists, folders].find((part): part is { ok: false; reason: string } => !part.ok)!;
     const { times, tips, board } = found.value, readAt = Math.min(times?.record ?? 0, times?.claims ?? 0, times?.main ?? 0);
     if (!readAt) return { ok: false, reason: times?.problem ?? "it was not read yet" };
-    const pulls = toPrRows(lists.value.open, lists.value.recent, []).filter(({ fork }) => !fork).toSorted((a, b) => b.number - a.number);
+    const pulls = toPrRows(lists.value.open, lists.value.recent).filter(({ fork }) => !fork).toSorted((a, b) => b.number - a.number);
     return { ok: true, value: {
       readAt,
       tipsOf: (branch) => tipsOf(git, branch, tips.get(branch), times?.main ?? 0),

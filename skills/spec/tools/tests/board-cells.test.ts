@@ -16,7 +16,8 @@ describe("prCell", () => {
     expect(prCell({ number: 1, listed: true, failing: 2, pending: 1, passing: 4 })).toBe("#1 ✗ 2");
     expect(prCell({ number: 1, listed: true, failing: 1, passing: 4, babysitting: true })).toBe("#1 babysitting");
     expect(prCell({ number: 1, listed: true, failing: 0, pending: 3, passing: 4 })).toBe("#1 … 3");
-    expect(prCell({ number: 1, listed: true, draft: true, failing: 0, pending: 0, passing: 4 })).toBe("#1 draft ✓");
+    expect(prCell({ number: 1, listed: true, draft: true, failing: 0, pending: 0, passing: 4, verdict: "green" })).toBe("#1 draft ✓");
+    expect(prCell({ number: 1, listed: true, failing: 0, pending: 0, passing: 4, verdict: "none" })).toBe("#1");
     expect(prCell({ number: 1, listed: true, failing: 0, pending: 0, passing: 0 })).toBe("#1");
     expect(prCell({ number: 1, listed: true })).toBe("#1");
     expect(prCell({ number: 1, listed: false })).toBe("#1 ?");

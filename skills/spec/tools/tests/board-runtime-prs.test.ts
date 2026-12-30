@@ -8,7 +8,7 @@ import type { RuntimeSession } from "../runtime/sessions";
 import { summarizeChecks } from "../pr/checks/checks";
 import { flightRow, prRow, specFixture, workspaceView } from "./board-factories";
 import { phaseEdges, phaseState } from "./factories";
-import { check } from "./pr-factories";
+import { check, rules } from "./pr-factories";
 import { claimant, claudeSource, codexSource, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
 
 type RuntimeBoardClaim = ReturnType<typeof held>;
@@ -35,7 +35,7 @@ function target(overrides: Partial<RuntimeFlightRow["row"]> = {}): RuntimeFlight
   return { row: flightRow({ workspace: "/repo", ...overrides }), claim: undefined, session: { kind: "unknown" } };
 }
 
-const green = summarizeChecks([check({ bucket: "pass" })], []);
+const green = summarizeChecks([check({ bucket: "pass" })], rules());
 
 test.each([claudeSource, otherCodexSource])("PR attachment preserves qualified parked claimant evidence across equal IDs from $runtime/$key", (source) => {
   const continuation = { ...claimant, id: "continued" };
@@ -143,7 +143,7 @@ test("terminal PRs and failed or cancelled checks keep their existing display po
   }
   for (const bucket of ["fail", "cancel"] as const) {
     const [joined] = attachRuntimePrs([row], inputs([], { prs: { ok: true, value: [
-      prRow({ branch: "feature", checks: summarizeChecks([check({ bucket })], []) }),
+      prRow({ branch: "feature", checks: summarizeChecks([check({ bucket })], rules()) }),
     ] } }));
     expect(joined?.row).toMatchObject({ next: "fix CI", pr: { failing: 1 } });
   }

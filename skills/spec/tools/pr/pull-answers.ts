@@ -9,7 +9,7 @@ export interface PullAnswer {
 }
 
 export function pullAnswer(json: Record<string, unknown>): PullAnswer | undefined {
-  const [row] = toPrRows([], [json], []);
+  const [row] = toPrRows([], [json]);
   return row && { row, json };
 }
 
