@@ -1,11 +1,16 @@
 {
   "id": "c24",
   "title": "One board: every idea is a card, every spec has a card, and the board is on for everyone",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "one-board"
   ],
-  "createdAt": "2026-12-25T15:30:52-08:00"
+  "createdAt": "2026-12-25T15:30:52-08:00",
+  "closed": {
+    "at": "2026-12-30T02:10:57-08:00",
+    "by": "anton-haskevych",
+    "why": "one-board done: all 5 phases live, released as 2.117.0 on main"
+  }
 }
