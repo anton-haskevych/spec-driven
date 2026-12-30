@@ -29,6 +29,7 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 - [D7] Local and cloud workers both work with it. Cloud workers "are controlled by a local overseer in local hooks. We need to make sure that we have that integration properly set up."
 - [D8] Lint and custom rules enforce it "so that we don't get rot back". "Nothing else is allowed except this one approved path of doing things."
 - [D9] Efficient scanning where scanning stays. "I'm pretty sure our listing scanning is not efficient enough."
+- [D10] The main target, in his words: "What if you have 6 overseers working on separate specs? Let's say 3 of them are separate specs, 2 of them are closely related, and the third one is something they're not sure about. They all communicate with each other, and each of them has 1 to 3 phases running in parallel, blended, whether it's a cloud or local environment. We need all of them to be fast and performance-efficient, not consuming too many resources."
 
 ## What is decided and what is only proposed
 

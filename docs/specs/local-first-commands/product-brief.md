@@ -10,6 +10,7 @@ Changing one plan takes about two minutes, and listing the open work takes 13 to
 ## What we'll build
 - Showing, listing, checking and changing plans answers in under a second, even on a busy Mac.
 - Having 300 pieces of work open feels the same as having 10.
+- Six overseers with one to three phases each, here and in the cloud, stay fast together. One more overseer adds almost no load.
 - A change is saved on this Mac at once and reaches the team by itself, normally within two or three minutes.
 - If a teammate changed the same thing first, the agent that made the change is told.
 - Cloud workers get everything they need before they start. The overseer on this Mac follows them, answers them and collects their work, including after the Mac slept.
