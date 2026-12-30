@@ -21,7 +21,7 @@ The types are there since phase 2. Hand each command the local one, then move ca
 
 `card add` stays on the list: it quotes a number at once that has to be unique between two computers. It took 0.8 s.
 
-Approved exceptions at the end: claims, cloud starts, merges, releases, code pushes, the hosts' own programs, `card add` and the sync.
+Approved exceptions at the end: claims, cloud starts, merges, releases, code pushes, the hosts' own programs, `card add` and the sync. While building, two kinds were made wider: a start here asks for the lanes it shares files with, and what is published on main starts from main.
 
 Stop when what is left is approved. Don't move code only for its looks.
 
