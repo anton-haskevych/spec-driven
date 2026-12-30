@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { originUrl, gitAt } from "../../core/git";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import type { PhaseState } from "../../core/spec-state";
 import { cloudPhaseObjection } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";

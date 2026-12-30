@@ -1,5 +1,6 @@
 import { gitAt } from "../../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../../core/run";
+import { systemRunner, type Runner } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { loadSettings } from "../../playbook/settings";
 import { jobLogDir, savedJobLogs } from "../../pr/failures/job-logs";
 import { ghClient } from "../../pr/gh";

@@ -9,6 +9,7 @@ import { read } from "../hub/open";
 import { hasBoardBanner } from "../plan/banner";
 import type { PlanSource } from "../plan/read-plans";
 import type { AnySpec } from "../core/spec-docs";
+import { knownDefaultBranch } from "./default-branch";
 import { sharedMain } from "../sync/shared";
 import { fromHub } from "../workspaces/clone-hub";
 import { editedHere } from "../workspaces/edited-here";
@@ -86,9 +87,7 @@ function withIndex<T>(projectDir: string, own: readonly SpecFolder[], plans: Pla
 
 // The newest main that this clone has. Nobody waits for the network to look at a spec.
 function mainHere(git: Git): string | undefined {
-  const shared = sharedMain(git);
-  const head = shared ? undefined : git.out(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
-  const branch = shared?.name ?? (head?.ok ? head.value.replace(/^origin\//, "") : undefined);
+  const shared = sharedMain(git), branch = shared?.name ?? knownDefaultBranch(git);
   return branch === undefined ? undefined : newestMain(git, branch, shared, hasCommit).sha;
 }
 

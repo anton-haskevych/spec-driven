@@ -1,6 +1,11 @@
 import type { Env } from "../core/env";
 import type { Seamed } from "../core/git-seams";
+import { gitAt } from "../core/git";
+import type { MainLanding } from "../core/land-on-main";
+import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
 import type { Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { COVERAGE_WRITER } from "../hub/schema";
 import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, setsOpenStatus, type FieldIntent } from "../plan/ops/field";
 import { readPlansAt, planWriteProblem } from "../plan/read-plans";
@@ -48,6 +53,12 @@ export async function writeJoinedField(projectDir: string, intent: FieldIntent, 
   if (!written) return { kind: "refused", reason: "this repo has no origin; the board's record lives there", notes };
   if (written.kind === "saved" || written.kind === "unchanged") return { kind: written.kind, notes };
   return { kind: "refused", reason: storeRefusal(written, "run it again").reason, notes };
+}
+
+// The same field of a spec whose plan is in files.
+export async function landFileField(projectDir: string, runner: Runner, edit: SpecFieldEdit): Promise<MainLanding<SpecFieldEdit>> {
+  const branch = defaultBranch(projectDir, runner);
+  return branch ? landSpecField(gitAt(projectDir, runner), branch, edit) : { kind: "failed", reason: NO_DEFAULT_BRANCH };
 }
 
 // A saved change has no commit yet.

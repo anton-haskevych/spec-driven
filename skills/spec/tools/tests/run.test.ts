@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { localDaemon } from "../runtime/codex/daemon";
 import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
-import { defaultBranch, limited, systemAsyncRunner, systemRunner, type AsyncRunner } from "../core/run";
+import { limited, systemAsyncRunner, systemRunner, type AsyncRunner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { stubRunner } from "./stub-runner";
 
 describe("systemRunner", () => {

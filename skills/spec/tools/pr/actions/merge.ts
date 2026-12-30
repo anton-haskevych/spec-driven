@@ -1,6 +1,7 @@
 import { gitAt } from "../../core/git";
 import { landOnMain, type MainEditPlan } from "../../core/land-on-main";
-import { defaultBranch, type Runner } from "../../core/run";
+import type { Runner } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { loadSettings, type MergeMethod, type ProjectSettings } from "../../playbook/settings";
 import { babysitLogger } from "../babysit/log";
 import { waitStep } from "../babysit/wait-step";

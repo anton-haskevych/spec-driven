@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { gitAt, type Git } from "../core/git";
 import { recordPortsOf } from "../sync/write-ports";
-import { defaultBranch } from "../core/run";
+import { knownDefaultBranch } from "../mainline/default-branch";
 import type { ChangeKindName } from "../record/change-kinds";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";
@@ -36,7 +36,7 @@ export const NO_ORIGIN: PhaseOutcome = { kind: "refused", reason: "This repo has
 
 export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
   const git = gitAt(projectDir, deps.runner);
-  const branch = defaultBranch(projectDir, deps.runner);
+  const branch = knownDefaultBranch(git);
   const ports = recordPortsOf(git, deps);
   const { ref, problem: identityProblem } = boardWriter(deps);
   const host = hostname();

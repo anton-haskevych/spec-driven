@@ -4,7 +4,7 @@ import { isRecord, stringField } from "../../core/frontmatter";
 import { priorCut } from "../../plan/previous-delivery";
 import { recordPortsOf } from "../../sync/write-ports";
 import { contains } from "../../crew/read-landed-work";
-import { defaultBranch } from "../../core/run";
+import { defaultBranch } from "../../sync/default-branch";
 import { type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";
 import { listedTips } from "../../crew/listed-branches";

@@ -2,7 +2,8 @@ import { join, relative } from "node:path";
 import { applyEdits } from "../core/apply-edits";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { knownDefaultBranch } from "../mainline/default-branch";
 import { resolveSpec } from "../core/spec-folders";
 import { unjoinedPath } from "../plan/kinds";
 import { planBanner } from "../plan/banner";
@@ -67,7 +68,7 @@ export function exportFiles(projectDir: string, dir: string, plan: JoinedPlan, u
 }
 
 function frozenAtDefault(projectDir: string, file: string, runner: Runner): string | undefined {
-  const branch = defaultBranch(projectDir, runner);
+  const branch = knownDefaultBranch(gitAt(projectDir, runner));
   return branch ? frozenProgress(gitAt(projectDir, runner), `origin/${branch}`, relative(projectDir, file)) : undefined;
 }
 

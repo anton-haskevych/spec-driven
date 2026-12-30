@@ -6,7 +6,8 @@ import { planProblem } from "../plan/progress";
 import { basename, dirname } from "node:path";
 import { gitAt, runnerName, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
+import type { AsyncRunner, Runner } from "../core/run";
+import { knownDefaultBranch } from "../mainline/default-branch";
 import type { SpecState } from "../core/spec-state";
 import { loadMainline, type Mainline } from "../mainline/load";
 import { fetchPrLists, type PrLists } from "../pr/gh-lists";
@@ -128,9 +129,8 @@ export async function loadRuntimeBoardInputs(
 async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow, onlyShows, turnsLater }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const from: ReadFrom = local ? "clone" : asked ?? "hub";
   if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
-  const branch = defaultBranch(projectDir, runner);
-  if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
-  const git = gitAt(projectDir, runner);
+  const git = gitAt(projectDir, runner), branch = knownDefaultBranch(git);
+  if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch yet (origin/HEAD is unset and nobody read origin)" };
   const trees = loadWorkspaces(git);
   if (!trees.ok) return trees;
   const started = readNow === "all" ? readNow : startReads({ git, asyncRunner: localGitReaders({ runner, asyncRunner }).asyncRunner, now: now.getTime(), trees: trees.value, saves: from === "hub", turnsLater,

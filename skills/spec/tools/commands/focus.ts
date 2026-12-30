@@ -1,6 +1,8 @@
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { BAND_CHOICES, FOCUS_BANDS, focusBand } from "../core/spec-meta";
 import { landFocus, type LandOutcome } from "../focus/land";
 import type { FocusAction } from "../focus/plan";

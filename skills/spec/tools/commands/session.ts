@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { authorName, gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
 import { isoTimestamp } from "../core/schedule";
 import { inHub } from "../hub/open";
 import { parseFlags } from "../phases/args";

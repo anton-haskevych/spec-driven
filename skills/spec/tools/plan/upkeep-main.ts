@@ -1,6 +1,7 @@
 import { gitAt } from "../core/git";
 import { isOffLimits } from "../core/off-limits";
-import { defaultBranch, systemAsyncRunner, systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { bookkeeping } from "../hub/change";
 import { holding } from "../hub/lease";
 import { olderThanHub, openHub, read, type Hub } from "../hub/open";

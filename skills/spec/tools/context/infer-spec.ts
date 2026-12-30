@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
-import { defaultBranch, type Runner } from "../core/run";
+import type { Runner } from "../core/run";
+import { knownDefaultBranch } from "../mainline/default-branch";
 import { listSpecs, locateSpecFile } from "../core/spec-folders";
 
 export function specsInPlay(projectDir: string, runner: Runner): string[] | undefined {
@@ -16,7 +17,7 @@ export function specsInPlay(projectDir: string, runner: Runner): string[] | unde
 }
 
 function branchCommitPaths(cwd: string, runner: Runner): string[] {
-  const branch = defaultBranch(cwd, runner);
+  const branch = knownDefaultBranch(gitAt(cwd, runner));
   if (!branch) return [];
   const base = runner.run(["git", "merge-base", "HEAD", `origin/${branch}`], { cwd });
   if (base.code !== 0) return [];

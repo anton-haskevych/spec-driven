@@ -5,7 +5,7 @@ import { networkGit } from "../core/remote-git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { defaultBranch } from "../core/run";
+import { defaultBranch } from "../sync/default-branch";
 import { resolveSpec } from "../core/spec-folders";
 import { phaseMerged, phaseShipped } from "../plan/delivery-history";
 import type { PhaseDoc } from "../plan/docs/phase-doc";

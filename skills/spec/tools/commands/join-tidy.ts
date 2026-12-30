@@ -1,6 +1,7 @@
 import { gitAt, type Git } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
-import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { isoTimestamp } from "../core/schedule";
 import type { SpecDocs } from "../core/spec-docs";
 import { joinSnapshot, progressChanged, snapshotProblem } from "../plan/join-snapshot";

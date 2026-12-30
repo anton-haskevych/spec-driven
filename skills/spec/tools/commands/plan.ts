@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
 import { isoTimestamp } from "../core/schedule";
 import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { planApply } from "../plan/apply";

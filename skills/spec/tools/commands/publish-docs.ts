@@ -1,6 +1,8 @@
 import { HANDS_OFF, isOffLimits } from "../core/off-limits";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { pushGate } from "../plan/push-gate";
 import { loadSettings } from "../playbook/settings";
 import { laneRefusal } from "../pr/load-layout";

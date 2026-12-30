@@ -1,6 +1,8 @@
 import { parseArgs } from "node:util";
 import { gitAt, type Git } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../mainline/default-branch";
+import { defaultBranch } from "../sync/default-branch";
 import { laneRefusal } from "../pr/load-layout";
 import { authorSave, stopped, type SendResult } from "../publish/save";
 import { sharedBranchSpec } from "../trees/naming";
