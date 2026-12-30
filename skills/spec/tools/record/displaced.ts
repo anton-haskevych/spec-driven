@@ -3,6 +3,7 @@ import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import { fromStored } from "./change-kinds";
 
 // Changes that the board has no place for any more, though what they say may be the only copy. They stay here whole until
 // somebody who read one has made another change in its place.
@@ -25,8 +26,18 @@ export function displace(db: Database, id: number, reason: string, now: number):
 }
 
 export function displacedChanges(hub: Hub, project: string): Result<DisplacedChange[]> {
-  return read(hub, (db) => db.query<Omit<DisplacedChange, "shownTo"> & { shownTo: string }, [string]>(`SELECT id, marker, kind AS command, args, actor AS author, made_at AS madeAt, reason, shown_to AS shownTo
-    FROM displaced_changes WHERE project = ? ORDER BY id`).all(project).map((row) => ({ ...row, shownTo: sessionsIn(row.shownTo) })));
+  return read(hub, (db) => displacedIn(db, project));
+}
+
+export function displacedIn(db: Database, project: string): DisplacedChange[] {
+  return db.query<Omit<DisplacedChange, "shownTo"> & { shownTo: string }, [string]>(`SELECT id, marker, kind AS command, args, actor AS author, made_at AS madeAt, reason, shown_to AS shownTo
+    FROM displaced_changes WHERE project = ? ORDER BY id`).all(project).map((row) => ({ ...row, ...asMade(row), shownTo: sessionsIn(row.shownTo) }));
+}
+
+// The text stays as it was saved unless the change was stored behind another one.
+function asMade({ command, args }: Pick<DisplacedChange, "command" | "args">) {
+  const stored = { command, args: parseJson(args) }, made = fromStored(stored);
+  return made === stored ? {} : { command: made.command, args: JSON.stringify(made.args) };
 }
 
 const sessionsIn = (text: string): string[] => {

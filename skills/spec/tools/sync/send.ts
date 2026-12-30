@@ -105,8 +105,8 @@ function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }:
 
 // Writes down what doesn't go now, before anything is sent. Answers with why that failed.
 function settle({ hub, project }: SendPorts, { wait, drop }: Group, tip: string): string | undefined {
-  const dropped = drop.map(({ change, reason, recover }) => {
-    const keep = recover || (kindOf(change.command)?.keptWhenDropped ?? true);
+  const dropped = drop.map(({ change, reason, keep: always }) => {
+    const keep = always || (kindOf(change.command)?.keptWhenDropped ?? true);
     return { id: change.id, ...(reason !== undefined && { news: droppedNews(project, change, reason, keep), ...(keep && { keptBecause: reason }) }) };
   });
   const steps = [

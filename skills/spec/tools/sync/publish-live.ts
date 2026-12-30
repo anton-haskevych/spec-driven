@@ -1,5 +1,5 @@
 import { claimsOf } from "../claims/claim-store";
-import { namedSpec } from "../record/change-kinds";
+import { namedSpecs } from "../record/change-kinds";
 import { unsentChanges } from "../record/unsent";
 import type { Hub } from "../hub/open";
 import { validateRecordDoc } from "../plan/kinds";
@@ -15,8 +15,7 @@ export function publishable(hub: Hub, project: string, allowed: string[], files?
   if (!pending.ok || !claims.ok) return;
   const blocked = new Set(claims.value.map(row => row.spec));
   for (const { args } of pending.value) {
-    const spec = namedSpec(args);
-    if (spec !== undefined) blocked.add(spec);
+    for (const spec of namedSpecs(args)) blocked.add(spec);
   }
   return { allowed, blocked, files };
 }

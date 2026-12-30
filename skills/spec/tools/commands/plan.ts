@@ -72,8 +72,8 @@ export async function planCommand(projectDir: string, args: readonly string[], d
 
 // Who works there is read after the save, also when a retry only finds that it arrived.
 async function applyRevision(projectDir: string, spec: string, preview: unknown, deps: JoinDeps, also: string[]): Promise<string> {
-  const { confirmed, line } = await saveRevision(projectDir, spec, preview, deps, also);
-  return confirmed && isPlainObject(preview) ? [...whoWorksThere(gitAt(projectDir, deps.runner), preview, deps.env), line].join("\n") : line;
+  const { saved, line } = await saveRevision(projectDir, spec, preview, deps, also);
+  return saved && isPlainObject(preview) ? [...whoWorksThere(gitAt(projectDir, deps.runner), preview, deps.env), line].join("\n") : line;
 }
 
 async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown, deps: JoinDeps): Promise<string> {

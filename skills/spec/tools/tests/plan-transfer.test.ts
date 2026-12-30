@@ -5,7 +5,7 @@ import { specFixture } from "./board-factories";
 import { joinedActivity } from "../board/joined-activity";
 import { prGroups } from "../pr/groups";
 import { joinedSpecState } from "../plan/state-source";
-import { revise } from "../plan/revision/transfer";
+import { revise } from "./revised";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
 
 test("seven folded responsibilities retain their approvals and evidence without advertising the old PR", () => {

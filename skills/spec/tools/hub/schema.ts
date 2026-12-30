@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 29;
+export const SCHEMA = 30;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -52,10 +52,11 @@ const TABLES: Record<TableName, Table> = {
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
   // history. `judged_tip` is the board for which it had to wait, and `last_error` says why. Versions before `needs_writer` can't read it.
+  // `made_on` is what its author saw.
   unsent: {
     comesBackFrom: "the damaged file",
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
-      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT, needs_writer INTEGER`,
+      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT, needs_writer INTEGER, made_on TEXT`,
   },
   // Changes whose text must not get lost though the board has no place for them any more, saved by record/displaced.ts as they
   // were. `shown_to` are the sessions that read the whole text, as JSON. The change with the marker `settled_by` deals with it.

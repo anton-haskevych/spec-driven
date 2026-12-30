@@ -5,7 +5,7 @@ import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
 import { readAuthor, type SavedAuthor } from "./saved-author";
-import { CHANGE_KINDS } from "./change-kinds";
+import { fromStored, kindOf } from "./change-kinds";
 import { UNKNOWN_COMMAND } from "./next-group";
 import { isPlainObject, parseDoc } from "./document";
 
@@ -28,9 +28,20 @@ export interface UnsentChange extends SavedChange {
   deniedAt?: string;
   // It waits for something on the board, not for the remote.
   held: boolean;
+  // Absent: an older version saved it.
+  madeOn?: MadeOn;
 }
 
-interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null; held: 0 | 1 }
+// What the author of a change saw of the documents it changes, and the board they were on. It is there to tell people what a
+// change replaced, never to refuse one.
+export interface MadeOn { tip: string; docs: Readonly<Record<string, unknown>> }
+
+function readMadeOn(text: string | null): { madeOn?: MadeOn } {
+  const saved = text === null ? undefined : parseDoc(text);
+  return isPlainObject(saved) && typeof saved.tip === "string" && isPlainObject(saved.docs) ? { madeOn: { tip: saved.tip, docs: saved.docs } } : {};
+}
+
+interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null; held: 0 | 1; seen: string | null }
 
 // Older senders must still see a pending change. A judged_tip would let them release its claim.
 function problemOf(text: string | null) {
@@ -42,9 +53,9 @@ function problemOf(text: string | null) {
 }
 
 export function unsentIn(db: Database, project: string): UnsentChange[] {
-  return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held
-    FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, ...row }) =>
-    ({ ...row, command: kind, args: parseDoc(args), ...readAuthor(parseDoc(actor)), held: held === 1, ...problemOf(problem) }));
+  return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held, made_on AS seen
+    FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, seen, ...row }) =>
+    ({ ...row, ...fromStored({ command: kind, args: parseDoc(args) }), ...readAuthor(parseDoc(actor)), held: held === 1, ...readMadeOn(seen), ...problemOf(problem) }));
 }
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));
@@ -55,6 +66,12 @@ export interface Saving {
   needsWriter?: number;
   // The displaced changes that it deals with.
   settles?: readonly number[];
+  // Of something that must not happen twice, however often it is asked for. Absent: a new one.
+  marker?: string;
+  // Its arguments with what only the plan could settle, such as the number of a new phase. Asked after it ran.
+  settledArgs?: () => unknown;
+  // What its author saw, when that was earlier than now.
+  madeOn?: Pick<MadeOn, "docs">;
 }
 
 export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;
@@ -71,11 +88,12 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved,
 // and one that an older version didn't know as soon as this one does.
 export function isLeftToSend(db: Database, project: string): boolean {
-  const waiting = db.query<{ problem: string | null; tip: string | null }, [string, string, string]>(`SELECT last_error AS problem,
-    (SELECT record_tip FROM synced WHERE project = ?1) AS tip FROM unsent WHERE project = ?1
-    AND (judged_tip IS NULL OR judged_tip IS NOT tip
-      OR (last_error = ?2 AND kind IN (SELECT value FROM json_each(?3))))`).iterate(project, UNKNOWN_COMMAND, JSON.stringify(Object.keys(CHANGE_KINDS)));
-  for (const { problem, tip } of waiting) if (problemOf(problem).deniedAt !== tip) return true;
+  const waiting = db.query<{ kind: string; args: string; problem: string | null; judged: string | null; tip: string | null }, [string]>(`SELECT kind, args, last_error AS problem, judged_tip AS judged,
+    (SELECT record_tip FROM synced WHERE project = ?1) AS tip FROM unsent WHERE project = ?1`).iterate(project);
+  for (const { kind, args, problem, judged, tip } of waiting) {
+    const isDue = judged === null || judged !== tip || (problem === UNKNOWN_COMMAND && kindOf(fromStored({ command: kind, args: parseDoc(args) }).command));
+    if (isDue && problemOf(problem).deniedAt !== tip) return true;
+  }
   return false;
 }
 

@@ -10,11 +10,13 @@ import { HISTORY } from "./history";
 import { parkOf } from "../../core/park";
 import { planChanges, phaseShapes } from "../plan-diff";
 import { sourceProblem, type PlanReadDeps, type PlanSource } from "../read-plans";
+import { specDocPath } from "../kinds";
 import type { JoinedPlan } from "../state-source";
 import { loadSpecsAround, wordsIn } from "../../mainline/load-specs";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publicationFiles } from "./files";
 import { decideRevision } from "./decision";
+import { bindSteps, readSteps } from "./steps";
 import { aboutOf } from "../../questions/question-doc";
 
 function fromFiles(folder: SpecFolder, plans: PlanSource): JoinedPlan {
@@ -72,16 +74,20 @@ function report(before: JoinedPlan, after: JoinedPlan, affected: ReturnType<type
   return summary;
 }
 
-export function prepareRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps, also: string[], plans: PlanSource, applying = false) {
+export function prepareRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps, also: string[], plans: PlanSource, reviewed?: unknown) {
   const inputs = [spec, ...also].map(name => readInput(root, plans, name));
   if (new Set([spec, ...also]).size !== inputs.length) throw Error("Duplicate revision scope");
-  const request = readDraft(draft, applying, inputs[0]!);
+  const request = readDraft(draft, reviewed !== undefined, inputs[0]!);
   const before = new Map(inputs.map(i => [i.folder.name, i.plan]));
   const { nodes } = loadSpecsAround(root, [spec, ...also], plans, deps.runner, wordsIn(draft));
   const view = recordViewOf(plans.record);
   const filesGraph = projectWaits(nodes, plans.state);
   const graph = view ? boardWaits(view, filesGraph) : filesGraph;
-  const { after, affected, dependencies } = decideRevision(before, spec, request, graph, nodes);
+  const steps = reviewed ? readSteps(reviewed) : bindSteps(before, spec, request.changes);
+  if (!steps) throw Error("Unreadable steps in the preview");
+  const { after, affected, dependencies, held } = decideRevision(before, spec, { steps, order: request.order }, graph, nodes);
+  if (held[0]) throw Error(held[0]);
+  if (!affected.length && request.order === undefined) throw Error("No plan changes requested");
   const sources = inputs.map(({ plan, folder, source, files }) => {
     const name = folder.name;
     const phases = affected.filter(a => a.spec === name);
@@ -100,12 +106,15 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const summary = inputs.flatMap(({ plan }) => report(plan, after.get(plan.spec.name)!, affected));
   const preferredOrder = after.get(spec)?.spec.preferredOrder;
   if (request.order) summary.push("Preferred order " + (preferredOrder?.map(group => group.join(" = ")).join(" then ") || "cleared"));
-  const publication = inputs.some(i => i.source === "files") || affected.some(a => !a.before) ? checkout(gitAt(root, deps.runner)) : undefined;
+  const publication = inputs.some(i => i.source === "files") ? checkout(gitAt(root, deps.runner)) : undefined;
   const files = publication ? publicationFiles(root, { inputs, after }) : [];
   const outputs = files.map(f => ({ path: f.path, hash: blobVersion(f.text ?? "") }));
   const base = view?.tip.kind === "at" ? view.tip.sha : undefined;
   const destination = publication ? publication.destination : destinationOf(gitAt(root, deps.runner));
-  const preview = { spec, draft, destination, sources, dependencies, base, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
+  const onFiles = (name: string) => !view || view.version(specDocPath(name)) === undefined;
+  const filePlans = [...new Set(dependencies.flatMap(d => d.outgoing.map(o => o.target)))].filter(name => nodes.has(name) && !before.has(name) && onFiles(name))
+    .map(name => ({ spec: name, phases: [...new Map(dependencies.flatMap(d => d.outgoing.filter(o => o.target === name).flatMap(o => o.phases)).map(p => [p.id, { id: p.id, code: p.code ?? false, ...(p.work && { work: p.work }) }])).values()] }));
+  const preview = { spec, draft, steps, filePlans, destination, sources, dependencies, base, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
   return { preview, before, after, inputs, files, nodes };
 }
 

@@ -10,6 +10,8 @@ import type { RevisionPlans } from "./preview";
 export function publicationFiles(root: string, revision: RevisionPlans): FileChange[] {
   const edits: FileChange[] = [];
   for (const { folder, source, plan } of revision.inputs) {
+    // A new phase of a plan on the board gets its file like one of `phase add`.
+    if (source === "board") continue;
     const next = revision.after.get(folder.name)!;
     const path = (pointer: string) => relative(root, join(folder.dir, pointer));
     const read = (pointer: string) => readTextIfExists(join(folder.dir, pointer));
@@ -19,13 +21,11 @@ export function publicationFiles(root: string, revision: RevisionPlans): FileCha
       let text = read(p.file);
       if (!old) {
         if (text !== undefined) throw Error("Competing guidance: " + p.file);
-        text = phaseFileText({ id: p.id, title: p.title, edges: p, onBoard: source === "board" });
-        if (source === "board") edits.push({ path: path(p.file), text });
+        text = phaseFileText({ id: p.id, title: p.title, edges: p, onBoard: false });
       }
       if (!text) throw Error("Missing guidance for " + p.file);
       return { pointer: p.file, text };
     });
-    if (source === "board") continue;
     if (!isDeepStrictEqual(plan.questions ?? [], next.questions ?? [])) throw Error("File plan cannot represent board question history");
     const active = { ...next, phases: next.phases.filter(p => !p.retired) };
     const exported = planExport(active, { progress: read("progress.md") ?? "", phases: files }, false);

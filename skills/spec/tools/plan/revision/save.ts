@@ -12,13 +12,14 @@ import { pushGate } from "../push-gate";
 import { validateRecordDoc } from "../kinds";
 import { planSourceOf, readPlansAt, type PlanReadDeps } from "../read-plans";
 import { pendingView, revisionKey, verify } from "./authority";
-import { changes } from "./record-ops";
+import { revisionOps } from "./record-ops";
+import { saveRevisionHere } from "./save-here";
 import { acceptance, type Receipt } from "./receipt";
 import { prepareRevision } from "./preview";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publish, reconcile, stage, type Saved } from "../../publish/revision";
 
-type Dependencies = PlanReadDeps & { env?: Env };
+type Dependencies = PlanReadDeps & { env?: Env; now: () => Date };
 type Preview = Record<string, unknown>;
 
 function documents(git: Git, preview: Preview, key: string, commit?: string) {
@@ -41,7 +42,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
   const names = preview.sources.filter(s => s.source === "board").map(s => String(s.name));
   const prepare = (view?: RecordView) => {
     const plans = view ? planSourceOf({ kind: "read", view, live: true }) : readPlansAt(root, deps, new Date());
-    const revision = prepareRevision(root, spec, preview.draft, deps, also, plans, true);
+    const revision = prepareRevision(root, spec, preview.draft, deps, also, plans, preview.steps ?? []);
     verify(revision, preview);
     return revision;
   };
@@ -59,14 +60,20 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
     return documents(git, preview, key, docs.commit) ?? unconfirmed("file publication unconfirmed");
   }
   if (!ports) throw Error("Missing board origin");
+  const history = ports.history ?? gitHistory(git, ports.port);
+  if (names.length === also.length + 1) {
+    if (preview.steps !== undefined) return saveRevisionHere(root, preview, also, key, history, { ...deps, env: deps.env ?? {}, now: deps.now });
+    const earlier = readPlansAt(root, deps, deps.now()).record, found = earlier.kind === "read" && acceptance(ports.port, history, names, key, preview)(earlier.view);
+    return found ? { saved: true, line: "plan: already on the board at " + found.tip } : { saved: false, line: "plan: not saved. An older version made this preview. Preview the changes again." };
+  }
   const stamp = stampedBy(git, deps.env, root, new Date());
   const result = await saveBoard({ git, ports, prepare, prepareFiles, stamp }, names, preview, key);
   if ("line" in result) return result;
   if (preview.publication) return documents(git, preview, key, result.documents) ?? unconfirmed("document publication unconfirmed");
-  return { confirmed: true, line: "plan: revision confirmed at " + result.tip };
+  return { saved: true, line: "plan: revision confirmed at " + result.tip };
 }
 
-const unconfirmed = (reason: string): Saved => ({ confirmed: false, line: "plan: " + reason });
+const unconfirmed = (reason: string): Saved => ({ saved: false, line: "plan: " + reason });
 
 interface BoardSave {
   git: Git;
@@ -93,7 +100,9 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
       if (pending.length) prepare(pendingView(view, pending, revision));
       docs ??= prepareFiles(revision);
       const receipt = docs ? key + ":" + docs.commit : key;
-      return { ops: changes(view, revision, receipt), message: "record: revise " + names.join(", ") };
+      const same = names.find(name => isDeepStrictEqual(revision.before.get(name), revision.after.get(name)));
+      if (same) throw Error("No change to " + same);
+      return { ops: revisionOps(view, new Map(names.map(name => [name, revision.before.get(name)!])), revision.after, receipt), message: "record: revise " + names.join(", ") };
     } catch (error) { return { refused: "Inputs changed or invalid revision, read again: " + String(error) }; }
   }), { validate: validateRecordDoc, maxOps: 500, snapshot: true });
   if (saved) return saved;

@@ -10,7 +10,7 @@ import { projectHere } from "../workspaces/clone-hub";
 import { displacedChanges, markShown, settle, type DisplacedChange } from "./displaced";
 import type { ChangePlanners } from "./next-group";
 import type { Validate } from "./plan-writes";
-import { saveChange, type Saved } from "./save-change";
+import { saveChange, saveOnce, type Saved, type SavedOnce } from "./save-change";
 import { takeSendingWhenLeft, type SenderStart } from "./sending-turn";
 import { giveUp, unsentChanges, type SavedChange, type Saving, type UnsentChange } from "./unsent";
 import type { RecordPlan } from "./write";
@@ -23,10 +23,14 @@ export interface Planning {
 // `send` starts who sends it. Absent: somebody does already.
 export type SavedHere = Exclude<Saved, { kind: "saved" }> | (Omit<Extract<Saved, { kind: "saved" }>, "send" | "others"> & { send?: () => void | Promise<void> });
 
+export type SavedOnceHere = SavedHere | Exclude<SavedOnce, Saved>;
+
 // What this computer changed on a project's board, as a command in one of its clones uses it.
 export interface ChangesHere {
   // Planned on what people see now and saved.
   save(change: SavedChange, plan: RecordPlan, planning: Planning, saving?: Saving): SavedHere;
+  // The same for a change with a marker of its own, which must not happen twice. `seenOn`: the board without it.
+  saveOnce(change: SavedChange, plan: RecordPlan, planning: Planning, saving: Saving & { marker: string }, seenOn: string): SavedOnceHere;
   // What the remote doesn't have yet, in order.
   waiting(): Result<readonly UnsentChange[]>;
   replacements(spec?: string): string[];
@@ -86,19 +90,27 @@ export function changesToRead(git: Git) {
 
 export function changesAt({ project, commonDir, on, start, pause, isThere }: ChangesPlace): ChangesHere {
   const { waiting, displaced } = changeReads(project, on);
+  const saveWith = <T>(save: (hub: Hub) => T): T | { kind: "refused"; reason: string } => {
+    const saved = on((hub) => ({ ok: true, value: save(hub) }));
+    return saved.ok ? saved.value : { kind: "refused", reason: saved.reason };
+  };
+  function started(value: Extract<Saved, { kind: "saved" }>): SavedHere {
+    const { send: turn, others, ...rest } = value;
+    // Whoever still sends here can be of a version that was just stopped, so somebody waits for its turn.
+    const starts: SenderStart[] = [...turn ? [{ project, commonDir, turn }] : others ? [{ project, commonDir }] : [],
+      ...(others ?? []).flatMap((each) => each.commonDirs.filter(isThere).slice(0, 1).map((there) => ({ project: each.project, commonDir: there })))];
+    return { ...rest, ...(starts.length && { send: async () => { for (const each of starts) await start(each); } }) };
+  }
   return {
     waiting, displaced,
     replacements: spec => takeReplacements(on, project, spec),
     save(change, plan, planning, saving) {
-      const saved = on((hub) => ({ ok: true, value: saveChange({ hub, project, commonDir, ...planning }, { ...change, ...saving }, plan) }));
-      if (!saved.ok) return { kind: "refused", reason: saved.reason };
-      const { value } = saved;
-      if (value.kind !== "saved") return value;
-      const { send: turn, others, ...rest } = value;
-      // Whoever still sends here can be of a version that was just stopped, so somebody waits for its turn.
-      const starts: SenderStart[] = [...turn ? [{ project, commonDir, turn }] : others ? [{ project, commonDir }] : [],
-        ...(others ?? []).flatMap((each) => each.commonDirs.filter(isThere).slice(0, 1).map((there) => ({ project: each.project, commonDir: there })))];
-      return { ...rest, ...(starts.length && { send: async () => { for (const each of starts) await start(each); } }) };
+      const saved = saveWith((hub) => saveChange({ hub, project, commonDir, ...planning }, { ...change, ...saving }, plan));
+      return saved.kind === "saved" ? started(saved) : saved;
+    },
+    saveOnce(change, plan, planning, saving, seenOn) {
+      const saved = saveWith((hub) => saveOnce({ hub, project, commonDir, ...planning }, { ...change, ...saving }, seenOn, plan));
+      return saved.kind === "saved" ? started(saved) : saved;
     },
     giveUp: (id) => void on((hub) => giveUp(hub, [{ id }])),
     markShown: (ids, session) => void on((hub) => ids.length ? markShown(hub, ids, session) : { ok: true, value: undefined }),

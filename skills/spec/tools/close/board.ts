@@ -5,7 +5,7 @@ import { cardDocPath } from "../cards/paths";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { waitingHere } from "../record/changes-here";
-import { kindOf, namedSpec } from "../record/change-kinds";
+import { kindOf, namedSpecs } from "../record/change-kinds";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
 
@@ -39,14 +39,14 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
 export function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
   const about = kindOf(command)?.about ?? "spec";
   switch (about) {
-    case "spec": return namesSpec(args, spec);
+    case "spec": return isAbout(args, spec);
     case "card": return cardAffectsSpec(args, spec, view);
   }
 }
 
-function namesSpec(args: unknown, spec: string): boolean | undefined {
-  const named = namedSpec(args);
-  return !named?.trim() || named.trim() !== named ? undefined : named === spec;
+function isAbout(args: unknown, spec: string): boolean | undefined {
+  const named = namedSpecs(args);
+  return !named.length || named.some((each) => !each.trim() || each.trim() !== each) ? undefined : named.includes(spec);
 }
 
 function cardAffectsSpec(args: unknown, spec: string, view?: RecordView): boolean | undefined {

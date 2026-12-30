@@ -5,7 +5,19 @@ import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-
 import type { RecordPort } from "./ref";
 import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
-export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: RecordOp[]; message?: string } | Refusal | { unchanged: true };
+export type RecordPlan = (view: RecordView) => Planned | Refusal | { unchanged: true };
+
+interface Planned {
+  ops: RecordOp[];
+  alongside?: RecordOp[];
+  message?: string;
+  // It fits, and has to wait until something on the board ends. People here see it meanwhile.
+  hold?: string;
+  // What its author should hear about it once it is there.
+  said?: Said[];
+}
+
+export interface Said { spec: string; phase?: string; text: string }
 
 // `waits`: nothing is wrong with the change. It is tried again until what holds it ends.
 interface Refusal {
@@ -13,6 +25,8 @@ interface Refusal {
   waits?: true;
   // Nothing that still waits on this computer could change it.
   final?: true;
+  // Documents that this change was to make and somebody else made. What was saved later was meant for its own ones.
+  taken?: string[];
 }
 
 type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };

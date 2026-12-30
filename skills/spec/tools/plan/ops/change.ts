@@ -27,7 +27,7 @@ export interface PhaseStateChange {
   line: string;
 }
 
-export type Edit<T> = T | { refused: string; final?: true } | { unchanged: string };
+export type Edit<T> = T | { refused: string; final?: true; taken?: string[] } | { unchanged: string };
 
 export type ChangeSeen = { kind: "changed" | "unchanged"; line: string; added: PhaseDoc[] };
 
