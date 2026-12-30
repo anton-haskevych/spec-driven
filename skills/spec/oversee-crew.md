@@ -35,7 +35,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 
 **"What are you holding me to?"** → `crew instructions [<spec> [<phase or group>]]`. Answer in their words, with the reason and what each one replaced.
 
-**Other overseers** work independently. Slots are shared fairly without talking about them. Write to one only for a concrete conflict, dependency, incident or handover, and say what you need.
+**Other overseers** work independently. They share the slots fairly. Write to one only for a concrete conflict, dependency, incident or handover, and say what you need.
 
 ## How to run the commands
 
@@ -143,7 +143,7 @@ One babysitter and one PR per group, and one deploy at a time. Check the work ag
 
 ## 5. Needs you
 
-On `Decide`, `Question`, `… held`, `… waits for an answer`, a session stuck on a prompt, a refused launch, a babysitter that stopped to ask, an unset ship mode, or when the user answers, read [Needs you](references/crew/needs-you.md) whole before you ask, decide or record. Its parts are [worker questions](references/crew/needs-you.md#worker-questions), [asking](references/crew/needs-you.md#asking) and [an answer](references/crew/needs-you.md#an-answer).
+On `Decide`, `Question`, `… held`, `… waits for an answer`, a session stuck on a prompt, a refused launch, a babysitter that stopped to ask, an unset ship mode, or when the user answers, read [Needs you](references/crew/needs-you.md) whole before you ask, decide or record.
 
 Decide routine engineering choices yourself. Ask the person for the rest once, in one numbered batch with your recommendation first. Save a question that is on no board with `crew ask`. Silence approves nothing. An approval is recorded only in their own words.
 
@@ -151,7 +151,7 @@ Decide routine engineering choices yourself. Ask the person for the rest once, i
 
 **A paused crew** starts nothing new. Workers go on to their handoff, and you keep ticking and waiting. Only the user's word ends a pause, also after a takeover: then `crew resume [--spec <spec>]` and a tick.
 
-For a pause, a handoff, a context warning, a summary or a fresh chat read [pause, resume, handoff and rotation](references/crew/rotation.md) first. Keep supervising until the transfer is confirmed, continue when it fails and you still own the crew, and stop when you lost it.
+For a pause, a handoff, a context warning, a summary or a fresh chat read [pause, resume, handoff and rotation](references/crew/rotation.md) first.
 
 ## 7. One spec
 

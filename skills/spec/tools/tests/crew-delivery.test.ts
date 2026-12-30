@@ -128,11 +128,12 @@ test("words beside the spec leave the name to the reader and never reach a comma
 });
 
 test("each role's whole procedure fits what Claude shows, beside a briefing of 3,000 characters", () => {
-  const roomForWarnings = 1_000, shown = 30_000;
+  // The delivery names files by their full path, so the plugin's folder counts too. An installed one has about 90 characters.
+  const roomForWarnings = 1_000, shown = 30_000, longFolder = 100;
   for (const [role, briefing] of [["continue", 3_000], ["succeed", 3_000], ["ask", 3_000], ["start", 200]] as const) for (const named of [true, false]) {
-    const front = deliverCrew(skill, { crew: { role, named, cloud: true }, pack: "b".repeat(briefing) }, { room: shown - roomForWarnings });
-    expect(front, `${role} ${named}`).not.toContain("did not fit");
-    expect(front.length + briefing, `${role} ${named}`).toBeLessThan(shown - roomForWarnings);
+    const front = deliverCrew(skill, { crew: { role, named, cloud: true }, pack: "b".repeat(briefing) });
+    const paths = front.split(root).length - 1;
+    expect(front.length + paths * (longFolder - root.length) + briefing, `${role} ${named}`).toBeLessThan(shown - roomForWarnings);
   }
 });
 
