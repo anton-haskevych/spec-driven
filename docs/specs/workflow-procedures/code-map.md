@@ -9,6 +9,10 @@ Record the files a future agent needs to navigate the implementation.
 | `skills/spec/tools/context/execute-job.ts` | Decides which work a phase's session may do. Pure | 2 |
 | `skills/spec/tools/context/execute-delivery.ts` | The files for each job, their order, and what happens when the pack doesn't fit | 2 |
 | `skills/spec/references/{start-phase,without-code,merge-back,review-correction}.md` | The steps before a claim, and the jobs beside code | 2 |
+| `skills/spec/tools/context/existing-plan.ts` | Refuses prep and create for a spec that has a plan, before a mode is signalled | 4 |
+| `skills/spec/references/phases.md` | Work kinds, waits and edges, cut out of `layout.md` so create can deliver them | 4 |
+| `skills/spec/references/spin-off.md` | A spec found while working another one, cut out of `prep.md` | 4 |
+| `skills/spec/tools/tests/planning-entry.test.ts` | Starting a plan through both entries, up to the procedure or the refusal | 4 |
 
 ## Existing files touched
 

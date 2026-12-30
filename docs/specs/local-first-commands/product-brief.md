@@ -5,7 +5,7 @@ Anton runs many agents at once and wants every planning command to answer right 
 > "I would really love all that thing to take less than a second."
 
 ## Why
-Changing one plan takes about two minutes, and seeing what can start next can take as long. The more work is open, the slower it gets. Earlier fixes sped up one command at a time, and the slowness came back in the next one.
+Changing one plan takes about two minutes, and listing the open work takes 13 to 34 seconds. The more work is open, the slower it gets. Earlier fixes sped up one command at a time, and the slowness came back in the next one.
 
 ## What we'll build
 - Showing, listing, checking and changing plans answers in under a second, even on a busy Mac.
