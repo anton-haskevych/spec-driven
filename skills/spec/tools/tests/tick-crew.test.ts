@@ -364,3 +364,18 @@ test("a start that failed never takes the session of the next try for its own", 
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { state: "started", session }]);
   expect(f.workers()[0]?.astray).toBeUndefined();
 });
+
+test("work that waits for a folder nobody could read is tried again, although nothing on the board changes", async () => {
+  const f = crew = await crewInHub();
+  const workspace = { path: "/w/stray", head: "e".repeat(40), branch: "stray", detached: false, locked: false, prunable: false, isMain: false };
+  f.extra.incomplete = [{ workspace, kind: "timeout", reason: "git status timed out", specs: [] }];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([0, true]);
+  // One that is gone stays so until somebody removes it, which is a change.
+  f.extra.incomplete = [{ workspace: { ...workspace, prunable: true }, kind: "missing", reason: "worktree is missing", specs: [] }];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([0, undefined]);
+  f.extra.incomplete = [];
+  await f.pass();
+  expect([f.sent(), f.heard()?.retry]).toEqual([1, undefined]);
+});

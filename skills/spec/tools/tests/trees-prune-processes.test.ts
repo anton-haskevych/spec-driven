@@ -67,7 +67,7 @@ describe("prune checks every process of a resumed Claude session", () => {
     let calls = 0;
     const runner: Runner = { run: (argv, options) => argv[0] === "ps" && argv[1] !== PROGRAMS ? ps(++calls) : published.runner.run(argv, options) };
     return treesCommand(join(home.root, "main"), ["prune", ...args], {
-      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "merge-base"], {}]]),
+      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "cat-file", "--batch-check"], { stdout: `${head} commit 200\n` }], [["git", "--no-replace-objects", "rev-list"], {}]]),
       home: home.root, claudeHome: home.root, env: { CLAUDE_CODE_SESSION_ID: caller },
     });
   }

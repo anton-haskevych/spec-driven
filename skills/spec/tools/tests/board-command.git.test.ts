@@ -50,7 +50,7 @@ describe("board and list commands (real git)", () => {
       return isolatedRunner.run(argv, options);
     } };
     const runtime = () => loadRuntimeBoardInputs(repo.dir, { local: true }, { runner, asyncRunner, readers: [] }, NOW);
-    const legacy = () => loadBoardInputs(repo.dir, { local: true }, { ...deps, runner }, NOW);
+    const legacy = () => loadBoardInputs(repo.dir, { local: true, readNow: "own" }, { ...deps, runner }, NOW);
     expect((await runtime()).ok).toBeTrue();
     expect(lists).toBe(1);
     holdInHub(git, held);
@@ -59,7 +59,7 @@ describe("board and list commands (real git)", () => {
       expect(await legacy()).toMatchObject({ ok: true, value: { claims } });
       expect(lists).toBe(2);
       broken = true;
-      expect(await legacy()).toMatchObject({ ok: true, value: { claims, workspaces: [] } });
+      expect(await legacy()).toEqual({ ok: false, reason: expect.stringContaining("unreadable") });
       expect(lists).toBe(3);
     } finally { forgetClaims(git); }
     expect(await runtime()).toMatchObject({ ok: false, reason: expect.stringContaining("unreadable") });

@@ -1,4 +1,5 @@
 import type { BoardInputs } from "../board/inputs";
+import type { ReadyRow } from "../board/model";
 import type { SpecState } from "../core/spec-state";
 import { inFlightOverlaps } from "../graph/overlap";
 import type { SpecLayout } from "../pr/groups";
@@ -19,6 +20,13 @@ export function workspaceProblem(world: Observed, work: Work, folder?: string): 
     const why = issue.workspace.path === folder ? "selected checkout" : possibleOverlap(world, work, issue);
     if (why) return `${issue.workspace.path} (${why}): ${issue.reason}`;
   }
+}
+
+// Work that only waits because a folder couldn't be read just now. Nothing on the board changes when it can be again.
+export function waitsForFolder(world: Observed & { ready: readonly ReadyRow[] }): boolean {
+  const incomplete = world.incomplete?.filter(({ kind }) => kind === "timeout" || kind === "unreadable") ?? [];
+  return incomplete.length > 0 && world.ready.some(({ spec, phase, next, target }) => next === "execute" && phase !== undefined
+    && workspaceProblem({ ...world, incomplete }, { spec, phase }, target && "workspace" in target ? target.workspace : undefined) !== undefined);
 }
 
 function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, specs }: IncompleteFolder) {

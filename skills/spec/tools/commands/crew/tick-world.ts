@@ -1,4 +1,5 @@
 import type { BoardInputs } from "../../board/inputs";
+import type { ReadNow } from "../../board/folder-look";
 import type { ReadyRow } from "../../board/model";
 import type { HeldClaim } from "../../claims/rules";
 import type { Result } from "../../core/result";
@@ -40,8 +41,15 @@ export interface TickBoards {
   lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 
-// `after`: it confirms a look from then, so it is refused when nobody could read the remote since.
-export type ObserveBoard = (after?: number, refresh?: true, spec?: string) => Promise<Result<BoardInputs>>;
+export interface Observation {
+  // It confirms a look from then, so it is refused when nobody could read the remote since.
+  after?: number;
+  refresh?: true;
+  spec?: string;
+  readNow: ReadNow;
+}
+
+export type ObserveBoard = (asked: Observation) => Promise<Result<BoardInputs>>;
 
 export interface Report {
   done: string[];

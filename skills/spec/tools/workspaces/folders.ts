@@ -5,6 +5,7 @@ import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import type { AsyncRunner, RunResult } from "../core/run";
 import { SPEC_NAME, isSpecDocPath, locateSpecFile, specRoots } from "../core/spec-folders";
+import { headsThatMoved } from "./history";
 import type { MergeBase } from "./classify";
 import type { FilesChecked } from "./folder-rules";
 import type { Workspace } from "./list";
@@ -19,7 +20,12 @@ export interface FolderFacts {
   committed: readonly string[];
   // Absent: nobody read its files since it is at this commit.
   files?: FolderFiles;
+  // It couldn't be read since. What is known of it is from before.
+  unread?: { at: number; why: string };
 }
+
+// An older version finds no commit in it and reads the folder itself.
+export const NOTHING_KNOWN: FolderFacts = { head: "", main: "", mergeBase: "", committed: [] };
 
 export interface FolderFiles extends FilesChecked {
   // Uncommitted paths. A new folder is one `dir/` entry.
@@ -32,16 +38,36 @@ export type FilesRead = Pick<FolderFiles, "edited" | "specs">;
 
 const NO_MERGE_BASE_EXIT = 1;
 const COMMITTED_SPEC_DOCS = ["docs/specs", ":(glob)*/docs/specs/**"];
-export function specPaths(names: readonly string[]): string[] {
-  if (!names.length || !names.every(name => SPEC_NAME.test(name))) return COMMITTED_SPEC_DOCS;
-  return names.flatMap(name => [`:(top,literal)docs/specs/${name}`, `:(top,glob)*/docs/specs/${name}/**`]);
+
+const areNamed = (names: readonly string[]) => names.length > 0 && names.every((name) => SPEC_NAME.test(name));
+
+// For two commits. A glob is cheap there, because Git only walks what differs.
+export function committedPaths(names: readonly string[]): string[] {
+  return areNamed(names) ? names.flatMap((name) => [`:(top,literal)docs/specs/${name}`, `:(top,glob)*/docs/specs/${name}/**`]) : COMMITTED_SPEC_DOCS;
+}
+
+// For the files of a folder. There a glob would walk every new directory. `roots` are all that anybody has, because one that
+// was deleted here is no longer on this disk.
+export function editedPaths(roots: readonly string[], names: readonly string[]): string[] {
+  const all = [...new Set(["docs/specs", ...roots])];
+  return (areNamed(names) ? all.flatMap((root) => names.map((name) => `${root}/${name}`)) : all).map((path) => `:(top,literal)${path}`);
 }
 
 const GIT = ["git", "--no-optional-locks"];
 
-// Takes up to a third of a second in a large repository. The same two commits always have the same answer.
-export async function mergeBaseOf(runner: AsyncRunner, { path, head }: Workspace, main: string, known: FolderFacts | undefined): Promise<MergeBase> {
-  if (known?.head === head && known.main === main) return { commit: known.mergeBase };
+// The remembered merge bases that are still right for this main, by the path of their folder. One question for each main
+// they were worked out with, and that is nearly always the same one.
+export async function basesThatHold(runner: AsyncRunner, workspaces: readonly Workspace[], main: string, known: ReadonlyMap<string, FolderFacts>): Promise<ReadonlySet<string>> {
+  const remembered = workspaces.flatMap(({ path, head }) => { const facts = known.get(path); return head && facts?.head === head ? [{ path, head, was: facts.main }] : []; });
+  const answers = await Promise.all([...Map.groupBy(remembered, ({ was }) => was)].map(async ([was, folders]) => {
+    if (was === main) return folders;
+    const moved = await headsThatMoved(runner, folders[0]!.path, [...new Set(folders.map(({ head }) => head))], { was, now: main });
+    return moved ? folders.filter(({ head }) => !moved.has(head)) : [];
+  }));
+  return new Set(answers.flat().map(({ path }) => path));
+}
+
+export async function mergeBaseOf(runner: AsyncRunner, { path, head }: Workspace, main: string): Promise<MergeBase> {
   if (!head) return "unreadable";
   const found = await runner.run(["git", "merge-base", main, head], { cwd: path });
   if (found.code === NO_MERGE_BASE_EXIT) return "none";
