@@ -1,6 +1,8 @@
 import { aboutOf } from "../questions/question-doc";
 import type { Closing, Worker } from "./rules/crews";
 import { type Git } from "../core/git";
+import { phaseInFlightFile } from "../core/in-flight";
+import { parkEntries } from "../core/park";
 import { resolveSpec } from "../core/spec-folders";
 import { entryTasks } from "../plan/entry-tasks";
 import { planWriteProblem, type PlanSource } from "../plan/read-plans";
@@ -13,22 +15,30 @@ export function ownCommits(git: Git, start: string | undefined, end: string | un
   return count.ok && /^\d+$/.test(count.value) ? Number(count.value) : undefined;
 }
 
-type FoundOnBoard = Pick<Closing, "doneTasks" | "doneSinceLaunch" | "asked">;
+type FoundInPlan = Pick<Closing, "doneTasks" | "doneSinceLaunch" | "asked">;
 
 // What the plan says of a worker's phase when it ends. None when it can't be read.
-export function foundInPlan(plans: PlanSource, projectDir: string, { kind, spec, target: id, madeAt }: Pick<Worker, "kind" | "spec" | "target" | "madeAt">): FoundOnBoard | undefined {
+export function foundInPlan(plans: PlanSource, projectDir: string, { kind, spec, target: id, madeAt }: Pick<Worker, "kind" | "spec" | "target" | "madeAt">): FoundInPlan | undefined {
   // The files of a spec on the board still have old boxes.
   if (kind !== "execute" || planWriteProblem(projectDir, plans, spec)) return;
   const joined = plans.joined(spec);
   if (joined) return foundOnBoard(joined, id, madeAt);
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return;
-  const entry = plans.state(folder).phases.find(p => p.id === id)?.entry;
-  return entry === undefined ? undefined : { doneTasks: entryTasks(entry).flatMap((task, i) => task.done ? [id + "." + (i + 1)] : []) };
+  const { phases, inFlight = [] } = plans.state(folder), entry = phases.find(p => p.id === id)?.entry;
+  if (entry === undefined) return;
+  const parks = inFlight.filter(({ file }) => file === phaseInFlightFile(id)).flatMap(({ text }) => parkEntries(text));
+  return { doneTasks: entryTasks(entry).flatMap((task, i) => task.done ? [id + "." + (i + 1)] : []), ...askedSince(madeAt, parks.map(({ parkedAt }) => parkedAt)) };
 }
 
-export function foundOnBoard({ phases, questions = [] }: Pick<JoinedPlan, "phases" | "questions">, id: string, madeAt: number): FoundOnBoard | undefined {
+export function foundOnBoard({ phases, questions = [] }: Pick<JoinedPlan, "phases" | "questions">, id: string, madeAt: number): FoundInPlan | undefined {
   const done = phases.find(p => p.id === id)?.tasks.filter(task => task.done);
-  const asked = questions.some(({ about, askedAt }) => aboutOf(about)?.phase === id && Date.parse(askedAt) >= madeAt);
-  return done && { doneTasks: done.map(task => task.id), doneSinceLaunch: done.filter(({ doneAt }) => doneAt !== undefined && Date.parse(doneAt) >= madeAt).map(task => task.id), ...(asked && { asked }) };
+  if (!done) return;
+  const sinceLaunch = done.filter(({ doneAt }) => doneAt !== undefined && Date.parse(doneAt) >= madeAt);
+  const asked = questions.filter(({ about }) => aboutOf(about)?.phase === id).map(({ askedAt }) => askedAt);
+  return { doneTasks: done.map(task => task.id), doneSinceLaunch: sinceLaunch.map(task => task.id), ...askedSince(madeAt, asked) };
+}
+
+function askedSince(madeAt: number, times: readonly string[]): Pick<Closing, "asked"> {
+  return times.some((time) => Date.parse(time) >= madeAt) ? { asked: true } : {};
 }

@@ -27,3 +27,9 @@ Three fresh readers: the whole use case, counting and stored state, the simulato
 ## Tried
 
 Each of these was broken once in the product code, and the simulator failed: the question that isn't counted, two tries, unread commits, the line about an earlier worker, the note in the pack. Counting any done task is noticed by `attempts.test.ts` alone.
+
+## The review of the result
+
+Fixed: a question in a files plan (`## Needs you`) is no failed try either, `already says that` allows the change too, a worker that was stopped before its claim is nobody "before you", and a commit on the phase's branch is a sign that somebody was there.
+
+Left: a session on another computer, or a person's own one, gets no brief. When the one before it made a change without a note, a commit or a tick, only the first look can find it. Asking each time nobody can tell would make every first worker ask.

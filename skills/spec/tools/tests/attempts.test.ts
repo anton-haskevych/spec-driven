@@ -3,7 +3,7 @@ import type { WorkKind } from "../core/work-kind";
 import { attemptsWithoutProgress, type Attempt } from "../crew/attempts";
 import { endedWorkers } from "../crew/closed-work";
 import { foundInPlan, foundOnBoard } from "../crew/finished-work";
-import type { Closing, Worker } from "../crew/rules/crews";
+import { wasBegunBefore, type Closing, type Worker } from "../crew/rules/crews";
 import { FILES_ONLY } from "../plan/read-plans";
 import { phaseDoc, questionDoc, task } from "./record-factories";
 import { createTree, JOINED_STUB } from "./tree";
@@ -63,9 +63,19 @@ test("a board that can't be read is no plan in files", () => {
     const worker = { kind: "execute", spec: "tags", target: "1", madeAt: 0 } as const, phase = { "phases/phase-1.md": "- [x] one\n" };
     files.spec("tags", { ...phase, "progress.md": "- [ ] Phase 1 — One → `phases/phase-1.md`\n" });
     expect(foundInPlan(FILES_ONLY, files.root, worker)).toEqual({ doneTasks: ["1.1"] });
+    files.write("docs/specs/tags/in-flight/phase-1.md", "## Needs you\n\n- Parked 2026-12-30T10:00:00Z: Was the email sent?\n");
+    expect(foundInPlan(FILES_ONLY, files.root, worker)?.asked).toBe(true);
+    expect(foundInPlan(FILES_ONLY, files.root, { ...worker, madeAt: Date.parse("2026-12-30T10:00:01Z") })?.asked).toBeUndefined();
     files.write("docs/specs/tags/progress.md", JOINED_STUB + "- [ ] Phase 1 — One → `phases/phase-1.md`\n");
     expect(foundInPlan(FILES_ONLY, files.root, worker)).toBeUndefined();
   } finally { files.cleanup(); }
+});
+
+test("a session counts as somebody before, unless it never began", () => {
+  const next: Worker = { id: "next", project: "p", host: "claude", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state: "starting" };
+  const after = (more: Partial<Worker>) => wasBegunBefore({ workers: [{ ...next, id: "before", ...more }, next] }, next);
+  expect([after({ state: "ended", closing: {} }), after({ state: "released" })]).toEqual([true, true]);
+  expect([after({ state: "withdrawn" }), after({ state: "ended", closing: { stoodDown: true } }), after({ state: "ended", target: "2" })]).toEqual([false, false, false]);
 });
 
 test("only the sessions of this phase's own ended workers in that folder count as its ended workers", () => {

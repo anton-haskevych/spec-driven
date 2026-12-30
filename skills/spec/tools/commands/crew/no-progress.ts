@@ -1,6 +1,5 @@
 import { phaseInFlightFile } from "../../core/in-flight";
-import { worksApart } from "../../core/work-kind";
-import { TRIES } from "../../crew/attempts";
+import { isWithoutCode, TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { stoppedWork } from "../../crew/work-left";
 import { worldOf } from "../../crew/world-of-worker";
@@ -15,7 +14,8 @@ type Plans = Pick<TickWorld, "plans" | "states" | "layouts">;
 const LONGEST_NOTE = 1000;
 
 export function noProgress(world: Plans, work: Work, last: Worker | undefined, words?: string, first = ""): string {
-  const { spec, phase } = work, said = words && onOneLine(words), note = last?.launch && worksApart(last.launch) ? noteOf(world, work, last) : undefined;
+  const { spec, phase } = work, said = words && onOneLine(words);
+  const note = last && isWithoutCode(last) ? noteOf(world, work, last) : undefined;
   return `No progress: ${spec} execute ${phase} · ${TRIES} tries ended ${whatIsMissing(last)}. Not trying again.`
     + (note ? ` Its note says: "${note}".` : "") + (said ? ` Last words: "${said}".` : "") + ` Next: ${first}crew launch execute ${spec} ${phase} --note "<what to change>"`;
 }
@@ -36,8 +36,8 @@ export async function wordsOfStopped({ ready }: TickWorld, closed: ClosedWork, w
 }
 
 function whatIsMissing(last: Worker | undefined): string {
-  if (!last?.launch || !worksApart(last.launch)) return "with no new commit or task";
-  return last.launch.mergeBack ? "before its finished work was on origin" : "without a finished task";
+  if (!last || !isWithoutCode(last)) return "with no new commit or task";
+  return last.launch?.mergeBack ? "before its finished work was on origin" : "without a finished task";
 }
 
 function noteOf(world: Plans, { spec, phase }: Work, { cwd }: Worker): string | undefined {
