@@ -12,7 +12,7 @@ code: true
 **Files to touch** (relative to `skills/spec/`)
 
 - `prep.md`, `create.md`, `references/{layout,templates,writing,plan-changes}.md` where selected
-- `../explore-waves/SKILL.md`, `tools/context/` for planning-specific selection and `tools/runtime/codex/personas.ts` for planning bindings
+- `../explore-waves/SKILL.md`, `tools/context/` for planning-specific selection and `tools/runtime/personas.ts` for planning bindings
 - `tools/tests/{skill-wiring,codex-invocation,launch-command}.test.ts` and a focused planning fixture if needed
 
 ## Implementation guidance

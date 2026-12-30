@@ -40,6 +40,12 @@ export function normalizePhaseHint(hint: string): string {
   return hint.replace(PHASE_PREFIX, "").trim();
 }
 
+// `hold` among the words after a babysitter's spec says that a person reviews the PR first. It is never part of the group.
+export function splitHold(words: readonly string[]): { hold: boolean; group: string[] } {
+  const group = words.filter((word) => word.toLowerCase() !== "hold");
+  return { hold: group.length < words.length, group };
+}
+
 // The chunk-hint rule for one token: `6`, `5b`, `9.10`, `phase6`, `phase-6`.
 export function isPhaseId(token: string): boolean {
   return PHASE_ID.test(normalizePhaseHint(token));

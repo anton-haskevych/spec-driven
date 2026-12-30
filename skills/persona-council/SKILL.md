@@ -42,9 +42,14 @@ The brief is the whole context an agent gets, so make it self-contained:
 - **What was already rejected, and why**, so they can push back instead of re-proposing it.
 - **The same 2-3 questions for everyone**, e.g. (1) is this the right boundary or overengineering, (2) a verdict on each name and better ones, (3) the one thing that will bite us.
 - **Files they may read** for grounding (spec brief, research). Opinion only: no edits.
-- **Cap: 250 words.**
+- **Cap: 250 words** for what you write yourself.
 
-Give the end-user persona a plain-language version: no code, no module talk, just the screens, the words they'd
+When a caller hands you a question or guidance, it reaches each intended seat word for word, however long. The
+caller's question replaces the 2-3 questions. Guidance for everyone goes to every seat, the end user's included.
+Guidance for one role goes to that seat alone. If no seat fits that role, add one or tell the caller. Context from an
+author goes last, labelled as context and not as instructions.
+
+Give the end-user persona a plain-language version of your own text: no code, no module talk, just the screens, the words they'd
 see and the behaviour. Ask what words *they* use.
 
 Don't present your proposal as settled fact, and don't hint at the answer you want.
@@ -52,7 +57,7 @@ Don't present your proposal as settled fact, and don't hint at the answer you wa
 ## 3. Launch
 
 All agents in **one message**, `subagent_type: general-purpose`, each prompt starting with the persona's voice and
-lens, then the shared brief. They run in the background; never read their output files.
+lens, then "Read only. Change nothing and start no agents or reviews.", then the shared brief. They run in the background; never read their output files.
 
 ## 4. Relay as they land
 
@@ -68,5 +73,8 @@ When each returns, tell the user its gist in 2-4 bullets, and say how many are s
 - **Output:** one table of what you'd adopt (names, shape, copy), then only the calls that are the user's (a
   reversal of something they decided, or added scope), each with options and your recommendation. Keep it
   short; the user reads the conclusion, not four transcripts.
+
+When another skill called you, hand it this output with each seat's report or the reason it is missing, and return to
+its next step.
 
 Taste calls (names, copy, layout) are yours to make from the council's input. Don't hand them back as questions.

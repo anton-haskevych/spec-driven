@@ -1,4 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
+import type { Assignment } from "../crew/assignment";
+import { closeQuestion } from "../crew/run-notes";
 import type { Worker } from "../crew/rules/crews";
 import { askForCrew, answerForCrew } from "../commands/crew/crew-questions";
 import { phaseInFlightFile } from "../core/in-flight";
@@ -19,6 +21,19 @@ const launched = async (options?: Parameters<typeof crewInHub>[0]) => {
   expect(await f.launch("execute", "alpha", "1")).toEndWith("Launched: background dead0001 · alpha execute 1");
   return f;
 };
+
+// What the newest worker's first command learns about its launch.
+async function arrived<T>(f: Pick<CrewInHub, "workers" | "session">, look: (assignment: Assignment) => T): Promise<T> {
+  const session = f.workers().at(-1)!.session!.split("-")[0]!;
+  let seen: { value: T } | undefined;
+  await f.session(session + "-1234-4567-8912-123456789abc").run("context execute alpha 1", async ({ assignment }) => {
+    if (assignment) seen = { value: look(assignment) };
+    return "";
+  });
+  if (!seen) throw Error(session + " has no assignment");
+  return seen.value;
+}
+const sentFor = (f: Parameters<typeof arrived>[0]) => arrived(f, (assignment) => assignment.sentFor);
 
 test("the overseer names a phase, and its worker gets the folder, the note and a slot", async () => {
   const f = await newCrew();
@@ -53,6 +68,8 @@ test("a finished phase starts only to bring its commits to the shared branch", a
   f.later();
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched: background dead0002");
   expect(f.brief()).toContain("Only the merge back is left");
+  expect(f.brief()).toContain("If a task is open again when you arrive, claim nothing");
+  expect(await sentFor(f)).toEqual({ mergeBack: true });
   f.git.merged = true;
   f.die();
   f.later();
@@ -176,8 +193,15 @@ test("a parked phase starts with the answer its overseer saved, and with nothing
   expect(askForCrew(["Which?", "--about", "alpha", "--phase", "1"], f.crews, f.deps)).toContain("Question 1 saved");
   expect(await launch()).toContain("waits for an answer");
   answerForCrew(["1", "Yes, the first"], f.crews, f.deps);
+  askForCrew(["Never answered?", "--about", "alpha", "--phase", "1"], f.crews, f.deps);
+  closeQuestion(f.crews.hub, f.runs()[0]!.id, 2, 1);
   expect(await f.launch("execute", "alpha", "1", "--note", "answered q1")).toContain("waits for an answer");
   expect(await launch()).toContain("Launched:");
+  const known = await arrived(f, ({ answerTo }) => ["Which?", "Another?", "Never answered?"].map(question => answerTo(question) ?? "none"));
+  expect(known).toEqual(["Yes, the first", "none", "none"]);
+  // An answer that came after the start was not given to this worker.
+  f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((worker) => ({ ...worker, madeAt: worker.madeAt - 60_000 })) } }));
+  expect(await arrived(f, ({ answerTo }) => answerTo("Which?"))).toBeUndefined();
 });
 
 test("a finished group starts again only for a new request for changes on its held head", async () => {
@@ -191,6 +215,7 @@ test("a finished group starts again only for a new request for changes on its he
   f.deps.runner.run = (argv, options) => argv[0] === "gh" && argv[2]?.endsWith("/7/reviews") ? { code: 0, stdout: JSON.stringify([{ id: 42, state: "CHANGES_REQUESTED", commit_id: head }]), stderr: "" } : run(argv, options);
   expect(await launch()).toContain("Launched:");
   expect(f.workers()[0]?.launch?.review).toContain("review 42 · #7");
+  expect(await sentFor(f)).toEqual({ review: "relaunched for review 42 · #7 · alpha 1" });
   f.jobs.get("dead0001")!.settled = true;
   f.die();
   f.later();

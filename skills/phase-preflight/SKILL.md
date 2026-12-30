@@ -31,7 +31,7 @@ Execute mode (`execute.md` → *Preflight the plan — the gate before decomposi
 - **Stage 0, item 3** skips directories the recon already outlined — read its note instead of re-running `ast-grep outline`.
 - **Stage 1** treats `principles.md` as the house rules, ranked above the canon.
 - **Stage 4** starts from the recon's testing-issue estimate and reports only deltas: obstacles recon missed, or estimates it got wrong. Do not restate its list.
-- **Stage 5** output goes back to execute mode, which applies the amendments and the defaults before decomposing and stops on the forks. Persist the note and ledger entries yourself as usual.
+- **Stage 5** output goes back to execute mode, which applies all amendments and defaults, convenes the persona council on the amended plan next, and asks your forks together with the council's. Put the amended plan into your note, because the council reads that. Persist the note and ledger entries yourself as usual.
 
 Scale the explanation to the decision. A local change that follows a proven path may need just one sentence.
 
@@ -144,7 +144,7 @@ under `Say if wrong:`.
 
 ## Forks for you
 
-Each with a recommendation; execute stops on them. If there are none, say so.
+Each with a recommendation. Execute asks them after the council. If there are none, say so.
 ```
 
 Which decision goes where is one rule for the whole plugin, `../spec/SKILL.md` → *Say if wrong*. Read that section when this skill runs outside `/spec`.

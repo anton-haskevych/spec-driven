@@ -31,6 +31,8 @@ function load(hint?: string, deps = contextDeps()) {
   return contextPack(fixture.project, { mode: "execute", name, hint }, deps);
 }
 
+const withOrigin = stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]);
+
 const opening = "Verify the target and authority in Stage B.";
 function enter(request: string, deps = contextDeps()) {
   const host = crewDepsOn(deps.runner, { env: { CODEX_THREAD_ID: "test" } });
@@ -114,7 +116,7 @@ test.each(["paused", "abandoned", "good-enough", "done"])("open tasks grant no a
 test("a status-only record edit overrides the active guide even at the same plan version", async () => {
   fixture.write("../_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\n---\n");
   const record = fakeRecord();
-  const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
+  const deps = contextDeps({ runner: withOrigin, seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
   const spec = specDoc({ layout: FIELDS_LAYOUT, phases: ["2"], status: "active" });
   seedRecord(record, {
     [specDocPath(name)]: spec,
@@ -142,7 +144,7 @@ test("the PR decision and sitter see the same standing mode after a board overri
   const settings = "---\ndocs: main\nboard:\n  record: on\n";
   fixture.write("../_playbook/settings.md", settings + "---\n");
   const record = fakeRecord();
-  const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
+  const deps = contextDeps({ runner: withOrigin, seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
   const check = async (expected: string) => {
     for (const mode of ["status", "babysit"] as const) {
       const pack = await contextPack(fixture.project, { mode, name, ...(mode === "babysit" && { hint: "A" }) }, deps);
@@ -170,7 +172,7 @@ test("a missing frozen board cannot grant a sitter stale file auto", async () =>
   expect(result).toMatch(/^Stop: .*board snapshot unavailable/);
 });
 
-const sentOn = (phase: string): Assignment => ({ spec: name, phase, cwd: fixture.project, person: "anton", ofSpecCrew: false, hasClaimed: false, ended: () => false });
+const sentOn = (phase: string): Assignment => ({ spec: name, phase, cwd: fixture.project, person: "anton", ofSpecCrew: false, hasClaimed: false, sentFor: {}, answerTo: () => undefined, ended: () => false });
 
 test("worker setup failures keep the retained stop or the original missing ledger refusal", async () => {
   const runner = stubRunner([[["git", "--no-optional-locks", "status"], { stdout: "" }]]);

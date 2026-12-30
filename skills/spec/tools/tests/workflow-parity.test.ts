@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { guideFile, SUB_COMMANDS } from "../context/request";
-import { openingOf } from "../context/overview";
+import { openingOf, withWorkflow } from "../context/overview";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { parsePhaseTitle } from "../core/phase-title";
@@ -12,6 +12,9 @@ import { parsePhaseLines } from "../core/progress";
 import { inspectCandidate } from "../runtime/package/candidate";
 import { ALIASES, PERSONAS, REVIEWERS } from "../runtime/package/contents";
 import { COMMANDS } from "../dispatch";
+import { runCodexCommand } from "../codex";
+import { crewDepsOn } from "./crew-fake-deps";
+import { stubRunner } from "./stub-runner";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const spec = "docs/specs/codex-runtime-support";
@@ -158,6 +161,60 @@ test("shared review prompts and native reviewer bindings name the same five spec
   });
   expect(prompts.sort()).toEqual([...REVIEWERS].sort());
   expect([...REVIEWERS, "debugger", "deep-research-analyst"].sort()).toEqual([...PERSONAS].sort());
+});
+
+test("a review lead receives the council call, five briefs and completion rules in order", async () => {
+  const deps = crewDepsOn(stubRunner([]), { env: { CODEX_THREAD_ID: "c0ffee12-0f75-4623-beeb-95b1e6509824" } });
+  const answer = await runCodexCommand(["spec-review", "alpha"], root, deps, async (_command, _project, _deps, options) => {
+    options?.onWorkflow?.("review");
+    return "main folder: stale";
+  });
+  const inOrder = ["main folder: stale", "session register review", "`spec-driven:persona-council`",
+    "I want to make sure that this whole spec has clean architecture, clean layers, and no code smells. I want to make sure that it's just built in a proficient, logical way that doesn't have any hidden or untested logic.",
+    "## 8. Report and stop", ...["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"].map((role, at) => `### Agent ${at + 1}: ${role}`),
+    "verdict: sound | fix-then-proceed | rethink", "### Reviewers"];
+  const places = inOrder.map(part => answer.indexOf(part));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+  expect(read("skills/persona-council/SKILL.md")).toMatch(/caller.*question.*word for word/is);
+});
+
+test.each(["prep", "create", "review"])("Claude shows a longer answer than this only as a preview, so %s stays below it", (mode) => {
+  const limit = 30_000, roomForPathsAndWarnings = 2_000;
+  expect(withWorkflow("", join(root, "skills/spec"), mode).length).toBeLessThan(limit - roomForPathsAndWarnings);
+});
+
+// The order in which an agent reads what it has to do. A step that is gone or comes too early fails here.
+const PLANNING = {
+  prep: ["session register prep <name>", "**Exists, seeded**", "`spec-driven:explore-waves`", "## Stage 1", "**≤ 30 lines", "**Then stop and wait.**",
+    "In Codex use one `spawn_agent`", "This product brief is your contract", "A missing or failed report is a gap", "## Stage 6", "[create.md](create.md) and the [phase rules](references/phases.md) whole", "# Send to origin"],
+  create: ["existing plan first. If one exists, say so and stop", "grants no permission to implement", "session register create <name>", "look for a plan again", "show it and wait", "A `seed.md` or research, but no brief?",
+    "The user approves the design", "stop and agree on them with the user", "### 6. Write", "templates.md) whole now", "`board record on`", "card cover <id> <name>", "## After writing",
+    "this spec's review at 1", "Stay in the author role", "## Work kinds", "### Which phase waits", "## Phase edges", "# Send to origin"],
+};
+
+test.each(Object.entries(PLANNING))("%s arrives with its stops, calls and sending in order", (mode, steps) => {
+  const answer = withWorkflow("", join(root, "skills/spec"), mode);
+  let last = -1;
+  for (const step of steps) {
+    const at = answer.indexOf(step, last + 1);
+    expect(at, step).toBeGreaterThan(last);
+    last = at;
+  }
+  expect(answer).not.toContain("$ARGUMENTS");
+  expect(answer).not.toContain("five specialists");
+});
+
+test("the templates write a board plan only after every other file, the ledger index included", () => {
+  const templates = read("skills/spec/references/templates.md");
+  const board = templates.indexOf("## With the board on");
+  for (const file of ["CLAUDE.md", "design.md", "technical.md", "progress.md", "pr-opening.md", "code-map.md", "ledger/INDEX.md"])
+    expect(templates.lastIndexOf("#### `docs/specs/<name>/" + file, board), file).toBeGreaterThan(-1);
+  expect(templates.slice(board)).not.toMatch(/^#+ (?!With)/m);
+});
+
+test("the quality reviewer preloads its two skills by names Claude resolves, structure first", () => {
+  expect(frontmatter("agents/code-quality-reviewer.md").data.skills).toEqual(["spec-driven:structural-principles", "spec-driven:code-quality-review"]);
 });
 
 test("canonical agents and support skills retain their names, phases and scope", () => {

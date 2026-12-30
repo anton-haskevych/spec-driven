@@ -1,5 +1,5 @@
 import type { Git } from "../core/git";
-import { NETWORK, NOTHING_ELSE, reply, type PushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply, type PushOutcome } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 
 // An atomic push may reject the sibling updates only because the spec lease lost.
@@ -27,7 +27,7 @@ export function pushTogether(git: Git, updates: readonly Update[], board: string
   const refs = updates.map(({ sha, ref }) => sha + ":" + ref);
   const leases = updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected);
   const result = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(hooks ? [] : ["--no-verify"]), ...leases, "origin", ...refs],
-    { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
+    { ...NETWORK, ...(hooks && PUSH_WITH_HOOKS), env: { ...NETWORK.env, LC_ALL: "C" } });
   return atomicPush(result, refs, board, uncertain, claims);
 }
 

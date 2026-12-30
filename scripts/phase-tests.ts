@@ -25,12 +25,15 @@ export function focusedTests(changed: string[], { tests, reverse }: TestIndex) {
 function instructionChecks(path: string) {
   const checks = ["commands-table", "skill-wiring", "workflow-parity"];
   if (references.match(path)) checks.push("codex-candidate");
-  if (/\/(oversee-crew|execute|worker|handoff|babysit|pr-gate)\.md$|\/references\/crew\//.test(path)) checks.push("crew-one-spec-wiring");
+  if (/\/(oversee-crew|execute|start-phase|merge-back|worker|handoff|babysit|pr-gate)\.md$|\/references\/crew\//.test(path)) checks.push("crew-one-spec-wiring");
+  if (/\/oversee-crew\.md$|\/references\/crew\//.test(path)) checks.push("crew-delivery");
+  if (/\/babysit\.md$/.test(path)) checks.push("babysit-delivery");
+  if (/\/(cloud-worker|principles)\.md$/.test(path)) checks.push("cloud-brief");
   if (/\/(oversee-crew|rotation)\.md$/.test(path)) checks.push("crew-rotation-due");
   if (/\/(oversee-crew|cloud)\.md$/.test(path)) checks.push("cloud-arrivals");
   if (/\/(SKILL|review|prep|create|handoff|card|send)\.md$/.test(path)) checks.push("skill-send-wiring");
   if (/\/(SKILL|native-entry)\.md$/.test(path)) checks.push("native-guidance", "skill-hook-wiring");
-  if (/\/(execute|resume|native-entry)\.md$/.test(path)) checks.push("skill-startup");
+  if (/\/(execute|start-phase|resume|native-entry)\.md$/.test(path)) checks.push("skill-startup");
   if (/\/(SKILL|prep|create|handoff|review|card|update|resume|babysit|ledger)\.md$/.test(path)) checks.push("skill-close-wiring");
   return checks;
 }

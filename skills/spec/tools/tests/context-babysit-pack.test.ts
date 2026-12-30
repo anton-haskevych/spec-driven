@@ -23,6 +23,11 @@ describe("babysitPack", () => {
     expect(pack).not.toContain("Mode:");
   });
 
+  test("a saved hold counts without the word, and a spec called hold is no hold", () => {
+    expect(babysitPack({ state, doctor: "", sentWithHold: true }, "B")).toContain("Mode: hold-for-review");
+    expect(babysitPack({ state: { ...state, spec: { name: "hold", dir: "/specs/hold" } }, doctor: "" }, "B")).not.toContain("Mode:");
+  });
+
   test("an unknown group still says so", () => {
     expect(babysitPack({ state, doctor: "" }, "C hold")).toBe("No PR group C in pr-babysit; its groups: B. Tell the user and stop.");
   });

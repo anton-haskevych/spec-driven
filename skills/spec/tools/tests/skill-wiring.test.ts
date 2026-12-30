@@ -13,6 +13,7 @@ const packaged = (file: string) => readFileSync(join(import.meta.dir, "../../../
 const read = (file: string) => packaged("skills/spec/" + file);
 const skill = read("SKILL.md");
 const execute = read("execute.md");
+const start = read("references/start-phase.md");
 const section = (heading: string) => skill.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
 
 function overview(mode: string) {
@@ -61,13 +62,13 @@ function navigation(markdown: string) {
 
 test("phase authors, reviewers and executors use the same work kinds", () => {
   for (const mode of ["SKILL", "create", "update", "execute", "review", "archetypes"]) {
-    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#work-kinds");
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/phases.md#work-kinds");
   }
 });
 
 test("create and update route dependency edits to the wait decision", () => {
   for (const mode of ["create", "update"]) {
-    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#which-phase-waits");
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/phases.md#which-phase-waits");
   }
 });
 
@@ -106,18 +107,18 @@ test("the Tools index leads to every operation in the packaged catalog", () => {
 test("decision links lead to the matching command syntax", () => {
   for (const [file, command, topic] of [
     ["prep.md", "session", "sessions"], ["create.md", "session", "sessions"], ["review.md", "session", "sessions"],
-    ["execute.md", "trees", "trees"], ["execute.md", "claim", "claims"], ["oversee-crew.md", "trees", "trees"],
+    ["references/start-phase.md", "trees", "trees"], ["references/start-phase.md", "claim", "claims"], ["references/crew/other-lines.md", "trees", "trees"],
     ["list.md", "board", "board"],
   ] as const) {
     const reference = navigation(read(file)).links.find(link => link.endsWith("#" + topic));
     if (!reference) throw Error(`${file} needs a link to ${topic}`);
-    const path = reference.split("#")[0]!;
+    const path = join(dirname(file), reference.split("#")[0]!);
     const entry = read(path).split(/^## /m).find(part => part.toLowerCase().startsWith(topic + "\n"));
     const example = entry?.match(/tools\/spec\.ts ([^`]+)/)?.[1];
     expect(example, reference).toStartWith(command + " ");
     expect(COMMANDS[command]?.usage, reference).toStartWith(example!);
   }
-  expect(execute).toMatch(/tools\/spec\.ts trees place .*tools\/spec\.ts claim take /s);
+  expect(start).toMatch(/tools\/spec\.ts trees place .*tools\/spec\.ts claim take /s);
 });
 
 test("a supplied status ends at its table and prep and create keep the batch check", () => {
@@ -190,7 +191,7 @@ describe("execution wiring", () => {
   });
 
   test("phase tick accepts the evidence for crew self-approval", () => {
-    const evidence = /--evidence "(self-approved per [^"]+)"/.exec(execute)?.[1];
+    const evidence = /--evidence "(self-approved per [^"]+)"/.exec(start)?.[1];
     expect(evidence).toContain("crew.self-approve");
     expect(hasEvidence((evidence ?? "").replace("<YYYY-MM-DD>", "2026-10-13"))).toBe(true);
   });
@@ -227,7 +228,7 @@ describe("plan changes wiring", () => {
   });
 
   test("plan edits join and create applies the plan on the board", () => {
-    for (const file of ["execute.md", "review.md", "update.md"]) expect(read(file)).toContain("tools/spec.ts join <spec>`");
+    for (const file of ["references/start-phase.md", "review.md", "update.md"]) expect(read(file)).toContain("tools/spec.ts join <spec>`");
     expect(linkedProcedure(read("create.md"), /^### 6\. Write$/m)).toContain("tools/spec.ts plan apply <name> --file <draft.json>`");
   });
 

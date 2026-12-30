@@ -4,7 +4,7 @@ import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";
-import { retainResult } from "../context/worker-result";
+import { savePack, wholeAnswer } from "../context/worker-result";
 import { workerNotes, wholeNotes } from "../context/in-flight";
 import { hostname } from "node:os";
 import { existsSync } from "node:fs";
@@ -29,7 +29,8 @@ import { doctorReport } from "./doctor";
 import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
-import type { WorkflowEntry } from "../context/overview";
+import { existingPlanRefusal } from "../context/existing-plan";
+import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
@@ -76,6 +77,8 @@ export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   env?: Env;
   now?: () => Date;
   worker?: Assignment;
+  // Of a PR's babysitter that a crew sent.
+  sentWithHold?: boolean;
 }
 
 export function systemContextDeps(): ContextDeps {
@@ -91,6 +94,8 @@ export function systemContextDeps(): ContextDeps {
 
 export async function contextPack(projectDir: string, request: ContextRequest & { inferredFrom?: string },
   deps: ContextDeps = systemContextDeps()): Promise<string> {
+  const refusal = deps.onWorkflow && existingPlanRefusal(projectDir, request, deps, deps.now?.() ?? new Date());
+  if (refusal) return refusal;
   if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
@@ -133,8 +138,7 @@ function loadTarget(projectDir: string, name: string, mode: string, deps: Contex
   return { plans, found, listen };
 }
 
-async function specPack(projectDir: string, request: ContextRequest, target: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
-  const { name, inferredFrom } = target;
+async function specPack(projectDir: string, request: ContextRequest, { name, inferredFrom }: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
   const loaded = loadTarget(projectDir, name, request.mode, deps);
   if (typeof loaded === "string") return loaded;
   const { plans, found, listen } = loaded;
@@ -149,7 +153,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
     return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan,
-      prs: plans.prs(found.spec.name), onWorkflow: deps.onWorkflow }, request.hint));
+      prs: plans.prs(found.spec.name), sentWithHold: deps.sentWithHold, onWorkflow: deps.onWorkflow }, request.hint));
   }
   const heldHere = await deps.readHeld(projectDir);
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;
@@ -175,10 +179,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
   if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
-  const input = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
-    onWorkflow: startup?.stopped ? undefined : deps.onWorkflow };
+  let job: PhaseWorkflow["job"] | undefined;
+  const input: Omit<PackInput, "playbooks"> = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
+    ...(deps.worker && { sentFor: deps.worker.sentFor, answerTo: deps.worker.answerTo }),
+    onJob: startup?.stopped ? undefined : (chosen) => { job = chosen; } };
   const pack = block(executeBody(projectDir, input, selected.value, picked.read));
-  return deps.worker ? retainResult(pack, wholeNotes(workerNotes(state, phase).other)) : pack;
+  const saved = deps.worker && savePack(pack, wholeNotes(workerNotes(state, phase).other));
+  return (job && deps.onWorkflow?.("execute", { job, pack, ...(saved && { saved }) })) ?? (saved ? wholeAnswer(saved) : pack);
 }
 
 type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean; table?: boolean };

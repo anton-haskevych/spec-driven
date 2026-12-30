@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { contextCommand } from "../../context/request";
+import { contextCommand, splitHold } from "../../context/request";
 import { expandNamedTick } from "../../crew/short-command";
 import { ALIASES } from "../package/contents";
 
@@ -35,7 +35,7 @@ export function parseInvocation(argv: readonly string[], root: string): Invocati
   const asked = [...(alias ? [alias] : []), request];
   const { mode, args } = contextCommand(asked);
   const isShortCrew = mode === "route" && args[0] === "oversee";
-  const known = { mode: isShortCrew ? "oversee-crew" : mode, hold: mode === "babysit" && args[2] === "hold", ...(revision !== undefined && { revision }) };
+  const known = { mode: isShortCrew ? "oversee-crew" : mode, hold: mode === "babysit" && splitHold(args.slice(1)).hold, ...(revision !== undefined && { revision }) };
   if (command.length) return { ...known, command, isBare: false };
   return { ...known, isBare: true, command: known.mode === "oversee-crew" ? overseer(isShortCrew ? args.slice(1) : args) : ["context", ...asked] };
 }

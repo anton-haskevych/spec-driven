@@ -96,7 +96,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
     "hooks/hooks.json", "codex-hooks/hooks.json",
     "skills/spec/principles.md", "skills/spec/archetypes.md", "skills/persona-council/references/code.md",
     "skills/explore-waves/agents/openai.yaml", "skills/spec/tools/runtime/write-guard.ts",
-    "skills/spec/tools/runtime/codex/personas.ts",
+    "skills/spec/tools/runtime/personas.ts",
     ...["invocation", "entry", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
   ];
   for (const path of files) {
@@ -111,8 +111,8 @@ test("the installed workflow requires its instructions, agents, handlers and pla
 test("a native module cannot disappear, redirect or change at the same catalog version", () => {
   const before = inspectCandidate(tree.root);
   if (!before.ok) throw Error(before.reason);
-  for (const name of ["daemon", "worker-host", "personas"]) {
-    const path = `skills/spec/tools/runtime/codex/${name}.ts`;
+  for (const name of ["codex/daemon", "codex/worker-host", "personas"]) {
+    const path = `skills/spec/tools/runtime/${name}.ts`;
     const file = join(tree.root, path);
     const original = readFileSync(file);
     rmSync(file);
