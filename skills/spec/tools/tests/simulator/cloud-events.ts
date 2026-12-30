@@ -160,7 +160,8 @@ function startedUnasked({ store, named, cloud }: Computer): string[] {
 }
 
 // People answer, and start again what they stopped. Whoever still lives in the cloud pushes something now and then.
-const calm = (world: Computer): Calm => ({ rounds: 14, pauseMs: 31 * 60_000, async eachRound() {
+// One that died after a second question is told several things in turn, and each gets its whole wait before it is closed.
+const calm = (world: Computer): Calm => ({ rounds: 14, pauseMs: 31 * 60_000, isSettling: () => cloudRows(world).some(row => occupies(row) && !world.hosts.sessions.some(session => session.id === row.session && world.hosts.alive(session))), async eachRound() {
   const { cloud, hosts } = world;
   Object.assign(cloud, { losesNext: false, limitIsUsedUp: false });
   for (const question of cloud.questions.open()) cloud.questions.answer(question);

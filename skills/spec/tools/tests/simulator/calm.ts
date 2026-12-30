@@ -8,9 +8,11 @@ import { editsIn, hasPersonsEdits, isPersons } from "./plan";
 // The trouble is over: everything answers, and both crews have an overseer who ticks. Now everything that got stuck has to
 // come loose without anybody's help.
 // `eachRound`: what people and sessions go on doing. A silence takes longer to settle, so some need more time.
-export interface Calm { eachRound?(): Promise<void>; pauseMs?: number; rounds?: number }
+// `isSettling`: somebody still has a silence to sit out. They get MORE_ROUNDS at most, so whoever is stuck is still found.
+export interface Calm { eachRound?(): Promise<void>; pauseMs?: number; rounds?: number; isSettling?(): boolean }
+const MORE_ROUNDS = 10;
 
-export async function calmDown(computer: Computer, { eachRound = async () => {}, pauseMs = 130_000, rounds = 3 }: Calm = {}): Promise<string[]> {
+export async function calmDown(computer: Computer, { eachRound = async () => {}, pauseMs = 130_000, rounds = 3, isSettling = () => false }: Calm = {}): Promise<string[]> {
   const { store, jobs, hosts, origin, plan } = computer;
   const crews = store.read().runs.map(({ id }) => id);
   origin.offline = false;
@@ -26,7 +28,7 @@ export async function calmDown(computer: Computer, { eachRound = async () => {},
   };
   // Longer than anything that was sent or opened may take, also to a worker in the cloud.
   computer.pass(50 * 60_000);
-  for (let count = 0; count < rounds; count++) await round();
+  for (let count = 0; count < rounds || (isSettling() && count < rounds + MORE_ROUNDS); count++) await round();
   const { workers, claims, runs } = store.read();
   // A parked turn cannot be resumed to hear an answer while its crew is paused.
   // Its worker and claim must still settle after resume, checked by finishEverything and cloud-events.
