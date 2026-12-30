@@ -21,6 +21,10 @@ export function documents(folder: string, head: string, base: string) {
       [["git", "rev-parse", "--verify", "HEAD^{commit}"], line(head)],
       [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], line(base)],
       [["git", "--no-replace-objects", "merge-base", head, base], line(base)],
+      // Its specs come from the folder.
+      [["git", "merge-base", "--is-ancestor", "m", base], { code: 1 }],
+      [["git", "cat-file", "-e", "m^{commit}"], { code: 1 }],
+      [["git", "rev-parse", "--show-prefix"], { code: 1 }],
       [["git", "--no-replace-objects", "diff", "--name-only", "--no-renames", "-z", base, head], { stdout: path + "\0" }],
       ...[head, base].flatMap(
         ref =>

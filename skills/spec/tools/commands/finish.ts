@@ -67,7 +67,7 @@ export async function finishCommand(projectDir: string, args: readonly string[],
   });
   if (typeof finished === "string") return `finish: ${finished}`;
   const { facts, verdict, said } = finished;
-  if (verdict.kind === "safe" && facts.remote.kind === "read" && facts.remote.statusDue === "done") void startLook(projectDir, spec);
+  if (verdict.kind === "safe" && facts.remote.kind === "read" && facts.remote.statusDue === "done") void startLook(projectDir, { finish: spec });
   return [...said, ...verdict.kind === "passed-on" ? [] : alsoHere(facts), ...openLines(verdict.open), closeLine(verdict),
     ...isCrewWorker(git, session) ? [] : [closeSentence(verdict, { folderGoes: folderGoes(facts) })]].join("\n");
 }

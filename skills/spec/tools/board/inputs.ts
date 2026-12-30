@@ -24,9 +24,13 @@ export interface BaseRef {
   sha: string;
   date: string;
   fetch: Result<void> | "local";
+  // The hub's, and the last look at the remote went well. Enough to show, whatever its age. A start goes by `fetch`.
+  isCurrent?: boolean;
   // When what the remote said was read. Absent: just now, or never (`fetch`).
   readAt?: string;
 }
+
+export const isBaseGoodToShow = ({ fetch, isCurrent }: BaseRef): boolean => fetch !== "local" && (fetch.ok || isCurrent === true);
 
 export type SpecStage = "prep" | "create";
 

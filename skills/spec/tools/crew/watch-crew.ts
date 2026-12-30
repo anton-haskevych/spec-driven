@@ -44,10 +44,10 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
     return last = { look, shared: sharedWatch(upkeep, scopeOfLook(look, facts), look, sessionsHere(facts.crews, facts.run.project)) };
   }
   const now = () => factsOf(crews, id), sight = cloudSight(hub, deps.runner);
-  function pushedSince(facts: CrewFacts, { at, tips }: LastLook): string | undefined {
+  function pushedSince(facts: CrewFacts, { at, cloudReadAt, tips }: LastLook): string | undefined {
     for (const worker of atWork(facts).filter(({ cloud }) => cloud)) {
       const branch = sight.branch(worker), tip = tips.get(worker.id);
-      const news = branch.ok ? cloudNews(worker, branch.value, { at, now: deps.now().getTime(), ...(tip !== undefined && { tip }) }) : undefined;
+      const news = branch.ok ? cloudNews(worker, branch.value, { at, now: deps.now().getTime(), ...(cloudReadAt !== undefined && { readAt: cloudReadAt }), ...(tip !== undefined && { tip }) }) : undefined;
       if (news) return news;
     }
     return undefined;

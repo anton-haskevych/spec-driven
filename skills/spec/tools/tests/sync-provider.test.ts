@@ -34,7 +34,7 @@ test("a decision about an open PR on github.com is news once, and an unanswered 
   const answered = clock.now;
   origin.write("taras", "tick tags 4.1", { "specs/tags/phases/4.json": "1 of 8" });
   await later({ state: "CLOSED" });
-  expect(valueOf(upkeep.freshness())).toEqual({ tried: clock.now, record: clock.now, claims: clock.now, pulls: answered, pullsProblem: "origin unreachable" });
+  expect(valueOf(upkeep.freshness())).toEqual({ tried: clock.now, record: clock.now, claims: clock.now, pulls: answered, left: clock.now, pullsProblem: "origin unreachable" });
   origin.githubDown = false;
   await later({ state: "MERGED" });
   await later({ state: "MERGED" });

@@ -38,7 +38,13 @@ export function reportsSilence(worker: Pick<Worker, "host">): boolean {
 
 export const QUIET_MINUTES = 20;
 
-export function quietDeadline(worker: Worker, branch: PushedBranch): number | undefined {
+// What was heard when. Nobody was quiet while origin could not be asked.
+export function quietSince(worker: Worker, branch: PushedBranch): number | undefined {
+  const due = quietDeadline(worker, branch);
+  return due !== undefined && branch.readAt >= due ? due : undefined;
+}
+
+function quietDeadline(worker: Worker, branch: PushedBranch): number | undefined {
   const { cloud } = worker;
   if (!cloud || !reportsSilence(worker) || !occupies(worker) || worker.state === "starting" || cloud.leaves || cloud.waitingFor) return;
   if (cloud.question && (cloud.question.pending || cloud.question.answerNumber === undefined)) return;
@@ -88,18 +94,19 @@ export function silenceOf(worker: Worker, branch: PushedBranch, said?: Said): "n
 }
 
 // What a crew's last look knew: when it was, and which commit it brought home or found that it can't.
-export interface LookedAt { at: number; tip?: string; now: number }
+// `readAt`: when the branches of quiet workers had been read by then, which an outage keeps old.
+export interface LookedAt { at: number; readAt?: number; tip?: string; now: number }
 
 // Why that crew has to look again. Only a round that began after its look can know more than it.
-export function cloudNews(worker: Worker, branch: PushedBranch, { at, tip = worker.cloud?.base, now }: LookedAt): string | undefined {
+export function cloudNews(worker: Worker, branch: PushedBranch, { at, readAt = at, tip = worker.cloud?.base, now }: LookedAt): string | undefined {
   const { cloud } = worker;
   if (!cloud || !occupies(worker)) return undefined;
   // The clock decides that, not origin.
   if (cloud.leaves && at < cloud.leaves.by && now >= cloud.leaves.by) return `${worker.title} had its five minutes`;
   if (branch.readAt > at && hasPushed(worker, branch) && branch.tip !== tip) return `${worker.title} pushed in the cloud`;
   if (reportsSilence(worker)) {
-    const due = quietDeadline(worker, branch);
-    return due !== undefined && at < due && now >= due ? `${worker.title} has been quiet in the cloud` : undefined;
+    const due = quietSince(worker, branch);
+    return due !== undefined && Math.min(at, readAt) < due ? `${worker.title} has been quiet in the cloud` : undefined;
   }
   if (branch.readAt <= at || cloud.waitingFor) return undefined;
   if (isOver(worker, branch)) return `${worker.title} stayed quiet in the cloud`;

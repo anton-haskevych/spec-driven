@@ -45,8 +45,9 @@ import { docsOf, type AnySpec } from "../core/spec-docs";
 export const FETCH_TIMEOUT_MS = 10_000;
 
 // `local`: only what this clone has, and what is remembered of its folders. It asks no sessions and saves nothing.
-// `names`: only what these specs need. `readNow`: which folders are read whatever is remembered of them.
-export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow }
+// `names`: only what these specs need. `readNow`: which folders are read whatever is remembered of them. `onlyShows`: nobody
+// starts work by it, so it takes the newest main that this clone has.
+export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow; onlyShows?: boolean }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
@@ -89,7 +90,7 @@ export async function loadRuntimeBoardInputs(
   projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
   const { local } = request;
-  const start = await loadBoardBase(projectDir, { ...request, readNow: "own" }, runners, now);
+  const start = await loadBoardBase(projectDir, { ...request, readNow: "own", onlyShows: !request.from }, runners, now);
   if (!start.ok) return start;
   if (!request.from) runners = localGitReaders(runners);
   const { mainline, shared } = start.value;
@@ -123,7 +124,7 @@ export async function loadRuntimeBoardInputs(
   return { ok: true, value: { ...project, ...observed.value, ...(shared && { cloudPushes: shared.cloudPushes, cloudProviders: shared.cloudProviders }) } };
 }
 
-async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow, onlyShows }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const from: ReadFrom = local ? "clone" : asked ?? "hub";
   if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
   const branch = defaultBranch(projectDir, runner);
@@ -135,7 +136,7 @@ async function loadBoardBase(projectDir: string, { local, from: asked, purpose, 
     ...(readNow === "own" && { own: checkoutRoot(git, projectDir) }) });
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
-  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, names: names?.length ? names : undefined, ...(shared && { shared }) });
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, onlyShows, names: names?.length ? names : undefined, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
   const { nodes } = mainline.value;

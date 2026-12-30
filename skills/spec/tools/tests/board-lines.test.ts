@@ -9,7 +9,8 @@ const plan = (planVersion: number) => ({ spec: specDoc({ name: "alpha", planVers
 
 describe("boardLine", () => {
   test("a live read names the plan version", () => {
-    expect(boardLine({ kind: "read", view, live: true, ageMs: 0 }, plan(9))).toBe("Board: live · plan v9");
+    expect(boardLine({ kind: "read", view, live: true, ageMs: 0 }, plan(9))).toBe("Board: plan v9");
+    expect(boardLine({ kind: "read", view, live: false, isCurrent: true, ageMs: 3 * 60 * 60_000 }, plan(9)), "nobody looked since, and nothing went wrong").toBe("Board: plan v9");
   });
 
   test("a local read says how old the copy is, and why it wasn't fetched", () => {

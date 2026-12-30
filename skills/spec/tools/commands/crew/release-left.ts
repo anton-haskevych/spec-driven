@@ -2,6 +2,8 @@ import { releaseEndedClaims, lookAfterPeople } from "../../crew/settle-ended";
 import { gitAt } from "../../core/git";
 import { isSession } from "../../crew/rules/crews";
 import { ownSessionId } from "../../sessions/own";
+import { sendWhatIsLeft } from "../../sync/start-sender";
+import { senderOf } from "../../sync/write-ports";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewWorkers } from "./crew-workers";
 import type { CrewsAtHand } from "./open-crews";
@@ -14,7 +16,8 @@ export async function releaseLeftClaims(root: string, { crews, deps = executionD
   const by = ownSessionId(deps.env) ?? "", workers = crewWorkers(crews, root, deps);
   try {
     await lookAfterPeople({ crews, by, workers });
-    await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
+    await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers, later: true });
+    sendWhatIsLeft(crews.hub, crews.project, crews.commonDir, deps.now().getTime(), (start) => void senderOf(deps)(start));
     deps.sweepFolders?.(root);
   } catch { /* asked again the next time */ }
 }

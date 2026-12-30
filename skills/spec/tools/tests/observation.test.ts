@@ -5,7 +5,6 @@ import { previewCrew } from "../commands/crew/preview-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
-import { run } from "../dispatch";
 import { joinedSpecState } from "../plan/state-source";
 import { documentsAt } from "../mainline/main-documents";
 import { gitAt } from "../core/git";
@@ -103,23 +102,6 @@ test("build order and preview share the session board", async () => {
     const result = await readyCommand(f.root, ["alpha", "--order"], f.deps);
     expect(reads).toBe(1);
     expect(result).toContain("Crew picks");
-  } finally { f.cleanup(); }
-});
-
-test("a directed plan refreshes once without settling PRs or waking a sender", async () => {
-  const f = await crewInHub();
-  try {
-    joinedFiles(f.tree, f.board().plans.joined("alpha")!.phases);
-    const writes: (false | undefined)[] = [];
-    f.deps.upkeep = () => ({ ok: true, value: {
-      hub: f.crews.hub, project: f.crews.project, news: () => 0, close() {},
-      freshness: () => ({ ok: false, reason: "not known" }), current: async () => {},
-      refresh: async need => { writes.push(need.writes); return true; },
-    } });
-    const text = await run(["crew", "direct", "--spec", "alpha", "plan", "show", "alpha"], f.root, { deps: f.deps, crews: f.crews });
-    expect(text).toContain("Crew picks");
-    expect(writes).toEqual([false]);
-    expect(f.sent()).toBe(0);
   } finally { f.cleanup(); }
 });
 

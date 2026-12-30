@@ -80,3 +80,11 @@ test("a person hears what the worker was told once at another commit, except wha
   expect([whoHears(run, back("conflict", "t")), whoHears(run, back("moved", "t")), whoHears({ branch: "" }, back("conflict", "t"))]).toEqual(["person", "worker", "worker"]);
   expect(whoHears({ ...run, leaves: { by: NOW, why: "stopped" } }, back("conflict", "t"))).toBe("nobody");
 });
+
+test("a quiet Codex worker is told once origin was read after its twenty minutes, also when a tick looked during an outage", () => {
+  const worker = { ...row({}), host: "codex" as const, sentAt: 0 }, news = (readAt: number, looked: { at: number; readAt?: number }) =>
+    cloudNews(worker, { tip: "b", readAt: readAt * MINUTE }, { at: looked.at * MINUTE, ...(looked.readAt !== undefined && { readAt: looked.readAt * MINUTE }), now: 60 * MINUTE });
+  const quiet = "alpha execute 2 has been quiet in the cloud";
+  expect([news(19, { at: 10 }), news(20, { at: 10 })]).toEqual([undefined, quiet]);
+  expect([news(40, { at: 30, readAt: 19 }), news(40, { at: 41, readAt: 40 })]).toEqual([quiet, undefined]);
+});

@@ -5,6 +5,7 @@ import type { RuntimeSession, SessionRef } from "../runtime/sessions";
 import type { PhaseActivity } from "./activity";
 import { ago } from "./cells";
 import type { BoardInputs } from "./inputs";
+import { isGoodToShow } from "../record/read";
 import type { RuntimeBoardInputs } from "./load";
 import type { Board, FlightRow } from "./model";
 import { runtimeFlightRows } from "./runtime-flight";
@@ -25,7 +26,7 @@ export type BoardView = BoardInputs | ObservedBoard;
 export function observationHealth(inputs: RuntimeBoardInputs, evidence: SessionEvidence[]): Health {
   const { snapshot, plans: { record, pending } } = inputs;
   const warnings: string[] = [];
-  if (record.kind === "read" && !record.live) {
+  if (record.kind === "read" && !isGoodToShow(record)) {
     const age = record.ageMs === undefined ? "unknown age" : `${ago(new Date(0), new Date(record.ageMs))} old`;
     warnings.push(`Board record cached (${age})${record.offline ? " · origin unreachable" : ""}`);
   }

@@ -1,4 +1,4 @@
-import { originTip } from "../core/local-commits";
+import { hasCommit, originTip } from "../core/local-commits";
 import { newestMain } from "./newest-main";
 import { committedBacklog, type BacklogItem } from "../backlog/items";
 import type { BaseRef, SpecStage } from "../board/inputs";
@@ -24,6 +24,8 @@ export interface MainlineOptions {
   from: ReadFrom;
   // With `hub`: what it said. Without it a clone has what it fetched itself.
   shared?: Shared;
+  // The newest main of another clone isn't fetched for it.
+  onlyShows?: boolean;
 }
 
 export interface Mainline {
@@ -59,7 +61,7 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   const docs = documentsAt(git, sha, scope);
   if (!docs.ok) return docs;
   const { settings, plans } = observed ?? source(publishedSettings(docs.value).settings);
-  const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString() } : {};
+  const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString(), isCurrent: shared.problem === undefined } : {};
   return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans, scope) } };
 }
 
@@ -72,8 +74,8 @@ function pinBase(git: Git, branch: string, options: MainlineOptions): Result<{ s
   return { ok: true, value: { sha: local.value, fetch: pinned ?? "local" } };
 }
 
-function sharedBase(git: Git, branch: string, { shared, now }: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
-  const { sha, fromRound } = newestMain(git, branch, shared?.main, bringCommit);
+function sharedBase(git: Git, branch: string, { shared, now, onlyShows }: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
+  const { sha, fromRound } = newestMain(git, branch, shared?.main, onlyShows ? hasCommit : bringCommit);
   if (sha === undefined) return { ok: false, reason: `no origin/${branch} ref` };
   return { ok: true, value: { sha, fetch: fromRound ? freshness(shared, now) : { ok: false, reason: shared?.problem ?? "no session here has read the remote yet" } } };
 }

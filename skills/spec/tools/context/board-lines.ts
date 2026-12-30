@@ -1,9 +1,9 @@
 import { OLDER_PLUGIN } from "../record/layout";
-import { ago, agoInSeconds } from "../board/cells";
+import { ago } from "../board/cells";
 import type { ReadSpecFile } from "../core/spec-docs";
 import { entryTasks, taskKey } from "../plan/entry-tasks";
 import type { JoinedPlan } from "../plan/state-source";
-import type { RecordRead } from "../record/read";
+import { isGoodToShow, type RecordRead } from "../record/read";
 
 
 // Only a joined spec's pack opens with it: a spec on files reads as it always did.
@@ -12,7 +12,7 @@ export function boardLine(read: RecordRead, joined: JoinedPlan | undefined, pend
   if (read.kind !== "read" || !joined) return undefined;
   const queued = pending === 0 ? "" : ` · ${pending} ${pending === 1 ? "change" : "changes"} not sent yet`;
   const plan = `plan v${joined.spec.planVersion}${queued}`;
-  if (read.live) return `Board: live${read.ageMs ? `, read ${agoInSeconds(new Date(0), new Date(read.ageMs))} ago` : ""} · ${plan}`;
+  if (isGoodToShow(read)) return `Board: ${plan}`;
   const age = read.ageMs === undefined ? "of unknown age" : `from ${ago(new Date(0), new Date(read.ageMs))} ago`;
   return `Board: local copy ${age}${read.offline ? " (origin unreachable)" : ""} · ${plan}`;
 }

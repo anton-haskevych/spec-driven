@@ -9,6 +9,7 @@ import type { PlanSource } from "../plan/read-plans";
 import { completePlan, type JoinedPlan } from "../plan/state-source";
 import { isPlainObject, parseDoc } from "../record/document";
 import { currentSpecLayout } from "../record/layout";
+import { isGoodToShow } from "../record/read";
 import { gitRecordPort } from "../record/ref";
 import { viewOfTexts, type RecordView } from "../record/view";
 import { sessionLabel } from "../sessions/label";
@@ -21,7 +22,7 @@ interface Change { path: string; before: string; after: string; kind: string }
 // moving tracking ref, a local replacement or a lazy fetch for missing history.
 export function planAuthorLine(dir: string, runner: Runner, plans: PlanSource, name: string): string | undefined {
   const { record, pending } = plans;
-  if (pending || record.kind !== "read" || !record.live || record.view.tip.kind !== "at") return;
+  if (pending || record.kind !== "read" || !isGoodToShow(record) || record.view.tip.kind !== "at") return;
   const tip = record.view.tip.sha;
   const plan = plans.joined(name);
   if (!plan || !completePlan(plan, name) || !currentSpecLayout(plan.spec.layout) || !fullCommit(tip)

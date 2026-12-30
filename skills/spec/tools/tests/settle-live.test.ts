@@ -60,10 +60,13 @@ function fixture() {
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
-  const upkeep = upkeepOn(hub, project, { ...origin, settle: async () => { await settle(); } });
   const refresh = async (readOnly = false) => {
     at += 60000;
+    let isDue = false;
+    const upkeep = upkeepOn(hub, project, { ...origin, settle: async () => { await settle(); }, settleSoon: () => void (isDue = true) });
     await upkeep.refresh({ every: 0, ...(readOnly && { writes: false }) });
+    // The process that a round starts.
+    if (isDue) await upkeep.settle();
   };
   const stage = () => phaseStage(readWritablePlan(view(), "x")!.phases[0]!, [], false);
   const waiter = () => {

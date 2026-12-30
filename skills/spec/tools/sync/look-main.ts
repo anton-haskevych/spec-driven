@@ -5,28 +5,38 @@ import { isoDay } from "../core/schedule";
 import { gitRecordPort } from "../record/ref";
 import { confirmedRecord } from "../record/confirmed";
 import { publishable, publishLive } from "./publish-live";
-import { gitAt } from "../core/git";
+import { gitAt, gitCommonDir } from "../core/git";
+import { bringLeftWork } from "./left-work";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { documentsAt } from "../mainline/main-documents";
-import { openUpkeep } from "./keep-current";
+import { openUpkeep, type Upkeep } from "./keep-current";
 import { storedMain } from "./tips";
 
-// One look at the remote for sessions that are at work (look-soon.ts). Main's documents belong to it: what a spec needs from
-// others is in its CLAUDE.md.
-const mainDir = Bun.argv[2];
+// One look at the remote for sessions that are at work and commands that don't wait (look-soon.ts). Main's documents belong to
+// it: what a spec needs from others is in its CLAUDE.md. With `--settle` it only puts what GitHub decided onto the board,
+// and with `--bring` it only fetches what others left.
+const [mainDir, does, finish, ...more] = Bun.argv.slice(2);
 const upkeep = mainDir ? openUpkeep(mainDir, systemRunner, systemAsyncRunner) : undefined;
 if (mainDir && upkeep?.ok) {
-  const { hub, project } = upkeep.value;
-  await upkeep.value.refresh({ every: 10_000, pulls: 120_000, patience: 5_000 });
+  if (does === "--settle") await upkeep.value.settle();
+  else if (does === "--bring") await bring(mainDir, upkeep.value, [finish, ...more].filter((name) => name !== undefined));
+  else await look(mainDir, upkeep.value);
+  upkeep.value.close();
+}
+
+async function bring(cwd: string, { hub, project }: Upkeep, branches: readonly string[]): Promise<void> {
+  const git = gitAt(cwd, systemRunner), common = gitCommonDir(git);
+  if (common.ok) await bringLeftWork(hub, project, { cwd, git, network: systemAsyncRunner }, common.value, branches, Date.now);
+}
+
+async function look(mainDir: string, { hub, project, refresh }: Upkeep): Promise<void> {
+  await refresh({ every: 10_000, pulls: 120_000, patience: 5_000 });
   const current = storedMain(hub, project);
   const main = current.ok && current.value;
   const git = gitAt(mainDir, systemRunner);
   const docs = main && documentsAt(git, main.tip);
-  const finish = Bun.argv[3];
-  if (finish && main && docs && docs.ok && !runsFromSource()) {
-    const observed = confirmedRecord(hub, project), port = gitRecordPort(git);
-    if (observed.ok && port) await publishLive(port, observed.value, new Map(), isoDay(new Date()),
-      () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, () => stillPublished(git, main));
-  }
-  upkeep.value.close();
+  if (!finish || !main || !docs || !docs.ok || runsFromSource()) return;
+  const observed = confirmedRecord(hub, project), port = gitRecordPort(git);
+  if (observed.ok && port) await publishLive(port, observed.value, new Map(), isoDay(new Date()),
+    () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, () => stillPublished(git, main));
 }

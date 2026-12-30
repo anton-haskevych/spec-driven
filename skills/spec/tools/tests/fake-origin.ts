@@ -99,7 +99,7 @@ export function fakeOrigin() {
       state({ claims: known }: Known): Result<RemoteState> {
         if (origin.offline) return { ok: false, reason: UNREACHABLE };
         knows(tip);
-        return { ok: true, value: { ...(tip && { record: tip }), branches: [], cloud: [...origin.watched].map(branch => ({ branch, tip: origin.cloud.get(branch) })),
+        return { ok: true, value: { ...(tip && { record: tip }), branches: [], left: new Map(), cloud: [...origin.watched].map(branch => ({ branch, tip: origin.cloud.get(branch) })),
           claims: { ok: true, value: { shas: new Map([...claims].map(([key, { sha }]) => [key, sha])), read: [...claims.values()].filter(({ sha }) => !known.has(sha)) } } } };
       },
     };
@@ -114,7 +114,7 @@ export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts 
   const clone = origin.clone();
   const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {}, sendWhatIsLeft: () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {}, settleSoon: () => {}, bringSoon: () => {}, sendWhatIsLeft: () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);

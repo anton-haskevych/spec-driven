@@ -27,8 +27,9 @@ export type ReadFrom = "origin" | "hub" | "clone";
 
 export type RecordRead =
   | { kind: "none"; problem?: string }
-  // `unsent`: what this computer changed and `view` doesn't have.
-  | { kind: "read"; view: RecordView; live: boolean; ageMs?: number; offline?: string; unsent?: readonly UnsentChange[] }
+  // `live`: read in the last minute, so a start may go by it. `isCurrent`: the hub's, and the last look at the remote went
+  // well. That is enough to show it and to save by it, whatever its age. `unsent`: what this computer changed and `view` doesn't have.
+  | { kind: "read"; view: RecordView; live: boolean; isCurrent?: boolean; ageMs?: number; offline?: string; unsent?: readonly UnsentChange[] }
   | { kind: "newer"; layout: number };
 
 export interface RecordReadOptions {
@@ -69,17 +70,19 @@ export function readRecord(port: RecordReadPort, options: RecordReadOptions): Re
   return snapshot(port, tip, { live: false, unsent, ...(ageMs === undefined ? {} : { ageMs }), ...(reason ? { offline: reason } : {}) });
 }
 
+export const isGoodToShow = (read: RecordRead): boolean => read.kind === "read" && (read.live || read.isCurrent === true);
+
 export function recordViewOf(read: RecordRead): RecordView | undefined {
   return read.kind === "read" ? read.view : undefined;
 }
 
 type How = Omit<Extract<RecordRead, { kind: "read" }>, "kind" | "view">;
 
-// Its age alone says whether it is current. GitHub can be down while the board is read every few seconds.
+// A start goes by its age alone. GitHub can be down while the board is read every few seconds.
 function sharedRead(view: RecordView, { readAt, problem, unsent }: SharedRecord, now: number): RecordRead {
   if (view.tip.kind === "absent") return { kind: "none" };
   const live = isLive(readAt, now);
-  return readable(view, { live, unsent, ageMs: Math.max(0, now - readAt), ...(!live && problem !== undefined && { offline: problem }) });
+  return readable(view, { live, isCurrent: problem === undefined, unsent, ageMs: Math.max(0, now - readAt), ...(!live && problem !== undefined && { offline: problem }) });
 }
 
 function snapshot(port: RecordReadPort, tip: string, how: How): RecordRead {
