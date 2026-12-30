@@ -97,7 +97,21 @@
     {
       "id": "6.10",
       "text": "Play saved revisions in the simulator with a tick in between, a crash, a lost answer, a repeated command and two people",
-      "done": false
+      "done": true,
+      "evidence": "5214ef228e94d6ca963fa089da9126cbb56aad3c on origin/feat/local-first-commands-pr-f",
+      "doneAt": "2026-12-30T06:21:00.798Z",
+      "doneBy": "2f6202da-2875-4096-b7bd-af1f5a98442f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2f6202da-2875-4096-b7bd-af1f5a98442f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-f"
     }
   ],
   "why": {
