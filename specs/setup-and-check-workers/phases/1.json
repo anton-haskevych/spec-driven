@@ -49,7 +49,21 @@
     {
       "id": "1.4",
       "text": "Branch names with ids like 9.10 and 2b-pre are read back to the right spec and are never taken for a shared branch",
-      "done": false
+      "done": true,
+      "evidence": "f13e427c7bce13df5460bae4a4f39a723b6dbdb0 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T10:54:16.562Z",
+      "doneBy": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "1.5",
