@@ -5,7 +5,6 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
 import type { Hub } from "../hub/open";
 import { blobVersion, serializeDoc } from "../record/document";
-import { gitAt } from "../core/git";
 import { storeStep } from "../record/confirmed";
 import type { LookDoes } from "../sync/look-soon";
 import { catchUpOnFolders } from "../board/catch-up";
