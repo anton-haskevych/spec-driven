@@ -43,6 +43,8 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 
 **Corrections to earlier statements:** Git LFS explains the failed push and not the two minutes, which are mostly worktree scans. A busy Mac is not the main reason `status` takes over a second: it loads every spec to show one.
 
+**Wrong numbers in the wave 0 snapshot:** its medians for `ready` (116 s), `plan apply` (83 s) and `trees` (25 s) come from calls that also ran other commands. Don't plan from them. Measured alone on 2026-12-29 with 2.119.1 at load 40: `ready <spec>` 1.2 s, `board ready --for me --json` 8.4 s. `plan apply` and `trees prune` have no clean measurement yet.
+
 ## Words
 
 Hexagonal architecture: commands use ports, adapters do the outside work. Deny by default: only listed folders may call Git or GitHub. Read model: the hub's local copy that commands read. Transactional outbox: changes saved locally, sent later. Fitness function: a test that fails when the architecture is broken. Ratchet: the list of old violations only gets shorter.
