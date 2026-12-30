@@ -11,6 +11,7 @@ import { gitAt } from "../core/git";
 import { readyCommand } from "../commands/ready";
 import { planCommand } from "../commands/plan";
 import { crewInHub } from "./crew-in-hub";
+import { listOrigin } from "./origin-in-hub";
 import { fakeCheckout, joinDeps } from "./command-deps";
 import { withCommits } from "./committed-tree";
 import { seedRecord, viewOf } from "./fake-record";
@@ -106,8 +107,10 @@ test("build order and preview share the session board", async () => {
 });
 
 test("show and revision agree before and after review, and keep outstanding decisions", async () => {
-  const f = await crewInHub();
+  const f = await crewInHub(), before = process.env.SPEC_HUB;
   try {
+    process.env.SPEC_HUB = f.hub.root;
+    listOrigin(f.crews.hub, f.crews.project, {}, f.now());
     const board = f.board();
     const { run } = f.deps.runner;
     f.deps.runner.run = (argv, options) => ["git remote", "git ls-remote --heads origin",
@@ -142,7 +145,7 @@ test("show and revision agree before and after review, and keep outstanding deci
     }) });
     expect(await preview()).toContain("decision alpha#1");
     expect(f.sent()).toBe(0);
-  } finally { f.cleanup(); }
+  } finally { process.env.SPEC_HUB = before; f.cleanup(); }
 });
 
 test("only explicit question changes replace the observed targets", async () => {

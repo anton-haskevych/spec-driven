@@ -1,3 +1,4 @@
+import { listOrigin } from "./origin-in-hub";
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,6 @@ import { stepTo, storeStep } from "../record/confirmed";
 import type { OpenUpkeep } from "../sync/keep-current";
 import { FILES_LAYOUT } from "../mainline/committed-files";
 import { silenceLine } from "../sync/bring-up-to-date";
-import { storeRemoteRefs } from "../sync/remote-refs";
 import { planSourceOf } from "../plan/read-plans";
 import { boardInputs, specFixture } from "./board-factories";
 import { putClaim } from "./claims-in-hub";
@@ -58,12 +58,7 @@ function readAt(at: number): void {
   listed({}, at);
 }
 
-// What a round found on origin besides the board.
-function listed(refs: Record<string, string>, at: number): void {
-  const lease = valueOf(bookkeeping.takeLease(hub, "sync", "test", at, 1_000))!;
-  valueOf(storeRemoteRefs(hub, project, new Map(Object.entries(refs)), at, lease));
-  valueOf(bookkeeping.giveBackLease(hub, lease));
-}
+const listed = (refs: Record<string, string>, at: number) => listOrigin(hub, project, refs, at);
 
 function storeBoard(): void {
   const record = fakeRecord(), tip = seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", PHASES, { status: "active", layout: RECORD_LAYOUT }) });
