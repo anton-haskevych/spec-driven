@@ -1,7 +1,7 @@
 {
   "id": "1",
   "title": "One search for all crews",
-  "outcome": "Listing, showing and previewing plans take a few seconds or less instead of about half a minute, and six overseers cost about as much as one. Low risk: starting work still checks the folders.",
+  "outcome": "Listing, showing and previewing plans lose their half minute of searching, and six overseers cost about as much as one. Low risk: starting work still checks the folders.",
   "file": "phases/phase-1-one-search-for-all.md",
   "needs": [],
   "pr": "A",
