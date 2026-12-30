@@ -16,9 +16,9 @@ code: true
 
 ## Implementation guidance
 
-`checkoutProblem` compares HEAD with the commit noted at launch. Take that comparison out and nothing else: the branch and the merges the phase waits for are checked right beside it and stay. Then follow the parameter outwards. `head` in the `Start` of `verify-start.ts` and `original` in `second-look.ts` lose their only reader. `launch.head` on the worker stays, `crew/worker-ports.ts` counts a worker's own commits with it. See [technical §7](../technical.md#7-worker-start-crewrequired-codets).
+`checkoutProblem` compares HEAD with the commit noted at launch. Take that comparison out and nothing else: the branch and the merges the phase waits for are checked right beside it and stay. Then follow the parameter outwards. `head` in the `Start` of `verify-start.ts` loses its only reader. `original` in `second-look.ts` also decides whether the folder is looked at at all, so its condition changes to "not claimed yet, or a required merge". `launch.head` on the worker stays, `crew/worker-ports.ts` counts a worker's own commits with it. See [technical §7](../technical.md#7-worker-start-crewrequired-codets).
 
-The first case to write is the real one: a prepared folder, a merge of main, then the claim. The existing case "checkout" in `assigned-claim.test.ts` invents a commit that isn't in the folder. It asked for the refusal, so it goes.
+The first case to write is the real one: a prepared folder, a merge of main, then the claim. The existing case "checkout" in `assigned-claim.test.ts` invents a commit that isn't in the folder. It asked for the refusal, so it goes. The second case is a new worker on the wrong branch with no required merge: the second look still stops it.
 
 ## Deliverables
 

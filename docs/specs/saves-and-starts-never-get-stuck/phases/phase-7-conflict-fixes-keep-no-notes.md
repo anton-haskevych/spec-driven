@@ -17,11 +17,13 @@ code: true
 
 ## Implementation guidance
 
-[Technical §6](../technical.md#6-conflict-fixes-publishresolve-docsts). The model settles conflicts while agent and teammate keep committing, and never brings the result back to the branch. It still never loses a line. So bringing it into the agent's folder is a convenience and may fail quietly.
+[Technical §6](../technical.md#6-conflict-fixes-publishresolve-docsts). The model settles conflicts while agent and teammate keep committing, and never brings the result back to the branch. It still never loses a line. So bringing it into the agent's folder is a convenience. When it doesn't work, the command still succeeded, and its line says why the folder kept its text.
 
 The check on the noted commit has one real job today: without it, main's whole files would be laid over the agent's newer text. A real merge does that job. Write that case first: the agent edits another line of the same document during the fix, and both edits are on main at the end.
 
-On main the waiting row in the queue says which documents are being settled, and lands with the result.
+On main the waiting row in the queue says which documents are being settled, and lands with the result, through the one change in the hub that phase 3 made. When a newer save took it over, that one is settled.
+
+The stored round also told whose fix it is, whether it landed and how old the folder is. Technical §6 says where each is read now. Forget the age and folders of dead sessions stay for good.
 
 ## Deliverables
 
@@ -30,4 +32,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 ## Phase-local notes
 
 - `safe-to-close/ledger/decision-docs-conflict-resolved-on-main.md` stands: a side folder, settled on main, never by merging main's code into the branch.
-- An old side folder can still hold a stored round from an earlier version. Its commits say enough, so ignore the file.
+- An old side folder can still hold a stored round from an earlier version. For a fix on main its commits don't say enough, so read `docs` and `tip` from the file, and write none.

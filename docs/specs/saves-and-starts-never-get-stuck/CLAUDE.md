@@ -1,6 +1,6 @@
 ---
 created: 2026-12-30T02:03:09-08:00
-updated: 2026-12-30T02:37:08-08:00
+updated: 2026-12-30T03:04:09-08:00
 status: draft
 area: [tools, skills]
 domain: [spec-workflow, runtime-integration]
@@ -29,6 +29,7 @@ related:
 | `phases/` | One file per phase |
 | `ledger/INDEX.md` | Lessons, scan here first |
 | `research/` | What was found and tried, with the probes |
+| `reviews/` | Dated reviews, never edited |
 
 ## Relationship to code
 
