@@ -70,7 +70,7 @@ In the cloud the evidence comes in the worker's commits, and the crew's tick wri
 | ask | a person | no | no |
 | `code: false` without a kind | refused | refused | no |
 
-This is how it is after the second release. Until then the cloud column says no for check and setup, also when named.
+This is how it is after the second release. In the first one the cloud column said no for check and setup, also when named.
 
 `cloud: false` always stays here. A `Gate:` task still waits for the person, and `crew.self-approve` stays the project's choice. A phase that waits for a merge or a deployment starts only when named, and goes on by itself after a break.
 
@@ -122,6 +122,8 @@ No progress: tags execute 9 · 2 tries ended without a finished task. Not trying
 - **The worker dies after an outside change and before the tick:** the note names the change and how to check it. Done: tick. Not done: do it. Unclear: ask.
 - **No note after a break:** look before acting all the same.
 - **The next one asks:** that isn't one of the two tries, so the answer finds the phase going on.
+- **A cloud worker that was closed wakes up:** its branch on origin is gone, so it changes nothing and ends.
+- **A setup phase in the cloud ends unfinished:** it goes on here, unless somebody names the cloud again.
 - **The phase changes kind while a worker runs:** a cloud worker's evidence no longer counts, and the overseer hears why.
 - **Uncommitted leftovers at the end:** they are committed to the own branch, never to another.
 - **A phase begun earlier in the spec's own folder:** it goes on in its own. The hand-off note says what stayed behind.

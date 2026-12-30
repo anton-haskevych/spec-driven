@@ -2,6 +2,7 @@
 kind: decision
 applies-to: [phase 2, 6, 7]
 created: 2026-12-30T02:37:57-08:00
+superseded-by: decision-a-closed-cloud-worker-can-still-act.md
 ---
 
 # The cloud stays closed to setup and checks until phase 7
