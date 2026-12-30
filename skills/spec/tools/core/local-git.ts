@@ -1,23 +1,4 @@
-import { gitAt } from "./git";
-import type { LocalVerb } from "./local-verbs";
-import type { Result } from "./result";
 import type { AsyncRunner, Runner, RunOptions, RunResult } from "./run";
-
-// `git`: Git's own options, which stand before the verb.
-type LocalOptions = Omit<RunOptions, "cwd"> & { git?: readonly string[] };
-
-export interface LocalGit {
-  run(verb: LocalVerb, words?: readonly string[], options?: LocalOptions): RunResult;
-  out(verb: LocalVerb, words?: readonly string[], options?: LocalOptions): Result<string>;
-}
-
-export function localGitAt(cwd: string, runner: Runner): LocalGit {
-  const git = gitAt(cwd, localGit(runner));
-  return {
-    run: (verb, words = [], { git: before = [], ...options } = {}) => git.run([...before, verb, ...words], options),
-    out: (verb, words = [], { git: before = [], ...options } = {}) => git.out([...before, verb, ...words], options),
-  };
-}
 
 function localOptions(options?: RunOptions): RunOptions {
   return { ...options, env: { ...options?.env,

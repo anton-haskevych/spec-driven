@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
@@ -18,7 +19,7 @@ export interface OriginBranches {
 export function askedOrigin(git: Git, cwd: string, runner: AsyncRunner): OriginBranches {
   return {
     names() {
-      const heads = git.out(["ls-remote", "--heads", "origin"], NETWORK);
+      const heads = networkGit(git).out(["ls-remote", "--heads", "origin"], NETWORK);
       if (!heads.ok) return { ok: false, reason: `can't list origin's branches (${heads.reason})` };
       return { ok: true, value: heads.value.split("\n").flatMap((line) => line.split("\trefs/heads/")[1] ?? []) };
     },

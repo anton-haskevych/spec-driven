@@ -151,6 +151,11 @@ const WAITS = {
   "an update of all remotes": 'export const look = (g: Git) => g.run(["remote", "update"]);',
   "GitHub's program": 'export const look = (r: Runner, args: string[]) => r.run(["gh", ...args]);',
   "the remote port outside the adapters": 'export const look = (g: Git) => remoteGit(g).listRefs(["refs/heads/main"], NETWORK);',
+  "any words on purpose": 'export const look = (g: Git, words: string[]) => networkGit(g).run(words, NETWORK);',
+  "a question that is written out there": 'export const look = (g: Git) => networkGit(g).run(["ls-remote", "origin"], NETWORK);',
+  "words that nobody can see": 'export const look = (r: AsyncRunner, args: string[]) => r.run(["git", ...args]);',
+  "a helper that fetches": 'export const look = (g: Git) => pinDefault(g, "main");',
+  "a helper that pushes": 'export const look = (g: Git) => leasePush(g, ref, "", spec);',
   "a request": 'export const look = () => fetch("https://api.github.com");',
   "a plan read that waits": 'export const look = (dir: string) => readPlansNow(dir, deps, now);',
   "a port that asks origin": 'export const look = (git: Git) => recordPortsOf(git, {})?.port.fetchTip();',
@@ -174,7 +179,7 @@ test("a new file can't wait for GitHub or start a program, however it is written
     expect(more, name).toEqual([]);
     // The hub comes first, the list last. A program needs other advice.
     if (Object.hasOwn(WAITS, name)) expect(finding?.message, name).toMatch(/readPlansAt.*recordPortsOf.*RemoteGit.*exceptions\.json/);
-    else expect(finding?.message, name).toMatch(/starts a program.*localGitAt.*exceptions\.json/);
+    else expect(finding?.message, name).toMatch(/starts a program.*gitAt.*exceptions\.json/);
   });
   expect(status, output).toBe(1);
 });
@@ -184,7 +189,7 @@ test("the approved path, the adapters and look-alikes stay free", () => {
   const { status, output } = lint({
     "sync/send.ts": push, "publish/push.ts": push, "runtime/claude/stop.ts": 'export const stop = (r: Runner) => r.run(["claude", "stop"]);',
     "board/look.ts": [
-      'export const look = (g: Git, local: LocalGit) => [g.run(["remote", "get-url", "origin"]), g.run(["--no-optional-locks", "status"]), local.run("log", ["-1"])];',
+      'export const look = (g: Git) => [g.run(["remote", "get-url", "origin"]), g.run(["--no-optional-locks", "status"]), g.run(["-C", dir, ...UNCOMMITTED])];',
       'export const words = ["push"], hosts = ["claude", "codex"].includes(name), shown = Bun.$.escape(name);',
       'export const rows = db.query("SELECT 1").run(["pending", id]);',
       'export const plans = readPlansAt(dir, deps, now), base = loadMainline(git, "main", { from: "hub" });',
@@ -196,7 +201,7 @@ test("the approved path, the adapters and look-alikes stay free", () => {
 
 test("a listed file keeps exactly its number, and the message says which to set", () => {
   const pushes = (n: number) => Array.from({ length: n }, (_, i) => `export const send${i} = (g: Git) => g.run(["push", "origin"]);`).join("\n");
-  const listed = { remote: 2, why: "it is a test" };
+  const listed = { remote: 2, kind: "push", why: "it is a test" };
   const { output } = lint({ "board/same.ts": pushes(2), "board/more.ts": pushes(3), "board/fewer.ts": pushes(1), "board/none.ts": "export const none = 1;" },
     { "board/same.ts": listed, "board/more.ts": listed, "board/fewer.ts": listed, "board/none.ts": listed });
   const said = Object.fromEntries(waysOut(output).map(({ file, message }) => [file, message]));

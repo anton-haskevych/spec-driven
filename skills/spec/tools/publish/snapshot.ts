@@ -3,7 +3,8 @@ import { validClaimSha } from "../claims/remote-documents";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import type { RunOptions } from "../core/run";
+import { networkGit } from "../core/remote-git";
+import type { AsyncRunner, RunOptions } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
 import { commitOnto, entriesAt, withoutPaths } from "./commit-onto";
 
@@ -28,16 +29,20 @@ export interface SnapshotRequest {
 export type Pin = Result<string> & { absent?: true };
 
 export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = NETWORK): Pin {
-  const steps = pinSteps(git, branch);
+  const steps = pinSteps(git, branch), network = networkGit(git);
   let step = steps.next();
-  while (!step.done) step = steps.next(git.out(step.value, options));
+  while (!step.done) step = steps.next(network.out(step.value, options));
   return step.value;
 }
 
-export async function pinBranch(git: Git, branch: string, fetch: (args: string[]) => Promise<Result<string>>) {
+// The same without keeping other work of this process waiting.
+export async function pinBranch(git: Git, branch: string, runner: AsyncRunner, options: RunOptions): Promise<Pin> {
   const steps = pinSteps(git, branch);
   let step = steps.next();
-  while (!step.done) step = steps.next(await fetch(step.value));
+  while (!step.done) {
+    const { code, stdout, stderr } = await runner.run(["git", ...step.value], options);
+    step = steps.next(code === 0 ? { ok: true, value: stdout.trim() } : { ok: false, reason: `git ${step.value[0]} failed: ${gitFailureReason(stderr) || `exit ${code}`}` });
+  }
   return step.value;
 }
 

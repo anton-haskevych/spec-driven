@@ -1,6 +1,7 @@
 import { originTip } from "../core/local-commits";
 import { fetchClaims } from "../claims/remote";
 import { headCommit, gitAt, gitCommonDir, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -83,7 +84,7 @@ function pinTips(git: Git, main: string | undefined, branch: string, spec: strin
   const head = pinDefault(git, branch, NETWORK);
   if (!head.ok) return head;
   const lanes = `refs/heads/feat/${spec}-pr-*`;
-  const fetched = git.out(["fetch", "-q", "--no-tags", "origin", `+${lanes}:${lanes.replace("heads", "remotes/origin")}`], NETWORK);
+  const fetched = networkGit(git).out(["fetch", "-q", "--no-tags", "origin", `+${lanes}:${lanes.replace("heads", "remotes/origin")}`], NETWORK);
   return fetched.ok ? { ok: true, value: { base: base.value, head: head.value } } : { ok: false, reason: `can't read the lanes (${fetched.reason})` };
 }
 

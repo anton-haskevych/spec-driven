@@ -10,9 +10,8 @@ export interface BranchHead {
 // resolution is just as local as any other commit beyond the destination.
 export function laneTreeFacts(git: Git, tree: BranchHead, lane: LaneInfo, destination?: string): LaneTreeFacts {
   if (!destination) return { ...lane, published: false };
-  const check = lane.mergedPr !== undefined
-    ? ["merge-base", "--is-ancestor", tree.head, destination]
-    : ["rev-list", "-1", tree.head, "refs/remotes/origin/" + tree.branch, "--not", destination];
-  const result = git.run(["--no-replace-objects", ...check]);
+  const result = git.run(lane.mergedPr !== undefined
+    ? ["--no-replace-objects", "merge-base", "--is-ancestor", tree.head, destination]
+    : ["--no-replace-objects", "rev-list", "-1", tree.head, "refs/remotes/origin/" + tree.branch, "--not", destination]);
   return { ...lane, published: result.code === 0 && !result.stderr && !result.stdout };
 }

@@ -66,7 +66,7 @@ test("a new command is seen through its helpers, and one that keeps to the hub i
 });
 
 // Every first word that an action can have, and the flags that decide.
-const WORDS = [...Object.keys(CREW_ACTIONS), "take", "list", "open", "merge", "hold", "status", "log", "rerun", "show", "apply", "revise", "tick", "--push", "--json"];
+const WORDS = [...Object.keys(CREW_ACTIONS), "take", "list", "open", "merge", "hold", "status", "log", "rerun", "show", "apply", "revise", "tick", "export", "--push", "--json", "--unjoin", "--tidy"];
 
 test("the commands that wait for GitHub before they answer are the listed ones", () => {
   const waits = Object.entries(COMMANDS).flatMap(([name, { needs }]) => typeof needs === "string" ? (needs === "fresh" ? [name] : [])
@@ -74,8 +74,11 @@ test("the commands that wait for GitHub before they answer are the listed ones",
   expect(waits.sort(), 'Whoever only shows or saves needs "hub". "waitFirst" in lint/exceptions.json names the others').toEqual(waitFirst);
 });
 
-test("every exception names a file that is there and says why", () => {
+// What may stay live. Everything else reads and saves in the hub.
+const APPROVED = new Set(["claim", "start", "merge", "release", "push", "publication", "card", "sync", "program"]);
+
+test("every exception names a file that is there, says why and is of an approved kind", () => {
   const listed = Object.entries(counts);
   expect(listed.filter(([path]) => !existsSync(join(tools, path)) || ADAPTERS.test(path)).map(([path]) => path), "Gone, or free anyway. Take them off").toEqual([]);
-  expect(listed.filter(([, { why }]) => !why.trim()).map(([path]) => path)).toEqual([]);
+  expect(listed.filter(([, { kind, why }]) => !why.trim() || !APPROVED.has(kind)).map(([path]) => path)).toEqual([]);
 });

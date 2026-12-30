@@ -33,7 +33,7 @@ export const UNCOMMITTED = ["--no-optional-locks", "status", "--porcelain", "-z"
 
 // `folder`: another one than where `git` is.
 export function uncommitted(git: Git, folder?: string): Result<Uncommitted> {
-  const status = git.run([...folder === undefined ? [] : ["-C", folder], ...UNCOMMITTED]);
+  const status = git.run(folder === undefined ? UNCOMMITTED : ["-C", folder, ...UNCOMMITTED]);
   if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
   const tracked = status.stdout.split("\0").filter((entry) => !entry.startsWith("?? ")).join("\0");
   return { ok: true, value: { paths: parsePorcelainZ(status.stdout), tracked: parsePorcelainZ(tracked) } };

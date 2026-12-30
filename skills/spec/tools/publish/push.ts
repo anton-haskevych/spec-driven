@@ -1,5 +1,6 @@
 import { projectChanged } from "../core/command-change";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { gitFailureReason } from "../core/git";
 import { previewPaths } from "../core/preview-paths";
 import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply } from "../core/remote-push";
@@ -63,7 +64,7 @@ export interface PushBases {
 export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: PushBases, options: PushOptions): BranchPush {
   const branch = checkedOut(git);
   if (!branch.ok) return { kind: "refused", reason: branch.reason };
-  git.run(["fetch", "-q", "origin", base], options.network ?? NETWORK);
+  networkGit(git).run(["fetch", "-q", "origin", base], options.network ?? NETWORK);
 
   const remoteBase = `refs/remotes/origin/${base}`;
   const unpushed = unpushedRange(git, branch.value, base);
@@ -84,7 +85,7 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const hold = options.gate(branch.value, head.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason, hold };
-  const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  const result = networkGit(git).run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
   if (outcome.kind !== "confirmed") {
     const reason = outcome.kind === "conflict" ? gitFailureReason(result.stderr) || "branch moved" : outcome.reason;

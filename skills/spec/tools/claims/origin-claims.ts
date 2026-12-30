@@ -1,4 +1,5 @@
 import { gitAt, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
@@ -13,7 +14,7 @@ export function readOriginClaims(runner: Runner): RemoteClaimReadDeps["read"] {
 export function originClaimListing(
   git: Git, { remote, refs }: Pick<RemoteClaimReadRequest, "remote" | "refs">,
 ): Result<RemoteClaimListing> & { offline?: true } {
-  const listed = git.out(["ls-remote", "--refs", remote, `${refs}/*`], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "--refs", remote, `${refs}/*`], NETWORK);
   if (!listed.ok) return { ...listed, offline: true };
   const tips: ClaimTip[] = [];
   for (const row of listed.value ? listed.value.split("\n") : []) {
@@ -30,7 +31,7 @@ export interface ClaimTip { ref: string; sha: string }
 
 function readMessages(git: Git, tips: ClaimTip[]): Result<string> {
   const stdin = tips.map(({ sha }) => sha + "\n").join("");
-  const fetched = git.out(["fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune",
+  const fetched = networkGit(git).out(["fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune",
     "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], { ...NETWORK, stdin });
   return fetched.ok ? claimMessages(git, tips) : fetched;
 }

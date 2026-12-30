@@ -1,6 +1,7 @@
 import { pinProposal } from "./doc-pins";
 import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply } from "../core/remote-push";
 import type { Proposal, Save } from "./save-attempt";
 import { checkOnlyDocs, requireValue } from "./save-scope";
@@ -8,7 +9,7 @@ import { pinDefault } from "./snapshot";
 
 export function advertised(git: Git, branch: string) {
   const ref = "refs/heads/" + branch;
-  const row = requireValue(git.out(["ls-remote", "--refs", "origin", ref], NETWORK));
+  const row = requireValue(networkGit(git).out(["ls-remote", "--refs", "origin", ref], NETWORK));
   if (!row) return "";
   const tip = row.split("\t")[0]!;
   if (!fullCommit(tip) || row !== tip + "\t" + ref) throw Error("cannot verify origin/" + branch);
@@ -80,7 +81,7 @@ export function send(save: Save, proposal: Proposal, head: string | undefined) {
   watch?.before(expected, commit);
   save.turn?.check();
   const noHooks = !proposal.documents && (step === "resolution" || step === "catch-up");
-  const result = save.git.run(["push", "--porcelain", ...(proposal.documents ? NOTHING_ELSE : []), ...(noHooks ? ["--no-verify"] : []),
+  const result = networkGit(save.git).run(["push", "--porcelain", ...(proposal.documents ? NOTHING_ELSE : []), ...(noHooks ? ["--no-verify"] : []),
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
   if (outcome.kind === "unknown") {

@@ -1,5 +1,6 @@
 import { fastForward } from "../core/fast-forward";
 import { activeBranch, headCommit, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -22,7 +23,7 @@ export interface CloudBase {
 interface Sources { shared?: string; main: string }
 
 export function changedRefs(git: Git, refs: ReadonlyMap<string, string>, absent?: string): string | undefined {
-  const listed = git.out(["ls-remote", "--refs", "origin", ...refs.keys(), ...absent ? [absent] : []], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "--refs", "origin", ...refs.keys(), ...absent ? [absent] : []], NETWORK);
   if (!listed.ok) return listed.reason;
   const lines = new Set(listed.value.split("\n"));
   for (const [ref, sha] of refs) {

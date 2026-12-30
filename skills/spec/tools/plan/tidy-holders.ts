@@ -1,6 +1,7 @@
 import { NETWORK } from "../core/remote-push";
 import { basename } from "node:path";
 import { gitFailureReason, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { locateSpecFile } from "../core/spec-folders";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
@@ -32,7 +33,7 @@ export async function tidyHolders(git: Git, runner: AsyncRunner, main: string,
 
 function fetchedBranches(git: Git, spec: string): Result<{ name: string; head: string }[]> {
   const pattern = `refs/remotes/origin/feat/${spec}*`;
-  const fetched = git.run(["fetch", "-q", "--prune", "origin", `+refs/heads/feat/${spec}*:${pattern}`], NETWORK);
+  const fetched = networkGit(git).run(["fetch", "-q", "--prune", "origin", `+refs/heads/feat/${spec}*:${pattern}`], NETWORK);
   if (fetched.code !== 0) return { ok: false, reason: `can't fetch the spec's branches: ${gitFailureReason(fetched.stderr)}` };
   const listed = git.out(["for-each-ref", "--format=%(objectname) %(refname:short)", pattern]);
   if (!listed.ok) return listed;

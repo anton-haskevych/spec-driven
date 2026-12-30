@@ -1,5 +1,6 @@
 import { counted } from "../core/counted";
 import { gitAt, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import { uncommitted } from "../workspaces/changes";
@@ -17,9 +18,9 @@ export interface KeptWork {
 export function readKeptWork(git: Git, runner: Runner, branches: readonly string[], next: string): KeptWork[] {
   const trees = loadWorkspaces(git);
   return branches.map((branch) => {
-    const listed = git.out(["ls-remote", "--heads", "origin", `refs/heads/${branch}`], NETWORK);
+    const listed = networkGit(git).out(["ls-remote", "--heads", "origin", `refs/heads/${branch}`], NETWORK);
     const published = listed.ok ? listed.value.split("\t")[0] : undefined;
-    const fetched = !published || git.out(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", `refs/heads/${branch}`], NETWORK).ok;
+    const fetched = !published || networkGit(git).out(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", `refs/heads/${branch}`], NETWORK).ok;
     const local = git.out(["rev-parse", "--verify", "-q", `refs/heads/${branch}`]);
     const tips = [published, local.ok ? local.value : undefined].filter((tip) => !!tip) as string[];
     const ahead = tips.length ? git.out(["--no-replace-objects", "rev-list", "--count", ...tips, `^${next}`]) : { ok: true as const, value: "0" };

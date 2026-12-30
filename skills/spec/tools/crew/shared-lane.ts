@@ -1,5 +1,6 @@
 import { phaseFinished } from "../core/spec-state";
 import { gitAt } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import type { Runner } from "../core/run";
 import { NETWORK } from "../core/remote-push";
 import { fullCommit } from "../core/commit";
@@ -62,7 +63,7 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
     (claim.spec === row.spec && claims.has(claim.phase)))) return "shared work still claimed";
   const git = gitAt(root, runner);
   const refs = new Set([...branches].map(name => "refs/heads/" + name));
-  const remote = git.out(["ls-remote", "--refs", "origin", ...refs, ...[...claims].map(id => claimRef(row.spec, id))], NETWORK);
+  const remote = networkGit(git).out(["ls-remote", "--refs", "origin", ...refs, ...[...claims].map(id => claimRef(row.spec, id))], NETWORK);
   if (!remote.ok) return "cannot verify published shared branches";
   const tips = new Map<string, string>();
   for (const line of remote.value.split("\n")) {

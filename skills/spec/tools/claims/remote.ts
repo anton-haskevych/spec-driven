@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import type { Result } from "../core/result";
 import { leasePush, NETWORK } from "../core/remote-push";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
@@ -66,7 +67,7 @@ export function remoteClaims(listing: RemoteClaimListing): ClaimRead {
 const LS_REMOTE_NO_MATCH = 2;
 
 function branchOnOrigin(git: Git, branch: string): boolean | undefined {
-  const listed = git.run(["ls-remote", "--exit-code", "--heads", "origin", branch], NETWORK);
+  const listed = networkGit(git).run(["ls-remote", "--exit-code", "--heads", "origin", branch], NETWORK);
   if (listed.code === 0) return true;
   return listed.code === LS_REMOTE_NO_MATCH ? false : undefined;
 }

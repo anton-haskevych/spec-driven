@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
@@ -108,7 +109,7 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
   const fetchOnce = (ref: string) => {
     if (fetchedRefs.has(ref)) return false;
     fetchedRefs.add(ref);
-    return git.run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK).code === 0;
+    return networkGit(git).run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK).code === 0;
   };
   return {
     onDefault(sha) {

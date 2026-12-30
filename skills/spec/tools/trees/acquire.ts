@@ -24,22 +24,18 @@ export async function addTree(git: Git, name: TreeName, root: string, options: {
   cwd: string; runner: AsyncRunner; base: string; fetchTimeoutMs: number; beforeAdd: () => string | undefined;
 }): Promise<Result<AddedTree>> {
   const { base, fetchTimeoutMs, beforeAdd } = options;
-  const run = async (args: string[], timeoutMs = fetchTimeoutMs): Promise<Result<string>> => {
-    const result = await options.runner.run(["git", ...args], { cwd: options.cwd, timeoutMs });
-    return result.code === 0 ? { ok: true, value: result.stdout.trim() }
-      : { ok: false, reason: "git " + args[0] + " failed: " + (gitFailureReason(result.stderr) || "exit " + result.code) };
-  };
+  const pin = (branch: string) => pinBranch(git, branch, options.runner, { cwd: options.cwd, timeoutMs: fetchTimeoutMs });
   async function add(args: string[], tree: AddedTree): Promise<Result<AddedTree>> {
     const reason = beforeAdd();
     if (reason) return { ok: false, reason };
-    const result = await run(["worktree", "add", "-q", ...args], 120_000);
-    return result.ok ? { ok: true, value: tree } : result;
+    const { code, stderr } = await options.runner.run(["git", "worktree", "add", "-q", ...args], { cwd: options.cwd, timeoutMs: 120_000 });
+    return code === 0 ? { ok: true, value: tree } : { ok: false, reason: `git worktree failed: ${gitFailureReason(stderr) || `exit ${code}`}` };
   }
   const stopped = beforeAdd();
   if (stopped) return { ok: false, reason: stopped };
   forgetDeletedFolder(git, name.branch);
   const path = freeFolder(root, name.folder);
-  const published = await pinBranch(git, name.branch, run);
+  const published = await pin(name.branch);
   if (git.run(["show-ref", "--verify", "--quiet", `refs/heads/${name.branch}`]).code === 0) {
     const freshness = published.ok ? catchUp(git, name.branch, published.value) : published.absent ? undefined : unread(name.branch, published.reason);
     return add([path, name.branch], { kind: "reused-branch", path, ...(freshness && { freshness }) });
@@ -47,7 +43,7 @@ export async function addTree(git: Git, name: TreeName, root: string, options: {
   // Work may be published there, so only origin's own "no such branch" allows a new one.
   if (published.ok || (originTip(git, name.branch).ok && !published.absent))
     return add(["--track", "-b", name.branch, path, `origin/${name.branch}`], { kind: "took-over", path, ...(!published.ok && { offline: published.reason }) });
-  const pinned = await pinBranch(git, base, run);
+  const pinned = await pin(base);
   const tip = pinned.ok ? pinned : originTip(git, base);
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${base} to branch from` };
   const created: AddedTree = { kind: "created", path, ...(pinned.ok ? {} : { offline: pinned.reason }) };

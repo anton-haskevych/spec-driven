@@ -5,6 +5,7 @@ import { pinDefault } from "../publish/snapshot";
 import { samePhase } from "../core/phase-title";
 import { prClaimGroup } from "../claims/pr-claim";
 import { gitAt, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import type { Runner } from "../core/run";
 import type { Seamed } from "../core/git-seams";
 import { mayStart, type Held, type ReleaseReading, type Start } from "../crew/rules/release-hold";
@@ -81,7 +82,7 @@ export function startHold(projectDir: string, deps: Seamed & { runner: Runner },
   if (fileBase) {
     if (plan) return changed;
     const ref = "refs/heads/" + fileBase.branch;
-    const head = git.out(["ls-remote", "--refs", "origin", ref], NETWORK);
+    const head = networkGit(git).out(["ls-remote", "--refs", "origin", ref], NETWORK);
     if (head.ok && head.value === fileBase.tip + "\t" + ref) return;
     const latest = pinDefault(git, fileBase.branch);
     if (!latest.ok) return { reason: latest.reason, unread: true };

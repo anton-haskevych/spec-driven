@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { gitFailureReason } from "../core/git";
 import { NETWORK, NOTHING_ELSE, pushOutcome } from "../core/remote-push";
 import type { PushGate } from "./push";
@@ -29,7 +30,7 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
   const branchIsHere = git.run(["rev-parse", "--verify", "-q", ref]).code === 0;
   if (branchIsHere && !isHere(sha, ref)) return stillOn();
   if (isHere(sha, `refs/remotes/origin/${branch}`)) return { kind: "pushed" };
-  const result = git.run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
+  const result = networkGit(git).run(["push", "--porcelain", "--no-verify", ...NOTHING_ELSE, "origin", `${sha}:${ref}`], NETWORK);
   const outcome = pushOutcome(result, ref);
   if (outcome.kind === "pushed" || outcome.kind === "offline") return outcome;
   if (outcome.kind === "failed") return { kind: "gone", reason: `the remote turned ${name} down (${outcome.reason})` };
@@ -40,7 +41,7 @@ export function pushCommit(git: Git, sha: string, branch: string, gate: PushGate
 const NO_REMOTE_REF = /couldn't find remote ref/i;
 
 function lookFor(git: Git, sha: string, branch: string): { found: boolean; problem?: string } {
-  const fetched = git.run(["fetch", "-q", "--no-tags", "origin", `refs/heads/${branch}`], NETWORK);
+  const fetched = networkGit(git).run(["fetch", "-q", "--no-tags", "origin", `refs/heads/${branch}`], NETWORK);
   if (fetched.code === 0) return { found: git.run(["merge-base", "--is-ancestor", sha, "FETCH_HEAD"]).code === 0 };
   return NO_REMOTE_REF.test(fetched.stderr) ? { found: false } : { found: false, problem: gitFailureReason(fetched.stderr) || `exit ${fetched.code}` };
 }

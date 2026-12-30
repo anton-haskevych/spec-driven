@@ -25,7 +25,17 @@ export interface RemoteGit {
   listRefs(refs: readonly string[], limit: RemoteLimit): Result<ReadonlyMap<string, string>>;
 }
 
-export function remoteGit(git: Git): RemoteGit {
+// The same Git with every word allowed. For the adapters, and for a live question that RemoteGit has no action for.
+export interface NetworkGit {
+  run(args: readonly string[], options: Omit<RunOptions, "cwd">): RunResult;
+  out(args: readonly string[], options: Omit<RunOptions, "cwd">): Result<string>;
+}
+
+// A Git takes any words when it runs. Only its type says which. The lint rule counts who asks for this.
+export const networkGit = (git: Git): NetworkGit => git;
+
+export function remoteGit(local: Git): RemoteGit {
+  const git = networkGit(local);
   return {
     push: (refspecs, { leases, destination }, limit) => git.run(["push", "--porcelain", "--no-verify",
       ...leases.map(([ref, expected]) => `--force-with-lease=${ref}:${expected}`), ...(destination ? ["--", destination] : ["origin"]), ...refspecs], limit),

@@ -83,9 +83,11 @@ export async function committedSpecs(runner: AsyncRunner, { path, head }: Worksp
   return { ok: true, value: specsOf(path, diff.stdout.split("\0").filter(Boolean)) };
 }
 
+const STATUS = ["git", ...UNCOMMITTED];
+
 // Every uncommitted path and the specs among them, from one status.
 export async function editedFiles(runner: AsyncRunner, { path }: Pick<Workspace, "path">): Promise<Result<FilesRead>> {
-  const status = await runner.run(["git", ...UNCOMMITTED], { cwd: path });
+  const status = await runner.run(STATUS, { cwd: path });
   if (status.code !== 0) return failed("status", status);
   const edited = parsePorcelainZ(status.stdout);
   // A new folder that holds a spec root says nothing about the specs in it.

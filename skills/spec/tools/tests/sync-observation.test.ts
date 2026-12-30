@@ -44,7 +44,7 @@ test("a failed board and claim transfer keeps a successful worker listing", asyn
 
 test("a cold clone cannot replace a board whose previous tip it cannot compare", async () => {
   const here = clone(listing);
-  here.git.out = args => ({ ok: true, value: args.includes("--batch-check") ? board + " commit 80" : args.includes(board) ? "commit" : "" });
+  here.git.out = (args: readonly string[]) => ({ ok: true, value: args.includes("--batch-check") ? board + " commit 80" : args.includes(board) ? "commit" : "" });
   const state = valueOf(await readRemote(here, { folders: [], cloud: [] }, { record: "b".repeat(40), claims: new Set(), tips: new Map() }));
   expect(state.record).toBeUndefined();
   expect(state.transferProblem).toBeDefined();

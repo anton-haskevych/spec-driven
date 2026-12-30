@@ -14,6 +14,7 @@ import { statusEvidence } from "../context/release-lines";
 import { renderStatusTable } from "../context/status-table";
 import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
@@ -52,12 +53,12 @@ const retry = { ok: false, reason: "status evidence changed or incomplete, refre
 
 function featureTip(git: Git, branch: string, checkout: string): Result<string> {
   const ref = "refs/heads/" + branch;
-  const remote = git.out(["ls-remote", "--refs", "origin", ref], NETWORK);
+  const remote = networkGit(git).out(["ls-remote", "--refs", "origin", ref], NETWORK);
   if (!remote.ok) return retry;
   const [head] = remote.value.split("\t");
   if (!head || !validClaimSha(head) || remote.value !== head + "\t" + ref) return retry;
   if (head !== checkout) {
-    const fetched = git.out(["--no-replace-objects", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
+    const fetched = networkGit(git).out(["--no-replace-objects", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
       "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", head], NETWORK);
     if (!fetched.ok) return retry;
     const type = git.out(["--no-replace-objects", "cat-file", "-t", head]);
@@ -106,7 +107,7 @@ function current(git: Git, inputs: RuntimeBoardInputs, source: Published, origin
   if (tip?.kind === "at") tips.push(tip.sha + "\t" + RECORD_REF);
   for (const { document: { claim }, sha } of inputs.remoteDocuments ?? [])
     tips.push(sha + "\t" + claimRef(claim.spec, claim.phase));
-  const listed = git.out(["ls-remote", "--symref", "origin", "HEAD", ...extra, RECORD_REF, CLAIM_REFS + "/*"], NETWORK);
+  const listed = networkGit(git).out(["ls-remote", "--symref", "origin", "HEAD", ...extra, RECORD_REF, CLAIM_REFS + "/*"], NETWORK);
   const checked = claimOriginKey(git);
   const tree = worktrees.find((tree) => tree.path === currentPath);
   const head = git.out(["rev-parse", "HEAD"]);

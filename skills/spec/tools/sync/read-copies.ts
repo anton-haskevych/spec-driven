@@ -1,4 +1,4 @@
-import { FETCH_COMMITS } from "../core/remote-git";
+import { FETCH_COMMITS, networkGit } from "../core/remote-git";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -30,7 +30,7 @@ const LARGE: typeof NETWORK = { ...NETWORK, timeoutMs: 60_000 };
 // With everything that is in them, newest first.
 export function readCopies(git: Git, refs: readonly CopyRef[]): Result<FoundCopy[]> {
   if (!refs.length) return { ok: true, value: [] };
-  const fetched = git.run([...FETCH_COMMITS, "--stdin", "origin"], { ...LARGE, stdin: refs.map(({ sha }) => `${sha}\n`).join("") });
+  const fetched = networkGit(git).run([...FETCH_COMMITS, "--stdin", "origin"], { ...LARGE, stdin: refs.map(({ sha }) => `${sha}\n`).join("") });
   if (fetched.code !== 0) return { ok: false, reason: gitFailureReason(fetched.stderr) || `git fetch exit ${fetched.code}` };
   return { ok: true, value: copiesHere(git, refs) };
 }

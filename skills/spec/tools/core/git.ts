@@ -1,18 +1,20 @@
 import { isAbsolute, join } from "node:path";
 import { hasMatchKey } from "./people";
+import type { LocalWords } from "./local-verbs";
 import type { Result } from "./result";
 import type { RunOptions, RunResult, Runner } from "./run";
 
+// Git in this clone. What goes to the remote asks for RemoteGit (core/remote-git.ts).
 export interface Git {
-  run(args: readonly string[], options?: Omit<RunOptions, "cwd">): RunResult;
-  out(args: readonly string[], options?: Omit<RunOptions, "cwd">): Result<string>;
+  run(args: LocalWords, options?: Omit<RunOptions, "cwd">): RunResult;
+  out(args: LocalWords, options?: Omit<RunOptions, "cwd">): Result<string>;
 }
 
 export function gitAt(cwd: string, runner: Runner): Git {
   const run = (args: readonly string[], options: Omit<RunOptions, "cwd"> = {}) => runner.run(["git", ...args], { ...options, cwd });
   return {
     run,
-    out(args, options) {
+    out(args: readonly string[], options) {
       const result = run(args, options);
       if (result.code === 0) return { ok: true, value: result.stdout.trim() };
       return { ok: false, reason: `git ${args[0]} failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}` };
@@ -46,7 +48,7 @@ export function authorName(git: Git): string | undefined {
 }
 
 // useConfigOnly refuses a missing email as well as a missing name; the placeholder email keeps a name-only config working.
-const CONFIGURED_IDENT = ["-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"];
+const CONFIGURED_IDENT = ["-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"] as const;
 
 // Who runs the tools: the configured git name, or a refusal, never a guess.
 export function runnerName(git: Git): Result<string> {

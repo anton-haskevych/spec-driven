@@ -1,5 +1,6 @@
 import { counted } from "../core/counted";
 import { gitAt, type Git } from "../core/git";
+import type { LocalWords } from "../core/local-verbs";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
@@ -65,7 +66,7 @@ function changedHere(git: Git, conflicts: readonly string[]): Result<Set<string>
   return { ok: true, value: new Set([...edited.value, ...added.value, ...inSpec]) };
 }
 
-function paths(git: Git, args: readonly string[]): Result<string[]> {
+function paths(git: Git, args: LocalWords): Result<string[]> {
   const listed = git.out(args);
   return listed.ok ? { ok: true, value: listed.value.split("\0").filter(Boolean) } : listed;
 }
