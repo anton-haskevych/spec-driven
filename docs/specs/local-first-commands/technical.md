@@ -101,4 +101,4 @@ What a session heard is in `sessions/heard-phases.ts`. New facts are in `details
 - **Reach through helpers** is checked in `tests/one-way-out.test.ts`: a command's imports to a file that goes out, stopping at the modules that read or save in the hub ([doors](ledger/decision-doors-of-the-one-way-out.md)). Commands are listed by name.
 - **Exceptions** are a list with exact counts, like `REAL_GIT_CAP` in `tests/real-git-allowlist.test.ts`. The lint rule compares each file with its own number. `one-way-out.test.ts` checks the list itself and runs in every `verify`. 171 files start a process or reach outside today, about a dozen without `Runner`.
 - `lint-boundaries.test.ts` and `contributor-hooks.test.ts` copy `bunfig.toml` into a temporary project, so both have to copy the plugin too. `tsconfig.json` has to include `lint/`.
-- **What stays live:** claims, cloud starts, merges, releases, code pushes, and the sync itself.
+- **What stays live:** claims until phase 7aa, cloud starts, merges, releases, code pushes, and the sync itself.
