@@ -84,5 +84,18 @@
       },
       "doneIn": "local-first-commands-pr-h"
     }
+  ],
+  "merges": [
+    {
+      "number": 202,
+      "head": "4837d2d348c918a64bf2bad989f4d08625aeec07",
+      "mergedSha": "f024958f9f2215aa54b10c3a7b0d039d440208e4",
+      "tasks": [
+        "6.4",
+        "6.5",
+        "6.8",
+        "5a.1"
+      ]
+    }
   ]
 }
