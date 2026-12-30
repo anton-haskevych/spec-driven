@@ -34,22 +34,20 @@ Hooks already do this: `sync/look-soon.ts` starts a look at most once a minute. 
 
 ## Starts
 
-**Unsent changes hold every start today, not only cloud ones.** `unpublishedPlan` (`crew/worker-progress.ts`) is asked four times on the way: when a crew picks (`publishedWork` in `commands/crew/tick-selection.ts`), in the second look, and in `verifyStart` when the lane is published and again when the worker's branch is cut. Local claims use `verifyStart` too (`commands/take-claim.ts`). After phase 6 every plan change would hold its own spec for a while. Anton cut exactly that block.
+Built in phase 5. The [council note](research/phase-5/2026-12-29-cloud-starts-send-first-council-plan.md) has the reasons.
 
-- Send first, then read the board, pick and verify. `selectWork` works on a board that was read before, so the sending is a step of its own (`commands/crew/send-before-start.ts`), called before the read in `crew-board.ts` and before `firstLook` in `launch-worker.ts`. `sendFirst` in `plan/send-first.ts` waits for named changes. It matches `args.spec` only, while the hold uses `affectsSpec` (`close/board.ts`), which also counts cards. Use one predicate for both, from the kind's row.
-- **What was sent is what this start depends on.** Later questions in the same start ask only about that. A change saved meanwhile goes out as news. The comparison with the picked facts still sees a change to this very phase.
-- `verifyStart` stays a check without network.
-- The readiness in `plan show` and previews (`preview-crew.ts`) can't send. A change that can simply be sent doesn't count as a hold there.
-- A change that was denied keeps today's message. One that waits for a release stays exempt, as in `crew/publication.ts`.
+**Unsent changes.** `sendBeforeStart` (`commands/crew/send-before-start.ts`) runs before a crew with room, `crew launch` or a woken worker reads the board. It notes the changes there are for the spec and the specs it waits for (`affectsSpec`, cards too, all changes for the whole board's crew), waits for exactly those and answers with the ones that stayed. Up to 25 s (`LEAVE_MS`).
+
+- Only the first look judges, and only what stayed. When it passed, nothing older is left, so the second look, the publish, the cut and the worker's claim don't ask. Nothing about this is stored.
+- `verifyStart` stays a check without network. It compares published facts: this phase, its owner, branch and producers. A change of those that lands still stops the start, and the next tick tries again. Other phases are not in the facts.
+- `placeWorker` notes the published plan, because the claim compares with that.
+- The preview can't send. Only a change that is denied or waits for something on the board holds there (`stuckOn`).
 - Completion and release (`crew/completion.ts`, `crew/read-release-contents.ts`) keep the strict question.
-- Waiting takes up to 25 s when the sender just pushed (`LEAVE_MS`).
+- Documents that wait to be published still hold a start (`pendingDocumentWork` in `crew-launcher.ts` and `tick-crew.ts`), also when they are saved while the folder is made. Unchanged.
 
-**A phase whose file isn't on GitHub.** `briefFor` refuses when the start commit lacks the phase's file, after the claim and the lane are on origin. `phase add` can cause that today. Take the text from this computer or from main, else make the brief from the board and say that the guidance isn't written yet.
+**A phase whose file isn't on GitHub.** `phaseText` (`crew/phase-text.ts`) takes the first text somebody wrote: the start commit, the overseer's folder, origin's main. An untouched template doesn't count. Without any, the brief has the board's tasks and says that the guidance isn't written yet.
 
-**Main in the worker's branch.** Main is merged into the lane only with a shared branch or a merging producer (`sources` in `commands/crew/cloud-steps.ts`). Always include it, with two differences from the sources there are now:
-
-- `changedRefs` refuses the start when a source moved on origin between preparing and cutting. Six overseers land documents on main all the time. Main is merged and not pinned. The claim, the lane and the shared branch stay pinned.
-- A conflict with main refuses the start. Where the start doesn't need main's code, it goes on from the lane as today, and the brief tells the worker which files conflict. Where it does, the refusal stays as it is.
+**Main in the worker's branch.** `prepareCloudBranch` always merges it last and doesn't pin it. A conflict goes to the worker with the files named, unless the start needs main's code (`missingCode`, or a producer waited for as deployed). `origin/main` is shared by all worktrees, so its pin is tried twice.
 
 ## Plan changes through the hub
 
