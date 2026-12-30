@@ -10,6 +10,7 @@ import { crewAction } from "../../crew/crew-actions";
 import type { CrewDeps } from "../../crew/deps";
 import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
+import { questionsOf } from "../../crew/run-notes";
 import { isSession, nameOf as workOf, occupies, type Worker } from "../../crew/rules/crews";
 import { workerRow } from "../../crew/actions/worker-row";
 import { hostIn } from "../../crew/worker-observer";
@@ -50,7 +51,8 @@ export function arrivingWorker(crews: ProjectCrews, cwd: string, args: readonly 
   const name = worker?.session === undefined && worker?.thread === undefined ? nameOf(session, deps) : undefined;
   const isOwn = (row: Worker | undefined) => row !== undefined && isTheirs(row, { session, cwd, host: appOf(session), ...(name && { listedAs: name }) });
   if (!worker || !isOwn(worker)) return undefined;
-  const assignment = assignmentOf(store.read(), worker);
+  const asked = questionsOf(crews.hub, worker.run ?? "");
+  const assignment = assignmentOf(store.read(), worker, asked.ok ? asked.value : []);
   if (!assignment) return undefined;
   const who: Entering = { spec: worker.spec, phase: worker.target, session, cwd, ...(name && { name }) };
   return {

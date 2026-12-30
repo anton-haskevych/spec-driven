@@ -28,8 +28,8 @@ test("only authorized work continues from Stage B to execution", () => {
 });
 
 test("direct and native entry route supplied packs through the shared load", () => {
-  const entry = execute.split("## 1. Load the principles")[0]!;
-  expect(entry).toContain(stageB);
+  expect(execute.split("## 1. Load the principles")[1]?.split("\n## ")[0]).toContain("(references/start-phase.md)");
+  expect(read("references/start-phase.md")).toContain(stageB.replace("(", "(../"));
   expect(read("native-entry.md")).toContain(stageB);
   expect(orientation).toContain("### A.5. Stop");
   expect(orientation).not.toContain("context execute");

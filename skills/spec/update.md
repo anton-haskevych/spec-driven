@@ -55,7 +55,7 @@ When a managed tick reports a pending receipt, keep the claim and use the offere
 ### Check off sub-checkboxes inside the phase entry
 
 - Tick each completed sub-item with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming the task as the pack shows it (its id on the board, its text or `#N` in files). Without Bun, change `- [ ]` to `- [x]` in the phase's flat file or folder `plan.md`.
-- **Work without code?** Follow [approval handling](execute.md#1-load-the-principles) for `Gate:` items. Give each ordinary tick evidence. For example, `phase tick … --evidence "2026-09-24, Drive/Recordings/ballroom.mp4"` writes `- [x] Record the interview — 2026-09-24, Drive/Recordings/ballroom.mp4`. A link to the published page works too. No evidence from the user or the session, no tick.
+- **Work without code?** Follow [approval handling](references/start-phase.md#while-you-work) for `Gate:` items. Give each ordinary tick evidence. For example, `phase tick … --evidence "2026-09-24, Drive/Recordings/ballroom.mp4"` writes `- [x] Record the interview — 2026-09-24, Drive/Recordings/ballroom.mp4`. A link to the published page works too. No evidence from the user or the session, no tick.
 - **A deliverable that changed** (reworded, no longer needed, newly found inside this phase): `phase task <spec> <phase> --edit <task> "<text>"`, `--drop <task>` or `--add "<text>"`. A done task stays as it is.
 - **Do NOT check off or modify anything in `progress.md`** except in the narrow case below.
 

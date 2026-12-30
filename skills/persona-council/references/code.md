@@ -90,7 +90,8 @@ that will leave the old owner. If nothing moves, justify keeping the current cou
   it says why the rule is wrong here. Then it's a fork, not an adoption.
 - **Keep scope tight.** Reassess existing choices the plan extends or relies on. Defer unrelated issues with
   the reason and where they belong. Never silently defer something required for the stated outcome.
-- **A fork** is a decision needed to proceed that reverses the user's decision or adds scope. A declined
+- **A fork** is a decision needed to proceed that reverses the user's decision, adds scope or falls under *Ask* in
+  `../../spec/SKILL.md` → *Say if wrong*. A declined
   suggestion alone needs no escalation. Names, where a rule lives, and the shape of a type are yours to decide.
 
 ## 5. Output
@@ -119,4 +120,4 @@ Inputs: the recon and preflight notes beside this file, <other files>. Opinions 
 ```
 
 Check the note against each reply for omissions. Hand back *Adopted* (the amendments to apply) and
-*Forks for you*. Keep decisions in this one note.
+*Forks for you*. Keep decisions in this one note. Execute goes on with its *Forks* step (`../../spec/execute.md` §3).

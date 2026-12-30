@@ -28,18 +28,18 @@ const plugin = () => ({ ok: true as const, value: { root, revision: REVISION } }
 test("the selected package supplies only its opening paragraphs or a guide pointer", () => {
   const tree = createTree();
   try {
-    const options = { root: tree.root, project: tree.root, mode: "execute" };
-    const guide = join(tree.root, "skills/spec/execute.md");
+    const options = { root: tree.root, project: tree.root, mode: "handoff" };
+    const guide = join(tree.root, "skills/spec/handoff.md");
     const pack = "Long " + "ø".repeat(33000) + "</spec-pack>";
     const answer = () => withInstructions(pack, options);
-    const pointer = "Workflow: execute. Follow " + guide + ".\n\n";
+    const pointer = "Workflow: handoff. Follow " + guide + ".\n\n";
     expect(answer()).toBe(pointer + pack);
     const start = "# Example\n\n## Overview\n\n";
     const decoys = "### Details\n\nExtra\n\n~~~\n## Overview\n~~~\n\n> ## Overview\n> quoted";
-    tree.write("skills/spec/execute.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
+    tree.write("skills/spec/handoff.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
     expect(answer() === pointer + "One & two.\n\nThen stop.\n\n" + pack).toBeTrue();
     for (const wrong of ["> Quoted", "~~~\nFake\n~~~", "One\n\nTwo\n\nThree", "[link](elsewhere.md)"]) {
-      tree.write("skills/spec/execute.md", start + wrong + "\n\n" + decoys);
+      tree.write("skills/spec/handoff.md", start + wrong + "\n\n" + decoys);
       expect(answer() === pointer + pack).toBeTrue();
     }
   } finally { tree.cleanup(); }
@@ -113,6 +113,7 @@ test("a session of another package stops, and one that names no revision goes on
   const type = (...argv: string[]) => runCodexCommand(argv, "/work", deps, async () => "ran");
   await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "settings")).rejects.toThrow("another package");
   await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "plan", "--help")).rejects.toThrow("another package");
+  await expect(type("spec", "execute alpha 1", "sha256:" + "b".repeat(64))).rejects.toThrow("another package");
   expect(await type("spec", "status alpha", REVISION, "--", "settings")).toBe("ran");
   expect(await type("spec", "status alpha", "--", "settings")).toBe("ran");
 });

@@ -4,7 +4,7 @@ import { displacedLines } from "../plan/displaced-changes";
 import { planProblem } from "../plan/progress";
 import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";
-import { retainResult } from "../context/worker-result";
+import { savePack, wholeAnswer } from "../context/worker-result";
 import { workerNotes, wholeNotes } from "../context/in-flight";
 import { hostname } from "node:os";
 import { existsSync } from "node:fs";
@@ -30,7 +30,7 @@ import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { existingPlanRefusal } from "../context/existing-plan";
-import type { WorkflowEntry } from "../context/overview";
+import type { Workflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
@@ -136,8 +136,7 @@ function loadTarget(projectDir: string, name: string, mode: string, deps: Contex
   return { plans, found, listen };
 }
 
-async function specPack(projectDir: string, request: ContextRequest, target: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
-  const { name, inferredFrom } = target;
+async function specPack(projectDir: string, request: ContextRequest, { name, inferredFrom }: { name: string; inferredFrom?: string }, deps: ContextDeps): Promise<string> {
   const loaded = loadTarget(projectDir, name, request.mode, deps);
   if (typeof loaded === "string") return loaded;
   const { plans, found, listen } = loaded;
@@ -178,10 +177,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
   if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
-  const input = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
-    onWorkflow: startup?.stopped ? undefined : deps.onWorkflow };
+  let job: Workflow["job"] | undefined;
+  const input: Omit<PackInput, "playbooks"> = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
+    ...(deps.worker && { sentFor: deps.worker.sentFor, answerTo: deps.worker.answerTo }),
+    onJob: startup?.stopped ? undefined : (chosen) => { job = chosen; } };
   const pack = block(executeBody(projectDir, input, selected.value, picked.read));
-  return deps.worker ? retainResult(pack, wholeNotes(workerNotes(state, phase).other)) : pack;
+  const saved = deps.worker && savePack(pack, wholeNotes(workerNotes(state, phase).other));
+  return (job && deps.onWorkflow?.("execute", { job, pack, ...(saved && { saved }) })) ?? (saved ? wholeAnswer(saved) : pack);
 }
 
 type BoardLineDeps = Pick<ContextDeps, "env" | "now" | "worker"> & { readOnly?: boolean; table?: boolean };

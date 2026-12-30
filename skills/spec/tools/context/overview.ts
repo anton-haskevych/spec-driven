@@ -1,10 +1,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
+import type { ExecuteJob } from "./execute-job";
 import { guideFile, SUB_COMMANDS } from "./request";
+import type { SavedPack } from "./worker-result";
+
+// What a phase's session gets, once its pack is there.
+export interface Workflow {
+  job: ExecuteJob;
+  pack: string;
+  // An assigned worker's pack is always kept in a file.
+  saved?: SavedPack;
+}
 
 export interface WorkflowEntry {
-  onWorkflow?(mode: string): void;
+  // Says which work can go on. The answer, if any, stands in place of the phase's pack.
+  onWorkflow?(mode: string, workflow?: Workflow): string | undefined | void;
 }
 
 export function openingOf(markdown: string): string | undefined {
@@ -29,7 +40,8 @@ export function openingOf(markdown: string): string | undefined {
   return paragraphs.slice(0, opening[1] ? 2 : 1).join("\n\n");
 }
 
-// The modes whose whole procedure arrives at the start. The others name their guide and open it later.
+// The modes whose whole procedure arrives at the start, beside execute, whose job decides it. The others name their guide
+// and open it later.
 // Create's templates are missing here: all of it is more than Claude shows, and nobody writes before the phases are agreed.
 const WHOLE_PROCEDURE: Record<string, readonly string[]> = {
   prep: ["prep.md", "references/send.md"],
@@ -37,9 +49,10 @@ const WHOLE_PROCEDURE: Record<string, readonly string[]> = {
   review: ["review.md", "references/specialists.md"],
 };
 
-export function withWorkflow(said: string, skill: string, mode: string): string {
+export function withWorkflow(said: string, skill: string, mode: string, execution?: string): string {
   if (!SUB_COMMANDS.has(mode)) return said;
   const pointer = `Workflow: ${mode}. Follow ${join(skill, guideFile(mode))}.`;
+  if (execution) return [pointer, execution, said].filter(Boolean).join("\n\n");
   const parts = WHOLE_PROCEDURE[mode]?.map(file => join(skill, file));
   const answer = parts ? [pointer, deliveryCheck(parts), said, ...parts.map(wholeGuide)] : [pointer, openingIn(skill, mode), said];
   return answer.filter(Boolean).join("\n\n");
@@ -58,8 +71,8 @@ function deliveryCheck(files: readonly string[]): string {
 Work from the blocks and resolve a link from the file its block names. If a notice says that this answer was cut or saved to a file, or a block is incomplete, read these files whole before you register or delegate. A cut in the middle leaves every tag in place.`;
 }
 
-function wholeGuide(file: string): string {
+export function wholeGuide(file: string): string {
   const text = readTextIfExists(file)?.trim();
-  if (!text) throw Error(`Stop before registering or delegating. The procedure is incomplete: ${file} is missing or empty. Start a fresh session with the complete plugin.`);
+  if (!text) throw Error(`Stop before you register, claim or delegate. The procedure is incomplete: ${file} is missing or empty. Start a fresh session with the complete plugin.`);
   return `<procedure file="${file}">\n${text}\n</procedure>`;
 }
