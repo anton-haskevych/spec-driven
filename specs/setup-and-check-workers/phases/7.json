@@ -93,5 +93,18 @@
   ],
   "needsMerged": [
     "3"
+  ],
+  "merges": [
+    {
+      "number": 221,
+      "head": "b1a2617e6090bd44af80affe55d6b51122b95d5b",
+      "mergedSha": "add5f2ca7b114a512c97f2991c65a6af58e60c3a",
+      "tasks": [
+        "7.1",
+        "7.2",
+        "7.3",
+        "7.4"
+      ]
+    }
   ]
 }
