@@ -2,7 +2,7 @@
 
 Recurring phase shapes, taken from how real specs ended up being built. `create` offers them while splitting work into phases, and a phase names the one it follows in its frontmatter (`shape: <name>`). They are offers, not requirements; a phase that fits none is fine. A project can add its own in `docs/specs/_playbook/archetypes.md`.
 
-Give each step one [work kind](references/layout.md#work-kinds). Each shape lists when it fits, how its edges usually look ([Phase edges](references/layout.md#phase-edges)), and the traps that specs following it kept rediscovering.
+Give each step one [work kind](references/phases.md#work-kinds). Each shape lists when it fits, how its edges usually look ([Phase edges](references/phases.md#phase-edges)), and the traps that specs following it kept rediscovering.
 
 ## harness-first
 
@@ -32,7 +32,7 @@ Give each step one [work kind](references/layout.md#work-kinds). Each shape list
 
 **When:** a user-facing capability rolls out gradually.
 **Shape:** build behind a flag (code) → enable for named tenants (setup) → enable for everyone (setup) → remove the flag (code). Record which switch must be on before removal in `why`.
-**Traps:** flags outlive their rollout when no phase owns their removal. Keep the enable switch operator-owned. Apply the [check rule](references/layout.md#when-a-check-earns-a-phase) before adding a pilot assessment.
+**Traps:** flags outlive their rollout when no phase owns their removal. Keep the enable switch operator-owned. Apply the [check rule](references/phases.md#when-a-check-earns-a-phase) before adding a pilot assessment.
 
 ## cutover-and-runbook
 

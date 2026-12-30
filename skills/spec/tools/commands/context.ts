@@ -29,6 +29,7 @@ import { doctorReport } from "./doctor";
 import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
+import { existingPlanRefusal } from "../context/existing-plan";
 import type { WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
@@ -91,6 +92,8 @@ export function systemContextDeps(): ContextDeps {
 
 export async function contextPack(projectDir: string, request: ContextRequest & { inferredFrom?: string },
   deps: ContextDeps = systemContextDeps()): Promise<string> {
+  const refusal = deps.onWorkflow && existingPlanRefusal(projectDir, request, deps, deps.now?.() ?? new Date());
+  if (refusal) return refusal;
   if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
