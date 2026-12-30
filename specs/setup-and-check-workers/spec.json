@@ -14,5 +14,12 @@
   "joinedFrom": "75cb313ed9a1816ff6dff6a5276b6c4272e48ae6",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "2f0a9590fde07c099835ae59883347868addc440cb525cf38359ecae7e5a5525"
+  "lastRevision": "2f0a9590fde07c099835ae59883347868addc440cb525cf38359ecae7e5a5525",
+  "specBranch": {
+    "cutFrom": "9305bd9a4eca6a19ec00bd63261e394edcf49236",
+    "cutAt": "2026-12-30T10:42:54.718Z",
+    "shipAlone": [
+      "A"
+    ]
+  }
 }
