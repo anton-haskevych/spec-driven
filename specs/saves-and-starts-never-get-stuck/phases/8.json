@@ -24,7 +24,7 @@
     },
     {
       "id": "8.2",
-      "text": "The lint names every file in `publish/` and `sync/` that may push, and flags a new one",
+      "text": "The lint tells a push from other calls to GitHub, names every file in `publish/` and `sync/` that may push, and flags a new one",
       "done": false
     },
     {

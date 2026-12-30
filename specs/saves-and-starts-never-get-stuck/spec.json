@@ -1,6 +1,6 @@
 {
   "name": "saves-and-starts-never-get-stuck",
-  "planVersion": 1,
+  "planVersion": 2,
   "phases": [
     "1",
     "2",
@@ -14,5 +14,6 @@
   "joinedAt": "2026-12-30T02:39:12-08:00",
   "joinedFrom": "aeea7d2198b15df229a8ef40708b3af4056b7cea",
   "layout": 5,
-  "status": "draft"
+  "status": "draft",
+  "lastRevision": "5c4328c2e87f5426993f55cc24ec588e2da0691043507b6b524617ffd60712c7"
 }

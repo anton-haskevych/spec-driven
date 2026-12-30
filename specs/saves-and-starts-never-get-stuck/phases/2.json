@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "After a \"no\", origin is asked: ours is there, somebody was faster, or it is a real no. Tested with GitHub's own words",
+      "text": "After a \"no\" or a missing answer, origin is asked. A pure rule decides from both, one test per case of technical §4, with GitHub's own words. No answer and nothing changed stays \"unknown\"",
       "done": false
     },
     {
@@ -20,12 +20,12 @@
     },
     {
       "id": "2.3",
-      "text": "The board and claims go again after a race lost on GitHub",
+      "text": "The board, claims and direct writes to main go again after a race lost on GitHub. A claim whose push got no answer still waits before it is sent again",
       "done": false
     },
     {
       "id": "2.4",
-      "text": "The background push of a commit is judged the same way",
+      "text": "Every push named in technical §4 is judged this way, deletions included, and the second looks of their own are gone",
       "done": false
     }
   ]

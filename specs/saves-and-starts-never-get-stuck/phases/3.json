@@ -16,17 +16,17 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "A save that failed for a passing reason is tried again. Only a conflict or a rule that says no waits for somebody",
+      "text": "A save that failed for a passing reason is tried again. Only a conflict or a rule that says no waits for somebody. A pure rule over a closed list of failures decides, with a test per kind",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "A newer save takes over a waiting one, and both count as landed together. Closing, giving back and waiting starts go on",
+      "text": "A newer save takes over a waiting one with all its files, also those that didn't change since, and both count as landed together. Closing, giving back and waiting starts go on",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "A queued save learns from main's history whether it landed, without a row in `publications`",
+      "text": "A queued save learns from main's history whether it landed, without a row in `publications`. One change in the hub then marks it, its receipts and what it replaced, also after a sender that died",
       "done": false
     },
     {

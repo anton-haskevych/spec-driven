@@ -26,7 +26,7 @@
     },
     {
       "id": "7.3",
-      "text": "The agent's folder gets the result by a real merge when nothing is in the way. If not, the line says so and the next save is right anyway",
+      "text": "The agent's folder gets the result by a real merge when nothing is in the way. If not, the line says whether unsaved edits or new commits in the same lines are the reason",
       "done": false
     },
     {

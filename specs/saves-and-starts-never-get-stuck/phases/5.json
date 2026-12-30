@@ -19,32 +19,32 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "The documents changed since the merge base become one commit, with deletions and with several merge bases. No commit subject is searched any more",
+      "text": "The documents changed since the merge base become one commit with that base as its only parent, with deletions and with several merge bases. No commit subject is searched any more",
       "done": false
     },
     {
       "id": "5.2",
-      "text": "The branch records that commit before anything leaves, without touching a file, and starts over when HEAD moved",
+      "text": "The branch records that commit before anything leaves, without touching a file, and starts over when HEAD moved. A retry adds no commits",
       "done": false
     },
     {
       "id": "5.3",
-      "text": "Branch and main leave in one push, each is judged on its own, and a race lost on main goes again",
+      "text": "Branch and main leave in one push, each is judged on its own, and a race lost on main goes again. A document conflict holds back main only",
       "done": false
     },
     {
       "id": "5.4",
-      "text": "A branch that may not move doesn't stop its documents, and what goes to main is checked for keys",
+      "text": "A branch that may not move doesn't stop its documents, and what goes to main is checked for keys. Which refs leave and what the answers mean is a pure rule with a test per row",
       "done": false
     },
     {
       "id": "5.5",
-      "text": "`push` uses the same way on a branch and on main, and the board still hears of each move",
+      "text": "`push` uses the same way on a branch and on main, sends no documents from a branch, and the board still hears of each move",
       "done": false
     },
     {
       "id": "5.6",
-      "text": "The lines say only what arrived, `close-check` no longer names an unfinished save, and `send.md` says to run it again",
+      "text": "The lines say only what arrived and print the next command in full, `close-check` no longer names an unfinished save, and `send.md` says to run it again",
       "done": false
     }
   ]

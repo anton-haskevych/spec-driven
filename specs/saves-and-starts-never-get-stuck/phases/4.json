@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "A runner numbers every outside call and cuts the chosen one: it never arrives, arrives without an answer, or is turned down in GitHub's words",
+      "text": "A runner names every outside call and cuts the chosen one: it never arrives, arrives without an answer, is turned down in GitHub's words, or the process dies there",
       "done": false
     },
     {
@@ -20,12 +20,12 @@
     },
     {
       "id": "4.3",
-      "text": "A row for each command that saves documents. What gets stuck today is marked as an expected failure",
+      "text": "A row for each command that saves documents. What gets stuck today names its exact end, and each printed line is checked against origin",
       "done": false
     },
     {
       "id": "4.4",
-      "text": "Random histories with a teammate, merges of main, a background push, a slow and a failing project hook, and a second computer on the branch",
+      "text": "Random histories with a teammate, merges of main, a background push, a slow and a failing project hook, and a second computer on the branch. Both sides change and revert code, and it merges as if no save had happened",
       "done": false
     },
     {
