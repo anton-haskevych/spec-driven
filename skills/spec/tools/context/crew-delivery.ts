@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { SPEC_NAME } from "../launch/title";
-import { wholeGuide, type CrewWorkflow } from "./overview";
+import { mostThatFit, wholeGuide, type CrewWorkflow } from "./overview";
 
 // What the live briefing says about whoever asked for it.
 //   start     nobody runs the crew, because it is new or finished
@@ -49,9 +49,7 @@ export function deliverCrew(skill: string, { crew, pack }: CrewWorkflow, { room 
     crew.cloud ? `This crew works in the cloud too. Read ${join(skill, CLOUD)} before you act on that work.` : undefined,
     host, ...blocks.slice(0, count),
   ].filter(Boolean).join("\n\n");
-  let count = files.length;
-  while (count > 0 && front(count).length + pack.length > room) count--;
-  return front(count);
+  return front(mostThatFit(files.length, count => front(count).length + pack.length <= room));
 }
 
 // The flag that tells a skill's briefing from the plain command. It never leaves Claude's entry.

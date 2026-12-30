@@ -4,7 +4,7 @@
 
 Check the requested spec and phase. Show Stage A with the status, handoff and available next step or blocker, then wait for the user's reply. Keep a bound target. A question leaves the offer open.
 
-After confirmation, load Stage B once for the chosen phase. Context-only requests stop before placement, claims or changes. Only authorization to work takes you into execute at section 1. Direct execution skips orientation and uses its supplied pack.
+After confirmation, load Stage B once for the chosen phase. Context-only requests stop before placement, claims or changes. Only authorization to work takes you into the execute procedure. Direct execution skips orientation and uses its supplied pack.
 
 ## Stage A — Orientation
 
@@ -91,7 +91,9 @@ Wait for the user. Do not load Stage B yet — not even speculatively.
 
 - **Direct execute** skips Stage A. Reuse its current supplied execute pack once. An explicit phase, a launch assignment or a claim binds the choice. Only a genuinely automatic pick (including unbound `next`) can be replaced.
 - **Resume** waits for a separate reply. “Yes” or “that one” binds the suggested phase. For an unbound suggestion, accept a clear alternative such as “actually let’s do phase 4 first”. Recheck that phase’s readiness, ownership, open questions and checkout before loading its pack once. Keep explicitly bound or reserved work on its original target. A question, a choice between multiple phases or a request to wait leaves the offer pending. Never ask someone to copy a verification code. Distinguish permission to load from permission to work. For a discussion, stay in conversation and open only what answers the question.
-- **Confirmed resume only** requests one execute pack for the exact choice. Use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <name> <phase-id>`.
+- **Confirmed resume only** gets one execute pack for the exact choice.
+  - *To work on it:* enter `execute <name> <phase-id>` once, as in [Changing modes](SKILL.md#changing-modes-in-this-chat). The answer holds the pack and the procedure for that kind of work.
+  - *To load the context only:* `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <name> <phase-id>` gives the pack alone. When the user later says to build it, keep that pack. Check with `context status <name>` that the phase, its questions and its owner are still the same, and do B.3's *Refresh* when they aren't. Then read [start the phase](references/start-phase.md) whole, with [execute](execute.md) for code or [work without code](references/without-code.md) for the rest.
 - Stop on refusal. Only hosts supporting manual loading may proceed without a pack when unavailable. Preserve [legacy substitutions](legacy-layout.md) for legacy specs.
 
 ### B.1. Verify delivery and target before following links
@@ -119,6 +121,6 @@ In one read-only batch within tool limits, deduplicate and open independent gaps
 
 ### B.3. Hand off to execute mode
 
-**Context only** — stop here before placement, joining, claims, unpark, gates, recon or implementation. A loaded pack never grants permission. For authorized work read the execute overview, then enter [execute §1](execute.md#1-load-the-principles) once. It begins with [start the phase](references/start-phase.md). Preserve task routing and all approval checks. For code chunks, execute owns bundled `spec-driven:explore-waves` recon, preflight, council and the test-first cycle.
+**Context only** — stop here before placement, joining, claims, unpark, gates, recon or implementation. A loaded pack never grants permission. For authorized work go on in the procedure that came with the pack, at the step that sent you here. A code phase begins with [start the phase](references/start-phase.md) and then [execute §1](execute.md#1-load-the-principles). Preserve task routing and all approval checks. For code chunks, execute owns bundled `spec-driven:explore-waves` recon, preflight, council and the test-first cycle.
 
 **Refresh** after a tree switch, a folder that was brought up to date, join, merge, plan or target change. Get one current result through the authorized route. Recheck live tasks, ownership, questions, pending edits and handoffs even at the same plan version. Reuse already read sections with unchanged content fingerprints in the same checkout. Check changed files, new links, project rules and expanded scope. Repeat B.1–B.2 only for affected inputs and resume at the interrupted step. Never replay successful placement or claims. The same phase ID or plan version alone cannot establish freshness. When file scope expands, check newly applicable rules and lessons. Recheck permissions at each operation. In Codex always run explicit lesson recall for the actual edit paths through the verified entry.
