@@ -3,7 +3,7 @@ import { compareSchedule } from "../core/schedule";
 import { prerequisiteRefs } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { isFinished, type SpecNode } from "../graph/nodes";
-import { inFlightOverlaps } from "../graph/overlap";
+import { overlapsAmong } from "../graph/overlap";
 import { isLaneGroup } from "../plan/docs/spec-branch-rules";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
 import type { FlightRow, ReadyRow } from "./model";
@@ -43,10 +43,11 @@ export function unblockCounts(states: ReadonlyMap<string, SpecState>, nodes: Rea
 export function markSafe(rows: readonly ReadyRow[], inFlight: readonly FlightRow[], nodes: ReadonlyMap<string, SpecNode>,
   states: ReadonlyMap<string, SpecState>, verifyLanes?: BoardInputs["joinedActivity"]): ReadyRow[] {
   const flyingSpecs = new Set(inFlight.map((row) => row.spec));
+  const overlapsOf = overlapsAmong(nodes);
   const flights = new Map(inFlight.map(row => [rowKey(row), row]));
   return rows.map((row) => {
     if (verifyLanes && !row.safe) return row;
-    const overlaps = inFlightOverlaps(nodes, row.spec, flyingSpecs);
+    const overlaps = overlapsOf(row.spec, flyingSpecs);
     const sibling = conflictingSibling(row, states.get(row.spec), flights, nodes.get(row.spec), verifyLanes);
     if (!overlaps.length && !sibling) return row;
     return { ...row, safe: false, ...(overlaps.length && { sharesWith: overlaps.map(o => o.other) }),

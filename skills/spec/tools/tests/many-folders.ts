@@ -8,7 +8,7 @@ import { blobVersion, serializeDoc } from "../record/document";
 import { gitAt } from "../core/git";
 import { storeStep } from "../record/confirmed";
 import type { LookDoes } from "../sync/look-soon";
-import { readWaitingFolders } from "../workspaces/shared-look";
+import { catchUpOnFolders } from "../board/catch-up";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeHistory } from "./fake-history";
 import { putClaim } from "./claims-in-hub";
@@ -77,7 +77,7 @@ export function manyFolders(count: number, specs: readonly string[] = ["alpha", 
     // The looks that were started behind a command.
     looks,
     // As the process does it that a command starts for folders.
-    async lookBehind() { for (const _ of looks.splice(0)) await readWaitingFolders(gitAt(root, runner), asyncRunner, () => now); },
+    async lookBehind() { for (const _ of looks.splice(0)) await catchUpOnFolders(root, deps, deps.now); },
     now: () => now,
     later(seconds: number) { now += seconds * 1000; },
     mainMoves() { tip++; history.parents.set(main(tip), [main(tip - 1)]); },

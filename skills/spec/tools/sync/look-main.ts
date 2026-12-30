@@ -11,7 +11,8 @@ import { systemAsyncRunner, systemRunner } from "../core/run";
 import { documentsAt } from "../mainline/main-documents";
 import { openUpkeep, type Upkeep } from "./keep-current";
 import { storedMain } from "./tips";
-import { readWaitingFolders } from "../workspaces/shared-look";
+import { catchUpOnFolders } from "../board/catch-up";
+import { defaultClaudeHome } from "../sessions/live";
 
 // One look at the remote for sessions that are at work and commands that don't wait (look-soon.ts). Main's documents belong to
 // it: what a spec needs from others is in its CLAUDE.md. With `--settle` it only puts what GitHub decided onto the board,
@@ -24,7 +25,7 @@ if (mainDir && upkeep?.ok) {
   else {
     if (does !== "--folders") await look(mainDir, upkeep.value);
     // Last, so it doesn't slow down the command that started this.
-    await readWaitingFolders(gitAt(mainDir, systemRunner), systemAsyncRunner, Date.now);
+    await catchUpOnFolders(mainDir, { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome() }, () => new Date());
   }
   upkeep.value.close();
 }

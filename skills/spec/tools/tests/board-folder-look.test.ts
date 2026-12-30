@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { lookAtFolders, type SeenSession } from "../board/folder-look";
 import { startReads } from "../workspaces/shared-look";
 import { fakeHistory } from "./fake-history";
-import { knownFolders } from "../workspaces/folder-store";
+import { folderTurns, knownFolders } from "../workspaces/folder-store";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, RunResult } from "../core/run";
 import type { SessionDoc } from "../sessions/session-doc";
@@ -44,9 +44,9 @@ function clone(names: readonly string[], origin = true) {
     async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; saves?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
-      const { main = "main-1", own = "/elsewhere", saves = true, ...request } = rest;
+      const { main = "main-1", own, saves = true, ...request } = rest;
       const about = { git, asyncRunner, trees };
-      const found = valueOf(await lookAtFolders({ ...about, now: new Date(now), baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], started: startReads({ ...about, now, own, saves }), ...request }));
+      const found = valueOf(await lookAtFolders({ ...about, now: new Date(now), baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], started: startReads({ ...about, now, saves, ...(own !== undefined && { own }) }), ...request }));
       return { ...found, specs: Object.fromEntries(found.scans.map(({ workspace, specs }) => [workspace.path.slice(3), specs])), asked: [...asked].sort() };
     },
   };
@@ -114,6 +114,22 @@ test("an edit in the folder the command runs in shows at once", async () => {
   await at.look({ own: "/w/a" });
   at.folders.get("/w/a")!.edits = " M docs/specs/auth/progress.md\0";
   expect(await at.look({ own: "/w/a" })).toMatchObject({ specs: { a: ["auth"] }, asked: ["a status"] });
+});
+
+test("a new commit in the folder the command runs in shows at once, also while somebody else reads it. Another folder's waits", async () => {
+  const at = clone(FOUR);
+  await at.look();
+  at.later(0.5);
+  for (const name of ["a", "b"]) Object.assign(at.folders.get(`/w/${name}`)!, { head: `${name}-2`, commits: "docs/specs/billing/design.md\0" });
+  const reader = folderTurns(at.git, at.now());
+  expect(reader.take(["/w/a"]).size).toBe(1);
+  expect(await at.look({ own: "/w/a" })).toMatchObject({ specs: { a: ["billing"], b: [] }, asked: ["a diff", "a merge-base", "a status"] });
+  reader.giveBack();
+  // A crew works with it, so it doesn't wait.
+  expect(await at.look()).toMatchObject({ specs: { b: ["billing"] }, asked: ["b diff", "b merge-base", "b status"] });
+  // Whoever saves nothing has nobody behind it.
+  Object.assign(at.folders.get("/w/c")!, { head: "c-2", commits: "docs/specs/auth/design.md\0" });
+  expect(await at.look({ own: "/w/a", saves: false })).toMatchObject({ specs: { c: ["auth"] } });
 });
 
 const doc = (tree: string, rest: Partial<SessionDoc> = {}) => sessionDoc({ host: "laptop", tree, ahead: 3, edited: 5, lastWriteAt: new Date(0).toISOString(), ...rest });

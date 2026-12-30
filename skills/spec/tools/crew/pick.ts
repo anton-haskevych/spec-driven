@@ -3,7 +3,7 @@ import { resolvedPhaseKeys } from "../board/phase-keys";
 import { rowKey } from "../core/row-key";
 import { isOffered } from "../core/people";
 import type { SpecState } from "../core/spec-state";
-import { inFlightOverlaps } from "../graph/overlap";
+import { overlapsAmong } from "../graph/overlap";
 import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
@@ -99,13 +99,14 @@ function startJudge(input: PickInputs) {
   const taken = new Set(busy);
   const reserved = [...input.board?.active ?? []];
   const considered = new Set<string>();
+  const overlapsOf = input.nodes && overlapsAmong(input.nodes);
   const laneOf = (work: Pick) => workKey(work, states, layouts, input.gap);
   const isLaneFree = (work: Pick) => {
     if (!input.board) return !taken.has(laneOf(work));
     if (!reserved.every(other => independent(work, other, input))) return false;
     const others = new Set(reserved.map(w => w.spec));
     others.delete(work.spec);
-    return !others.size || !input.nodes || !inFlightOverlaps(input.nodes, work.spec, others).length;
+    return !others.size || !overlapsOf?.(work.spec, others).length;
   };
   function mayStart(work: Pick): boolean {
     const key = laneOf(work);

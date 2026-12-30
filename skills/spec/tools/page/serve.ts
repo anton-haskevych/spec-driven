@@ -1,3 +1,4 @@
+import { readFoldersBehind } from "../sync/bring-up-to-date";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { recordWorld, saveRecordChange } from "../plan/record-send";
@@ -60,7 +61,8 @@ function pageRefresh(projectDir: string, buildModel: RefreshDeps["buildModel"]) 
       await upkeep.value.current({ every: ROUND_EVERY_MS });
       return String(upkeep.value.news());
     },
-    buildModel,
+    // No command passes here, and the board shows what the process behind it found.
+    buildModel() { readFoldersBehind(projectDir, { runner: systemRunner }, Date.now()); return buildModel(); },
     now: Date.now,
   });
 }

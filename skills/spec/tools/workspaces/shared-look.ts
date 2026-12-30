@@ -17,6 +17,8 @@ export interface StartedReads {
   known: Known;
   // Absent: it saves nothing, so it takes nobody's turn.
   turns?: FolderTurns;
+  // The folder that somebody wants to see as it is now.
+  own?: string;
   finished: Promise<ReadonlyMap<string, Result<FilesRead>>>;
 }
 
@@ -34,14 +36,14 @@ interface ReadsRequest extends Clone {
 }
 
 // Nothing else a board needs decides about the own folder, so Git can read it while the board is put together. Somebody waits
-// for every board, so folders whose turn has come are left to the process behind it (readWaitingFolders).
+// for every board, so folders whose turn has come are left to the process behind it (board/catch-up.ts).
 export function startReads({ git, asyncRunner, trees, own, now, saves }: ReadsRequest): StartedReads {
   const known = knownFolders(git), turns = saves ? folderTurns(git, now) : undefined;
   const mine = toCheck(trees, known).filter(({ files, path }) => files && path === own).map(({ path }) => path);
   const finished = Promise.all(mine.map(async (path) => [path, await editedFiles(asyncRunner, { path })] as const)).then((read) => new Map(read));
   // A board that can't be put together never asks for them.
   finished.catch(() => undefined);
-  return { known, finished, ...(turns && { turns }) };
+  return { known, finished, ...(turns && { turns }), ...(own !== undefined && { own }) };
 }
 
 const READ_BEHIND = 8;
@@ -58,6 +60,8 @@ export async function readWaitingFolders(git: Git, asyncRunner: AsyncRunner, now
     const at = now(), turns = folderTurns(git, at), facts = known.get(path)!;
     if (!turns.take([path]).size) continue;
     try {
+      // The ones before it took a while.
+      if (wasRead(knownFolders(git), path, known)) continue;
       rememberFolders(git, at, new Map([[path, afterRead(facts, await editedFiles(quiet, { path }), at, !!facts.files?.busy)]]));
     } finally { turns.giveBack(); }
   }
@@ -72,9 +76,13 @@ interface Look extends Clone {
 }
 
 export async function lookTogether({ git, asyncRunner, trees, main, now, activity, live, started }: Look): Promise<RememberedScan> {
-  const { turns } = started, finished = await started.finished;
+  const { turns, own } = started, finished = await started.finished;
   let known: Known = withReads(started.known, finished, now, activity);
-  const due = changedSince(toCheck(trees, known).filter(({ path }) => !finished.has(path)), now, activity);
+  const changed = changedSince(toCheck(trees, known).filter(({ path }) => !finished.has(path)), now, activity);
+  // A new commit in the own folder. Whoever reads it too, this one shows it.
+  const mustRead = changed.filter((path) => path === own);
+  // Whoever shows its own folder leaves what changed elsewhere to the process behind it, when there is one.
+  const due = turns && own !== undefined ? changed.filter((path) => path === own || !known.has(path)) : changed;
   let read: ReadonlySet<string> = new Set(due);
   let followsMain = trees.some(({ path, head }) => known.get(path)?.head === head && known.get(path)?.main !== main);
   try {
@@ -83,7 +91,7 @@ export async function lookTogether({ git, asyncRunner, trees, main, now, activit
       followsMain &&= turns.takeMain();
       // Somebody can have finished one between this look's first question and its turn.
       const newer = knownFolders(git);
-      read = new Set([...mine].filter((path) => lastTried(newer, path) === lastTried(started.known, path)));
+      read = new Set([...mustRead, ...[...mine].filter((path) => !wasRead(newer, path, started.known))]);
       known = new Map([...newer, ...[...known].filter(([path]) => finished.has(path))]);
     }
     const scan = await scanRemembered(asyncRunner, main, live, trees, { known, now, activity, read, followsMain });
@@ -95,6 +103,7 @@ export async function lookTogether({ git, asyncRunner, trees, main, now, activit
 }
 
 const lastTried = (known: Known, path: string) => { const { files, unread } = known.get(path) ?? {}; return `${files?.at} ${unread?.at}`; };
+const wasRead = (now: Known, path: string, since: Known) => lastTried(now, path) !== lastTried(since, path);
 
 function toCheck(trees: readonly Workspace[], known: Known): FolderToCheck[] {
   return trees.filter(({ prunable }) => !prunable).map(({ path, head }) => {

@@ -6,6 +6,7 @@ import { bookkeeping } from "../../hub/change";
 import type { ObserveBoard } from "../../commands/crew/tick-world";
 import { readWaitingFolders } from "../../workspaces/shared-look";
 import { valueOf } from "../hub-fixture";
+import { catchUpOnFolders } from "../../board/catch-up";
 import { manyFolders } from "../many-folders";
 
 const look = (crew: ObserveBoard, spec?: string) => crew({ readNow: "nothing", ...(spec && { spec }) }).then(valueOf);
@@ -73,6 +74,36 @@ test("whoever waits for an answer reads no folder whose turn has come. The look 
   for (let round = 0; round < 3; round++) { at.later(16); await behind(); }
   expect(knownFolders(git).get("/w/3")?.files).toMatchObject({ specs: ["beta"], busy: false });
   expect((await show()).statuses).toEqual([]);
+});
+
+test("a board that is only shown reads its own folder. The process behind it reads what changed elsewhere, and a crew after that nothing", async () => {
+  using at = manyFolders(30);
+  const show = async () => { valueOf(await loadBoardInputs(at.root, { local: false, readNow: "own", onlyShows: true }, at.deps, at.deps.now())); };
+  await look(at.crew());
+  at.later(20);
+  at.commit("/w/3");
+  at.folders.get("/w/3")!.commits = "docs/specs/beta/design.md\0";
+  expect((await at.during(show)).statuses).toEqual([at.root]);
+  expect((await at.during(() => catchUpOnFolders(at.root, at.deps, at.deps.now))).statuses).toEqual(["/w/3"]);
+  expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/3")).toMatchObject({ committed: ["beta"], files: { busy: false } });
+  at.later(1);
+  expect((await at.during(() => look(at.crew()))).statuses).toEqual([]);
+});
+
+test("the process behind leaves a folder that a crew read while it was busy with another", async () => {
+  using at = manyFolders(2);
+  await look(at.crew());
+  at.later(70);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  at.held.set(at.root, promise);
+  const behind = catchUpOnFolders(at.root, at.deps, at.deps.now);
+  await Bun.sleep(5);
+  at.commit("/w/1");
+  at.later(1);
+  await look(at.crew());
+  resolve();
+  await behind;
+  expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/1")?.head).toStartWith("new");
 });
 
 test("a look during another one waits for nobody, reads the rest, and both are remembered", async () => {
