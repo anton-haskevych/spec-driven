@@ -10,6 +10,7 @@ import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
 import { confirmRelease, type Confirmation } from "./ops/confirm-release";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
+import { bringing, type Placed } from "./ops/placed";
 import { moveEdit, type MoveIntent } from "./ops/move";
 import { deployedEdit, matchesNoteAuthor, noteEdit, parkEdit, unparkEdit, type DeployedIntent, type NoteIntent, type ParkIntent, type UnparkIntent } from "./ops/phase-state";
 import { readBasedOn } from "./ops/note-baseline";
@@ -33,6 +34,8 @@ export interface PlanIntents {
   addWork: PlanIntent<AddIntent>;
   split: PlanIntent<SplitIntent>;
   splitWork: PlanIntent<SplitIntent<string>>;
+  addPlaced: PlanIntent<AddIntent & { at: Placed }>;
+  splitPlaced: PlanIntent<SplitIntent<string> & { at: Placed[] }>;
   moveWork: PlanIntent<MoveIntent>;
   move: PlanIntent<MoveIntent>;
   set: PlanIntent<SetIntent>;
@@ -76,6 +79,18 @@ export const PLAN_INTENTS: PlanIntents = {
   splitWork: {
     read: a => withSpec(a, { id: text(a.id), titles: texts(a.titles), items: taskLists(a.items) }),
     plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
+  },
+  addPlaced: {
+    read: (a) => { const read = readAdd(a), at = placed(a.at); return read && at && { ...read, at }; },
+    plan: (i, see) => bringing([{ spec: i.spec, id: i.at.id }], planChangePlan(i.spec, "add", addEdit(i), see)),
+  },
+  splitPlaced: {
+    read(a) {
+      const read = withSpec<{ id: string; titles: string[]; items: string[][] }>(a, { id: text(a.id), titles: texts(a.titles), items: taskLists(a.items) });
+      const at = Array.isArray(a.at) ? a.at.flatMap((each) => placed(each) ?? []) : [];
+      return read && at.length === read.titles.length ? { ...read, at } : undefined;
+    },
+    plan: (i, see) => bringing(i.at.map(({ id }) => ({ spec: i.spec, id })), planChangePlan(i.spec, "split", splitEdit(i), see)),
   },
   move: moveTasks,
   moveWork: moveTasks,
@@ -172,6 +187,10 @@ function taskLists(value: unknown): Read<string[][]> {
 function positionLists(value: unknown): Read<number[][]> {
   const ok = Array.isArray(value) && value.every((list) => Array.isArray(list) && list.every((n) => Number.isInteger(n) && n > 0));
   return ok ? (value as number[][]) : MISSING;
+}
+
+function placed(value: unknown): Placed | undefined {
+  return isPlainObject(value) && typeof value.id === "string" && value.id && typeof value.file === "string" && value.file ? { id: value.id, file: value.file } : undefined;
 }
 
 function readAdd(a: Fields) {

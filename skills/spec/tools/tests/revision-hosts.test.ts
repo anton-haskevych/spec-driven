@@ -46,13 +46,13 @@ for (const env of actors) test.each(["independent", "lost reply", "conflict"])((
     const apply = () => type([...command, review, "--apply"]);
     const answer = await apply();
     if (outcome === "conflict") {
-      expect(work()).toEqual({ boardReads: 1, claimListings: 0, pushes: 0 });
+      expect(work()).toEqual({ boardReads: 0, claimListings: 0, pushes: 0 });
       expect(record.tip).toBe(tip);
       expect(answer).toContain("Cancel within 3 days");
       expect(answer).toContain("Cancel within 7 days");
     } else {
-      expect(answer).toMatch(/^plan: revision confirmed/);
-      expect(work()).toEqual({ boardReads: outcome === "lost reply" ? 2 : 1, claimListings: 0, pushes: 1 });
+      expect(answer).toMatch(/^plan: saved/);
+      expect(work()).toEqual({ boardReads: 0, claimListings: 0, pushes: 1 });
       if (outcome === "lost reply") await replayAfterClaim(fixture, apply);
       expect(work().pushes).toBe(1);
       expect(recordPhaseOf(record, "alpha", "1")).toEqual(independent);
@@ -70,7 +70,7 @@ async function replayAfterClaim({ record, claims }: ReturnType<typeof revisionFi
   expect(taken.kind).toBe("taken");
   const path = "specs/alpha/spec.json";
   const later = seedRecord(record, { [path]: { ...docOf(record, path) as object, lastRevision: "a".repeat(64) } });
-  expect(await apply()).toBe("plan: revision confirmed at " + accepted);
+  expect(await apply()).toBe("plan: already on the board at " + accepted);
   expect(record.tip).toBe(later);
   expect([...claims.refs.values()].map(c => c.claim.sessionId)).toEqual(["peer"]);
 }

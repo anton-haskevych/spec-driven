@@ -14,7 +14,8 @@ import { preferredGroups } from "../docs/preferred-groups";
 import type { JoinedPlan } from "../state-source";
 import { deployedProblem } from "../ops/edit-guards";
 import { movedApprovals } from "./approvals";
-import { revise, type Plans } from "./transfer";
+import { applySteps, type Step } from "./steps";
+import type { Plans } from "./transfer";
 
 function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
   const problems = [...proofProblems(before.phases, after.phases), ...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
@@ -35,11 +36,13 @@ function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<stri
   if (problems.length) throw Error(problems.join("; "));
 }
 
-function setOrder(target: JoinedPlan, order: unknown) {
+// `isLater`: phases that were retired since it was agreed are left out.
+function setOrder(target: JoinedPlan, order: unknown, isLater: boolean) {
   if (order !== undefined) {
     if (!Array.isArray(order)) throw Error("Expected order groups");
-    const problems: string[] = [];
-    target.spec.preferredOrder = preferredGroups(order.map(group => group?.phases), target.phases.filter(p => !p.retired).map(p => p.id), problems);
+    const problems: string[] = [], active = target.phases.filter(p => !p.retired).map(p => p.id), groups = order.map(group => group?.phases);
+    const left = isLater ? groups.map(ids => Array.isArray(ids) ? ids.filter(id => active.includes(id)) : ids).filter(ids => ids?.length !== 0) : groups;
+    target.spec.preferredOrder = preferredGroups(left, active, problems);
     if (problems.length) throw Error(problems.join("; "));
   }
 }
@@ -52,10 +55,12 @@ function effects(before: JoinedPlan, after: JoinedPlan) {
   });
 }
 
-export function decideRevision(before: Plans, spec: string, { changes, order }: { changes: unknown[]; order: unknown },
-  initial: WaitGraph, nodes: ReadonlyMap<string, SpecNode>) {
-  const after = revise(before, spec, changes);
-  setOrder(after.get(spec)!, order);
+export interface Agreed { steps: readonly Step[]; order: unknown; isLater?: boolean }
+
+// `held`: why a release has to end first. It fits all the same.
+export function decideRevision(before: Plans, spec: string, { steps, order, isLater = false }: Agreed, initial: WaitGraph, nodes: ReadonlyMap<string, SpecNode>) {
+  const { next: after, left } = applySteps(before, spec, steps), held: string[] = [];
+  setOrder(after.get(spec)!, order, isLater);
   const graph = new Map(initial);
   for (const [name, plan] of before) graph.set(name, plan.phases);
   const edits = new Map([...after].map(([name, plan]) => [name, plan.phases]));
@@ -72,7 +77,7 @@ export function decideRevision(before: Plans, spec: string, { changes, order }: 
       if (!phase || !release) continue;
       const integrating = phase.code && !shipsAloneIn(specBranch ?? release.sealed, phase.pr);
       const hold = mayStart(release, { integrating, phase: phase.id, claim: "new", who: "other" });
-      if (hold !== "yes") throw Error(hold.reason);
+      if (hold !== "yes") held.push(hold.reason);
     }
     const incoming = incomingRefs(row.spec, row.phase, graph, nodes);
     const whole = incomingRefs(row.spec, undefined, graph, nodes);
@@ -89,6 +94,5 @@ export function decideRevision(before: Plans, spec: string, { changes, order }: 
   });
   const problems = changedWaits(graph, edits);
   if (problems.length) throw Error(problems.join("; "));
-  if (!affected.length && order === undefined) throw Error("No plan changes requested");
-  return { after, affected, dependencies };
+  return { after, affected, dependencies, left, held };
 }

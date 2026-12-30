@@ -48,6 +48,18 @@ test("a hub from before a column was added gets it and keeps its rows", () => {
   expect(hub.db.query("SELECT text FROM events").all()).toEqual([{ text: "kept" }]);
 });
 
+// Two branches raised the number side by side. 31 is the one that came to main first, without this column.
+test("a hub at 31 gets what the authors of waiting changes saw, and keeps those changes", () => {
+  using home = hubFolder();
+  home.open();
+  home.raw((db) => {
+    db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) VALUES ('p', '/p/.git', 'tick', '{}', '{}', 1, 'm')");
+    db.run("ALTER TABLE unsent DROP COLUMN made_on");
+    db.run("PRAGMA user_version = 31");
+  });
+  expect(home.open().db.query("SELECT marker, made_on FROM unsent").all()).toEqual([{ marker: "m", made_on: null }]);
+});
+
 // 17 is what 2.107 leaves on every computer.
 test("a hub at 17 gets all that a new one has, and its crew keeps its number of cloud workers", () => {
   using home = hubFolder();

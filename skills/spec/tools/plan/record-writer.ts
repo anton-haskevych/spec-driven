@@ -18,6 +18,8 @@ import { recordNote, type BoardSeen } from "./record-note";
 import { recordPlanCommand, type PlannedIntent } from "./record-plan";
 import type { RecordWorld } from "./record-send";
 import { recordTick } from "./record-tick";
+import type { PhaseDoc } from "./docs/phase-doc";
+import type { Placed } from "./ops/placed";
 import type { JoinedPlan } from "./state-source";
 import { withWriteNotice } from "./write-notice";
 
@@ -28,8 +30,8 @@ interface RecordInputs extends BoardSeen { files: PhaseWriter }
 export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view, unsent }: RecordInputs, deps: PhaseDeps): PhaseWriter {
   const name = spec.name;
   const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withWriteNotice(projectDir, joined, deps, write);
-  const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
-    noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan }, view));
+  const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"], settled?: PlannedIntent["settled"]) =>
+    noticed((world) => recordPlanCommand(world, spec, joined, { command, args, plan, settled }, view));
   // A park left on the phase document before questions moved to their own documents.
   const sendUnpark = (request: UnparkRequest) => {
     const intent = { spec: name, phase: request.phase, answer: request.asOverseer ? overseersWords(request.answer) : request.answer, at: request.at };
@@ -67,13 +69,13 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
   };
 }
 
-type SendEdit = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) => Promise<PhaseOutcome>;
+type SendEdit = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"], settled?: PlannedIntent["settled"]) => Promise<PhaseOutcome>;
 
 function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<PhaseWriter, "add" | "split" | "move" | "set" | "task"> {
   return {
     add(request) {
       const intent = { spec: name, title: request.title, ...(request.after ? { after: request.after } : {}), edges: request.edges, tasks: [...(request.tasks ?? [])] };
-      return send("addWork", intent, (see) => PLAN_INTENTS.addWork.plan(intent, see));
+      return send("addPlaced", intent, (see) => PLAN_INTENTS.addWork.plan(intent, see), ([phase]) => ({ ...intent, at: placeOf(phase!) }));
     },
     split(request) {
       const phase = findPhaseDoc(joined, request.id);
@@ -81,7 +83,7 @@ function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<Phase
       const selected = takeTasks(phase, request.titles.map((_, i) => [...request.items.get(i) ?? []]));
       if (typeof selected === "string") return { kind: "invalid", reason: selected };
       const intent = { spec: name, id: phase.id, titles: [...request.titles], items: selected.map(part => part.map(task => task.id)) };
-      return send("splitWork", intent, (see) => PLAN_INTENTS.splitWork.plan(intent, see));
+      return send("splitPlaced", intent, (see) => PLAN_INTENTS.splitWork.plan(intent, see), (parts) => ({ ...intent, at: parts.map(placeOf) }));
     },
     move(request) {
       const intent = { spec: name, tasks: [...request.tasks], to: request.to, ...(request.from ? { from: request.from } : {}) };
@@ -97,6 +99,8 @@ function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<Phase
     },
   };
 }
+
+const placeOf = ({ id, file }: PhaseDoc): Placed => ({ id, file });
 
 function fileParkOf(spec: SpecFolder, joined: JoinedPlan, rawPhase: string): { phase: string; question: string } | undefined {
   const phase = findPhaseDoc(joined, rawPhase);

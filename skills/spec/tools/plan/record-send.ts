@@ -5,7 +5,7 @@ import { defaultBranch } from "../core/run";
 import type { ChangeKindName } from "../record/change-kinds";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";
-import type { Saving } from "../record/unsent";
+import type { SavedChange, Saving } from "../record/unsent";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
 import { boardWriter } from "../sessions/facts";
@@ -63,11 +63,15 @@ export async function saveRecordChange(world: RecordWorld, command: ChangeKindNa
 // Undefined: this repository has no origin.
 export function saveChangeOf(world: RecordWorld, command: ChangeKindName, args: unknown, plan: RecordPlan, saving?: Saving): RecordWrite | undefined {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
-  const { actor, changes } = world;
-  if (!changes) return;
-  const facts = world.sessionFacts(), reader = actor ? crewId(actor.ref) : `tree ${world.tree}`;
-  const settles = saving?.settles ?? corrections(changes, command, args, reader);
-  return changes.save({ command, args, ...(actor && { actor }), ...(facts && { facts }) }, plan, planning, { ...saving, settles });
+  if (!world.changes) return;
+  const { change, settles } = signedChange(world, command, args);
+  return world.changes.save(change, plan, planning, { settles, ...saving });
+}
+
+// With who makes it. `settles`: the displaced changes that it corrects.
+export function signedChange({ actor, changes, tree, sessionFacts }: RecordWorld, command: ChangeKindName, args: unknown): { change: SavedChange; settles: number[] } {
+  const facts = sessionFacts(), reader = actor ? crewId(actor.ref) : `tree ${tree}`;
+  return { change: { command, args, ...(actor && { actor }), ...(facts && { facts }) }, settles: changes ? corrections(changes, command, args, reader) : [] };
 }
 
 export const NOT_SENT = "saved here, not sent yet";

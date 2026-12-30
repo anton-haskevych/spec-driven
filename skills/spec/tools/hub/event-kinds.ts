@@ -7,6 +7,8 @@ export const EVENT_KINDS = [
   "change-saved", "card-replaced",
   // One that no longer fitted when it was sent.
   "change-dropped",
+  // To one session: what a change replaced that its author had not seen, or what of it was left out.
+  "change-replaced",
   // What a session hears about its own unsaved work.
   "saved-edits",
   "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",

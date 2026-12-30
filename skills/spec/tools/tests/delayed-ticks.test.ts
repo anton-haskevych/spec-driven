@@ -203,7 +203,7 @@ test("an old sender cannot split before a kind edit or move evidence into code w
   expect(await edit("set", "alpha", "1", "--work", "setup")).toContain("saved here");
   expect(await edit("split", "alpha", "1", "Other account", "--items", "b:2")).toContain("saved here");
   expect(await edit("move", "alpha", "1.3", "--to", "2")).toContain("saved here");
-  const { setWork: _set, splitWork: _split, moveWork: _move, ...planners } = ports.planners;
+  const { setWork: _set, splitPlaced: _split, moveWork: _move, ...planners } = ports.planners;
   await sendGroup({ ...ports, planners });
   expect(record.tip).toBe(before);
   expect(mac.waiting()).toHaveLength(3);

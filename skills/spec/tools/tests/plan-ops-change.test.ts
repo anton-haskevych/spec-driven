@@ -1,4 +1,4 @@
-import { revise } from "../plan/revision/transfer";
+import { revise } from "./revised";
 import { describe, expect, test } from "bun:test";
 import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { addEdit } from "../plan/ops/add";

@@ -60,10 +60,10 @@ function matches(git: Git, head: string, tip: string, outputs: unknown) {
   });
 }
 
-// `confirmed`: the change is where everybody reads it, also when this command only found it there.
-export interface Saved { confirmed: boolean; line: string }
+// `saved`: the change goes its way or is there already, so whoever works there has to know.
+export interface Saved { saved: boolean; line: string }
 
-const uncertain: Saved = { confirmed: false, line: "plan: publication unconfirmed, preserve preview" };
+const uncertain: Saved = { saved: false, line: "plan: publication unconfirmed, preserve preview" };
 
 function publishedCommit(git: Git, base: Publication, tip: string, key: string, paths: string[], paired?: string) {
   if (paired) return fullCommit(paired) ? paired : undefined;
@@ -85,7 +85,7 @@ export function reconcile(git: Git, base: Publication, key: string, outputs: unk
   if (!accepted || (tip !== accepted && git.run(["--no-replace-objects", "merge-base", "--is-ancestor", accepted, tip]).code)) return uncertain;
   const proof = git.out(["--no-replace-objects", "show", "-s", "--format=%P %s", accepted, "--"]);
   if (!proof.ok || proof.value !== base.head + " plan revision " + key || !matches(git, base.head, accepted, outputs)) return uncertain;
-  const confirmed = (line: string): Saved => ({ confirmed: true, line });
+  const confirmed = (line: string): Saved => ({ saved: true, line });
   let result = "plan: revision confirmed at " + accepted;
   if (tip !== accepted) {
     const later = git.run(["--no-replace-objects", "diff", "--quiet", accepted, tip, "--", ...paths]);

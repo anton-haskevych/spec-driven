@@ -68,7 +68,7 @@ test("the current overseer moves a deployed check out of the release it blocks, 
   started();
   const preview = await revise([MOVE, RETARGET]);
   expect(record.tip).toBe(before);
-  expect(await apply(preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("plan: saved");
   expect(phase("11").tasks.map(({ id, done }) => [id, done])).toEqual([["11.1", true], ["11.2", false]]);
   expect(phase("11").gate).toBeUndefined();
   expect(phase("11a")).toMatchObject({ gate: "outward", needsDeployed: ["11"], tasks: [{ id: "11.3", done: false }, { id: "11.4", done: false }] });
@@ -78,7 +78,7 @@ test("the current overseer moves a deployed check out of the release it blocks, 
   // An older clone could replay a queued commit into the moved check, so this plan is closed to it.
   expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 5, planVersion: 2 });
   const landed = record.tip;
-  expect(await apply(preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("already on the board");
   expect(record.tip).toBe(landed);
 });
 
@@ -99,7 +99,7 @@ test("an approval never moves apart from its work, its wait or the people waitin
 test("before the start the same correction needs no crew, and gives way to one", async () => {
   const { started, revise, apply, phase } = crew(PHASES, {});
   const preview = await revise([MOVE, RETARGET]);
-  expect(await apply(preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("plan: saved");
   expect(phase("12").needs).toEqual(["11a"]);
   started({ overseer: "somebody" });
   expect(await revise([RETARGET])).toContain("another session took this crew over");
@@ -170,7 +170,7 @@ test("a pending design approval moves before implementation with its bound quest
   const guide = await Bun.file(new URL("../../references/plan-changes.md", import.meta.url)).text();
   const example = guide.split("### Move a pending design approval")[1]?.split("```json")[1]?.split("```")[0];
   if (!example) throw Error("Missing design approval revision");
-  expect(await apply(await revise(JSON.parse(example).changes))).toContain("confirmed");
+  expect(await apply(await revise(JSON.parse(example).changes))).toContain("plan: saved");
   expect(phase("11")).toMatchObject({ needs: ["11a"], tasks: [source.tasks[1]] });
   expect(phase("11").gate).toBeUndefined();
   expect(phase("11a")).toMatchObject({ gate: "design", tasks: [design.tasks[0], source.tasks[0]] });
@@ -240,7 +240,7 @@ test("a confirmed revision protects a setup task newly requiring a commit in the
   const before = record.tip;
   const preview = await revise([{ setPhase: { phase: "1", fields: { work: "code" } } }]);
   expect(record.tip).toBe(before);
-  expect(await apply(preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("plan: saved");
   expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 7, planVersion: 2 });
   expect(phase("1")).toMatchObject({ work: "code", code: true, tasks: [{ id: "1.1", done: false }] });
   expect(docOf(record, META_PATH)).toEqual({ layout: BOARD_LAYOUT });

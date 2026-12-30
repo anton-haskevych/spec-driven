@@ -19,9 +19,9 @@ export interface Saved extends Phase { session: string; by: PersonsComputer; mar
 
 // Two people at work on the same two specs, with one origin between their computers. What they save, take and give back goes
 // through the real code, one process at a time.
-export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: string) {
+export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: string, board?: Record<string, unknown>) {
   const { jobs, pass, now, wait, letRun } = turns();
-  const origin = sharedOrigin(now), saved: Saved[] = [], wrong: string[] = [];
+  const origin = sharedOrigin(now, board), saved: Saved[] = [], wrong: string[] = [];
   const around = { origin, jobs, project, folder, wait, now };
   const computers = [personsComputer(around, "anton", hubs[0], ["a", "b"]), personsComputer(around, "taras", hubs[1], ["c"])] as const;
   const hereOf = ({ hub }: PersonsComputer) => valueOf(read(hub, (db) => ({ confirmed: confirmedIn(db, project), unsent: unsentIn(db, project), isLeft: isSomethingLeft(db, project, now()) })));

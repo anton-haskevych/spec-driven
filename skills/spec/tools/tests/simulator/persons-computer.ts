@@ -6,15 +6,17 @@ import { releaseCommand } from "../../commands/release-claim";
 import { takeCommand } from "../../commands/take-claim";
 import { gitAt } from "../../core/git";
 import { change } from "../../hub/change";
-import type { Hub } from "../../hub/open";
+import { read as readHub, type Hub } from "../../hub/open";
 import { planning } from "../../plan/intents";
 import { pushGateOn } from "../../plan/push-hold";
 import { planSourceOf } from "../../plan/read-plans";
 import { startHold } from "../../plan/release-request";
+import { saveRevisionHere } from "../../plan/revision/save-here";
 import { changesAt } from "../../record/changes-here";
 import type { Brought } from "../../record/next-group";
 import type { SenderStart } from "../../record/sending-turn";
-import type { SavedChange } from "../../record/unsent";
+import { confirmedIn } from "../../record/confirmed";
+import { unsentIn, type SavedChange } from "../../record/unsent";
 import type { RecordView } from "../../record/view";
 import { bringTickCommit } from "../../sync/tick-commit";
 import { upkeepOn, type UpkeepPorts } from "../../sync/keep-current";
@@ -51,8 +53,8 @@ export interface Around {
 // The computer of one person, with its hub. Everything that saves, sends, reads and claims is the real code. Only Git, the
 // processes and the time are made up.
 export function personsComputer({ origin, jobs, project, folder, now, wait }: Around, person: string, hub: Hub, sessions: readonly string[]) {
-  const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main" });
-  const line = { offline: false, needsLook: false }, board = origin.boardFor(line), remote = origin.claimsFor(line), history = historyOf(origin.record);
+  const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main", ident: person });
+  const line = { offline: false, needsLook: false }, board = { ...origin.boardFor(line), commit: (...[base, changes, message]: Parameters<typeof origin.record.commit>) => origin.record.commit(base, changes, `${message}\nPerson: ${person}`) }, remote = origin.claimsFor(line), history = historyOf(origin.record);
   const folders = foldersOf(origin, line, { hub, project, person, sessions });
   const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(origin.first) });
   const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
@@ -155,6 +157,11 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     forgetBoard() {
       line.needsLook = true;
       write("UPDATE synced SET record_tip = NULL WHERE project = ?", project);
+    },
+    // `plan revise --apply` of a plan that was looked at before. Answers with what the command prints.
+    revise(session: string, preview: Record<string, unknown>, also: string[], request: string) {
+      const read = { ...fakeRecordReadPort(origin.record), shared: () => valueOf(readHub(hub, (db) => ({ readAt: now(), view: confirmedIn(db, project), unsent: unsentIn(db, project) }))) };
+      return saveRevisionHere(folder, preview, also, request, history, { runner, env: { CLAUDE_CODE_SESSION_ID: session }, now: () => new Date(now()), seams: { startSender, recordPorts: () => ({ port: board, read, changes: changes() }) } });
     },
     save(change: SavedChange) {
       const saved = changes().save(change, planning.planners[change.command]!(change.args, change.actor)!, planning);

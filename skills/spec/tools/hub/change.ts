@@ -13,6 +13,8 @@ export interface Unsent {
   args: unknown;
   actor: string;
   marker: string;
+  // What its author saw (record/unsent.ts).
+  madeOn?: unknown;
   // The first version that can read it. Older ones are stopped with it, on the whole computer.
   needsWriter?: number;
 }
@@ -252,7 +254,7 @@ function addEvent(db: Database, event: NewEvent, at: number): void {
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {
-  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker, needs_writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker, row.needsWriter ?? null]);
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker, needs_writer, made_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker, row.needsWriter ?? null, row.madeOn === undefined ? null : JSON.stringify(row.madeOn)]);
   if (row.needsWriter !== undefined && stopsOlder(db, row.needsWriter)) writeMeta(db, "min_writer", String(row.needsWriter));
 }
