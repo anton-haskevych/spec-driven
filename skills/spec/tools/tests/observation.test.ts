@@ -181,15 +181,15 @@ test("only explicit question changes replace the observed targets", async () => 
   } finally { f.cleanup(); }
 });
 
-test("pending publication in the observed record holds a pick even if the queue has since cleared", async () => {
+test.each([false, true])("a preview counts an unsent change of the observed record only when it is stuck: %s", async held => {
   const f = await crewInHub();
   try {
     const board = f.board();
     const record = board.plans.record;
     if (record.kind !== "read") throw Error("missing record");
-    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held: false, commonDir: f.common, marker: "m", madeAt: f.now() }];
+    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held, commonDir: f.common, marker: "m", madeAt: f.now() }];
     const result = await previewCrew(f.root, "alpha", f.crews, f.deps, { board });
-    expect(result).toContain("unpublished board change #17");
+    expect(result).toContain(held ? "unpublished board change #17" : "Crew picks 1");
   } finally { f.cleanup(); }
 });
 

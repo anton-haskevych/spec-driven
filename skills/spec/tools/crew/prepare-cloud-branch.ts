@@ -14,7 +14,12 @@ export interface CloudBase {
   branch: string;
   head: string;
   refs: ReadonlyMap<string, string>;
+  // Main is not in there because of these files, and the worker merges it.
+  conflicts?: readonly string[];
 }
+
+// `main` moves all the time, so it is merged and not pinned.
+interface Sources { shared?: string; main: string }
 
 export function changedRefs(git: Git, refs: ReadonlyMap<string, string>, absent?: string): string | undefined {
   const listed = git.out(["ls-remote", "--refs", "origin", ...refs.keys(), ...absent ? [absent] : []], NETWORK);
@@ -34,12 +39,12 @@ export function changedCheckout(git: Git, branch: string, head: string): string 
   if (git.run(["rev-parse", "--verify", "-q", "MERGE_HEAD"]).code !== 1) return "cannot confirm that the previous merge finished";
 }
 
-export function prepareCloudBranch(git: Git, branch: string, sources: string[], claim: [string, string], facts?: StartFacts): Result<CloudBase> {
+export function prepareCloudBranch(git: Git, branch: string, { shared, main }: Sources, claim: [string, string], facts?: StartFacts): Result<CloudBase> {
   const head = headCommit(git);
   if (!head.ok) return head;
   const refs = new Map([claim]);
   let base = head.value;
-  for (const name of sources.length ? [branch, ...sources] : []) {
+  for (const name of shared ? [branch, shared] : [branch]) {
     const tip = pinDefault(git, name);
     if (!tip.ok && tip.absent && name === branch) continue;
     if (!tip.ok) return tip;
@@ -48,6 +53,13 @@ export function prepareCloudBranch(git: Git, branch: string, sources: string[], 
     if (!next.ok) return next;
     base = next.value;
   }
+  // Somebody else can move origin/main while it is read. Then the second time finds what they brought.
+  const first = pinDefault(git, main), tip = first.ok ? first : pinDefault(git, main);
+  if (!tip.ok) return tip;
+  const latest = mergeSource(git, base, main, tip.value);
+  if (latest.ok) base = latest.value;
+  else if (!latest.conflicts || needsMain(git, base, facts)) return refuse(latest.reason);
+  const conflicts = latest.ok ? undefined : latest.conflicts;
   const stopped = (facts && missingCode(git, base, facts)) ?? changedRefs(git, refs) ?? changedCheckout(git, branch, head.value);
   if (stopped) return refuse(stopped);
   if (base !== head.value) {
@@ -55,16 +67,22 @@ export function prepareCloudBranch(git: Git, branch: string, sources: string[], 
     if (!moved.ok) return moved;
   }
   refs.set("refs/heads/" + branch, base);
-  return { ok: true, value: { branch, head: base, refs } };
+  return { ok: true, value: { branch, head: base, refs, ...(conflicts && { conflicts }) } };
 }
 
+// What is deployed is on main, and no merge commit is noted for it.
+const needsMain = (git: Git, base: string, facts?: StartFacts) => facts !== undefined
+  && (missingCode(git, base, facts) !== undefined || facts.producers.some(({ until }) => until === "deployed"));
+
+type Merged = { ok: true; value: string } | { ok: false; reason: string; conflicts?: readonly string[] };
+
 // Keep the lane as first parent for worker attribution.
-function mergeSource(git: Git, base: string, name: string, tip: string): Result<string> {
+function mergeSource(git: Git, base: string, name: string, tip: string): Merged {
   const held = contains(git, base, tip);
   if (held === "unknown") return refuse(`cannot check whether the lane contains origin/${name}`);
   if (held) return { ok: true, value: base };
   const merged = mergeTree(git, base, tip);
   if (merged.kind === "failed") return refuse(merged.reason);
-  if (merged.kind === "conflict") return refuse(`merge origin/${name} in the lane first. Conflicts in ${merged.paths.join(", ")}`);
+  if (merged.kind === "conflict") return { ...refuse(`merge origin/${name} in the lane first. Conflicts in ${merged.paths.join(", ")}`), conflicts: merged.paths };
   return git.out(["commit-tree", merged.tree, "-p", base, "-p", tip, "-m", `Merge origin/${name} into the cloud worker's lane`]);
 }
