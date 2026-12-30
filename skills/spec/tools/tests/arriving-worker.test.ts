@@ -63,14 +63,17 @@ test("personal claim choices never enter an arriving worker or change the compet
 test("a session its crew sent never counts as a direct owner, whatever it asks for and after its launch was closed", async () => {
   const f = await newCrew();
   await f.tick();
-  const worker = f.session(FULL, f.lane, TITLE);
-  const ask = async (request: string) => {
+  f.tree.spec("alpha", { "CLAUDE.md": "# Alpha", "design.md": "# Design", "technical.md": "# Technical", "ledger/INDEX.md": "# Ledger",
+    "progress.md": "- [ ] Phase 1 — Cart → `phases/phase-1.md`\n", "phases/phase-1.md": "- [ ] total\n" });
+  const worker = f.session(FULL, f.lane, TITLE), stranger = f.session("stranger", f.root);
+  const ask = async (request: string, session = worker, expected = false) => {
     let offered = false;
     const args = ["context", ...request.split(" ")];
-    const said = await worker.run(args.join(" "), (given) => run(args, f.root, { ...given, crews: f.crews, deps: worker.deps, onWorkflow: () => { offered = true; } }));
-    expect(offered, request).toBeFalse();
+    const said = await session.run(args.join(" "), (given) => run(args, f.root, { ...given, crews: f.crews, deps: session.deps, onWorkflow: () => { offered = true; } }));
+    expect(offered, request).toBe(expected);
     return said;
   };
+  expect(await ask("execute alpha 1", stranger, true)).toContain("Picked: Phase 1");
   for (const request of ["execute alpha", "execute alpha 2", "execute alpha next", "execute other 1"]) expect(await ask(request)).toStartWith("Stop: a crew sent this session for alpha 1.");
   f.close(FULL);
   expect(await f.session("next").enter("1")).toBe("in");

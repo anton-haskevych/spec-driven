@@ -194,7 +194,7 @@ test("a parked phase starts with the answer its overseer saved, and with nothing
   expect(await launch()).toContain("waits for an answer");
   answerForCrew(["1", "Yes, the first"], f.crews, f.deps);
   askForCrew(["Never answered?", "--about", "alpha", "--phase", "1"], f.crews, f.deps);
-  closeQuestion(f.crews.hub, f.runs()[0]!.id, 2, 0);
+  closeQuestion(f.crews.hub, f.runs()[0]!.id, 2, 1);
   expect(await f.launch("execute", "alpha", "1", "--note", "answered q1")).toContain("waits for an answer");
   expect(await launch()).toContain("Launched:");
   const known = await arrived(f, ({ answerTo }) => ["Which?", "Another?", "Never answered?"].map(question => answerTo(question) ?? "none"));
