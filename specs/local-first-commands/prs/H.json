@@ -2,7 +2,7 @@
   "group": "H",
   "branch": "feat/local-first-commands-pr-h",
   "number": 202,
-  "state": "open",
+  "state": "merged",
   "headRefOid": "4837d2d348c918a64bf2bad989f4d08625aeec07",
   "delivery": {
     "number": 202,
@@ -23,5 +23,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-29",
+  "mergedSha": "f024958f9f2215aa54b10c3a7b0d039d440208e4",
+  "method": "squash"
 }
