@@ -1,3 +1,4 @@
+import { kindOf } from "./change-kinds";
 import { isPlainObject } from "./document";
 import type { SavedChange } from "./unsent";
 
@@ -24,12 +25,4 @@ function contentOf(name: string, value: unknown): string[] {
   return values.some((each) => each.includes(" ")) ? values.map((each) => `"${each}"`) : values.length ? [`${name} ${values.join(" ")}`] : [];
 }
 
-export function phaseCommandName(command: string) {
-  if (command === "confirm-release") return "deployed";
-  if (command === "tickWork") return "tick";
-  if (command === "setWork") return "set";
-  if (command === "splitWork") return "split";
-  if (command === "moveWork") return "move";
-  if (command === "addWork") return "add";
-  return command;
-}
+export const phaseCommandName = (command: string) => kindOf(command)?.name ?? command;

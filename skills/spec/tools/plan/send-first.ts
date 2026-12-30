@@ -1,7 +1,7 @@
 import type { Git } from "../core/git";
 import type { Seamed } from "../core/git-seams";
 import { recordPortsOf } from "../sync/write-ports";
-import { isPlainObject } from "../record/document";
+import { namedSpec } from "../record/change-kinds";
 import type { UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";
 
@@ -9,7 +9,7 @@ import { crewId } from "../runtime/identity";
 export const madeBy = (session: string, spec: string) => (change: UnsentChange) =>
   aboutSpec(spec)(change) && change.actor !== undefined && crewId(change.actor.ref) === session;
 
-export const aboutSpec = (spec: string) => ({ args }: UnsentChange) => isPlainObject(args) && args.spec === spec;
+export const aboutSpec = (spec: string) => ({ args }: UnsentChange) => namedSpec(args) === spec;
 
 // For whoever changes or judges the remote's board directly: what was saved here goes first. Answers with why some of it
 // stays.
