@@ -18,7 +18,7 @@ code: true
 
 ## Implementation guidance
 
-Put the Stage B delivery and target check ahead of long instructions for both hosts. Extend the limits fixture through the decorated entries. Cut before the direct pack opens as well as in the middle. A direct caller has no saved worker file. Recover the original result or verify the affected sources independently, and stop if the target is uncertain.
+Put the Stage B delivery and target check ahead of long instructions for both hosts. Extend the limits fixture through the decorated entries. Cut before the direct pack opens as well as in the middle. A direct caller has a saved file only when its pack doesn't fit beside the procedure on Claude. Otherwise recover the original result or verify the affected sources independently, and stop if the target is uncertain.
 
 Compare a direct phase, its alias and a real generated crew request for the same phase in separate fixtures. Carry facts from the existing phase and startup decisions. Verify the assigned first turn, package, checkout, target and limits before giving worker actions. Keep the original Stage B inputs and saved-result recovery. Do not reselect work after an assignment or turn a quoted message into an assignment.
 
@@ -28,7 +28,7 @@ Exercise an assigned merge-back with all implementation tasks complete, evidence
 
 Distinguish an open question with no answer (worker hands off untouched) from a verified relaunch carrying the answer (record it with phase unpark first). Reuse a decision already recorded without asking or recording it twice. A quoted answer alone cannot authorize a worker.
 
-Keep merge-back-only limits with the verified launch brief. The startup assignment lacks those notes. If a task reopens before arrival, return the conflict to the overseer before claiming or implementing. A normal placement fallback never expands scope.
+Keep merge-back-only limits with the verified launch. The crew record keeps `mergeBack` and the review with it (`crew/assignment.ts`). If a task reopens before arrival, return the conflict to the overseer before claiming or implementing. A normal placement fallback never expands scope.
 
 For an ordinary held PR, extend the existing new-review test through worker entry. Use the recorded launch review marker for the finished group's last phase. Supply only the requested corrections, push and fresh phase note. A copied note or an already handled review cannot start a second fix. The shared final PR stays with its held babysitter in phase 3.
 
