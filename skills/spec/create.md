@@ -128,8 +128,6 @@ Order phases by dependency and by any hard safety rule (e.g. close a security ho
 - **Default shape: flat file.** `phases/phase-<N>-<slug>.md`. Use this for phases where a single file holds everything comfortably.
 - **Folder shape at birth.** `phases/phase-<N>-<slug>/plan.md` plus supplementary files — only when complexity is obvious at planning time (multi-tier phases, known sub-plans/wireframes that don't fit inline, fixture/scratch files alongside the plan).
 
-Default to flat file unless the phase clearly warrants a folder.
-
 **Slug rules:** each phase needs a short, unique, descriptive kebab-case slug (e.g., `canonical-schema`, `migration-runner`, `csv-import`).
 
 #### Cut what nobody asked for
@@ -166,5 +164,3 @@ End with SKILL.md → *Next sessions*, with this spec's review at 1 unless the u
 ## Style guide
 
 - Wireframes should be detailed enough to implement from
-- Copy should be final-draft quality, not placeholder
-- Adapt tone and depth to the project — a startup MVP spec reads differently from an enterprise feature spec
