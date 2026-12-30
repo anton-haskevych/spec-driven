@@ -17,9 +17,11 @@ Today `board/folder-look.ts` has two paths. A full look reads a few folders per 
 
 ## One spec, one read
 
-`loadNodes` parses every spec of the checkout. `context`, `plan revise`, `card`, `doctor` and `graph` use it to answer about one. A narrow load exists: `nodesAround` in `plan/revision/view.ts` takes the spec from this checkout and the others from main (`main_documents`), for `plan show`. It still lists every spec. Move it to a shared place, narrow it and use it everywhere. The one new part is a cheap answer to "who links to me". `boardGraph` stays apart, because it knows only the board. What the named spec needs from others is its declared relations and waits, in both directions. `loadSettings` and `workspaces/clone-hub.ts` ask Git for the origin address on every call, 17 times in one `status`. `askOriginOnce` (`core/ask-origin-once.ts`) answers once per command, and only `finish` uses it. Wrap the runner where a command begins, not per process: the coordinator lives long.
+Built in phase 3. `loadSpecsAround` and `loadEverySpec` (`mainline/load-specs.ts`) read main's documents in the hub with the files edited here laid over them ([why](ledger/decision-one-set-of-documents.md)). `loadNodes` parses every spec on disk and is only the way back when there is no main to read.
 
-`markRequiredChecks` in `graph/nodes.ts` looks at all loaded specs, so a narrow load can change its answer. Compare the full and the narrow load on a fixture with links in both directions and required checks.
+`graph/around.ts` decides which specs belong to an answer: what the named spec points at, who points at it, who waits for a check of any of them, and who shares its files. The candidates come from a text search in the hub and from the waits on the board, so no table keeps links. A random comparison with the full load runs in every `verify`.
+
+`runForSession` wraps the runner in `askOriginOnce`, so a command asks each folder once which project it is. Commands take the runner from there. The settings file is read again on purpose: publication checks it a second time.
 
 ## No waiting for GitHub
 
