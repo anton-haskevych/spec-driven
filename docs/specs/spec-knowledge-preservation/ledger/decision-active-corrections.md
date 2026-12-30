@@ -2,6 +2,7 @@
 kind: decision
 applies-to: [phase 4, 5]
 created: 2026-12-29T23:56:15-08:00
+superseded-by: decision-no-guard-on-plan-edits.md
 ---
 
 # Reach the worker who already has the old decision

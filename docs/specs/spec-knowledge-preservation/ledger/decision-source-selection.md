@@ -2,6 +2,7 @@
 kind: decision
 applies-to: [phase 3, 5]
 created: 2026-12-29T23:56:15-08:00
+superseded-by: decision-no-guard-on-plan-edits.md
 ---
 
 # Pair the decision with the documents the worker can use
