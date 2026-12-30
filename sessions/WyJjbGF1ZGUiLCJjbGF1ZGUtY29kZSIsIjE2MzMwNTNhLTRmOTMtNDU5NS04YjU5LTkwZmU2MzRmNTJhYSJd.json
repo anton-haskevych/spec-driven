@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "1633053a-4f93-4595-8b59-90fe634f52aa"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "local-first-commands-pr-i",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-29T22:46:26-08:00",
+  "spec": "local-first-commands",
+  "branch": "feat/local-first-commands-pr-i",
+  "planVersion": 14,
+  "ahead": 1,
+  "edited": 0
+}

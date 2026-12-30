@@ -17,7 +17,21 @@
     {
       "id": "7.2",
       "text": "Save new plans and session documents in the hub first [D2] [D5]",
-      "done": false
+      "done": true,
+      "evidence": "76e5b6c884ec014e513ff19804b53d0706b1d51c on origin/feat/local-first-commands-pr-i",
+      "doneAt": "2026-12-30T06:46:26.659Z",
+      "doneBy": "1633053a-4f93-4595-8b59-90fe634f52aa",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1633053a-4f93-4595-8b59-90fe634f52aa"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-i"
     },
     {
       "id": "6a.1",
