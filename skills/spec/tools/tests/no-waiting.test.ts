@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   quiet.mockRestore();
   valueOf(change(hub, (db) => {
-    for (const table of ["folders", "remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["folders", "remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent_claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -56,6 +56,11 @@ function readAt(at: number): void {
   valueOf(bookkeeping.markRead(hub, project, { record: at, claims: at, main: at }));
   valueOf(bookkeeping.markTried(hub, project, at));
   listed({}, at);
+}
+
+function knowMain(files: Map<string, string>): void {
+  valueOf(change(hub, (db) => (db.run("UPDATE synced SET main_name = 'main', main_tip = ? WHERE project = ?", [MAIN, project]), { ok: true, value: undefined, events: "bookkeeping" })));
+  valueOf(bookkeeping.keepMainDocuments(hub, project, { was: null, tip: MAIN, layout: FILES_LAYOUT, files }));
 }
 
 const listed = (refs: Record<string, string>, at: number) => listOrigin(hub, project, refs, at);
@@ -98,8 +103,7 @@ test("whoever shows or saves gets the last known board at once, and one look sta
 
 test("a new plan and a session's document are saved at once, and everybody here sees them", async () => {
   readAt(NOW - HOUR);
-  valueOf(change(hub, (db) => (db.run("UPDATE synced SET main_name = 'main', main_tip = ? WHERE project = ?", [MAIN, project]), { ok: true, value: undefined, events: "bookkeeping" })));
-  valueOf(bookkeeping.keepMainDocuments(hub, project, { was: null, tip: MAIN, layout: FILES_LAYOUT, files: new Map([["docs/specs/beta/CLAUDE.md", "# Beta"]]) }));
+  knowMain(new Map([["docs/specs/beta/CLAUDE.md", "# Beta"]]));
   const { dir } = tree.spec("beta", { "CLAUDE.md": "# Beta", "ledger/INDEX.md": "# Ledger", "phases/phase-1.md": "# Build" });
   const draft = tree.write("draft.json", JSON.stringify({ phases: [{ id: "1", file: "phases/phase-1.md", title: "Build", work: "code", needs: [], pr: "A", tasks: ["Write it"] }] }));
   const ask = command(NOW, false, [[["git", "rev-parse", "--show-prefix"], {}], [["git", "rev-parse", "HEAD"], { stdout: MAIN }], [["git", "cat-file", "-e", MAIN + "^{commit}"], {}],
@@ -154,11 +158,20 @@ test("the first command of a project waits once, because there is nothing to sho
   expect(waits).toBe(1);
 });
 
-test("whoever takes or ships something still waits", async () => {
+test("whoever starts or ships something still waits", async () => {
   readAt(NOW - HOUR);
-  void command()("claim", "take", "alpha", "1");
+  void command()("launch", "execute", "alpha", "1");
   await Bun.sleep(0);
   expect({ waits, looks }).toEqual({ waits: 1, looks: [] });
+});
+
+test("a phase is taken and given back without waiting, also when GitHub was last heard an hour ago", async () => {
+  readAt(NOW - HOUR);
+  knowMain(new Map([["docs/specs/alpha/CLAUDE.md", "# Alpha"], ["docs/specs/alpha/progress.md", "# Progress"]]));
+  const ask = command(NOW, false, [...publishedBranch("main", MAIN), [["git", "rev-parse", "--show-prefix"], {}], [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree ${tree.root}\nHEAD ${MAIN}\nbranch refs/heads/feat/alpha\n\n` }]]);
+  expect(await ask("claim", "take", "alpha", "1")).toBe("claim: took alpha phase 1");
+  expect(await ask("claim", "release", "alpha", "1")).toBe("claim: released alpha phase 1");
+  expect({ waits, asked }).toEqual({ waits: 0, asked: [] });
 });
 
 test("after a look that failed the time of the last answer is told, beside the output and on top of a pack", async () => {

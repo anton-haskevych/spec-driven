@@ -54,6 +54,7 @@ async function giveOneBack(ports: GiveBackPorts, closing: Closing): Promise<Step
     claim: claimsIn(db, project).find((row) => isOn(closing, row) && heldBy(row, closing)),
   }));
   if (!seen.ok) return { problem: seen.reason };
+  if (seen.value.claim?.unsent) return { waits: "its claim is not on origin yet" };
   if (!seen.value.current) return { waits: "waiting for the current document save" };
   const { unsent, folders, asked, claim } = seen.value;
   if (unsent) return { waits: `${unsent} of its changes ${unsent === 1 ? "is" : "are"} not on the board yet` };

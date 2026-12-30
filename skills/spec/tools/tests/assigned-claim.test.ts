@@ -10,7 +10,7 @@ import { seedRecord } from "./fake-record";
 import { fakeRemote } from "./fake-remote";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 
-test.each(["reopen", "other task", "checkout", "review"])("the first assigned claim rechecks its producer after push, %s", async change => {
+test.each(["reopen", "other task", "checkout", "review"])("the first assigned claim checks its producer before anything is taken, %s", async change => {
   const f = await crewInHub();
   try {
     const spec = "alpha", phase = "1", branch = "feat/alpha-pr-a";
@@ -25,27 +25,20 @@ test.each(["reopen", "other task", "checkout", "review"])("the first assigned cl
       ? { code: 1, stdout: "", stderr: "" } : args.includes("--show-current") || args.join(" ") === "git rev-parse HEAD" ?
       f.deps.runner.run(args, options) : run(args, options);
     const plans = readPlansAt(f.root, { runner, seams }, now);
-    const remote = fakeRemote(), { push } = remote;
-    remote.push = (...args) => {
-      const result = push(...args);
-      if (change === "review") {
-        const plan = plans.joined(spec)!;
-        seedRecord(record, joinedDocs(spec, plan.phases, { ...plan.spec, stale: "review the changed plan" }));
-      }
-      seedRecord(record, beta(change === "reopen", true));
-      return result;
-    };
+    const remote = fakeRemote(), plan = plans.joined(spec)!;
     const holder = { host: "mac", user: "spec-tests" };
     const assigned = { spec, phase, branch, cwd: f.root, head: change === "checkout" ? "d".repeat(40) : f.git.head, person: holder.user, hasClaimed: false, progress: phaseProgress(plans, spec, phase) };
     const deps = { seams, runner, asyncRunner, now, host: holder.host, env: {}, claudeHome: f.root, assigned };
+    if (change === "review") seedRecord(record, joinedDocs(spec, plan.phases, { ...plan.spec, stale: "review the changed plan" }));
+    seedRecord(record, beta(change === "reopen", true));
     const baseStates = new Map([[spec, plans.state({ name: spec, dir: f.root })]]);
     const outcome = await takeCommand(f.root, {
       git: gitAt(f.root, runner), hub: f.crews.hub, project: f.crews.project, remote, claims: [], previous: [], activity: new Map(),
-      currentPath: f.root, holder, now, branch, selected: plans.joined(spec),
+      currentPath: f.root, holder, now, branch,
       context: { baseStates, sessions: { ok: true, value: [] }, unlistedMayRun: false, worktrees: new Set() },
     }, { spec, phase, session: "worker" }, deps);
-    expect(remote.refs.size, outcome).toBe(change === "other task" ? 1 : 0);
-    expect(f.crews.store.read().claims.length).toBe(remote.refs.size);
+    expect(f.crews.store.read().claims.length, outcome).toBe(change === "other task" ? 1 : 0);
+    expect(remote.refs.size, "whoever sends brings it there").toBe(0);
     if (change === "review") expect(outcome).toContain("review");
     if (change === "checkout") expect(outcome).toContain("checkout changed");
     if (change === "reopen") expect(outcome).toContain("needs beta#1");

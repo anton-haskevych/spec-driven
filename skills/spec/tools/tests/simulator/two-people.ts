@@ -4,6 +4,7 @@ import { read, type Hub } from "../../hub/open";
 import { confirmedIn } from "../../record/confirmed";
 import { isSomethingLeft } from "../../record/sending-turn";
 import { unsentIn, type SavedChange } from "../../record/unsent";
+import { listenerIn } from "../../sessions/listeners";
 import { legacyClaudeRef } from "../../sessions/own";
 import { valueOf } from "../hub-fixture";
 import { personsComputer, type PersonsComputer } from "./persons-computer";
@@ -28,6 +29,11 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
   const computerOf = (session: string) => computers[SESSIONS.find(({ id }) => id === session)!.on];
   const told = toldAboutClaims({
     origin, wrong, savedSoFar: () => saved.length,
+    hears: (session, { spec, phase }) => valueOf(read(computerOf(session).hub, (db) => {
+      if (db.query("SELECT 1 FROM events WHERE project = ? AND kind = 'claim-lost' AND to_session = ? AND spec = ? AND phase = ?").get(project, session, spec, phase)) return true;
+      const listener = listenerIn(db, session), follows = listener?.project === project && listener.spec === spec && listener.phase === phase;
+      return !follows || listener.told?.heard.holder === session;
+    })),
     isOwnHere: (session, at) => valueOf(claimsOf(computerOf(session).hub, project)).some((row) => keyOf(row) === keyOf(at) && row.session === session),
     unsent(session, spec, asked) {
       const waiting = new Set(hereOf(computerOf(session)).unsent.flatMap(({ marker, held }) => held ? [] : [marker]));

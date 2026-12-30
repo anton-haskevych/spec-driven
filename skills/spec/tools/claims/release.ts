@@ -18,6 +18,7 @@ export function releaseOnRemote(origin: Pick<RemotePort, "remove" | "fetch">, { 
 
 // Origin first, then the hub. When a process dies in between, the next round sees that the claim is gone.
 export function releaseClaim(hub: Hub, origin: Pick<RemotePort, "remove" | "fetch"> | undefined, claim: ClaimRow): Release {
+  if (claim.unsent) return { kind: "stays", reason: "origin doesn't have it yet" };
   const newest = newestEvent(hub);
   if (!newest.ok) return { kind: "stays", reason: newest.reason };
   const released = origin ? releaseOnRemote(origin, claim) : { kind: "gone" } as const;

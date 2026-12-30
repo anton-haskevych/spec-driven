@@ -45,7 +45,7 @@ export function readRelease(projectDir: string, git: Git, deps: Seamed & { runne
   return { ...known, release: supportsSpecLayout(plan.spec.layout) ? plan.spec.release : "unread" };
 }
 
-// Why this phase may not start now. For a claim it is asked once origin has it: a release is written first and reads the
+// Why this phase may not start now, by the board on origin. For a claim it is asked once origin has it: a release is written first and reads the
 // claims then, so one of the two sees the other.
 interface Selection {
   spec: string;
@@ -60,6 +60,13 @@ function subject(plan: JoinedPlan, id: string) {
   const phase = plan.phases.find(p => samePhase(p.id, id));
   const questions = plan.questions?.filter(q => aboutOf(q.about)?.phase === phase?.id) ?? [];
   return { phase, questions };
+}
+
+// The same by what this computer knows. The sender asks origin once the claim is there.
+export function knownHold(plans: PlanSource, { spec, phase, claim }: Pick<Selection, "spec" | "phase" | "claim">): Held | undefined {
+  const plan = (plans.published ?? plans).joined(spec);
+  const answer = mayStart(plan && !supportsSpecLayout(plan.spec.layout) ? "unread" : plan?.spec.release, { ...startOf(plan, phase), claim });
+  return answer === "yes" ? undefined : answer;
 }
 
 export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, selection: Selection): Held | undefined {

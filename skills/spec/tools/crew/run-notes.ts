@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import { change, type Edit } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
-import type { CrewQuestion, CrewRun } from "./rules/crews";
+import { isSession, type CrewQuestion, type CrewRun } from "./rules/crews";
 import { strangerRefusal } from "./rules/takeover";
 
 // What a crew remembers beside its workers: what its last tick saw, what the overseer was told, which plan was read, and
@@ -38,6 +38,13 @@ export const unsaidIn = (hub: Hub, run: string): Result<string[]> => read(hub, (
 
 export function keepUnsaid(hub: Hub, run: string, line: string): Result<void> {
   return change(hub, (db) => saveUnsaid(db, run, [...new Set([...unsaid(db, run), line])]));
+}
+
+// For the crew of this session, in a change that settles more. A session without a crew has nobody to tell.
+export function tellCrewOf(db: Database, project: string, session: string, line: string): void {
+  const workers = db.query<{ run: string; session: string }, [string]>("SELECT run, session FROM workers WHERE project = ? AND run IS NOT NULL AND session IS NOT NULL ORDER BY made_at DESC").all(project);
+  const run = workers.find((worker) => isSession(worker, session))?.run;
+  if (run) saveUnsaid(db, run, [...new Set([...unsaid(db, run), line])]);
 }
 
 // Only those that were read. Another tick can have found one since.

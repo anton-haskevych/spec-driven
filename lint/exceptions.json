@@ -1,7 +1,7 @@
 {
   "counts": {
-    "claims/origin-claims.ts": {"remote": 2, "kind": "claim", "why": "claims are taken and read on origin"},
-    "claims/remote.ts": {"remote": 4, "kind": "claim", "why": "claims are taken and read on origin"},
+    "claims/origin-claims.ts": {"remote": 2, "kind": "claim", "why": "the sender, cloud starts and releases read claims on origin"},
+    "claims/remote.ts": {"remote": 3, "kind": "claim", "why": "the sender and cloud starts put claims on origin"},
     "commands/card/land.ts": {"remote": 1, "kind": "card", "why": "the number of a new card is quoted at once"},
     "commands/crew/background-ticks.ts": {"process": 2, "kind": "program", "why": "starts the crew's coordinator"},
     "commands/crew/cloud-ports.ts": {"remote": 1, "kind": "start", "why": "a cloud start checks the published plan"},
@@ -61,8 +61,6 @@
     "workspaces/programs-in.ts": {"process": 2, "kind": "program", "why": "asks ps and lsof who uses a folder"}
   },
   "waitFirst": [
-    "claim release",
-    "claim take",
     "crew continue",
     "crew launch",
     "crew release",
@@ -87,7 +85,6 @@
     "commands/card/land.ts",
     "commands/card/load.ts",
     "commands/claim-answers.ts",
-    "commands/claim-push.ts",
     "commands/claim.ts",
     "commands/close-check.ts",
     "commands/context.ts",

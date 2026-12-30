@@ -55,7 +55,7 @@ const quietly = (hub: Hub, work: (db: Database) => void): Result<void> => change
 });
 
 // The session has the phase from now on, and works on it in this folder.
-function putWork(db: Database, work: Work): void {
+export function workHereIn(db: Database, work: Work): void {
   if (prClaimGroup(work.phase) !== undefined) return;
   const before = db.query<Stored, string[]>(`SELECT ${COLUMNS} FROM phase_folders WHERE ${KEY}`).get(...keyOf(work));
   const changed = before && (before.person !== work.person || !sameHost(before.host, work.host));
@@ -68,7 +68,7 @@ function putWork(db: Database, work: Work): void {
     WHERE session <> ?5 OR person <> ?6 OR host <> ?7 OR released`, [...keyOf(work), work.session, work.person, work.host, lost.size ? JSON.stringify([...lost]) : null]);
 }
 
-export const workHere = (hub: Hub, work: Work): Result<void> => quietly(hub, (db) => putWork(db, work));
+export const workHere = (hub: Hub, work: Work): Result<void> => quietly(hub, (db) => workHereIn(db, work));
 
 // ?1 is now.
 const ASK = `UPDATE phase_folders SET late_since = CASE WHEN ${ASKED} THEN late_since ELSE ?1 END, asked_at = max(?1, coalesce(done_at, 0) + 1)`;
@@ -78,8 +78,9 @@ const ASK = `UPDATE phase_folders SET late_since = CASE WHEN ${ASKED} THEN late_
 export function turnEnded(db: Database, session: string, host: string, now: number, every = 0): string[] {
   const claims = db.query<Work, [string]>(`SELECT project, spec, phase, session, person, machine AS host, cwd AS folder FROM claims WHERE session = ?1 AND cwd <> ''
     AND NOT EXISTS (SELECT 1 FROM closings WHERE closings.project = claims.project AND closings.spec = claims.spec AND closings.phase = claims.phase AND closings.session = ?1)`).all(session).filter((claim) => sameHost(claim.host, host));
+  // Only of claims that origin has. Senders of older versions take a folder without one for lost.
   // A claim that an older version took has no row yet. One that is on its way back stays given back.
-  for (const claim of claims) putWork(db, claim);
+  for (const claim of claims) workHereIn(db, claim);
   const due = "session = ?2 AND NOT released AND (asked_at IS NULL OR asked_at <= ?3)";
   const asked = db.query<{ project: string }, [number, string, number]>(`${ASK} WHERE ${due} RETURNING project`).all(now, session, now - every);
   return [...new Set(asked.map(({ project }) => project))];
@@ -91,6 +92,10 @@ export const recheckCopies = (hub: Hub, { project, folder, session, person, host
   db.run(`UPDATE phase_folders SET done_at = NULL WHERE project = ? AND folder = ? AND session = ?
     AND person = ? AND host = ? AND NOT released AND copy IS NOT NULL AND done_at = asked_at`, [project, folder, session, person, host]);
 });
+
+// Whatever is in this folder should leave now.
+export const askForFolder = (db: Database, { project, spec, phase, folder }: Omit<Work, "session" | "person" | "host">, now: number): void =>
+  void db.run(`${ASK} WHERE project = ?2 AND spec = ?3 AND phase = ?4 AND folder = ?5`, [now, project, spec, phase, folder]);
 
 // It gave the phase back. What it left is looked after once more, and with nothing left the row goes.
 export const leaveFolder = (hub: Hub, work: Leaving, now: number): Result<void> => quietly(hub, (db) => leaveFolderIn(db, work, now));
@@ -155,7 +160,7 @@ export function lostPhaseOf(hub: Hub, project: string, session: string, { spec, 
   const found = read(hub, (db) => db.query<Seen, [string, string, string, string]>(`SELECT claims.session, claims.machine, claims.person, mine.host,
       CASE WHEN mine.session = ?4 THEN mine.person END AS owner
     FROM phase_folders AS mine JOIN projects ON projects.id = mine.project LEFT JOIN synced ON synced.project = mine.project
-      LEFT JOIN claims ON claims.project = mine.project AND claims.spec = mine.spec AND claims.phase = mine.phase
+      LEFT JOIN claims_now AS claims ON claims.project = mine.project AND claims.spec = mine.spec AND claims.phase = mine.phase
     WHERE mine.project = ?1 AND mine.spec = ?2 AND mine.phase = ?3 AND (remote IS NULL OR claims_at > 0)
       AND ((mine.session = ?4 AND NOT released) OR EXISTS (SELECT 1 FROM json_each(mine.lost) WHERE value = ?4))
     ORDER BY mine.session = ?4 DESC`).get(project, spec, phase, session));

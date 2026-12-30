@@ -45,7 +45,7 @@ const HEARS = "details";
 export function seenBy(db: Database, hub: string, { project, spec, phase, told }: Omit<ListenerRow, "id">): Seen {
   const row = db.query<{ isKnown: number; remote: string | null; record: number | null; claims: number | null; tip: string | null; main: string | null; docs: string | null; holder: string | null }, [string, string, string | null]>(`SELECT
       EXISTS (SELECT 1 FROM projects WHERE id = ?1) AS isKnown, (SELECT remote FROM projects WHERE id = ?1) AS remote, record_at AS record, claims_at AS claims, record_tip AS tip, main_tip AS main, docs_tip AS docs,
-      (SELECT json_array(session, machine, remote_sha) FROM claims WHERE project = ?1 AND spec = ?2 AND phase = ?3) AS holder
+      (SELECT json_array(session, machine, remote_sha) FROM claims_now WHERE project = ?1 AND spec = ?2 AND phase = ?3) AS holder
     FROM (SELECT 1) LEFT JOIN synced ON project = ?1`).get(project, spec, phase ?? null);
   return { stamp: JSON.stringify([hub, row?.tip, row?.docs, row?.holder, HEARS]), knowsNeeds: !row?.main || !!row.docs,
     isRead: row?.isKnown ? !row.remote || (!!row.record && !!row.claims) : !told || told.hub === hub };
@@ -71,11 +71,11 @@ export function saveListener(hub: Hub, row: Omit<ListenerRow, "told">, place: Pl
 
 // It gave the phase back, so who takes it next is no news to it.
 export function leavePhase(hub: Hub, id: string, spec: string, phase: string): Result<void> {
-  return change(hub, (db) => {
-    db.run("UPDATE listeners SET phase = NULL, heard = json_remove(heard, '$.holder', '$.holderMachine') WHERE id = ? AND spec = ? AND phase = ?", [id, spec, phase]);
-    return { ok: true, value: undefined, events: "bookkeeping" };
-  });
+  return change(hub, (db) => (leavePhaseIn(db, id, spec, phase), { ok: true, value: undefined, events: "bookkeeping" }));
 }
+
+export const leavePhaseIn = (db: Database, id: string, spec: string, phase: string): void =>
+  void db.run("UPDATE listeners SET phase = NULL, heard = json_remove(heard, '$.holder', '$.holderMachine') WHERE id = ? AND spec = ? AND phase = ?", [id, spec, phase]);
 
 // What it was told just now. Another hook of the session can have been faster, and then its place stays.
 export function markHeard(hub: Hub, { id, spec, phase, told }: ListenerRow, place: Place | undefined, dropped: readonly number[], now: number): Result<void> {

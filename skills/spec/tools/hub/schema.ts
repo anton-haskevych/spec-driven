@@ -1,9 +1,10 @@
+import { CLAIMS_NOW, claimTables } from "./claim-tables";
 import { DOCUMENT_WRITER, documentTables } from "./document-tables";
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 32;
+export const SCHEMA = 33;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -26,8 +27,8 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = keyof typeof documentTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
-  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "remote_refs" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+type TableName = keyof typeof documentTables | keyof typeof claimTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes"
+  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "pulls" | "branches" | "remote_refs" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -87,19 +88,7 @@ const TABLES: Record<TableName, Table> = {
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
-  // `body` is the text of the claim's commit. A row from before it was kept has none, and the next round reads it again.
-  // Without an origin `remote_sha` is empty, and the row is all there is.
-  claims: {
-    comesBackFrom: "the remote",
-    columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
-      branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, body TEXT, PRIMARY KEY (project, spec, phase)`,
-  },
-  // Claims whose push got no answer yet, saved by claims/claim-attempts.ts. `sender` is the process that tried.
-  claim_attempts: {
-    comesBackFrom: "the damaged file",
-    columns: `project TEXT, spec TEXT NOT NULL, phase TEXT NOT NULL, sha TEXT, session TEXT NOT NULL, body TEXT NOT NULL, wanted INTEGER NOT NULL,
-      sender TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (project, sha)`,
-  },
+  ...claimTables,
   // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
   pulls: {
     comesBackFrom: "the remote",
@@ -227,6 +216,7 @@ export function addWhatIsMissing(db: Database): void {
     for (const index of Object.values(indexes ?? {})) db.run(`CREATE ${index.replace("INDEX", "INDEX IF NOT EXISTS")}`);
     for (const [trigger, does] of Object.entries(triggers ?? {})) db.run(`CREATE TRIGGER IF NOT EXISTS ${trigger} ${does}`);
   }
+  for (const step of CLAIMS_NOW) db.run(step);
   // Crews that were started before anybody wrote this down.
   db.run(`${nextOverseer("runs", "runs.started_at")} FROM runs WHERE overseer IS NOT NULL AND state <> 'finished' AND id NOT IN (SELECT run FROM run_overseers)`);
   db.run(`PRAGMA user_version = ${SCHEMA}`);

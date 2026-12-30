@@ -18,6 +18,12 @@ export function knownClaims(git: Git): Result<ClaimRow[]> {
   return here.ok ? inHub((hub) => claimsOf(hub, here.value.project)) : here;
 }
 
+// Those that origin will only hear of. A release reads the claims there, and these as well.
+export function claimsOnTheirWay(git: Git, spec: string): Result<ClaimRow[]> {
+  const claims = knownClaims(git);
+  return claims.ok ? { ok: true, value: claims.value.filter((claim) => claim.unsent && claim.spec === spec) } : claims;
+}
+
 export const isHere = ({ machine }: Pick<ClaimRow, "machine">, host = hostname()): boolean => sameHost(machine, host);
 
 // Those whose sessions this computer can judge.

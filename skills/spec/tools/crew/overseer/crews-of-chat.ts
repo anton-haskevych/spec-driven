@@ -30,7 +30,7 @@ export function crewsOfChat(hub: Hub, session: string): Result<ChatCrews> {
     const rows = db.query<Stored, [string]>(`SELECT id AS run, spec, overseer, home, common_dir AS commonDir,
         (SELECT title FROM rotations WHERE rotations.run = runs.id AND stage = 'done' AND session = overseer) AS title,
         (SELECT max(made_at) FROM rotations WHERE rotations.run = runs.id AND by_overseer = ?1) AS triedAt,
-        EXISTS (SELECT 1 FROM claims WHERE session = ?1) AS hasPhase
+        EXISTS (SELECT 1 FROM claims_now WHERE session = ?1) AS hasPhase
       FROM runs WHERE state <> 'finished' AND overseer IS NOT NULL AND id IN (SELECT run FROM run_overseers WHERE session = ?1) ORDER BY started_at`).all(session);
     const crew = ({ run, spec, overseer, home, commonDir, title, triedAt }: Stored): ChatCrew =>
       ({ run, overseer, commonDir, ...(spec !== null && { spec }), ...(home !== null && { home }), ...(title !== null && { title }), ...(triedAt !== null && { triedAt }) });

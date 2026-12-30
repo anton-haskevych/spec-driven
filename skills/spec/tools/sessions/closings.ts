@@ -7,7 +7,9 @@ import { holding, take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { unsentIn } from "../record/unsent";
 import { crewId } from "../runtime/identity";
-import { leaveFolderIn } from "./phase-folders";
+import { giveBackUnsent, isClaimUnsent, keepUnsent, unsentClaimIn, unsentClaimsIn, type UnsentClaim } from "../claims/unsent-claims";
+import { releasedEvent } from "../claims/claim-store";
+import { leaveFolderIn, workHereIn } from "./phase-folders";
 
 // What sessions that closed still have on the remote. Nobody waits for it: it is noted here, and whoever sends gives it back
 // once everything the session saved is there (sync/give-back.ts).
@@ -26,11 +28,17 @@ export interface Closing extends Closed {
 
 interface Stored extends Closed { spec: string; phase: string; head: string | null; askedAt: number }
 
+// Those of claims that origin doesn't have yet are kept with the claim. An older sender would find no claim and forget them.
 export function closingsIn(db: Database, project: string, session?: string): Closing[] {
+  const unsent = unsentClaimsIn(db, project).flatMap((claim) => session === undefined || claim.claim.sessionId === session ? closingOfUnsent(claim) ?? [] : []);
   // The session itself comes after its phases.
-  return db.query<Stored & { revision: string | null; saves: string | null }, [string, string | null]>(`SELECT project, session, spec, phase, common_dir AS commonDir, person, host, head, revision, saves, asked_at AS askedAt FROM closings
+  return [...unsent, ...db.query<Stored & { revision: string | null; saves: string | null }, [string, string | null]>(`SELECT project, session, spec, phase, common_dir AS commonDir, person, host, head, revision, saves, asked_at AS askedAt FROM closings
     WHERE project = ?1 AND (?2 IS NULL OR session = ?2) ORDER BY phase = '', asked_at`).all(project, session ?? null)
-    .map(({ spec, phase, head, revision, saves, ...row }) => ({ ...row, ...(revision && { revision }), ...(saves && { saves: JSON.parse(saves) }), ...(phase && { phase: { spec, phase } }), ...(head !== null && { head }) }));
+    .map(({ spec, phase, head, revision, saves, ...row }) => ({ ...row, ...(revision && { revision }), ...(saves && { saves: JSON.parse(saves) }), ...(phase && { phase: { spec, phase } }), ...(head !== null && { head }) }))];
+}
+
+function closingOfUnsent({ project, claim: { spec, phase, sessionId }, holder, givenBack }: UnsentClaim): Closing | undefined {
+  return givenBack && { project, session: sessionId, person: holder.user, host: holder.host, phase: { spec, phase }, ...givenBack };
 }
 
 export const closingsOf = (hub: Hub, project: string, session?: string): Result<Closing[]> => read(hub, (db) => closingsIn(db, project, session));
@@ -38,16 +46,35 @@ export const closingsOf = (hub: Hub, project: string, session?: string): Result<
 export const isClosing = (db: Database, project: string): boolean => db.query("SELECT 1 FROM closings WHERE project = ?").get(project) !== null;
 
 // The phases of a session that go back. Its folders are looked after once more, in the same change: from here on it gave
-// them back, whenever its process dies.
-export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly ClaimRow[], head: string | undefined, now: number, saves?: string[]): Result<void> {
-  return change(hub, (db) => {
+// them back, whenever its process dies. Answers with those that are free already, because origin never heard of them.
+export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly ClaimRow[], head: string | undefined, now: number, saves?: string[]): Result<string[]> {
+  return change<string[]>(hub, (db) => {
+    const free: ClaimRow[] = [];
     for (const claim of claims) {
+      const unsent = unsentClaimIn(db, claim.project, claim);
+      if (unsent) {
+        if (unsent.claim.sessionId !== claim.session) return { ok: false, reason: "somebody else has it by now" };
+        if (!giveBackUnsent(db, unsent, { commonDir, ...(head !== undefined && { head }), ...(saves?.length && { saves }), askedAt: now })) continue;
+        free.push(claim);
+        workHereIn(db, { ...claim, host: claim.machine, folder: claim.cwd });
+        leaveFolderIn(db, claim, now);
+        continue;
+      }
       if (holding(db, releaseOf(claim), now)) return { ok: false, reason: "claim return in progress" };
       put(db, { ...claim, commonDir, host: claim.machine, head: head ?? null, askedAt: now }, saves);
       leaveFolderIn(db, claim, now);
     }
-    return { ok: true, value: undefined, events: "bookkeeping" };
+    return { ok: true, value: free.map(({ phase }) => phase), events: free.length ? free.map(releasedEvent) : "bookkeeping" };
   });
+}
+
+// Origin has the claim now. So a session that gave it back meanwhile gets its closing, and its folder is looked after.
+export function closeSentClaim(db: Database, unsent: UnsentClaim, now: number): void {
+  const closing = closingOfUnsent(unsent);
+  if (!closing?.phase) return;
+  const { phase: at, head, saves, ...rest } = closing;
+  put(db, { ...rest, ...at, head: head ?? null }, saves);
+  leaveFolderIn(db, { project: rest.project, session: rest.session, ...at }, now);
 }
 
 // What it said about itself and nobody sent yet goes at once, or it would come after the end.
@@ -85,12 +112,14 @@ export function keepPhase(hub: Hub, { project, session, ...phase }: { project: s
     const isGoing = db.query(`SELECT 1 FROM closings WHERE ${HERE}`).get(...keyOf({ project, session, phase })) !== null;
     if (isGoing && holding(db, releaseOf({ project, ...phase }), now)) return { ok: false, reason: "you gave it back, and that is under way. Try again in a moment" };
     if (isGoing) drop(db, { project, session, phase });
+    keepUnsent(db, project, session, phase);
     return { ok: true, value: undefined, events: "bookkeeping" };
   });
 }
 
 export function currentClosing(db: Database, closing: Closing) {
   const { project, phase, session } = closing;
+  if (phase && isClaimUnsent(db, project, phase)) return false;
   if (!db.query(`SELECT 1 FROM closings WHERE ${HERE} AND revision IS ?`).get(...keyOf(closing), closing.revision ?? null)) return false;
   if (phase ? waitingForDocuments(db, project, phase.spec, session) :
     db.query("SELECT 1 FROM document_saves WHERE project=? AND session=? AND landed IS NULL").get(project,session)) return false;

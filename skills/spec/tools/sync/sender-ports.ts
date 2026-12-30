@@ -29,6 +29,7 @@ import { commitsToSend, whyItStays } from "./outgoing-commits";
 import { forgetCopy, lookAtFolder, saveCopy } from "./saved-edits";
 import type { SendPorts } from "./send";
 import type { WorkPorts } from "./send-work";
+import type { ClaimPorts } from "./send-claims";
 import type { SettlePorts } from "./settle-attempts";
 import { gitRemotePort } from "../claims/remote";
 import { startHold } from "../plan/release-request";
@@ -83,10 +84,10 @@ export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now
   };
 }
 
-// The commits of claims need no folder, so any clone can look after them.
-export function claimPorts({ hub, project }: Upkeep, commonDir: string, runner: Runner, now: () => number): SettlePorts | undefined {
+// Claims need no folder, so any clone can send them and look after them.
+export function claimPorts({ hub, project }: Upkeep, commonDir: string, runner: Runner, now: () => number): (SettlePorts & ClaimPorts) | undefined {
   const remote = gitRemotePort(gitAt(commonDir, runner));
-  return remote && { hub, project, remote, now, mayKeep: ({ claim: { claim } }) => startHold(existsSync(claim.workspace) ? claim.workspace : commonDir, { runner }, { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes" };
+  return remote && { hub, project, remote, now, mayKeep: (claim) => startHold(existsSync(claim.workspace) ? claim.workspace : commonDir, { runner }, { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes" };
 }
 
 // The document of a session that wrote again since is a newer one, and stays.

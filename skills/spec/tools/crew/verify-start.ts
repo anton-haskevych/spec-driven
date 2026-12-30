@@ -58,7 +58,7 @@ function publishedBoard(root: string, runner: Runner, plans: PlanSource, work: S
 
 export function verifyStart(root: string, runner: Runner, plans: PlanSource, work: Start): string | undefined {
   const { spec, phase, branch, selected, person } = work;
-  if (plans.record.kind === "read" ? !plans.record.live : !work.local || plans.record.kind !== "none") return "cannot verify the published board";
+  if (plans.record.kind === "read" ? !plans.record.live && !work.local : !work.local || plans.record.kind !== "none") return "cannot verify the published board";
   const board = publishedBoard(root, runner, plans, work);
   const node = board?.nodes.get(spec);
   if (node?.meta.stale) return "the plan needs review";

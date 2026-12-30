@@ -6,7 +6,7 @@ import { roundFor } from "./after-round";
 import { heldInHub, pushClaim } from "./claims-in-hub";
 import { phaseDeps } from "./command-deps";
 import { sendHere } from "./send-here";
-import { claimCommand, type ClaimDeps } from "../commands/claim";
+import { claimCommand as claimHere, type ClaimDeps } from "../commands/claim";
 import { placesInHub } from "../commands/crew/phase-places";
 import { continueShipping } from "../commands/crew/ship-crew";
 import { launchCommand } from "../commands/launch";
@@ -67,6 +67,14 @@ describe("a release holds its spec (real git)", () => {
     return { runner: on, asyncRunner: isolatedAsyncRunner, claudeHome: claude.root, now: NOW, host: "laptop", env,
       ...(cwd === second.dir ? {} : { places: placesInHub(crews, realpathSync(cwd), crewDepsOn(on, { env })) }) };
   };
+  const commonOf = (cwd: string) => join(realpathSync(cwd === second.dir || cwd === realpathSync(second.dir) ? second.dir : repo.dir), ".git");
+  // With the look that begins behind every command, and with what whoever sends does after it.
+  const claimCommand = async (cwd: string, args: readonly string[], given: ClaimDeps): Promise<string> => {
+    await roundFor(cwd, new Date());
+    const said = await claimHere(cwd, args, given);
+    await sendHere({ commonDir: commonOf(cwd) }, given.runner);
+    return said;
+  };
   const take = (tree: WorkingCopy, spec: string, phase: string, id: string, on?: Runner) => claimCommand(realpathSync(tree.dir), ["take", spec, phase], deps(tree.dir, id, on));
   const originClaim = (spec: string, phase: string) => repo.git("ls-remote", "origin", `refs/spec-claims/${spec}/${phase}`);
   const originTip = (branch: string) => repo.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0];
@@ -79,11 +87,9 @@ describe("a release holds its spec (real git)", () => {
     const tip = originTip(`feat/late-${host}-pr-a`);
     const racing = aroundClaim(runner, work.spec, { before: () => request(work, asked) });
     const cwd = realpathSync(lane.dir);
-    const reply = await claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? crypto.randomUUID() : SESSION, racing, codex));
-    expect(reply).toStartWith(`claim refused: ${work.spec} phase 1`);
+    expect(await claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? crypto.randomUUID() : SESSION, racing, codex))).toContain("claim: took");
     expect(originClaim(work.spec, "1")).toBe("");
     expect(localClaim(lane, work.spec, "1")).toBeFalse();
-    expect(placed()).toEqual([]);
     expect(originTip(`feat/late-${host}-pr-a`)).toBe(tip);
   }, LONG);
 
@@ -104,7 +110,7 @@ describe("a release holds its spec (real git)", () => {
     request(work, sealedFor(work));
     expect(await take(lane, "first", "1", SESSION)).toStartWith("claim refused:");
     expect(originClaim("first", "1")).toBe("");
-    expect(placed()).toEqual([]);
+    expect(placed().filter(({ spec }) => spec === "first")).toEqual([]);
 
     // An older version with a stale board copy claims without asking. Whoever reads the claims sees it.
     const older = { spec: "first", phase: "2", sessionId: "older", workspace: second.dir, claimedAt: NOW.toISOString() };
@@ -112,17 +118,14 @@ describe("a release holds its spec (real git)", () => {
     expect(work.check()).toMatchObject({ kind: "blocked", by: [{ phase: "2", reason: expect.stringContaining("older") }] });
   }, LONG);
 
-  test("a lost answer keeps the claim where the other side can find it, and the next try settles it", async () => {
+  test("a claim whose answer got lost is found on origin, and a release that came meanwhile takes it back", async () => {
     const work = await releaseSpec(repo, isolatedRunner, "lost", { A: { 1: 1 } });
     const lane = work.lane("A");
     // The claim landed, nobody confirmed it, and the claims can't be read either.
     const gone = aroundClaim(runner, "lost", { lost: true });
     const silent: Runner = { run: (argv, options) => (argv.includes("ls-remote") && argv.some((arg) => arg.includes("spec-claims")) ? { code: 128, stdout: "", stderr: "fatal: no answer" } : gone.run(argv, options)) };
-    const reply = await take(lane, "lost", "1", SESSION, silent);
-    expect(reply).toStartWith("claim refused:");
-    expect(reply).toContain("Don't know yet");
+    expect(await take(lane, "lost", "1", SESSION, silent)).toContain("claim: took");
     expect(originClaim("lost", "1")).not.toBe("");
-    expect(localClaim(lane, "lost", "1"), "not before a release was asked for").toBeFalse();
     request(work, sealedFor(work));
     expect(await take(lane, "lost", "1", SESSION)).toStartWith("claim refused:");
     expect(originClaim("lost", "1")).toBe("");
@@ -239,7 +242,7 @@ describe("a release holds its spec (real git)", () => {
     expect(next, reply).toBeString();
 
     await send();
-    expect(await status()).toContain("was not kept");
+    expect(await status()).toContain("is not on the board: ");
     await pushReport(shared.dir, [], runner);
     expect(originTip(work.branch)).toBe("");
     expect(await mergeBackReport(work.lane("B").dir, ["gap"], { ...work.deps, runner })).toContain("Merged");

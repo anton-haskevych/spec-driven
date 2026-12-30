@@ -217,7 +217,7 @@ test("a denied batch stays queued across wakes while unrelated work can leave", 
   };
   record.nextPush = "turned down";
   await sendUntilNothingIsLeft({ hub: mac.hub, project: PROJECT, pid: process.pid, now: Date.now,
-    send: owns => sendGroup(mac.ports, owns), sendWork: async () => ({ kind: "nothing" }),
+    sendClaims: () => undefined, send: owns => sendGroup(mac.ports, owns), sendWork: async () => ({ kind: "nothing" }),
     settleClaims: () => undefined, giveBack: async () => ({ kind: "nothing" }), pause: async ms => { pauses.push(ms); },
   }, saved.send);
   expect([record.tip, pushes.length, pauses]).toEqual([before, 1, []]);

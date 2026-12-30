@@ -2,11 +2,12 @@ import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import * as fc from "fast-check";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { claimsOf } from "../../claims/claim-store";
 import type { Hub } from "../../hub/open";
-import { hubFolder } from "../hub-fixture";
+import { hubFolder, valueOf } from "../hub-fixture";
 import { withSettings } from "../tree";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
-import { PHASES, SPECS, TASKS, type Trouble } from "./shared-origin";
+import { PHASES, SPECS, TASKS, type ClaimTrouble, type Trouble } from "./shared-origin";
 import { SESSIONS, twoPeople, type TwoPeople } from "./two-people";
 import { notSent, vanished, workLeft } from "./folders";
 import { notKept, wrongAtTheEnd, wrongNow } from "./two-people-checks";
@@ -21,11 +22,12 @@ const step = fc.oneof(
   { weight: 3, arbitrary: fc.record({ does: fc.constant("looks" as const), who }) },
   { weight: 14, arbitrary: fc.record({ does: fc.constant("goes on" as const), which: fc.nat(5) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("all go on" as const) }) },
-  { weight: 1, arbitrary: fc.record({ does: fc.constant("time" as const), ms: fc.constantFrom(5_000, 60_000, 300_000) }) },
+  { weight: 1, arbitrary: fc.record({ does: fc.constant("time" as const), ms: fc.constantFrom(5_000, 60_000, 300_000, 3_600_000) }) },
   { weight: 3, arbitrary: fc.record({ does: fc.constant("board trouble" as const), trouble }) },
-  { weight: 5, arbitrary: fc.record({ does: fc.constant("claim trouble" as const), trouble }) },
+  { weight: 5, arbitrary: fc.record({ does: fc.constant("claim trouble" as const), trouble: fc.constantFrom<ClaimTrouble>("lost", "late", "dies", "dies first") }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("late pushes arrive" as const) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("line" as const), who }) },
+  { weight: 1, arbitrary: fc.record({ does: fc.constant("loses its sender" as const), who }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constantFrom("forgets the board" as const, "rewrites the branch" as const), who }) },
   { weight: 6, arbitrary: fc.record({ does: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits" as const, "ends a turn" as const, "ends a turn" as const, "ends a turn" as const, "merges" as const, "commits a key" as const), who }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constantFrom("loses its folder" as const, "throws its edits away" as const), who }) },
@@ -50,6 +52,7 @@ async function play(world: TwoPeople, step: Step) {
     case "claim trouble": return void (world.origin.trouble.claims = step.trouble);
     case "late pushes arrive": return world.origin.arrive();
     case "line": { const { line } = world.computers[step.who.on]; return void (line.offline = !line.offline); }
+    case "loses its sender": return void (world.computers[step.who.on].line.losesSender = true);
     case "forgets the board": return world.computers[step.who.on].forgetBoard();
     case "rewrites the branch": return world.rewriteBranch(step.who);
     case "edits": case "edits another file": return world.computers[step.who.on].folders.edit(step.who.id, step.does === "edits" ? "a" : "b");
@@ -104,14 +107,21 @@ test("whatever two people save and claim lands once, in order, and nobody is tol
   }, sameOrdersEveryTime ? 40 : 150);
 }, LONG_SEARCH_MS);
 
+// Taken, and origin has heard of it.
+async function takeAndSend(world: TwoPeople, ...taking: Parameters<TwoPeople["take"]>): Promise<void> {
+  await world.take(...taking);
+  await world.letRun();
+}
+
 const [ANTON, other, TARAS] = SESSIONS, ALPHA = { spec: "alpha", phase: "1" } as const, BETA = { spec: "beta", phase: "1" } as const;
 
 test.each([false, true])("one phase copies a commit before another pushes it from the same folder (lost edit: %s)", async (lostEdit) => {
   const world = await started(), { origin, computers: [mac] } = world;
   await world.take(other, { spec: "alpha", phase: "2" }, false);
-  await world.take(other, ALPHA, false);
+  await takeAndSend(world, other, ALPHA, false);
   origin.release("sealed");
-  await world.take(other, ALPHA, false);
+  await look(world);
+  await takeAndSend(world, other, ALPHA, false);
   expect(origin.holderOf(ALPHA)).toBeUndefined();
   if (lostEdit) mac.folders.edit(other.id, "b");
   mac.folders.commit(other.id, false, "a");
@@ -148,7 +158,7 @@ test("whatever becomes of a folder, edits that were copied stay on origin until 
 
 test("while a release holds the branch, a tick on it holds only what touches its phase, and its session can hand off", async () => {
   const world = await started();
-  await world.take(ANTON, ALPHA, false);
+  await takeAndSend(world, ANTON, ALPHA, false);
   world.origin.release("sealed");
   world.save(ANTON, ALPHA, { task: "1", branch: "feat/alpha" });
   world.save(ANTON, ALPHA, "adds a task");
@@ -164,7 +174,7 @@ test("while a release holds the branch, a tick on it holds only what touches its
 
 test("a phase is given back only once the board has what its session did", async () => {
   const world = await started();
-  await world.take(ANTON, BETA, false);
+  await takeAndSend(world, ANTON, BETA, false);
   world.save(ANTON, BETA, { task: "1", branch: "feat/beta" });
   await world.release(ANTON, BETA);
   expect(world.origin.holderOf(BETA), "its tick has still to go").toBeDefined();
@@ -200,23 +210,28 @@ test("the next session on this computer goes on with a phase that is still on it
   expect(await calmDown(world)).toEqual([]);
 });
 
-test("when origin doesn't answer a release, the phase stays, and what is in its folder leaves once origin is back", async () => {
+test("a phase is given back without an answer from origin, and what is in its folder leaves once origin is back", async () => {
   const world = await started(), { origin, computers: [mac] } = world;
-  await world.take(ANTON, BETA, false);
-  await world.letRun();
+  await takeAndSend(world, ANTON, BETA, false);
   mac.folders.edit(ANTON.id);
   mac.line.offline = true;
   await world.release(ANTON, BETA);
+  expect([world.told.lastWord(ANTON.id, BETA), origin.holderOf(BETA)?.claim.sessionId]).toEqual(["going", ANTON.id]);
   mac.line.offline = false;
   await world.letRun();
-  expect([origin.holderOf(BETA)?.claim.sessionId, origin.copies.size]).toEqual([ANTON.id, 1]);
+  expect([origin.holderOf(BETA), origin.copies.size]).toEqual([undefined, 1]);
   expect(await calmDown(world)).toEqual([]);
 });
 
-test("a command that dies right after it claimed a phase leaves it to the next look, which keeps it", async () => {
+test.each(["dies", "dies first", "lost", "late"] as const)("a sender whose push of a claim goes wrong (%s) leaves it to the next one, and nobody else gets the phase", async (trouble) => {
   const world = await started();
-  world.origin.trouble.claims = "dies";
-  await world.take(ANTON, ALPHA, false);
+  world.origin.trouble.claims = trouble;
+  await takeAndSend(world, ANTON, ALPHA, false);
+  await world.take(other, ALPHA, false);
+  expect(world.told.lastWord(other.id, ALPHA)).toBe("not theirs");
+  world.origin.arrive();
+  world.pass(3 * 60_000);
+  await look(world);
   await look(world);
   expect([world.origin.holderOf(ALPHA)?.claim.sessionId, wrongAtTheEnd(world)]).toEqual([ANTON.id, []]);
 });
@@ -252,6 +267,8 @@ test("commits go to their branch and edits to a copy, a PR in review gets neithe
   await world.letRun();
   await world.release(ANTON, ALPHA);
   await world.letRun();
+  // Whoever sends next deletes it.
+  await takeAndSend(world, other, BETA, false);
   expect([there(), wrongNow(world)]).toEqual([[3, []], []]);
 });
 
@@ -290,7 +307,7 @@ test("a copy outlives its folder and edits that were thrown away, and goes once 
 test("a folder that is lost while its work is being sent loses nothing", async () => {
   for (let steps = 0; steps < 6; steps++) {
     const world = await started(), { computers: [mac], jobs } = world;
-    await world.take(ANTON, ALPHA, false);
+    await takeAndSend(world, ANTON, ALPHA, false);
     mac.folders.commit(ANTON.id, true);
     mac.folders.edit(ANTON.id);
     mac.endTurn(ANTON.id);
@@ -327,7 +344,7 @@ test.each(["remake", "remove"] as const)("the copy of a folder that is gone outl
 
 test("somebody continues a phase: what the other one does from then on stays off their branch and their board, and is copied", async () => {
   const world = await started(), { origin, computers: [mac, tmac] } = world;
-  await world.take(TARAS, ALPHA, false);
+  await takeAndSend(world, TARAS, ALPHA, false);
   tmac.folders.edit(TARAS.id);
   tmac.endTurn(TARAS.id);
   await look(world);
@@ -347,6 +364,100 @@ test("somebody continues a phase: what the other one does from then on stays off
   expect(wrongNow(world)).toEqual([]);
 });
 
+const HOUR = 60 * 60_000;
+const holderHere = (world: TwoPeople, who: typeof SESSIONS[number], at: typeof ALPHA | typeof BETA) => valueOf(claimsOf(world.computers[who.on].hub, world.project)).find(({ spec, phase }) => spec === at.spec && phase === at.phase)?.session;
+
+test("with GitHub away for an hour a phase is taken here at once, for everybody here, and origin has it once it is back", async () => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  mac.line.offline = true;
+  await world.take(ANTON, BETA, false);
+  await world.take(other, BETA, false);
+  expect([holderHere(world, ANTON, BETA), world.told.lastWord(ANTON.id, BETA), world.told.lastWord(other.id, BETA)]).toEqual([ANTON.id, "theirs", "not theirs"]);
+  await world.letRun();
+  for (let minutes = 0; minutes < 60; minutes += 10) {
+    world.pass(HOUR / 6);
+    await mac.look();
+    await world.letRun();
+  }
+  expect([holderHere(world, ANTON, BETA), origin.holderOf(BETA)]).toEqual([ANTON.id, undefined]);
+  mac.line.offline = false;
+  // A look that reads origin before the claim is sent, and stores what it read.
+  await mac.look();
+  expect(holderHere(world, ANTON, BETA)).toBe(ANTON.id);
+  await look(world);
+  expect([origin.holderOf(BETA)?.claim.sessionId, holderHere(world, ANTON, BETA)]).toEqual([ANTON.id, ANTON.id]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("two people take the same phase before either is sent: the first on origin keeps it, and the other hears it and stops", async () => {
+  const world = await started(), { origin, computers: [mac, tmac] } = world;
+  tmac.line.offline = true;
+  await takeAndSend(world, TARAS, BETA, false);
+  await takeAndSend(world, ANTON, BETA, false);
+  expect([holderHere(world, ANTON, BETA), holderHere(world, TARAS, BETA)]).toEqual([ANTON.id, TARAS.id]);
+  world.save(TARAS, BETA, { task: "1", branch: "feat/beta" });
+  tmac.line.offline = false;
+  await look(world);
+  expect([origin.holderOf(BETA)?.claim.sessionId, holderHere(world, TARAS, BETA)]).toEqual([ANTON.id, ANTON.id]);
+  expect((await tmac.news(TARAS.id)).join()).toContain("anton took phase 1 of beta");
+  expect(notKept(world, tmac).map(({ text }) => text)).toEqual([expect.stringContaining("no longer has phase 1 of beta, anton does")]);
+  expect(await mac.news(ANTON.id)).toEqual([]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("a phase that was given back before origin heard of it is free at once and never gets there", async () => {
+  const world = await started(), { origin, computers: [mac] } = world, arrived: string[] = [], was = origin.arrived;
+  origin.arrived = (claim) => { arrived.push(claim.claim.sessionId); was(claim); };
+  mac.line.offline = true;
+  await world.take(ANTON, BETA, false);
+  await world.release(ANTON, BETA);
+  expect([world.told.lastWord(ANTON.id, BETA), holderHere(world, ANTON, BETA)]).toEqual(["given back", undefined]);
+  await world.take(other, BETA, false);
+  mac.line.offline = false;
+  await look(world);
+  expect([arrived, origin.holderOf(BETA)?.claim.sessionId]).toEqual([[other.id], other.id]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("somebody takes a phase over offline and gives it back: whoever had it on the other computer keeps it", async () => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  await takeAndSend(world, TARAS, BETA, false);
+  await look(world);
+  mac.line.offline = true;
+  await world.take(ANTON, BETA, true);
+  expect(holderHere(world, ANTON, BETA)).toBe(ANTON.id);
+  await world.release(ANTON, BETA);
+  expect(holderHere(world, ANTON, BETA)).toBe(TARAS.id);
+  expect(await calmDown(world)).toEqual([]);
+  expect(origin.holderOf(BETA)?.claim.sessionId).toBe(TARAS.id);
+});
+
+test.each([true, false])("a late push of a claim that was given back brings nobody back (somebody took it over: %s)", async (isTakenOver) => {
+  const world = await started(), { origin, jobs } = world, goOn = () => jobs.advance(jobs.waiting()[0]?.id ?? "");
+  origin.trouble.claims = "late";
+  await world.take(ANTON, BETA, false);
+  await goOn();
+  const last = isTakenOver ? other : ANTON;
+  if (isTakenOver) await world.take(other, BETA, true);
+  await world.release(last, BETA);
+  for (let turn = 0; turn < 4; turn++) await goOn();
+  origin.arrive();
+  world.pass(3 * 60_000);
+  await world.letRun();
+  expect(origin.holderOf(BETA)).toBeUndefined();
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("a release that was asked for before the claim arrived takes it back, and the session reads why", async () => {
+  const world = await started(), { origin, computers: [mac] } = world;
+  await world.take(ANTON, ALPHA, false);
+  origin.release("sealed");
+  await world.letRun();
+  expect([origin.holderOf(ALPHA), holderHere(world, ANTON, ALPHA)]).toEqual([undefined, undefined]);
+  expect((await mac.news(ANTON.id)).join()).toMatch(/^\S+ \S+ Your claim on phase 1 of alpha was taken back: it waits for PR #7.*Stop and hand off\. [^\n]*$/);
+  expect(await calmDown(world)).toEqual([]);
+});
+
 const leftOn = (world: TwoPeople) => world.computers.map((computer) => ({ ...world.hereOf(computer), ...computer.line, person: computer.person }));
 
 // The trouble is over. What was saved leaves without another command, unless the process that sends was lost: then the next
@@ -355,7 +466,7 @@ async function calmDown(world: TwoPeople): Promise<string[]> {
   const { origin, computers } = world;
   origin.trouble.board = origin.trouble.claims = origin.trouble.work = undefined;
   origin.arrive();
-  for (const { line } of computers) line.offline = false;
+  for (const { line } of computers) line.offline = line.losesSender = false;
   await world.letRun();
   const problems = leftOn(world).filter(({ isLeft, needsLook }) => isLeft && !needsLook).map(({ person }) => `${person} still has something to send`);
   await look(world);

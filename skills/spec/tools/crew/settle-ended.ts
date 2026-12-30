@@ -67,7 +67,8 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers, lat
     const lease = holdForRelease(hub, claim, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
     if (!lease.ok) continue;
-    if (later && origin) {
+    // One that origin never got has nothing to delete there.
+    if ((later || claim.unsent) && origin) {
       bookkeeping.giveBackLease(hub, lease.value);
       givePhasesBack(hub, crews.commonDir, [claim], undefined, workers.now());
       continue;

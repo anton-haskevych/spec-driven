@@ -60,16 +60,11 @@ export function remotePortContract(name: string, make: () => RemotePortHarness):
       expect(phasesOn(world.elsewhere)).toEqual([]);
     });
 
-    test("a branch on origin is there, a missing one is not", () => {
-      expect([world.port.hasBranch(world.branch), world.port.hasBranch("feat/nowhere")]).toEqual([true, false]);
-    });
-
-    test("an unreachable origin is offline for pushes, deletes and fetches, and can't say whether a branch exists", () => {
+    test("an unreachable origin is offline for pushes, deletes and fetches", () => {
       world.goOffline();
       expect(pushTo(world.port, payload("1", "s1", "laptop"), { kind: "absent" }).kind).toBe("offline");
       expect(world.port.remove("alpha", "1", "0".repeat(40)).kind).toBe("offline");
       expect(world.port.fetch().ok).toBe(false);
-      expect(world.port.hasBranch(world.branch)).toBeUndefined();
     });
   });
 }

@@ -35,10 +35,10 @@ function computer(origin = fakeRemote()) {
   return {
     origin, hub, [Symbol.dispose]: () => home[Symbol.dispose](),
     // `pid`: a process that is gone unless the caller says so.
-    take(session: string, how: { push?: Push; canRead?: boolean; replaces?: ReadClaim } = {}) {
+    take(session: string, how: { push?: Push; canRead?: boolean } = {}) {
       ({ push: next = "answered", canRead = true } = how);
       const claim = claimOf({ phase: "4", sessionId: session, claimedAt: `at ${now}` });
-      const taken = takeOnRemote({ hub, project: PROJECT, remote, pid: process.pid, now: () => now }, { claim, holder: ME }, how.replaces);
+      const taken = takeOnRemote({ hub, project: PROJECT, remote, pid: process.pid, now: () => now }, { claim, holder: ME });
       canRead = true;
       return taken;
     },
@@ -60,6 +60,8 @@ function computer(origin = fakeRemote()) {
     open: () => valueOf(attemptsOf(hub, PROJECT, now)).length,
   };
 }
+
+// Of a start in the cloud. Everybody else takes a phase here first (unsent-claims.test.ts).
 
 test("a claim is on origin first and in the hub after it was allowed", () => {
   using mac = computer();
@@ -123,27 +125,4 @@ test("a session that tries again replaces its own attempt that arrived meanwhile
   mac.wait(3 * MINUTE);
   expect(mac.settle()).toBeUndefined();
   expect([mac.there(), mac.here()]).toEqual([["a"], ["a"]]);
-});
-
-test("a take-over replaces exactly whom it was meant for", () => {
-  using mac = computer();
-  const first = mac.take("a");
-  mac.keep(first);
-  if (first.kind !== "taken") throw Error();
-  const second = mac.take("b", { replaces: first.claim });
-  expect(second).toMatchObject({ kind: "taken", from: { claim: { sessionId: "a" } }, claim: { claim: { takenFrom: "a" } } });
-  mac.keep(second);
-  expect(mac.take("c", { replaces: first.claim })).toMatchObject({ kind: "held", by: { claim: { sessionId: "b" } } });
-  expect([mac.there(), mac.here()]).toEqual([["b"], ["b"]]);
-});
-
-test("a take-over that arrives late counts, because undoing it would leave whoever had the phase without a claim", () => {
-  using mac = computer();
-  const first = mac.take("a");
-  mac.keep(first);
-  if (first.kind !== "taken") throw Error();
-  expect(mac.take("b", { push: "late", replaces: first.claim }).kind).toBe("unknown");
-  mac.arrive();
-  expect(mac.settle()).toBeUndefined();
-  expect([mac.there(), mac.here(), mac.open()]).toEqual([["b"], ["b"], 0]);
 });

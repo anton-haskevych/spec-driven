@@ -13,6 +13,8 @@ export interface SenderPorts {
   hub: Hub;
   project: string;
   pid: number;
+  // The claims that were taken here. First, because others look for them before they start. Answers with why one is still open.
+  sendClaims(goesOn: () => boolean): string | undefined;
   send(goesOn: () => boolean): Promise<Sent>;
   // Commits and edits that are only in a folder. `goesOn` says before each one whether this process still sends.
   sendWork(goesOn: () => boolean): Promise<Sent>;
@@ -26,12 +28,13 @@ export interface SenderPorts {
 }
 
 // Sends a project's changes and unsaved work until nothing is left, gives back what closed sessions had, then ends. The first one leaves at once.
-export async function sendUntilNothingIsLeft({ hub, project, pid, send, sendWork, giveBack, settleClaims, now, pause }: SenderPorts, turn: Lease): Promise<void> {
+export async function sendUntilNothingIsLeft({ hub, project, pid, sendClaims, send, sendWork, giveBack, settleClaims, now, pause }: SenderPorts, turn: Lease): Promise<void> {
   const goesOn = () => keepsSending(hub, turn, pid, now());
   for (let failures = 0; goesOn();) {
+    const unsent = sendClaims(goesOn);
     const sent = [await send(goesOn)];
     if (!goesOn()) return;
-    const open = settleClaims();
+    const open = settleClaims() ?? unsent;
     sent.push(await sendWork(goesOn));
     if (!goesOn()) return;
     if (!sent.some(({ kind }) => kind === "problem")) sent.push(await giveBack(goesOn));

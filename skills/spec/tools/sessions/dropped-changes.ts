@@ -18,9 +18,9 @@ export const droppedOf = (db: Database, project: string, session: string | undef
   untoldIn(db, project).filter((each) => each.session === (session ?? null)).map(({ seq, text }) => ({ seq, text: `Your ${text}` }));
 
 // What was written for one session: about its unsaved work (sessions/saved-edits-rules.ts), and about changes that replaced
-// others (sync/who-is-told.ts).
+// others (sync/who-is-told.ts), and about a claim that was taken back (sync/claim-outcome.ts).
 export const newsWrittenFor = (db: Database, project: string, session: string): Dropped[] =>
-  db.query<Dropped, [string, string]>("SELECT seq, text FROM events WHERE project = ? AND kind IN ('saved-edits', 'change-replaced') AND to_session = ? AND told_at IS NULL ORDER BY seq").all(project, session);
+  db.query<Dropped, [string, string]>("SELECT seq, text FROM events WHERE project = ? AND kind IN ('saved-edits', 'change-replaced', 'claim-lost') AND to_session = ? AND told_at IS NULL ORDER BY seq").all(project, session);
 
 // A session that nobody can judge has that long to ask for itself.
 const UNJUDGED_MS = 24 * 60 * 60_000;

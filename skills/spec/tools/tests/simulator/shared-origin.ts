@@ -15,8 +15,9 @@ export const SPECS = ["alpha", "beta"] as const, PHASES = ["1", "2"] as const, T
 export interface Phase { spec: (typeof SPECS)[number]; phase: (typeof PHASES)[number] }
 
 // "lost": it arrives and nobody hears. "late": it arrives with `arrive`, unless something else came first. "dies": it
-// arrives, and the process that pushed is gone.
+// arrives, and the process that pushed is gone. "dies first": that process is gone before anything left.
 export type Trouble = "lost" | "late" | "dies";
+export type ClaimTrouble = Trouble | "dies first";
 export class Died extends Error {}
 
 // `edits`: a version of each file. `path` and `made`: the folder it is from.
@@ -48,11 +49,13 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
     // How often a release was asked for, sealed or ended.
     releases: 0,
     // What happens to the next push of each kind.
-    trouble: { board: undefined as Trouble | undefined, claims: undefined as Trouble | undefined, work: undefined as "lost" | "dies" | undefined },
+    trouble: { board: undefined as Trouble | undefined, claims: undefined as ClaimTrouble | undefined, work: undefined as "lost" | "dies" | undefined },
     // Of the work in folders: the commits of each branch, the copies of what nobody committed, and the PRs.
     branches: new Map<string, string[]>(), copies: new Map<string, FolderCopy>(), pulls: [] as { number: number; headRefName: string; state: "OPEN" | "MERGED"; isDraft: boolean }[],
     // Called when a claim's ref goes, with the claim.
     freed: (_: RemoteClaim) => {},
+    // Called when a claim is there.
+    arrived: (_: RemoteClaim) => {},
     // Called when somebody else's claim takes its place.
     replaced: (_: RemoteClaim) => {},
     arrive() {
@@ -96,6 +99,7 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
         if (line.offline) return UNREACHABLE;
         const { claims: trouble } = origin.trouble;
         origin.trouble.claims = undefined;
+        if (trouble === "dies first") throw new Died();
         if (trouble === "late") {
           onItsWay.push({ since: now(), arrives: does });
           return NO_ANSWER;
@@ -110,6 +114,7 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
         push: (claim, lease) => push(() => {
           const had = origin.holderOf(claim.claim), answer = claims.push(claim, lease);
           if (answer.kind === "pushed" && had) origin.replaced(had);
+          if (answer.kind === "pushed") origin.arrived(claim);
           return answer;
         }),
         remove: (spec, phase, sha) => push(() => {
