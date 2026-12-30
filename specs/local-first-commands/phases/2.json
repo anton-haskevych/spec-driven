@@ -31,7 +31,21 @@
     {
       "id": "2.5",
       "text": "Give local Git a type without push and fetch, and remote Git named actions [D5]",
-      "done": false
+      "done": true,
+      "evidence": "bbd66358e03662f42272d986bd9fde8003b9e223 on origin/feat/local-first-commands-pr-b",
+      "doneAt": "2026-12-30T04:16:14.701Z",
+      "doneBy": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-b"
     }
   ]
 }
