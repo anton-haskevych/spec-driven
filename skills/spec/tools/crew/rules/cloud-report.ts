@@ -56,13 +56,13 @@ export function readReport(commits: readonly CloudCommit[], at: CloudQuestion): 
   const said = commits.flatMap((commit) => commit.notes.map((note) => ({ commit, ...normal(note) })));
   const wrong = said.flatMap((each) => noteProblems(each, at));
   const tasks = finishedTasks(said, at);
-  const { acknowledged, answerConfirmed } = confirmations(commits, said, at, wrong);
+  const { acknowledged, isConfirmed } = confirmations(commits, said, at, wrong), answerConfirmed = isConfirmed(at.answered?.number);
   const done = doneAtTip(commits.at(-1), tasks, at);
   const session = said.find(({ name, value }) => name === "spec-session" && value)?.value;
   const lastBody = commits.map(words).findLast((each) => each !== undefined);
   return {
     tasks: [...tasks].map(([id, sha]) => ({ id, sha })),
-    state: done?.state ?? parkedOn(said, answerConfirmed, at) ?? { kind: "working" },
+    state: done?.state ?? parkedOn(said, isConfirmed, at) ?? { kind: "working" },
     ...(session && { session }), acknowledged, ...(at.answered && { answerConfirmed }), ...(lastBody && { lastBody }),
     problems: [...startProblems(commits), ...commits.flatMap((commit, index) => unreadNotes(commit, commits.slice(index))), ...wrong, ...(done?.problems ?? [])],
     ...(done?.problems.length && { doneTooEarly: true as const }),
@@ -76,7 +76,7 @@ const told = ({ sha }: CloudCommit, problem: string) => `${sha.slice(0, 7)}: ${p
 // Git reads a name in any case.
 const normal = ({ name, value }: CloudNote): CloudNote => ({ name: name.toLowerCase(), value: value.trim() });
 
-function confirmations(commits: readonly CloudCommit[], said: Said[], { cloud, answered }: CloudQuestion, problems: string[]) {
+function confirmations(commits: readonly CloudCommit[], said: Said[], { cloud }: CloudQuestion, problems: string[]) {
   const positions = new Map(commits.map(({ sha }, index) => [sha, index]));
   const eligible = (number: number, commit: CloudCommit) => {
     if (!cloud) return true;
@@ -84,7 +84,7 @@ function confirmations(commits: readonly CloudCommit[], said: Said[], { cloud, a
     if (!before || number > (cloud.lastNumber ?? 0)) return false;
     return before === cloud.base || (positions.get(before) ?? Infinity) < positions.get(commit.sha)!;
   };
-  let acknowledged = 0, answerConfirmed = false;
+  const acks: { n: number; commit: CloudCommit }[] = [];
   for (const { name, value, commit } of said) {
     if (name !== "spec-ack") continue;
     const n = Number(value);
@@ -92,10 +92,11 @@ function confirmations(commits: readonly CloudCommit[], said: Said[], { cloud, a
       problems.push(told(commit, `Spec-Ack "${value}" doesn't match a message you could have received`));
       continue;
     }
-    acknowledged = Math.max(acknowledged, n);
-    if (answered && (n === answered.number || (!cloud?.leaves && n > answered.number && eligible(answered.number, commit)))) answerConfirmed = true;
+    acks.push({ n, commit });
   }
-  return { acknowledged, answerConfirmed };
+  const isConfirmed = (number: number | undefined) => number !== undefined
+    && acks.some(({ n, commit }) => n === number || (!cloud?.leaves && n > number && eligible(number, commit)));
+  return { acknowledged: Math.max(0, ...acks.map(({ n }) => n)), isConfirmed };
 }
 
 const isState = ({ name, value }: CloudNote, state: string) => name === "spec-state" && value === state;
@@ -115,9 +116,9 @@ function finishedTasks(said: readonly Said[], at: CloudQuestion): Map<string, st
 }
 
 // The newest question, until its own answer is confirmed.
-function parkedOn(said: readonly Said[], answerConfirmed: boolean, { answered }: CloudQuestion): CloudState | undefined {
+function parkedOn(said: readonly Said[], isConfirmed: (number: number | undefined) => boolean, { cloud, answered }: CloudQuestion): CloudState | undefined {
   const commit = said.findLast((each) => isState(each, "parked"))?.commit;
-  if (!commit || (answered?.sha === commit.sha && answerConfirmed)) return undefined;
+  if (!commit || isConfirmed(answered?.sha === commit.sha ? answered.number : cloud?.answers?.[commit.sha])) return undefined;
   return { kind: "parked", question: words(commit) ?? commit.subject, sha: commit.sha };
 }
 
