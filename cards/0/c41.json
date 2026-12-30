@@ -1,0 +1,11 @@
+{
+  "id": "c41",
+  "title": "Every planning command answers in under a second",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "local-first-commands"
+  ],
+  "createdAt": "2026-12-29T19:08:42-08:00"
+}
