@@ -19,7 +19,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "The documents changed since the merge base become one commit with that base as its only parent, with deletions and with several merge bases. No commit subject is searched any more",
+      "text": "What merging the branch would change in main's documents is what is missing there, also a document put back to an older text. It becomes one commit with one merge base as its only parent, with deletions, executable files and several merge bases. No commit subject is searched any more",
       "done": false
     },
     {
@@ -45,6 +45,11 @@
     {
       "id": "5.6",
       "text": "The lines say only what arrived and print the next command in full, `close-check` no longer names an unfinished save, and `send.md` says to run it again",
+      "done": false
+    },
+    {
+      "id": "5.7",
+      "text": "A note that an older version left for a branch no longer stops `resolve-docs` or a lane",
       "done": false
     }
   ]

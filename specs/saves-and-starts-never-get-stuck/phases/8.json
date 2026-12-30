@@ -12,7 +12,9 @@
   ],
   "pr": "D",
   "why": {
-    "3": "The queue is the last other user of the notes"
+    "3": "The queue is the last other user of the notes",
+    "6": "Lanes still save through the old function",
+    "7": "Conflict fixes still save through the old function"
   },
   "work": "code",
   "code": true,

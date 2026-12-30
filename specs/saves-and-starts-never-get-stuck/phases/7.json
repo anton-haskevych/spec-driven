@@ -5,10 +5,12 @@
   "file": "phases/phase-7-conflict-fixes-keep-no-notes.md",
   "needs": [],
   "needsMerged": [
+    "3",
     "5"
   ],
   "pr": "D",
   "why": {
+    "3": "The one change in the hub that lands a queued save and what it replaced",
     "5": "The fix builds on the document commit that the branch recorded"
   },
   "work": "code",
@@ -16,7 +18,7 @@
   "tasks": [
     {
       "id": "7.1",
-      "text": "The side folder's own commits say what is being settled. Commits in the agent's folder during the fix don't matter",
+      "text": "The side folder's own commits say what is being settled, for which branch and whether it landed. Commits in the agent's folder during the fix don't matter",
       "done": false
     },
     {
@@ -32,6 +34,11 @@
     {
       "id": "7.4",
       "text": "On main a waiting save from the queue is settled the same way",
+      "done": false
+    },
+    {
+      "id": "7.5",
+      "text": "Side folders of sessions that ended are still cleaned up, and one begun by an older version can be finished",
       "done": false
     }
   ]

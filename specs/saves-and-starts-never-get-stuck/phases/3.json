@@ -31,12 +31,17 @@
     },
     {
       "id": "3.4",
-      "text": "The session hears by itself that its save needs somebody, in Claude Code and in Codex",
+      "text": "The session hears by itself that its save needs somebody, in Claude Code and in Codex. When it has closed, whoever works in the project next hears it",
       "done": false
     },
     {
       "id": "3.5",
       "text": "`publish-docs` on main says \"saved here, not sent yet\", and the guide says what happens next",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "A save that was held before this version gets one new try, and a note that an older version left for main stops nothing",
       "done": false
     }
   ]

@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "After a \"no\" or a missing answer, origin is asked. A pure rule decides from both, one test per case of technical §4, with GitHub's own words. No answer and nothing changed stays \"unknown\"",
+      "text": "After a \"no\" or a missing answer, origin is asked. A pure rule decides from both, one test per case of technical §4, with GitHub's own words. No answer and nothing changed stays \"unknown\", and a hook's or a rule's no is final",
       "done": false
     },
     {
