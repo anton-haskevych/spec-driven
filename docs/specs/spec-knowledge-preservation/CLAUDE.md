@@ -25,7 +25,7 @@ In Anton's words, from two chats on 2026-12-28:
 - "explicitly requested technical deliverables should never get lost" (an agent had left requested work out of the phases it proposed)
 - "I would have imagined it to explicitly write down stuff like that to be possible to bake the context for the workers to know what to do" (a phase lacked the technical, implementation and business reasons from the chat)
 
-On 2026-12-30 Anton cut the check that refused plan edits, and agreed to reduce phases 3 to 5 to what these two need. See [the decision](ledger/decision-no-guard-on-plan-edits.md).
+On 2026-12-30 Anton cut the check that refused plan edits, and agreed to reduce the rest to what these two need. Phases 3 and 4 ship with phase 2 in PR #216, and phase 5 is dropped. See [the decision](ledger/decision-no-guard-on-plan-edits.md).
 
 ## Files
 
@@ -34,7 +34,7 @@ On 2026-12-30 Anton cut the check that refused plan edits, and agreed to reduce 
 | [Design](design.md) | Incident, intended experience and tradeoffs |
 | [Technical plan](technical.md) | Sources, live callers, compatibility and fresh-worker exercise |
 | [Progress](progress.md) | Board plan and task status |
-| [Phase guides](phases/) | One small change per release |
+| [Phase guides](phases/) | What each part changes and why |
 | [PR opening](pr-opening.md) | Order, shared files, ownership and checks |
 | [Code map](code-map.md) | Implementation landmarks |
 | [Ledger](ledger/INDEX.md) | Durable lessons |
