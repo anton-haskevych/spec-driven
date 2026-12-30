@@ -52,7 +52,21 @@
     {
       "id": "6.3",
       "text": "The crew ticks each task with what the worker saw, on one line, with the day and the commit",
-      "done": false
+      "done": true,
+      "evidence": "65421336a4a13107ee4f1165986bfd554294bd08 on origin/feat/setup-and-check-workers-pr-b",
+      "doneAt": "2026-12-30T12:24:05.327Z",
+      "doneBy": "39894151-76e9-40e3-937e-c78c7d3d52b5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "39894151-76e9-40e3-937e-c78c7d3d52b5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-b"
     },
     {
       "id": "6.4",
