@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "cloud-d80da10b"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "workflow-procedures-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-29T19:24:39-08:00",
+  "spec": "workflow-procedures",
+  "branch": "feat/workflow-procedures-pr-b",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 0
+}
