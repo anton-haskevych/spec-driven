@@ -1,6 +1,6 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
 import { mergePatch, serializeDoc } from "./document";
-import { BOARD_LAYOUT, META_PATH } from "./layout";
+import { BOARD_LAYOUT, META_PATH, OLDER_PLUGIN } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
 import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
@@ -30,7 +30,6 @@ export interface WriteOptions {
   pause?: (ms: number) => Promise<void>;
 }
 
-export const OLDER_PLUGIN = "record: this plugin is older than the board's layout; update it";
 const DEFAULT_MESSAGE = "record: write";
 
 export async function writeRecord(port: RecordPort, plan: PreparedPlan, options: WriteOptions): Promise<StoreWrite> {

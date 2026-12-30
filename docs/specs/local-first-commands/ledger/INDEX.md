@@ -14,5 +14,6 @@ One row per ledger entry with its `[applies-to]` scope tag.
 ## Decisions
 - `decision-what-arrives-last-counts.md` — [phase 5a, 6, 6a] — both are told, nobody is refused
 - `decision-new-phase-files-stay-files.md` — [phase 5, 6] — an empty template needs no delivery of its own
+- `decision-doors-of-the-one-way-out.md` — [phase 3+] — hub modules are doors, their waiting calls are caught by name
 
 ## Workarounds

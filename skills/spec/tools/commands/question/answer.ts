@@ -1,3 +1,4 @@
+import { OLDER_PLUGIN } from "../../record/layout";
 import { gitAt } from "../../core/git";
 import { isoTimestamp } from "../../core/schedule";
 import { resolveSpec } from "../../core/spec-folders";
@@ -8,7 +9,6 @@ import { readPlansAt } from "../../plan/read-plans";
 import { recordPlanCommand } from "../../plan/record-plan";
 import { withWriteNotice } from "../../plan/write-notice";
 import { recordViewOf } from "../../record/read";
-import { OLDER_PLUGIN } from "../../record/write";
 import { answererOf } from "../../questions/who";
 
 interface Given { spec: string; id: string; text: string; asOverseer: boolean; ifVersion: string | undefined }

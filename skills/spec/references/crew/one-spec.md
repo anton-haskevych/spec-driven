@@ -30,4 +30,4 @@ An approved current head gets a fresh launch without `hold`. Never lift a delive
 | `<spec> held · <what>` | Report the missing delivery evidence or obligation and what clears it |
 | `Finished: <spec> delivered, run ended` | Report the PR outcome (`#<n> merged` or `held for your review`), include any `Left:` list and stop. For a review after that, `/spec oversee-crew <spec>` starts a crew again, and §4 *After review* applies |
 
-- **A plan change by another session** ends your wait, and a `spec-driven news:` line says who changed what. Read `ready <spec> --order` again before the next launch.
+- **A plan change by another session** ends your wait, and a `spec-driven news:` line says who changed what. Read `ready <spec> --order` again before the next launch. A cloud worker gets no news: send it the change with `crew message`.

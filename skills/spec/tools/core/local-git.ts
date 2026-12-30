@@ -1,4 +1,23 @@
-import type { AsyncRunner, Runner, RunOptions } from "./run";
+import { gitAt } from "./git";
+import type { LocalVerb } from "./local-verbs";
+import type { Result } from "./result";
+import type { AsyncRunner, Runner, RunOptions, RunResult } from "./run";
+
+// `git`: Git's own options, which stand before the verb.
+type LocalOptions = Omit<RunOptions, "cwd"> & { git?: readonly string[] };
+
+export interface LocalGit {
+  run(verb: LocalVerb, words?: readonly string[], options?: LocalOptions): RunResult;
+  out(verb: LocalVerb, words?: readonly string[], options?: LocalOptions): Result<string>;
+}
+
+export function localGitAt(cwd: string, runner: Runner): LocalGit {
+  const git = gitAt(cwd, localGit(runner));
+  return {
+    run: (verb, words = [], { git: before = [], ...options } = {}) => git.run([...before, verb, ...words], options),
+    out: (verb, words = [], { git: before = [], ...options } = {}) => git.out([...before, verb, ...words], options),
+  };
+}
 
 function localOptions(options?: RunOptions): RunOptions {
   return { ...options, env: { ...options?.env,
@@ -6,13 +25,14 @@ function localOptions(options?: RunOptions): RunOptions {
   } };
 }
 
+const GIT_ONLY: RunResult = { code: 1, stdout: "", stderr: "local reads use Git only" };
+
 // A missing default ref can otherwise trigger GitHub discovery during inference.
 export function localGit(runner: Runner): Runner {
-  return { run: (args, options) => args[0] === "git" ? runner.run(args, localOptions(options))
-    : { code: 1, stdout: "", stderr: "local reads use Git only" } };
+  return { run: (args, options) => args[0] === "git" ? runner.run(args, localOptions(options)) : GIT_ONLY };
 }
 
 export function localGitReaders<T extends { runner: Runner; asyncRunner: AsyncRunner }>(deps: T) {
-  const asyncRunner: AsyncRunner = { run: (args, options) => deps.asyncRunner.run(args, localOptions(options)) };
+  const asyncRunner: AsyncRunner = { run: async (args, options) => args[0] === "git" ? deps.asyncRunner.run(args, localOptions(options)) : GIT_ONLY };
   return { ...deps, runner: localGit(deps.runner), asyncRunner };
 }

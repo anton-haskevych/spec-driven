@@ -1,13 +1,13 @@
 import { gitAt } from "../core/git";
 import { gitRecordPort } from "../record/ref";
-import { RECORD_REF } from "../record/layout";
+import { OLDER_PLUGIN, RECORD_REF } from "../record/layout";
 import { stubRunner } from "./stub-runner";
 import { describe, expect, test } from "bun:test";
 import { parseDoc, serializeDoc } from "../record/document";
 import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import type { Validate } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
-import { OLDER_PLUGIN, writeRecord, type RecordPlan } from "../record/write";
+import { writeRecord, type RecordPlan } from "../record/write";
 import { fakeRecord, type FakeRecord } from "./fake-record";
 
 const LIST = "specs/alpha/list.json";

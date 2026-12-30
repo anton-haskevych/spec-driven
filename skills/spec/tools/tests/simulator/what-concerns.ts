@@ -34,6 +34,7 @@ export function factsAt(files: Files): Facts {
     } else if (id) {
       const phase = read(path) as PhaseDoc;
       facts.set(`progress ${spec} ${id}`, progressOf(phase));
+      for (const [term, is] of termsOf(phase)) facts.set(`words ${spec} ${id} ${term}`, is);
       for (const each of phase.tasks) facts.set(`words ${spec} ${id} ${each.id}`, each.text);
     } else {
       const { status } = read(path) as SpecDoc;
@@ -44,6 +45,10 @@ export function factsAt(files: Files): Facts {
   facts.set("progress gamma", gamma === "done" ? 'marked "done"' : facts.get("progress gamma 1")!);
   return facts;
 }
+
+// What a phase is for and what it waits for, each as one fact beside the words of its tasks.
+const termsOf = ({ title, outcome, gate, needs, needsMerged = [], needsDeployed = [], sameFilesAs = [], why = {} }: PhaseDoc): [string, string][] =>
+  [["title", title], ["outcome", outcome], ["gate", gate ?? "none"], ["waits", JSON.stringify([needs, needsMerged, needsDeployed, sameFilesAs, why])]];
 
 function progressOf({ deployed, merges = [], tasks: all }: PhaseDoc): string {
   if (deployed) return "deployed";

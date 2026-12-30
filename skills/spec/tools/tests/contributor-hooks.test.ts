@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { chmodSync, readFileSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { feedback } from "../../../../scripts/contributor-checks";
+import { lintConfig } from "./lint-config";
 import { createTree, type Tree } from "./tree";
 
 test("project edit hooks report changed destinations only, from nested directories on either host", async () => {
@@ -45,7 +46,8 @@ function project(tree: Tree) {
   tree.write(".git/HEAD", "");
   tree.write(".codex-plugin/plugin.json", "{}");
   tree.write(".claude-plugin/plugin.json", "{}");
-  for (const path of ["bunfig.toml", ".claude/settings.json", ".codex/hooks.json", "scripts/contributor-checks.ts",
+  lintConfig(tree);
+  for (const path of [".claude/settings.json", ".codex/hooks.json", "scripts/contributor-checks.ts",
     ...["core/frontmatter", "core/spec-folders", "core/json", "hooks/codex-patch"].map(file => tools + file + ".ts")])
     tree.write(path, readFileSync(path, "utf8"));
   // Replay the registered shell commands without consulting a real repository.
