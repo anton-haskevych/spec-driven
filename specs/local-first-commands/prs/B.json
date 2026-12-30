@@ -1,9 +1,9 @@
 {
   "group": "B",
   "branch": "feat/local-first-commands-pr-b",
-  "state": "open",
   "number": 203,
-  "headRefOid": "985b6eb8f877ddd3f10915dc69794b5600a54777",
+  "state": "open",
+  "headRefOid": "66fa2698077cdf5743e15e1a5236b98884abe67a",
   "delivery": {
     "number": 203,
     "base": "main",
