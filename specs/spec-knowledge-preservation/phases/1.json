@@ -71,7 +71,21 @@
     {
       "id": "1.4",
       "text": "Expose precise coverage diagnostics through the existing full and scoped checks with tests for stale or refused edits and unchanged state.",
-      "done": false
+      "done": true,
+      "evidence": "27287673a53697525d35e6247ac165577e6583bd on origin/feat/spec-knowledge-preservation-pr-a",
+      "doneAt": "2026-12-30T08:42:48.249Z",
+      "doneBy": "f8668b8a-6df6-4cc0-a694-06140ca0f5c9",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f8668b8a-6df6-4cc0-a694-06140ca0f5c9"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-knowledge-preservation-pr-a"
     }
   ]
 }
