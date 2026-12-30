@@ -20,7 +20,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 ## Decisions
 - `decision-git-is-the-local-one.md` — [phase 7+] — the type lists the words, `remoteGit` and `networkGit` go out, the rule counts helpers by name
 - `decision-the-entry-says-where-branches-are-read.md` — [phase 7+] — `listedTips` for a preview, `askedTips` for a start, gone is not unknown
-- `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — one process behind reads eight, with a turn per clone and one thread
+- `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — whoever only shows reads its own folder, one process behind reads the rest
 - `decision-only-running-is-remembered.md` — [phase 7a+] — by recorded start, for a minute, never "ended"
 - `decision-a-new-plan-is-lost-whole-or-not-at-all.md` — [phase 6a+] — kept by spec name, card made on delivery, a registration names no spec
 - `decision-a-revision-is-saved-as-steps.md` — [phase 6+] — ids instead of positions, the request is the marker, strict binding apart from forgiving applying
