@@ -36,7 +36,21 @@
     {
       "id": "6a.1",
       "text": "Answer list, plan show and a plan preview in under a second in CRM too, measured on a copy of its hub: after phase 6 they took 1.9 s, 1.5 s and 1.6 s. Find where the time goes first [D2]",
-      "done": false
+      "done": true,
+      "evidence": "90db782794fdaa740c569f92193e0f10aff34822 on origin/feat/local-first-commands-pr-i",
+      "doneAt": "2026-12-30T07:14:29.182Z",
+      "doneBy": "3ee447d3-a264-49ee-9239-444b5b19160e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3ee447d3-a264-49ee-9239-444b5b19160e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-i"
     }
   ],
   "handoff": {
