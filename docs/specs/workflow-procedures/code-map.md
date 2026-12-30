@@ -13,6 +13,8 @@ Record the files a future agent needs to navigate the implementation.
 | `skills/spec/references/phases.md` | Work kinds, waits and edges, cut out of `layout.md` so create can deliver them | 4 |
 | `skills/spec/references/spin-off.md` | A spec found while working another one, cut out of `prep.md` | 4 |
 | `skills/spec/tools/tests/planning-entry.test.ts` | Starting a plan through both entries, up to the procedure or the refusal | 4 |
+| `skills/spec/tools/context/without-context.ts` | What an entry says when a mode that needs a plan found none. The plain `context` stays silent | 5 |
+| `skills/spec/tools/tests/procedure-coverage.test.ts` | Every registered mode through both entries and a copied package: procedure, finished result, stop, long pack, missing guide | 5 |
 
 | `skills/spec/tools/context/crew-delivery.ts` | The roles around a crew, the guides for each, and the briefing step for Claude's skill | 3 |
 | `skills/spec/references/crew/{pr-moment,needs-you,notes,other-lines}.md` | Parts of the overseer's guide that wait for a trigger | 3 |
@@ -23,7 +25,7 @@ Record the files a future agent needs to navigate the implementation.
 
 | File | Why we care | Ledger |
 |---|---|---|
-| `skills/spec/tools/context/overview.ts` | `WHOLE_PROCEDURE` lists the modes whose guides arrive whole, `withWorkflow` puts the answer together | `gotcha-skill-text-over-30k-becomes-a-preview.md` (project) |
+| `skills/spec/tools/context/overview.ts` | Every mode's own guide arrives whole. `BESIDE_ITS_GUIDE` adds files to some, `withWorkflow` puts the answer together and names what doesn't fit | `gotcha-skill-text-over-30k-becomes-a-preview.md` (project) |
 | `skills/spec/tools/runtime/personas.ts` | Picks and checks the reviewers for both hosts, at entry and after registration | |
 | `skills/spec/tools/context/packs.ts`, `commands/context.ts` | Say whether the phase can go on, then offer the pack to the entry | |
 | `skills/spec/tools/crew/assignment.ts` | What the crew record says about a launch, and who was sent elsewhere | `decision-worker-limits.md` |
