@@ -14,7 +14,21 @@
     {
       "id": "6.1",
       "text": "Spec-Evidence names one task and the commit's text says what was seen; it counts towards done, a commit without text is sent back, and the wrong note for the kind is answered with the right one; the newest commit for a task wins, and one that comes after the tick is shown to the overseer",
-      "done": false
+      "done": true,
+      "evidence": "65421336a4a13107ee4f1165986bfd554294bd08 on origin/feat/setup-and-check-workers-pr-b",
+      "doneAt": "2026-12-30T12:24:04.649Z",
+      "doneBy": "39894151-76e9-40e3-937e-c78c7d3d52b5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "39894151-76e9-40e3-937e-c78c7d3d52b5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-b"
     },
     {
       "id": "6.2",
