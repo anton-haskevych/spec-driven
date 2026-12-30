@@ -59,5 +59,20 @@
       "text": "Keep showing cloud workers from the last good look when a refresh fails, and say since when GitHub has not answered [D7]",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-29T21:53:03-08:00",
+    "by": "b384b94e-e44b-4aa0-baa7-0ada27c7bb45",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-29\n**Active phase:** 4 — No waiting for GitHub\n\n## Where things stand\n\n- 4.2 and 4.3 are done. Commit 42bdc5769 passed `bun run verify` (436 tests, 9.7 s).\n- 4.1 is done except for `context`. Dispatch no longer waits for it, but `resume`, `execute` and bare names still ask origin themselves: claims, the phase's branch and saved copies in `context/pick-up.ts`, and `releaseLeftClaims` (`dispatch.ts`) pushes before the pack.\n- 4.4 is half done: the outage line with its time is there (`silenceLine`). Cloud workers still vanish after a failed round.\n- Recon, preflight and council are finished and apply to the rest. Don't repeat them. The Adopted table in `research/phase-4/2026-12-29-no-waiting-council-plan.md` is the plan. No forks.\n\n## Pick up from here\n\n1. **4.4, small.** `commands/crew/cloud-reader.ts` asks `pushedBranch` for each worker, and `observedBranches` goes. `readAt: 0` is \"never read\" and stays an error. No tip with a `readAt` is \"not on origin\", which the `delivered` fallback needs.\n   - A worker that is to leave (`cloud.leaves`) isn't handed over by a branch read before `leaves.by`. Answer `ok: false` for it in `cloudReader`, which is what today's strict condition did, so the retry stays the same.\n   - Codex silence counts to the last good look: `quietNotices` in `worker-needs.ts` and `cloudNews` in `crew/rules/cloud-times.ts` also need `readAt >= due`.\n   - Tests: a failed round then `cloudReader` (with the commits here, and without), a deleted branch, a leaving worker that pushes during the outage, a quiet Codex worker during one.\n2. **4.1, `context`.** A new table for saved copies (raise SCHEMA from 29, check that no other branch did) and `synced.left_at`.\n   - A round lists `refs/spec-saved/*` and the branches of claims and of PR documents that aren't merged, in the same `ls-remote`. `left_at` has its own due check, because rounds of older versions don't read these. Never read means \"not checked\", never \"none\".\n   - Their commits are fetched by `look-main.ts` after the round, outside the 45 s lease. The first round after the update may find many, so take a few at a time.\n   - `pick-up.ts` reads claims with `knownElsewhere`, branches from `branches`, copies from the table, and fetches nothing. What isn't here yet is said. \"stopped here\" needs a good last round and claims under 3 minutes old, else \"last worked here\" (`claimsRead`).\n   - Claims of ended sessions: note them with `givePhasesBack` (`sessions/closings.ts`) and wake the sender instead of `releaseClaim`.\n   - `edits` and `lastSignOf` in `claim take` stay live.\n   - Extend `tests/no-waiting.test.ts` with `context execute` and an ended session's claim. `handover.git.test.ts` and `record-readers.git.test.ts` cover the pack for real.\n\n## Implicit context\n\n- Run tests from the repository's root, never from `skills/spec/tools`.\n- `contributor-hooks.test.ts` hit its 5 s limit in two of four `verify` runs, at a load of about 24. Alone it passed.\n- `finish-never-waits.test.ts` was red on main before this phase, and is fixed here.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "b384b94e-e44b-4aa0-baa7-0ada27c7bb45"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
