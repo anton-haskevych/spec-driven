@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseFrontmatter } from "../core/frontmatter";
 import { systemRunner } from "../core/run";
+import { createContextFixture } from "./context-fixture";
 
 const SKILL_DIR = join(import.meta.dir, "..", "..");
 const PLUGIN_ROOT = join(SKILL_DIR, "..", "..");
@@ -55,6 +56,27 @@ describe("SKILL.md context injection", () => {
     const refused = run(["/bin/sh", "-c", blocks[0]!]);
     expect(refused).toContain("Cannot verify prior-art-reviewer");
     expect(refused).not.toContain("<procedure");
+  });
+  test("the real stdin entry gives a phase its whole procedure within what Claude shows, however long its pack is", () => {
+    const fixture = createContextFixture();
+    try {
+      for (const file of ["design.md", "technical.md"]) fixture.write(file, "# Agreed");
+      const env = { HOME: fixture.project, PATH: "/usr/bin:/bin", TMPDIR: fixture.project, SPEC_HUB: join(fixture.project, "hub"), GIT_CEILING_DIRECTORIES: tmpdir() };
+      const enter = () => {
+        const child = Bun.spawnSync([process.execPath, join(SKILL_DIR, "tools/spec.ts"), "context", "-"], { cwd: fixture.project, env, stdin: Buffer.from("execute checkout 2\n") });
+        expect(child.exitCode, child.stdout.toString()).toBe(0);
+        const answer = child.stdout.toString();
+        expect(answer.length).toBeLessThan(30_000);
+        expect(answer).toContain(readFileSync(join(SKILL_DIR, "execute.md"), "utf8").trim());
+        return answer;
+      };
+      expect(enter()).toMatch(/<\/spec-pack>\s*$/);
+      fixture.write("in-flight/phase-2.md", "h".repeat(7_000));
+      fixture.write("phases/phase-2.md", "- [ ] chosen\n" + "p".repeat(7_000));
+      const long = enter();
+      expect(long).not.toContain("<spec-pack");
+      expect(readFileSync(/^Saved result: (.+)$/m.exec(long)![1]!, "utf8")).toContain("h".repeat(7_000));
+    } finally { fixture.cleanup(); }
   });
   const injection = /!`([^`]*"\$\{CLAUDE_SKILL_DIR\}\/tools\/spec\.ts" context [^`]*)`/.exec(skill)?.[1];
   if (!injection) throw new Error("Missing spec.ts context injection");

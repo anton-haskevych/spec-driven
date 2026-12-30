@@ -14,8 +14,8 @@ Direct `/spec execute` confirms the requested work and skips Stage A. So does a 
 
 Take the supplied pack, including when it reports a stop. Choosing work grants no sync, takeover or publication rights.
 
-- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then follow [Changing modes in this chat](SKILL.md#changing-modes-in-this-chat) for that row. For execute, obtain the pack for its spec **without a phase hint** and skip specs with no available design or code. An automatic review row goes to the independent lead here unless you authored the plan. Without Bun, ask which spec instead.
-- **No phase named** → the pack took the first unclaimed ready design or code phase. If none is available, list the other ready work, claims and waits with their reasons and stop.
+- **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then follow [Changing modes in this chat](SKILL.md#changing-modes-in-this-chat) for that row. For execute, obtain the pack for its spec **without a phase hint** and skip specs with no available design or code. An automatic review row goes to the independent lead here unless you authored the plan.
+- **No design or code available** → list the other ready work, claims and waits with their reasons and stop.
 - **No unchecked phase left** → print `All phases complete — see pr-opening.md for the PR gate.` and stop.
 - **A parked phase** (`Parked: Phase <id> asks "<question>" · recommend <answer>`) waits on the user. Ask it now, recommendation first, and record their answer with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase unpark <spec> <phase> "<their answer>"`. A crew worker follows its own rules. An `Answered …` line is the decision: build on it, don't ask again.
 - **A stale spec** (`Stale: <text>`): don't build on it. Say what is stale in one line and, where permitted, propose `/spec review <spec>` first, which re-plans and clears the flag. Go ahead only on the user's word. A crew worker hands off untouched with that line.
@@ -32,15 +32,9 @@ Invoke `spec-driven:explore-waves` with args `phase-exec lens for <spec> phase <
 
 1. **The seam** — trace a real caller to the result through the files and functions this chunk will touch (`file:line` throughout). Separate required behavior and binding decisions from inherited design choices. On a replan, identify which assumptions changed.
 2. **Reuse opportunities** — look for existing mechanisms and tests to extend before adding new ones (principles.md → *Extract on the second use*).
-3. **Testing-issue estimate** — propose the first behavioral test in a few lines. Give the behavior, test location, fixture or setup gap, focused command and expected failing assertion. For a missing harness, describe the smallest setup needed and leave the command open until verified. Also flag these obstacles.
-   - Other missing fixtures, mocks or harnesses.
-   - Files already near the 250-line cap (principles.md → *Hard size caps*) that this change would push over.
-   - Non-pure functions tangled with I/O that resist isolated unit testing — flag each for an extract-first refactor (per §5 below and principles.md → *Pure functions wherever pure logic exists*).
-   - Domain smells on the path: duplication, leaked abstractions, god-objects.
+3. **Testing-issue estimate** — propose the first behavioral test: the behavior, test location, fixture or setup gap, focused command and expected failing assertion. For a missing harness, describe the smallest setup and leave the command open until verified. Flag other missing fixtures or harnesses, files that this change pushes over the 250-line cap, logic tangled with I/O that needs extracting first (§5), and smells on the path: duplication, leaked abstractions, god-objects.
 
-**Self-scaling.** One wave suffices when the seam is clear. Always include the testing estimate.
-
-**Persist it.** Write the recon synthesis as an immutable note at `docs/specs/<name>/research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` (layout: [research naming](references/writing.md#reviews-and-research-semantics)). It survives compaction and feeds both the decomposition below and any downstream plan review.
+One wave suffices when the seam is clear. Write the synthesis as an immutable note at `docs/specs/<name>/research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` (layout: [research naming](references/writing.md#reviews-and-research-semantics)). Preflight and the council read it.
 
 ## 3. Preflight the plan — the gate before decomposition
 
@@ -60,23 +54,23 @@ Invoke `spec-driven:phase-preflight` with args `<spec> phase <N> <chunk>` for **
 
 **Forks.** Put those of preflight and council into one question, each with its recommendation. A recommendation never makes a fork a default. A fork stops the chunk before §4: ask it, or park it as a crew worker.
 
-Do not start §5 with an unapplied amendment. Do not "note it for later".
+Do not start §5 with an unapplied amendment.
 
-**In Codex** read the three skills from this package and follow them here. Helpers only read, so you run preflight and write every note yourself. Convene the 3–5 council reviewers together, with the inherited model and permissions. When the harness is busy, wait or retry that review. If a reviewer can't be started at all, report that hold and stop. Never shrink the panel, review your own plan instead or delegate the implementation.
+**In Codex** read the three skills from this package and follow them here. Helpers only read, so you run preflight and write every note yourself. Convene the 3–5 council reviewers together, with the inherited model and permissions. When the harness is busy, wait or retry. If a reviewer can't be started at all, report that hold and stop. Never shrink the panel, review your own plan instead or delegate the implementation.
 
 ## 4. State the chunk goal
 
-In one sentence: what does this chunk deliver? Anchor everything below to this goal. If you cannot state the goal in one sentence, the chunk is too large — narrow it before starting.
+In one sentence: what does this chunk deliver? If one sentence can't say it, narrow the chunk first.
 
 ## 5. Choose the behavior to test
 
 Group related edits around one observable outcome. Find the test closest to the failure and extend it when possible. A refactor can rely on existing coverage. Keep the smallest test that would catch each distinct regression (principles.md §13).
 
-When a unit changes a boundary, sketch the resulting call or signature in the working plan. Trace the affected imports and conditions through it. Can the old owner still make the decision you agreed to move? If so, correct the unit before coding. Check the same path in §6 even when the tests pass.
+When a unit changes a boundary, sketch the resulting call or signature in the working plan. Trace the affected imports and conditions through it. If the old owner can still make the decision you agreed to move, correct the unit before coding. Check the same path in §6 even when the tests pass.
 
-Put the accepted first test in the working plan for the affected unit. If review changes the behavior or rejects the proposal, write the replacement assertion here and adjust the fixture and command before TDD.
+Put the accepted first test in the working plan. If review changed or rejected it, write the replacement assertion, fixture and command there before TDD.
 
-When setup dominates, separate decisions from I/O where that simplifies the code. Keep a real integration case for risks that only appear at the boundary. For a behavior-preserving refactor, establish green before editing and confirm it afterwards.
+When setup dominates, separate decisions from I/O. Keep a real integration case for risks that only appear at the boundary. A refactor starts and ends green.
 
 ## 6. The per-unit cycle
 
@@ -84,43 +78,34 @@ For each behavior change. A pure refactor uses the existing green checks. Pure s
 
 1. **Red.** Write a test for the unit's invariant. For the unit selected in §5, start with the reviewed assertion. Run the focused command and verify that the intended test ran and failed because the behavior is missing or wrong. Setup errors, zero tests and unrelated failures do not count. Fix the obstacle and rerun before implementing.
 2. **Implement.** Write the smallest change that satisfies the behavior and the agreed design. If new evidence overturns a decision, resolve the affected point under the same scope and approval rules and record why in the working plan.
-3. **Green.** Run the unit test → green. Then run the project's per-commit gate: when the pack's `Settings:` line says `each commit: gate <name>`, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do its lines for the subprojects you touched. Without one, run the tests your change affects. Never the full suite per commit. Once it passes, commit and move on: no wider runs, timings, repeated runs or comparisons with the default branch that neither the gate nor the phase names. If a test you didn't touch fails, rerun it alone once, then only that test on the default branch. Report a failure that was already there and continue. Without Bun, read `gates.per-commit` in `docs/specs/_playbook/settings.md` and that section of `gates.md`.
+3. **Green.** Run the unit test → green. Then run the project's per-commit gate: when the pack's `Settings:` line says `each commit: gate <name>`, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do its lines for the subprojects you touched. Without one, run the tests your change affects. Never the full suite per commit. Once it passes, commit and move on: no wider runs, timings, repeated runs or comparisons with the default branch that neither the gate nor the phase names. If a test you didn't touch fails, rerun it alone once, then only that test on the default branch. Report a failure that was already there and continue. Without Bun, read that gate in `docs/specs/_playbook/gates.md`.
 4. **Refactor.** Check the changed path against the adopted decisions. Fix any mismatch in responsibilities, dependencies or names while the unit is in hand. Review the test diff too. Could the bug survive a green test? Would a harmless rewrite break it? Cut redundant cases and setup, then run the affected cases alone and together. Preserve distinct failures and project gates.
-5. **Commit.** One logical change per commit. Commit message states the *why*, not just the *what*. Body explains anything non-obvious about the approach. It reaches origin by itself.
-6. **Update progress.** Tick the matching task with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming it as the pack shows it: its id (`4.2`) on the board, where the tick also sends the commit; its text prefix or `#N` (the Nth open task; it keeps backticks out of the shell) in files. A deliverable that turned out different is reworded, dropped or added with `phase task` first ([Plan changes](references/plan-changes.md)). When it ticks the last open item it says `Phase N complete` (in files it also flips the `progress.md` box). Don't touch `pr-opening.md`: status and the board show phases done / left. Without Bun, edit the boxes by hand: the entry's sub-checkbox, and the `progress.md` box only when every sub-checkbox is ticked.
-   Where managed progress is available, record the completed task during the active work turn. Use the held phase and current evidence. Do not ask for a second update decision. If publication is uncertain, keep the claim and follow [update §4](update.md#4-apply-progress-changes).
+5. **Commit.** One logical change per commit. The message states the *why*. It reaches origin by itself.
+6. **Update progress.** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, right after the commit and without asking. Name the task as the pack shows it: its id (`4.2`) on the board, where the tick also sends the commit, or its text prefix or `#N` (the Nth open task) in files. Reword, drop or add a deliverable that turned out different with `phase task` first ([Plan changes](references/plan-changes.md)). The last one says `Phase N complete`. Leave `pr-opening.md` alone. If publication is uncertain, keep the claim and follow [update §4](update.md#4-apply-progress-changes). Without Bun, tick the entry's box by hand, and the `progress.md` box once every one of them is ticked.
 
 ## 7. Capture durable learnings as you go
 
-If, during a unit, you discover something durable — a non-obvious gotcha, a domain fact, a decision you had to make, a workaround for a constraint — write a [ledger entry](references/ledger.md) immediately. Use the narrowest correct `applies-to:` scope. Don't batch this; the learning is freshest now. A lesson about the codebase rather than this feature goes to the project ledger ([Project ledger write path](references/ledger.md#write-path)), so the next spec sees it too.
-
-Skip if the finding is just "this was tedious" or "I found the file." Ledger is for forward-propagating knowledge, not session log.
+A non-obvious gotcha, a domain fact, a decision you had to make or a workaround becomes a [ledger entry](references/ledger.md) immediately, with the narrowest correct `applies-to:` scope. A lesson about the codebase goes to the [project ledger](references/ledger.md#write-path), so the next spec sees it too. Skip what was only tedious. The ledger is no session log.
 
 ## 8. Know when to stop — the stopping rule
 
-Stop on signals you can actually see. At the **next clean boundary** (between units, after a green commit), end the session when any of these holds:
+At the **next clean boundary** (between units, tests green, everything committed, no half-wired code or stale files), end the session when any of these holds:
 
 - **Three chunks** have completed in this session.
-- **The context budget hook said so**: a line starting `spec-driven context:` (SKILL.md → *Session lifecycle*). At 500K finish the unit you're on; past 700K start no new unit, and if the current one is more than a few steps from green, put what's left in the hand-off note.
-- **The conversation has been compacted** — a summary of earlier turns is present, or details you worked with earlier are no longer in view. This should not happen in the normal flow (SKILL.md → *Session lifecycle*: one fresh session per chunk). If it does, the window is full and working on from a summary is how drift starts.
-- **The next chunk belongs to a different phase** than the Stage B context you loaded. A new phase deserves a fresh session with its own filtered ledger, not a stale one.
+- **The context budget hook said so**: a line starting `spec-driven context:`. At 500K finish the unit you're on. Past 700K start no new unit, and if the current one is more than a few steps from green, put what's left in the hand-off note.
+- **The conversation has been compacted**: a summary of earlier turns is present, or details are no longer in view. Working on from a summary is how drift starts.
+- **The next chunk belongs to a different phase** than the Stage B context you loaded. It gets a fresh session.
 - **A crew worker parked the phase** (*Crew worker*). Commit what's green and hand off now; the next session of this phase starts from the answer.
 
-Defaults — a project's `CLAUDE.md` may set a different chunk count. When a stop fires:
-
-- Run `/spec handoff` ([handoff.md](handoff.md)). It puts durable items into the ledger and pending state into the phase's hand-off note, commits and gives the phase back.
-
-A clean boundary means: tests are green, the working tree is committed, no half-wired code, no stale files.
+A project's `CLAUDE.md` may set a different chunk count. Then run `/spec handoff` ([handoff.md](handoff.md)). It puts durable items into the ledger and pending state into the phase's hand-off note, commits and gives the phase back.
 
 ## 9. End-of-chunk
 
-When all units in the chunk are green and committed, and you believe the chunk is done:
+When all units are green and committed:
 
-1. Confirm the phase entry's sub-checkboxes reflect reality.
-2. If durable learnings emerged, confirm they're in the ledger.
-3. Brief the user: open with SKILL.md → *Reports*, then 2–3 sentences on what shipped, then any `Say if wrong:` line.
-
-If the chunk completes a phase, run `update.md` → *Close the phase* — it captures the phase's learnings and commits without ending the session.
+1. Confirm that the phase entry's boxes reflect reality and durable learnings are in the ledger.
+2. Brief the user: open with SKILL.md → *Reports*, then 2–3 sentences on what shipped, then any `Say if wrong:` line.
+3. If the chunk completes the phase, run [update](update.md) → *Close the phase*. It commits without ending the session.
 
 ## 10. The PR gate (not a phase)
 

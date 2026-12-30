@@ -5,6 +5,7 @@ import { claim } from "./factories";
 import { valueOf } from "./hub-fixture";
 import { crewWorkers } from "../commands/crew/crew-workers";
 import { prCommand } from "../commands/pr";
+import { run } from "../dispatch";
 import { lookAfterAll } from "../crew/actions/tick";
 import type { StartLookup, WorkerHost } from "../runtime/worker-host";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -57,6 +58,23 @@ test("personal claim choices never enter an arriving worker or change the compet
   expect(f.workers()).toMatchObject([{ state: "started", session: FULL, slot: 1 }]);
   expect(await worker.run("claim take --continue alpha 1")).toContain("only a person");
   expect(await f.session("person", f.root).run("claim take --take-over alpha 1")).toBe("ran");
+});
+
+test("a session its crew sent never counts as a direct owner, whatever it asks for and after its launch was closed", async () => {
+  const f = await newCrew();
+  await f.tick();
+  const worker = f.session(FULL, f.lane, TITLE);
+  const ask = async (request: string) => {
+    let offered = false;
+    const args = ["context", ...request.split(" ")];
+    const said = await worker.run(args.join(" "), (given) => run(args, f.root, { ...given, crews: f.crews, deps: worker.deps, onWorkflow: () => { offered = true; } }));
+    expect(offered, request).toBeFalse();
+    return said;
+  };
+  for (const request of ["execute alpha", "execute alpha 2", "execute alpha next", "execute other 1"]) expect(await ask(request)).toStartWith("Stop: a crew sent this session for alpha 1.");
+  f.close(FULL);
+  expect(await f.session("next").enter("1")).toBe("in");
+  for (const request of ["execute alpha 1", "execute alpha"]) expect(await ask(request)).toStartWith("Stop: this session worked for a crew on alpha 1");
 });
 
 const WRITES = ["claim take alpha 1", "claim take alpha 1 --take-over", "push", "merge-back alpha --push"];

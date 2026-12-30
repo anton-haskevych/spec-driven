@@ -54,9 +54,10 @@ test("the briefing separates a new board run from succession and continuing owne
 });
 
 test("lane workers merge before execution and finish after merging again", () => {
-  const execute = read("execute.md");
-  expect(execute).toContain("tools/spec.ts merge-back <spec>`");
-  expect(execute).toContain("merge-back <spec> --push");
+  expect(read("references/start-phase.md")).toMatch(/lane.*before any work.*merge-back\.md/);
+  const lane = read("references/merge-back.md");
+  expect(lane).toContain("tools/spec.ts merge-back <spec>`");
+  expect(lane).toContain("merge-back <spec> --push");
   const handoff = read("handoff.md");
   expect(handoff.indexOf("tools/spec.ts finish <spec-name>`")).toBeGreaterThan(handoff.indexOf("tools/spec.ts merge-back <spec-name>`"));
   expect(read("babysit.md")).toContain("pre-PR checks");
@@ -68,7 +69,8 @@ test("a completed lane reaches only merge-back and handoff through both worker r
   expect(brief).toContain("execute.md → Crew worker");
   expect(read("handoff.md")).toContain("(execute.md#crew-worker)");
   const worker = linkedProcedure(read("execute.md"), /^## Crew worker$/m);
-  expect(worker).toMatch(/Only the merge back is left.*Skip §2 to §7.*claim.*merge-back.*hand off/);
+  expect(worker).toMatch(/Only the merge back is left.*merge-back\.md#only-the-merge-back-is-left/);
+  expect(read("references/merge-back.md")).toMatch(/open task.*claim nothing.*claim take.*Bring the others.*Hand off/s);
   expect(worker).toMatch(/no .*pr open.*no babysitter launch/);
 });
 

@@ -10,7 +10,7 @@ import { personaBindings, withCurrentReviewers } from "./runtime/personas";
 import type { CrewDeps } from "./crew/deps";
 
 // Claude shows a skill's command output whole up to this many characters, and of a longer one only the first 2 KB.
-const SHOWN_WHOLE = 30_000, ROOM_FOR_WARNINGS = 1_500;
+const SHOWN_WHOLE = 30_000, ROOM_FOR_WARNINGS = 1_000;
 
 export async function runClaudeCommand(argv: string[], project: string, deps?: CrewDeps): Promise<string> {
   const root = realpathSync(join(import.meta.dir, "../../.."));
