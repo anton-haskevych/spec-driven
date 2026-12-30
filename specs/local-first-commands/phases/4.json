@@ -19,7 +19,21 @@
     {
       "id": "4.2",
       "text": "Publish release state in the background instead of in the command that found it",
-      "done": false
+      "done": true,
+      "evidence": "42bdc5769592473debeb6b168026595ac668d570 on origin/feat/local-first-commands-pr-d",
+      "doneAt": "2026-12-30T05:52:48.122Z",
+      "doneBy": "b384b94e-e44b-4aa0-baa7-0ada27c7bb45",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b384b94e-e44b-4aa0-baa7-0ada27c7bb45"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-d"
     },
     {
       "id": "4.3",
