@@ -70,7 +70,21 @@
     {
       "id": "2.4",
       "text": "At the end only spec documents reach main; other files the worker made stay on the branch and the overseer hears which, never files that came with a merge",
-      "done": false
+      "done": true,
+      "evidence": "f50559a5aaaae11487aac07cb61f8fd969e811c4 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:24:01.239Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.5",
