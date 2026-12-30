@@ -15,7 +15,21 @@
     {
       "id": "2.1",
       "text": "Preserve the user's requested result, corrections and technical boundaries through card, seed and brief preparation without expanding the brief template.",
-      "done": false
+      "done": true,
+      "evidence": "228665aff658005b8d96fb1c97fb6ad00bda543f on origin/feat/spec-knowledge-preservation-pr-b",
+      "doneAt": "2026-12-30T08:46:12.166Z",
+      "doneBy": "df75885d-4e60-4777-b9ab-c24a17a0e015",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "df75885d-4e60-4777-b9ab-c24a17a0e015"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-knowledge-preservation-pr-b"
     },
     {
       "id": "2.2",
