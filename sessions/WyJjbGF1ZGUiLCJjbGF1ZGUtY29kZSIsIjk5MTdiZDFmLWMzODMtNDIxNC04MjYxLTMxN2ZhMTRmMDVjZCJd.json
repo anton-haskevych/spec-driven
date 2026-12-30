@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "9917bd1f-c383-4214-8261-317fa14f05cd"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-knowledge-preservation-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-30T00:59:05-08:00",
+  "spec": "spec-knowledge-preservation",
+  "branch": "feat/spec-knowledge-preservation-pr-b",
+  "planVersion": 2,
+  "ahead": 2,
+  "edited": 0
+}
