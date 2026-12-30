@@ -9,7 +9,9 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { questionsOn } from "../questions/on-phase";
 import { viewOfTexts } from "../record/view";
-import type { Heard, Listener, Now, PhaseHeard, Progress, SpecHeard } from "./news-rules";
+import { phaseShapes } from "../plan/plan-diff";
+import type { PhaseHeard, Progress } from "./heard-phases";
+import type { Heard, Listener, Now, SpecHeard } from "./news-rules";
 
 // How things stand for a listener, by what the remote confirmed.
 export function boardNow(db: Database, project: string, { spec, phase }: Listener): Now {
@@ -24,6 +26,11 @@ export function boardNow(db: Database, project: string, { spec, phase }: Listene
     words(name, id) {
       const at = plans.get(name), answer = at?.questions?.find((question) => question.id === id)?.answer;
       return answer ?? at?.phases.flatMap(({ tasks }) => tasks).find((task) => task.id === id);
+    },
+    quote(name, id, what) {
+      const { outcome, retired } = plans.get(name)?.phases.find((phase) => phase.id === id) ?? {};
+      if (what === "outcome") return outcome;
+      return retired && retired.reason + (retired.replacedBy === undefined ? "" : `, replaced by ${retired.replacedBy}`);
     },
   };
 }
@@ -55,11 +62,13 @@ function specHeard(plan: JoinedPlan): SpecHeard {
 const mark = (text: string) => digest(text).slice(0, 12);
 
 function phaseHeard(plan: JoinedPlan, doc: PhaseDoc): PhaseHeard {
+  const { id: _id, pr: _pr, tasks: _tasks, ...details } = phaseShapes({ phases: [doc] })[0]!;
   return {
     ...(doc.pr !== undefined && { pr: doc.pr }), needs: [...doc.needs, ...doc.needsMerged ?? [], ...doc.needsDeployed ?? []],
     tasks: Object.fromEntries(doc.tasks.map(({ id, text }) => [id, mark(text)])),
     answers: Object.fromEntries(questionsOn(plan, doc.id).flatMap(({ id, answer }) => answer ? [[id, mark(answer.text)]] : [])),
     progress: progressOf(doc), ...(!doc.code && { isTask: true as const }),
+    details: { ...details, outcome: mark(doc.outcome) },
   };
 }
 

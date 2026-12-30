@@ -20,6 +20,7 @@ code: true
 - `skills/spec/tools/tests/simulator/news.test.ts`
 - `skills/spec/oversee-crew.md`
 - `skills/spec/references/crew/one-spec.md`
+- `skills/spec/references/crew/dead-ends.md`
 
 ## Implementation guidance
 

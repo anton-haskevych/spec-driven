@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { NeededWork } from "../graph/needed-work";
-import { newsFor, type Authors, type Heard, type Listener, type PhaseHeard, type SpecHeard } from "../sessions/news-rules";
+import { newsFor, type Authors, type Heard, type Listener, type SpecHeard } from "../sessions/news-rules";
+import type { PhaseHeard } from "../sessions/heard-phases";
 
 const phase = (rest: Partial<PhaseHeard> = {}): PhaseHeard => ({ needs: [], tasks: {}, answers: {}, progress: "open", ...rest });
 const spec = (phases: Record<string, PhaseHeard>, rest: Omit<Partial<SpecHeard>, "phases"> = {}): SpecHeard => ({ status: "active", ...rest, phases });
@@ -12,14 +13,16 @@ interface Case {
   waitsFor?: NeededWork[];
   held?: { before?: string; now?: string; machine?: string };
   words?: Record<string, { text: string; by?: string }>;
+  // By phase.
+  quotes?: Record<string, string>;
   // By phase, or by spec for what belongs to no phase.
   authors?: Record<string, Partial<Authors>>;
 }
 
-const newsOf = ({ listener = { spec: "tags", phase: "7" }, was, is, waitsFor = [], held = {}, words = {}, authors = {} }: Case) => newsFor({
+const newsOf = ({ listener = { spec: "tags", phase: "7" }, was, is, waitsFor = [], held = {}, words = {}, quotes = {}, authors = {} }: Case) => newsFor({
   self: "me", host: "local", listener,
   heard: { specs: was, ...(held.before && { holder: held.before }) },
-  now: { heard: { specs: is }, waitsFor, words: (_spec, id) => words[id], ...(held.now && { holder: { session: held.now, machine: held.machine ?? "local", person: "Anton", at: "at 09:10" } }) },
+  now: { heard: { specs: is }, waitsFor, words: (_spec, id) => words[id], quote: (_spec, id) => quotes[id], ...(held.now && { holder: { session: held.now, machine: held.machine ?? "local", person: "Anton", at: "at 09:10" } }) },
   who: (at, id) => { const known = authors[id ?? at]; return known && { others: [], self: false, ...known }; },
 });
 
@@ -77,18 +80,46 @@ describe("work it waits for", () => {
   });
 });
 
+const REREAD = "Reread it and decide whether it changes your work.";
+
 describe("its own spec", () => {
   const was = spec({ "3": phase({ tasks: { "3.1": "x" } }), "7": phase({ tasks: { "7.1": "old" } }) });
   const reworded = spec({ "3": phase({ tasks: { "3.1": "x" } }), "7": phase({ tasks: { "7.1": "new" } }) });
   const words = { "7.1": { text: "Import a CSV\n  with quotes" } };
 
   test("names who changed what in its phase, with the new words", () => {
-    expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words, authors: { "7": { others: ["Taras"] } } })).toEqual(['Taras changed phase 7 of tags: 7.1 reworded, "Import a CSV with quotes".']);
+    expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words, authors: { "7": { others: ["Taras"] } } })).toEqual([`Taras changed phase 7 of tags: 7.1 reworded, "Import a CSV with quotes". ${REREAD}`]);
+  });
+
+  const details = { title: "Import", outcome: "d1", needs: ["3"], why: { "3": "its reader" } };
+  const at = (more: Partial<NonNullable<PhaseHeard["details"]>> = {}) => ({ tags: spec({ "7": phase({ needs: ["3"], details: { ...details, ...more } }) }) });
+
+  test.each([
+    [{ title: "Collect" }, 'phase 7 is called "Collect" now'],
+    [{ outcome: "d2" }, 'phase 7 has another outcome, "Money arrives."'],
+    [{ gate: "design" as const }, 'phase 7 has the gate "design" now'],
+    [{ needs: [], needsMerged: ["3"] }, "phase 7 now needs-merged 3 · why 3 its reader"],
+    [{ sameFilesAs: ["4"] }, "phase 7 now needs 3 · same-files-as 4 · why 3 its reader"],
+    [{ why: { "3": "its writer" } }, "phase 7 now needs 3 · why 3 its writer"],
+  ])("hears %p of its phase", (more, said) => {
+    expect(newsOf({ was: at(), is: at(more), quotes: { "7": "Money arrives." } })).toEqual([`Phase 7 of tags changed: ${said}. ${REREAD}`]);
+  });
+
+  test("a phase that an older version noted without its details is no news, and what it did note still is", () => {
+    const older = { tags: spec({ "7": phase({ needs: ["3"] }) }) };
+    expect(newsOf({ was: older, is: at({ gate: "design" }) })).toEqual([]);
+    expect(newsOf({ was: at(), is: older })).toEqual([]);
+    expect(newsOf({ was: { tags: spec({ "7": phase() }) }, is: at() })).toEqual([`Phase 7 of tags changed: phase 7 now needs 3. ${REREAD}`]);
+  });
+
+  test("whoever works on a phase that was retired hears why, once", () => {
+    expect(newsOf({ was: { tags: was }, is: { tags: spec({ "3": was.phases["3"]! }) }, quotes: { "7": "Combined, replaced by 3" } }))
+      .toEqual([`Phase 7 of tags changed: phase 7 removed, "Combined, replaced by 3". ${REREAD}`]);
   });
 
   test("its own change is no news, and one that nobody can name still is", () => {
     expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words, authors: { "7": { self: true } } })).toEqual([]);
-    expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words })).toEqual(['Phase 7 of tags changed: 7.1 reworded, "Import a CSV with quotes".']);
+    expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words })).toEqual([`Phase 7 of tags changed: 7.1 reworded, "Import a CSV with quotes". ${REREAD}`]);
     expect(newsOf({ was: { tags: was }, is: { tags: reworded }, words, authors: { "7": { self: true, others: ["Taras"] } } })[0]).toStartWith("Taras and this session changed");
   });
 

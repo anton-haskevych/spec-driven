@@ -6,6 +6,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-unsent-changes-are-asked-four-times.md` — [phase 5, 6, load-bearing] — send first, then ask only about what was sent
 - `gotcha-a-later-look-voids-the-earlier-one.md` — [phase 1] — rows are guarded one by one, the lease only removes
 - `gotcha-numbers-given-again-on-the-way.md` — [phase 6] — save the number, in a new kind
+- `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
 
 ## Principles
 ## Domain
