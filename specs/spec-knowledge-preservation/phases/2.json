@@ -167,7 +167,21 @@
     {
       "id": "3.3",
       "text": "Try the prompt once on the fictional catalog: the copy without the cost's scope gets a finding, the clean copy gets none.",
-      "done": false
+      "done": true,
+      "evidence": "4d9b91a841ac20ff5264e840c2ae008baefcd8a5 on origin/feat/spec-knowledge-preservation-followups · 2026-12-30, one run each: the broken limit was the first finding, the clean plan got none about cost",
+      "doneAt": "2026-12-30T09:08:41.696Z",
+      "doneBy": "4869df52-0660-4660-bf9c-ecc7097b50c3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4869df52-0660-4660-bf9c-ecc7097b50c3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-knowledge-preservation-followups"
     },
     {
       "id": "4.1",
