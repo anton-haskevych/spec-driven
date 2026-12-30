@@ -1,24 +1,43 @@
 ---
 created: 2026-12-29T19:08:09-08:00
 updated: 2026-12-29T19:08:09-08:00
-status: prep
+status: draft
 area: [tools, tests]
 domain: [spec-workflow, runtime-integration]
 scope: [improvement, refactor]
 related:
+  - overseer-recovery: its named look, revision receipts and refusal of assigned work are changed here
+  - cloud-workers: owns the cloud start, this spec changes what is sent before it
+  - workflow-context: also edits dispatch.ts
   - fast-spec-operations: built the hub and background sender this spec makes every command use
   - fast-and-reliable-workflow: finished, narrowed single-plan reads that still visit every worktree
 ---
 
-# Local-First Commands Spec — prep stage
+# Local-First Commands Spec
 
-Reconnaissance in progress. See `product-brief.md` for the business intent and
-`research/` for verified codebase findings. `/spec create local-first-commands` writes the spec
-body once recon is locked, and finalizes this metadata.
+Commands answer from the hub on this Mac. One background sync talks to GitHub. Six overseers share one search instead of each making their own.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `product-brief.md` | Business intent, approved by Anton |
+| `design.md` | Where the time goes, the target with six overseers, decisions, what was cut |
+| `technical.md` | Contracts, reused code, traps |
+| `progress.md` | Stub. The plan is on the board |
+| `pr-opening.md` | Release order and checks |
+| `code-map.md` | Load-bearing files |
+| `phases/` | One file per phase |
+| `ledger/INDEX.md` | Learnings, scan first |
+| `research/` | Measurements and four explorer reports, whole |
+
+## Relationship to code
+
+This is a design document. Current behavior is in the code and in `AGENTS.md`.
 
 ## Requested deliverables
 
-What Anton asked for on 2026-12-29. Keep every label through planning and revision. The rule comes from spec-knowledge-preservation, a draft that was not on main yet: a fresh worker must find the request, the reasons and the evidence here, without this chat.
+What Anton asked for on 2026-12-29. Keep every label through planning and revision. [D1] and [D4] are answered in `design.md` and `research/`, the others by tasks that carry their label.
 
 - [D1] Map one plan change from the request to where it ends, with the time spent at each boundary.
 - [D2] Planning commands answer in under a second, also under heavy load. "If you are just syncing the information, we are not doing any heavy computations here."
@@ -39,10 +58,13 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 
 - Overseers may message each other freely. The agent had proposed "direct messages stay for decisions" (wave 2 snapshot). Anton turned that down on 2026-12-29: "No, no, no, no, it's fine. You're being overly strict." Shared status in the hub is there so nobody has to ask, not to stop anybody from asking.
 
-**Proposed by the agent, open to better evidence:**
-- Refresh when the mirror is over 30 seconds old. The number is a guess.
-- Dropping the temporary claims and the LFS hook from the push of a plan change. What the claims protect must be covered first.
-- Comparing work at 3 and at 300 worktrees and specs as the test for growth.
+- **Tell, don't block.** "I would much rather prefer to notify workers that something happened and see if he wants to take action on it (or a worker or overseer), rather than just blocking something." And: "we shouldn't prohibit something like this one rule." Before adding any restriction to this work, name who asked for it or the incident it answers.
+- **Cut on 2026-12-29** ("definitely cut them"): blocking a phase until its plan change is sent, refusing the second of two edits, a machine limit for background Git, printing the age of data on every answer, warning overseers about shared files, timing every command before and after each phase.
+- **The temporary locks during a plan change go.** Anton: "I don't think that this sort of clash ever happened." The decision that added them (`overseer-recovery/ledger/decision-revision-identity.md`) names a possible race and no case.
+
+**Decided by the agent, easy to change:**
+- The refusal to change a phase somebody works on goes too, because it is the same kind of block. The worker is told.
+- A saved plan change does not stop sessions on older plugin versions. See `technical.md`.
 
 **Corrections to earlier statements:** Git LFS explains the failed push and not the two minutes, which are mostly worktree scans. A busy Mac is not the main reason `status` takes over a second: it loads every spec to show one.
 
