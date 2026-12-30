@@ -20,7 +20,12 @@ import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
+import type { SpecNode } from "../graph/nodes";
+import { readySet } from "../ready/ready-set";
+import { whyNoWorker } from "../ready/who-runs";
+import type { ClosedWork } from "./closed-work";
 import type { CrewDeps } from "./deps";
+import type { LandedWorld } from "./read-landed-work";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import { unpublishedPlan } from "./worker-progress";
 
@@ -80,6 +85,16 @@ export function finishedLine(spec: string, source: PlanSource | undefined) {
   const plan = plans?.joined(spec);
   const left = plan && remainingWork(plan, plans?.prs(spec));
   return `Finished: ${spec} delivered, run ended` + (left?.length ? ". Left: " + left.join(", ") : "");
+}
+
+// Open setup and checks are no obligation of the crew's. But whatever a worker could do now, also when it has to be named, would
+// find no crew any more. What was tried in vain or stopped by a person doesn't count.
+export function hasWorkForCrew(spec: string, { states, nodes }: Pick<LandedWorld, "states"> & { nodes?: ReadonlyMap<string, SpecNode> }, closed: Pick<ClosedWork, "stopped" | "stoodDown">): boolean {
+  const state = states.get(spec);
+  return state !== undefined && nodes !== undefined && readySet(state, nodes).ready.some((phase) => {
+    const work = { spec, phase: phase.id };
+    return !whyNoWorker(spec, phase, { place: "here", by: "named" }) && !closed.stopped(work) && !closed.stoodDown(work);
+  });
 }
 
 // The board display tolerates offline reads and hides unreadable phases. Neither is completion evidence.

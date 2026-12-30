@@ -2,8 +2,6 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
 import { gitAt } from "../core/git";
-import { prerequisiteRefs } from "../core/phase-edges";
-import { parseRef } from "../core/phase-ref";
 import type { Result } from "../core/result";
 import { findSpecs } from "../core/spec-folders";
 import { readSpecFields, standingShip } from "../graph/spec-fields";
@@ -19,7 +17,7 @@ import { renderBrief, type BriefRequest } from "./brief";
 import type { CrewDeps } from "./deps";
 import { traitsOf } from "./host-traits";
 import { recreatedNotice, unsavedNotice } from "./left-work";
-import { neededCodeNotes } from "./needed-code";
+import { neededCodeNotes, neededWork } from "./needed-code";
 import type { LandedWorld } from "./read-landed-work";
 import type { Worker } from "./rules/crews";
 import { phaseProgress } from "./worker-progress";
@@ -90,8 +88,8 @@ export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: W
 // The plans of this spec and of those its phase waits for, as this folder shows them.
 function planWorld(plans: PlanSource, tree: string, spec: string, phase: string): LandedWorld {
   const stateOf = (name: string) => findSpecs(tree, name).slice(0, 1).map((folder) => [name, plans.state(folder)] as const);
-  const own = stateOf(spec), edges = own[0]?.[1].phases.find(({ id }) => id === phase)?.edges;
-  const others = new Set((edges ? prerequisiteRefs(edges) : []).filter((ref) => ref.includes("#")).map((ref) => parseRef(ref).target));
+  const own = stateOf(spec), state = own[0]?.[1], target = state?.phases.find(({ id }) => id === phase);
+  const others = new Set(state && target ? neededWork(state, target).map((need) => need.spec) : []);
   others.delete(spec);
   const states = new Map([...own, ...[...others].flatMap(stateOf)]);
   return { plans, states, layouts: new Map([...states].map(([name, state]) => [name, specLayout(state, plans.joined(name)?.spec.specBranch)])),

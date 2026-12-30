@@ -30,7 +30,7 @@ export function laneWorld({ spec, needs = [], work = "code" }: { spec?: string; 
   // `left`: the branch of phase 1 is still here. Cleanup takes it once everything arrived.
   // `extra`: what its commits changed beside the documents.
   const git = { left: false, extra: [] as string[], head: START, status: "", code: 0, own: 0, merged: false, offline: false };
-  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false, lost: false };
+  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false, lost: false, released: false };
   let clock = NOW.getTime();
   let sent = 0;
   const removed: string[] = [];
@@ -40,10 +40,10 @@ export function laneWorld({ spec, needs = [], work = "code" }: { spec?: string; 
   // The crew of the whole board leaves specs with a spec branch alone.
   const specBranch = spec ? { cutFrom: START, shipAlone: [] } : undefined;
   const board = () => {
-    const phases = ["1", "2"].map(id => phaseState({ id, done: state.done.includes(id), ...(isOwn && id === "1" && { work, code: false }), edges: phaseEdges({ declared: true, ...(!isOwn || id === "2") && { pr: "A" }, needs: id === "2" ? needs : [] }) }));
+    const phases = ["1", "2"].map(id => phaseState({ id, done: state.done.includes(id), ...(isOwn && id === "1" && { work, code: false }), edges: phaseEdges({ declared: true, ...(!isOwn || id === "2") && { pr: "A" }, needs: id === "2" ? needs : [], needsMerged: id === "1" && state.released ? ["2"] : [] }), ...(id === "2" && state.released && { merged: true }) }));
     const fixture = specFixture("alpha", { phases });
     if (specBranch) fixture.node.specBranch = specBranch;
-    const docs = joinedDocs("alpha", ["1", "2"].map(id => phaseDoc({ id, ...kindOf(id), needs: id === "2" ? needs : [],
+    const docs = joinedDocs("alpha", ["1", "2"].map(id => phaseDoc({ id, ...kindOf(id), needs: id === "2" ? needs : [], ...(id === "1" && state.released && { needsMerged: ["2"] }), ...(id === "2" && state.released && { merges: [{ number: 7, head: FIX, mergedSha: START, tasks: ["2.1", "2.2"] }] }),
       tasks: [1, 2].map(n => task({ id: id + "." + n, ...((state.done.includes(id) || n <= (state.tasks[id] ?? 0)) && { done: true, evidence: isOwn && id === "1" ? `2026-12-29 looked at ${n}` : FIX + " on origin/" + BRANCH }) })) })), specBranch && { specBranch });
     const partial = Object.keys(state.tasks).filter(id => state.tasks[id] && !state.done.includes(id));
     return boardInputs([fixture], { sessions: { ok: true, value: [] }, workspaces: existsSync(lane) ? [workspaceView(lane, [], { branch })] : [],

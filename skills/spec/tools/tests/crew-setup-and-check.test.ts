@@ -65,6 +65,20 @@ test("a crew of one spec doesn't end while a setup phase is ready, though all co
   expect(f.workers()).toMatchObject([{ target: "1", state: "started" }]);
 });
 
+test("a crew of one spec stays for a release check that has to be named, and goes on with it after a break", async () => {
+  const f = await newCrew({ ...SPEC_CREW, needs: [], work: "check" });
+  f.state.done = ["2"];
+  f.state.released = true;
+  f.git.merged = true;
+  expect(await f.tick()).toContain("Release check: alpha 1 can be verified now. Next: crew launch execute alpha 1");
+  expect([f.runs()[0]?.state, f.workers()]).toEqual(["running", []]);
+  expect(await f.launch("execute", "alpha", "1")).toContain("Launched: background dead0001");
+  f.later();
+  f.die();
+  expect(await f.tick()).toContain("Launched: background dead0002");
+  expect(f.runs()[0]?.state).toBe("running");
+});
+
 test("setup and checks named for the cloud are refused with the reason, and nothing is noted about them", async () => {
   const f = await newCrew({ ...SPEC_CREW, work: "check" });
   expect(await f.launch("execute", "alpha", "1", "--cloud")).toBe("crew launch: alpha 1 held · the cloud takes no check phase yet. Next: crew launch execute alpha 1, without --cloud");

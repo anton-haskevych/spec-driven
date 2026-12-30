@@ -24,7 +24,8 @@ The [common crew rules and commands](../../oversee-crew.md) hold here. The secti
 | `Release check: …`, `… is ready after its release · …` | [Release checks](one-spec-release.md#release-checks) |
 | `<spec> <phase> waits for a slot …` | Nothing. The crew keeps its place in line |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |
-| `Waiting for merge-back: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only brings the finished work home |
+| `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line |
+| `Waiting for merge-back: <spec> <phase> · …`, `Waiting to finish: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only brings the finished work home |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Told <title> what changed …`, `<title> still follows the older instructions: …` | Nothing. The ticks go on trying. The same reason for several ticks: look into it, and check that worker's result yourself |
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |

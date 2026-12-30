@@ -14,7 +14,7 @@ Four fresh readers, each with a lens: the whole use case, landing and lost work,
 | Every reader of `missing` learns `finish`: `awaitsMergeBack`, `outcome`, `unlandedReason` | otherwise nobody is offered |
 | The finishing worker gets the existing job `handoff` | `context/execute-job.ts` gave it `merge-back.md`, whose command refuses a `work/` branch |
 | "finished" is said from the done tasks, also while the work is still being sent | an end is told once (`commands/crew/tick-crew.ts`) |
-| A crew of one spec doesn't finish while a phase that starts by itself is ready | `crew-board.ts` asks `finishIfDone` before it picks, and open setup is no obligation in `crew/completion.ts` |
+| A crew of one spec doesn't finish while a phase that a worker could do is ready | `crew-board.ts` asks `finishIfDone` before it picks, and open setup is no obligation in `crew/completion.ts` |
 | Start check and `verifyStart` ask as "named" | only the picker knows who began by itself. `claim take` comes through `verifyStart` |
 | The start check knows the cloud from `--cloud` and from a saved move | `movesNow` never asks `whyHere` |
 | The release line names the launch only for kinds that run | an ask can wait for a release too |

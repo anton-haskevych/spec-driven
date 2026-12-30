@@ -15,7 +15,7 @@ import type { CrewTerms } from "./scope";
 export interface Pick {
   spec: string;
   phase: string;
-  // Every task is done. Only its commits still have to reach the shared branch.
+  // Every task is done. Only its work still has to arrive: on the shared branch, or a setup's documents on main.
   mergeBack?: true;
 }
 
@@ -90,6 +90,8 @@ export function placedPicks({ accept = () => true, ...input }: PickInputs, place
   return {
     next() {
       for (const work of left) {
+        // It would wait for a place here that it never takes.
+        if (judge.hasNoWorker(work)) { left.delete(work); continue; }
         if (!judge.isLaneFree(work) || !places.fits(work)) continue;
         left.delete(work);
         if (judge.mayStart(work)) return { done: false, value: work };
@@ -115,6 +117,11 @@ function startJudge(input: PickInputs) {
     others.delete(work.spec);
     return !others.size || !overlapsOf?.(work.spec, others).length;
   };
+  const startedBy = (work: Pick) => input.isNamed || goesOn.has(rowKey(work)) ? "named" : "itself";
+  function hasNoWorker(work: Pick): boolean {
+    const phase = phaseOf(states, work);
+    return phase !== undefined && whyNoWorker(work.spec, phase, { place: "here", by: startedBy(work) }) !== undefined;
+  }
   function mayStart(work: Pick): boolean {
     const key = laneOf(work);
     if (considered.has(rowKey(work))) return false;
@@ -125,8 +132,7 @@ function startJudge(input: PickInputs) {
     considered.add(rowKey(work));
     // Two finished phases that share files would otherwise wait for each other.
     const waitsFor = work.mergeBack ? undefined : openLaneAhead(work, input);
-    const phase = phaseOf(states, work), by = input.isNamed || goesOn.has(rowKey(work)) ? "named" : "itself";
-    const why: PassedOver | undefined = phase && whyNoWorker(work.spec, phase, { place: "here", by }) ? { kind: "no worker", by }
+    const why: PassedOver | undefined = hasNoWorker(work) ? { kind: "no worker", by: startedBy(work) }
       : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
         : waitsFor && { kind: "merge-back", of: waitsFor };
     if (why) {
@@ -138,7 +144,7 @@ function startJudge(input: PickInputs) {
     if (input.board) reserved.push({ ...work, cwd: checkout(work, input) });
     return true;
   }
-  return { mayStart, isLaneFree };
+  return { mayStart, isLaneFree, hasNoWorker };
 }
 
 function checkout(work: Pick, { board, ready }: PickInputs) {

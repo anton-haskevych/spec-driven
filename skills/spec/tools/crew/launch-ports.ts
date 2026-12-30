@@ -23,6 +23,10 @@ export interface Told extends Omit<Assignment, "overseer" | "instructions"> {
   review?: string;
 }
 
+// What the worker of a picked phase is told.
+export const toldAbout = (pick: { facts?: StartFacts; mergeBack?: true } | undefined, notes: readonly string[]): Told =>
+  ({ hold: false, notes, ...(pick?.facts?.work && { work: pick.facts.work }), ...(pick?.mergeBack && { mergeBack: true }) });
+
 export interface LaunchWorld {
   deps: Pick<CrewDeps, "runner" | "env" | "now" | "claudeHome" | "plugin">;
   store: Pick<CrewStore, "read">;

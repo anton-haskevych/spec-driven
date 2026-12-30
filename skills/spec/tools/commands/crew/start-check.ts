@@ -138,7 +138,7 @@ function clashLine({ other, shared }: Overlap, holds: readonly Hold[]) {
     + (hold ? describeHold(hold) : other);
 }
 
-// A done phase starts again only to bring its commits to the shared branch.
+// A done phase starts again only to bring its work where it belongs.
 function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work, { lane, group }: Evidence): string | undefined {
   if (awaitsMergeBack(unlanded, work)) return;
   const waiting = unlanded.find(other => rowKey(other) === rowKey(work));
