@@ -30,7 +30,21 @@
     {
       "id": "5.2",
       "text": "Bring the newest main into every cloud worker's branch, and still start when main moves meanwhile or conflicts [D7]",
-      "done": false
+      "done": true,
+      "evidence": "c1e9bef60880dd94f1b0bad1433bea8a5b9d5520 on origin/feat/local-first-commands-pr-e",
+      "doneAt": "2026-12-30T04:41:15.304Z",
+      "doneBy": "02033501-c448-4e86-ac6c-ac50ed69ac68",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "02033501-c448-4e86-ac6c-ac50ed69ac68"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-e"
     },
     {
       "id": "5.3",
