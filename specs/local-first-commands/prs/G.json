@@ -1,8 +1,8 @@
 {
   "group": "G",
   "branch": "feat/local-first-commands-pr-g",
-  "state": "open",
   "number": 214,
+  "state": "green",
   "headRefOid": "530f33e6997a6a5d08d27c4eb295bff651aa91fe",
   "delivery": {
     "number": 214,
