@@ -135,7 +135,7 @@ async function settleFirst({ crews, root, deps, by }: Named, workers: CrewLaunch
 }
 
 async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewLauncher) {
-  const answer = check(await observe(undefined, undefined, request.spec), askingCrew(factsOf(crews, run.id)));
+  const answer = check(await observe({ spec: request.spec, readNow: "all" }), askingCrew(factsOf(crews, run.id)));
   if (typeof answer === "string") return answer;
   if ("kind" in answer) return answer.reason;
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);

@@ -1,4 +1,5 @@
 import { gitAt } from "../core/git";
+import { headsOnMain } from "../workspaces/history";
 import { laneTreeFacts } from "../trees/lane-facts";
 import { change } from "../hub/change";
 import { inHub } from "../hub/open";
@@ -43,6 +44,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     claude = createTree("spec-trees-prune-claude-");
     elsewhere = realpathSync(mkdtempSync(join(tmpdir(), "spec-trees-prune-elsewhere-")));
     recordTreeRoot(repo, realpathSync(repo.root));
+    repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     repo.write("docs/specs/ff/CLAUDE.md", "# Tool");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Built", true]] }]))
       repo.write("docs/specs/ff/" + file, text);
@@ -93,6 +95,13 @@ describe("trees prune (real git, gh stubbed)", () => {
     ]);
   });
 
+  test("a commit that is missing here is never on main, and the others are still judged", async () => {
+    const [main, ahead] = [repo.git("rev-parse", "origin/main"), repo.git("rev-parse", "feat/unpushed")];
+    const merged = await headsOnMain(isolatedAsyncRunner, repo.dir, [main, main, ahead, "d".repeat(40), ""], main);
+    expect([...merged]).toEqual([main]);
+    expect((await headsOnMain(isolatedAsyncRunner, repo.dir, [main], "d".repeat(40))).size).toBe(0);
+  });
+
   test("without gh only base ancestry counts, and it says so", async () => {
     const output = await treesCommand(repo.dir, ["prune"], { ...deps(""), asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { code: 1, stderr: "gh: not logged in" }]]) });
     expect(output.split("\n")).toEqual([
@@ -114,7 +123,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     using newer = newerPlugin();
     const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
       const result = await baseline.asyncRunner.run(argv, options);
-      if (argv.includes("merge-base")) newer.start();
+      if (argv.includes("--batch-check")) newer.start();
       return result;
     } };
     const args = mode === "--apply" ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
@@ -170,6 +179,7 @@ describe("trees prune --auto --wait (the background run)", () => {
     claude = createTree("spec-trees-prune-auto-claude-");
     recordTreeRoot(repo, join(realpathSync(repo.root), "trees"));
     repo.write("README.md", "tracked");
+    repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     for (const spec of ["ff", "dirty", "squashed", "fresh"]) {
       repo.write("docs/specs/" + spec + "/CLAUDE.md", "# Tool");
       for (const [file, text] of specFiles([{ id: "1", done: spec !== "fresh", tasks: [["Delivered", true]] }]))

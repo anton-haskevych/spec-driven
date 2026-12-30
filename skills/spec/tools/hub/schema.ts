@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 28;
+export const SCHEMA = 29;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -114,11 +114,12 @@ const TABLES: Record<TableName, Table> = {
   // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
   main_documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, body TEXT, PRIMARY KEY (project, path)" },
   // What each folder of a clone holds beside main, saved by workspaces/folder-store.ts. Lists are JSON. Without `checked_at`
-  // nobody read its files.
+  // nobody read its files. It is unknown while `unread_at`, the last try that failed, is newer than that. An older version
+  // reads the folder and leaves `unread_at` as it is.
   folders: {
     comesBackFrom: "the folders",
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
-      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL, unread_at INTEGER, unread_why TEXT`,
   },
   // Finished folders that nobody removes, and why, saved by workspaces/kept-folders.ts. `names` is JSON. Without `told_at` no
   // person heard of it.

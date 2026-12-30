@@ -26,11 +26,6 @@ export interface AsyncRunner {
   run(argv: readonly string[], options?: RunOptions): Promise<RunResult>;
 }
 
-export interface RunJob {
-  argv: readonly string[];
-  options?: RunOptions;
-}
-
 const COMMAND_NOT_FOUND = 127;
 const TIMED_OUT = /^timed out after \d+ ms$/;
 
@@ -160,11 +155,6 @@ export function limited(runner: AsyncRunner, concurrency: number): AsyncRunner {
       }
     },
   };
-}
-
-export function runAll(runner: AsyncRunner, jobs: readonly RunJob[], concurrency: number): Promise<RunResult[]> {
-  const shared = limited(runner, concurrency);
-  return Promise.all(jobs.map(({ argv, options }) => shared.run(argv, options)));
 }
 
 function failedToRun(cause: unknown): RunResult {

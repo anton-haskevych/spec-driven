@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { readHolder } from "./read-holder";
 import type { JoinedPlan } from "../plan/state-source";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
@@ -127,7 +128,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     if (!prs.ok) return prs;
     return { ok: true, value: { baseStates, layout, selected: plans.published?.joined(spec) ?? joined, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
   }
-  const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, new Set(), trees, { names: [spec], known: knownFolders(git) });
+  const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, new Set(), trees, { names: [spec], known: knownFolders(git), roots: base.value.named(spec).map(({ path }) => dirname(path)) });
   if (!scan.ok) return scan;
   const issue = scan.value.incomplete[0];
   if (issue) return { ok: false, reason: `cannot verify ${spec} in ${issue.workspace.path}: ${issue.reason}` };
