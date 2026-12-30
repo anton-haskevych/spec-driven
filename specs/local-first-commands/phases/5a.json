@@ -11,7 +11,21 @@
     {
       "id": "6.4",
       "text": "Send without temporary locks",
-      "done": false
+      "done": true,
+      "evidence": "f14ef0309871508dbcf8f2969886422e1104223f on origin/feat/local-first-commands-pr-h",
+      "doneAt": "2026-12-30T04:16:12.864Z",
+      "doneBy": "6e04a727-883c-43b0-9bfc-052edd6e4d06",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "6e04a727-883c-43b0-9bfc-052edd6e4d06"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-h"
     },
     {
       "id": "6.5",
