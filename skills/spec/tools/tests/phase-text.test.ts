@@ -20,7 +20,7 @@ test("the text of a phase comes from the first place where somebody wrote it, el
     } };
     const spec = { name: "alpha", dir: join(tree.root, "docs/specs/alpha") };
     const read = () => phaseText(spec, { root: tree.root, runner, file, from: ["start", "origin/main"] });
-    tree.write("docs/specs/alpha/progress.md", "# Progress\n");
+    tree.write("docs/specs/alpha/CLAUDE.md", "# Alpha\n");
     tree.write("docs/specs/alpha/" + file, template);
     committed.start = template;
     const { phases: [phase] } = joinedSpecState(spec, path => path === file ? read() : undefined, { spec: specDoc(), phases: [phaseDoc({ id: "2", file })] });
