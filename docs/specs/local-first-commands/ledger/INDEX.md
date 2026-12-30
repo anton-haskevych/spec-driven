@@ -13,13 +13,15 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-planners-are-loaded-by-every-reader.md` — [phase 6+] — a planner may import no Git, files or hub
 - `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
 - `docs/specs/_ledger/gotcha-a-profile-under-git-status-blames-everything.md` — [general] — list the programs first, then switch each fix on and off
+- `gotcha-an-undone-change-keeps-its-count.md` — [phase 7a+] — rows read inside a change are never kept
 
 ## Principles
 ## Domain
 ## Decisions
 - `decision-git-is-the-local-one.md` — [phase 7+] — the type lists the words, `remoteGit` and `networkGit` go out, the rule counts helpers by name
 - `decision-the-entry-says-where-branches-are-read.md` — [phase 7+] — `listedTips` for a preview, `askedTips` for a start, gone is not unknown
-- `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — `turnsLater`, and the look behind reads eight
+- `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — one process behind reads eight, with a turn per clone and one thread
+- `decision-only-running-is-remembered.md` — [phase 7a+] — by recorded start, for a minute, never "ended"
 - `decision-a-new-plan-is-lost-whole-or-not-at-all.md` — [phase 6a+] — kept by spec name, card made on delivery, a registration names no spec
 - `decision-a-revision-is-saved-as-steps.md` — [phase 6+] — ids instead of positions, the request is the marker, strict binding apart from forgiving applying
 - `decision-what-arrives-last-counts.md` — [phase 5a, 6, 6a] — both are told, nobody is refused
