@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
 import { withInstructions } from "../runtime/codex/entry";
-import { workflowGuide } from "../context/overview";
+import { withWorkflow } from "../context/overview";
 import { parseContextRequest, SUB_COMMANDS } from "../context/request";
 import { parseInvocation } from "../runtime/codex/invocation";
 
@@ -43,6 +43,7 @@ test("a name that is a skill and a command is told apart by what follows", () =>
 test("only a babysitter's request can say hold", () => {
   const hold = (request: string) => parse("spec", request, "--", "pr", "merge", "7").hold;
   expect([hold("babysit xyz default hold"), hold("babysit xyz default"), hold("execute xyz hold"), hold("babysit hold default")]).toEqual([true, false, false, false]);
+  expect([hold("babysit xyz B HOLD"), hold("babysit xyz hold"), hold("xyz hold B babysit"), hold("babysit hold B Hold")]).toEqual([true, true, true, true]);
   expect(parse("--skill", skill("spec"), "--request", "babysit xyz A hold", "--revision", REVISION, "--", "pr", "merge", "7").hold).toBeTrue();
 });
 
@@ -77,11 +78,11 @@ test.each(["card", "idea"])("both hosts load the card guide and its opening for 
     expect(parsed.mode).toBe(mode);
     let selected = "";
     await contextPack(root, parsed, contextDeps({ onWorkflow(value) { selected = value; } }));
-    expect(workflowGuide(dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
+    expect(withWorkflow("", dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
   }
   const opening = readFileSync(file, "utf8").split("## Overview\n\n")[1]!.split("\n\n## ")[0]!;
   const expected = "Workflow: " + mode + ". Follow " + file + ".\n\n" + opening;
-  expect(workflowGuide(dir, mode)).toBe(expected);
+  expect(withWorkflow("", dir, mode)).toBe(expected);
   for (const entry of [parse("spec", mode + " print"), parse("spec-" + mode, "print"), parse("--skill", skill("spec-" + mode), "--request", "print")]) {
     expect(entry.mode).toBe(mode);
     const answer = withInstructions("", { mode: entry.mode!, project: root, root });

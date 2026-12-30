@@ -19,7 +19,6 @@ import { routeGh, stubRunner } from "./stub-runner";
 import { createTree } from "./tree";
 
 // What a Codex session types, through its entry and the dispatcher both apps share.
-
 const THREAD = "c0ffee12-0f75-4623-beeb-95b1e6509824", ME = "codex-" + THREAD;
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const REVISION = "sha256:" + "a".repeat(64);
@@ -28,18 +27,18 @@ const plugin = () => ({ ok: true as const, value: { root, revision: REVISION } }
 test("the selected package supplies only its opening paragraphs or a guide pointer", () => {
   const tree = createTree();
   try {
-    const options = { root: tree.root, project: tree.root, mode: "execute" };
-    const guide = join(tree.root, "skills/spec/execute.md");
+    const options = { root: tree.root, project: tree.root, mode: "handoff" };
+    const guide = join(tree.root, "skills/spec/handoff.md");
     const pack = "Long " + "ø".repeat(33000) + "</spec-pack>";
     const answer = () => withInstructions(pack, options);
-    const pointer = "Workflow: execute. Follow " + guide + ".\n\n";
+    const pointer = "Workflow: handoff. Follow " + guide + ".\n\n";
     expect(answer()).toBe(pointer + pack);
     const start = "# Example\n\n## Overview\n\n";
     const decoys = "### Details\n\nExtra\n\n~~~\n## Overview\n~~~\n\n> ## Overview\n> quoted";
-    tree.write("skills/spec/execute.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
+    tree.write("skills/spec/handoff.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
     expect(answer() === pointer + "One & two.\n\nThen stop.\n\n" + pack).toBeTrue();
     for (const wrong of ["> Quoted", "~~~\nFake\n~~~", "One\n\nTwo\n\nThree", "[link](elsewhere.md)"]) {
-      tree.write("skills/spec/execute.md", start + wrong + "\n\n" + decoys);
+      tree.write("skills/spec/handoff.md", start + wrong + "\n\n" + decoys);
       expect(answer() === pointer + pack).toBeTrue();
     }
   } finally { tree.cleanup(); }
@@ -113,6 +112,7 @@ test("a session of another package stops, and one that names no revision goes on
   const type = (...argv: string[]) => runCodexCommand(argv, "/work", deps, async () => "ran");
   await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "settings")).rejects.toThrow("another package");
   await expect(type("spec", "status alpha", "sha256:" + "b".repeat(64), "--", "plan", "--help")).rejects.toThrow("another package");
+  await expect(type("spec", "execute alpha 1", "sha256:" + "b".repeat(64))).rejects.toThrow("another package");
   expect(await type("spec", "status alpha", REVISION, "--", "settings")).toBe("ran");
   expect(await type("spec", "status alpha", "--", "settings")).toBe("ran");
 });
@@ -123,8 +123,9 @@ test("a babysitter that was told to hold can't merge, whatever its command says"
   const gh = stubRunner([[["gh", "pr", "view"], { stdout: ghPrViewJson({ number: 7, headRefName: "feat/alpha-pr-a" }) }]]);
   const deps: CrewDeps = { ...f.deps, plugin, env: { CODEX_THREAD_ID: "a-person" }, runner: routeGh(gh, f.deps.runner) };
   const merge = (request: string) => runCodexCommand(["spec", request, "--", "pr", "merge", "7"], f.root, deps, (...given) => runForSession(given[0], given[1], given[2], { ...given[3], tell: () => {} }));
-  expect(await merge("babysit alpha A hold")).toContain("started with hold");
-  expect(await merge("babysit alpha A")).not.toContain("started with hold");
+  for (const held of ["babysit alpha B hold", "babysit alpha B HOLD", "babysit alpha hold"]) expect(await merge(held), held).toContain("started with hold");
+  expect(gh.calls.filter((argv) => argv[1] !== "pr" || argv[2] !== "view"), "read more than the PR").toEqual([]);
+  for (const free of ["babysit alpha A", "babysit hold B"]) expect(await merge(free)).not.toContain("started with hold");
 });
 
 test("switching to review validates project roles even after prep supplied delegates", async () => {
@@ -164,7 +165,7 @@ test("switching to review validates project roles even after prep supplied deleg
     }
     expect(await runCodexCommand(["context", "review", "alpha"], project, deps)).toBe("");
     tree.write(role, "invalid toml");
-    expect(await enter("prep alpha")).toContain("Cannot verify principal-engineer");
+    expect(await enter("prep coupons")).toContain("Cannot verify principal-engineer");
     await expect(enter("review alpha")).rejects.toThrow("Cannot verify principal-engineer");
   } finally { tree.cleanup(); }
 });

@@ -52,7 +52,7 @@ async function send({ run }: CloudHostDeps, { id }: KnownWorker, { text, resume 
 
 const instructions = [
   "Check that `echo \"$CLAUDE_CODE_REMOTE\"` prints `true`. Otherwise stop before doing any work.",
-  "Your first message is in `~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`. Look for installed skills in `~/.claude/plugins`.",
+  "Your first message is in `~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`. You may end your turn while subagents read: their answers wake you.",
   "Use `$CLAUDE_CODE_REMOTE_SESSION_ID` for the session id. Leave it empty when unavailable.",
   "Use `Co-Authored-By: Claude <noreply@anthropic.com>` for the attribution in the examples.",
 ].join("\n");

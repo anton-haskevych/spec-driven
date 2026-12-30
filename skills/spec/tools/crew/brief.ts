@@ -46,7 +46,7 @@ export function renderBrief({ overseer, spec, target, tree, ship, specBranch, me
 }
 
 function mergeBackLine(spec: string, what: string, branch = "the spec branch"): string {
-  return `Only the merge back is left. Every task of ${what} is done, but its commits are not on ${branch}. No recon, council or new work. Settle unsaved edits, claim the phase, run merge-back ${spec} and the gates it names, then hand off.`;
+  return `Only the merge back is left. Every task of ${what} is done, but its commits are not on ${branch}. No recon, council or new work. Settle unsaved edits, claim the phase, run merge-back ${spec} and the gates it names, then hand off. If a task is open again when you arrive, claim nothing, change nothing and report it.`;
 }
 
 function specBranchLine(spec: string, branch: string): string {

@@ -20,7 +20,7 @@ Offer to create the spec in this same chat. If the user wants to read the resear
 
 ## 0. Precondition check
 
-**Spin-off check first.** If this session already works another spec (a `/spec` command for a different name ran here, or you have been executing, reviewing or creating another spec), do not prep inline: follow *Spin-off* below. Prep here only when the user explicitly asks for it in this session.
+**Whose spec is it?** A spec the user asks for is prepped here. If this session works another spec and finds on its own that a new one is needed, follow [Spin-off](references/spin-off.md) instead and stop here.
 
 **Register the session** before you read any spec, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` ([session details](references/tools/sessions.md#sessions)). Settle the name first if it is still open. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and ledger and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it. A spin-off's fresh session registers the same way.
 
@@ -28,7 +28,8 @@ Before saving each set of edits, [check the changed files together](references/t
 
 Resolve the target folder `docs/specs/<name>/` in this order. If board authority or an existing plan is uncertain, preserve the work and stop before writing.
 
-- **Exists as a full spec** (has `progress.md` or `phases/`) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
+- **Exists as a full spec** (has `progress.md`, or the board has its plan) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
+- **Has `phases/` but no plan** → create stopped while it wrote. Keep every file and finish it at [create §6](create.md#6-write).
 - **Does not exist** → fresh prep. Start at Stage 0 (Frame). Check for a saved card matching the proposed name, including `docs/specs/_backlog/<name>.md`. When the user names a card, look it up by ID, title or original file slug with `spec.ts list <filter> --json`. With the board on, check `spec.ts card list --json` for its original quote, version and links, including folded cards. Read any matching open file in `docs/specs/_backlog/`. Reuse existing work, including a previous link to the intended spec. Frame the ask from the saved words.
 - **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. Recheck the open card as in Stage 2.1 before continuing. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
 - **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If a card also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
@@ -141,11 +142,9 @@ Template:
 
 ### 2.3 Stop
 
-Show the saved brief and ask whether it is right. Apply any corrections and ask about the revision. Honor a request to stop after research.
-
 Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus both paths of the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. For a moved card pass both old and new paths as separate `--also <path>` arguments to publication and close. Then send it as [*Send to origin*](references/send.md) says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
 
-Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
+Then show the saved brief and ask whether it is right. Apply any corrections and ask about the revision. Honor a request to stop after research. Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
 
 This is the correctness gate — the only one. The user must confirm the brief is right (naming *and* business content) before any recon spends a token. **Read intent, not magic words:** any natural confirmation ("looks good", "yes", "go", "ship it") proceeds; any correction means edit the brief and re-confirm. Do not fan out agents until the human agrees.
 
@@ -167,7 +166,7 @@ Surface this, then proceed straight into Wave 1 — no confirmation needed.
 
 ### 3.2 Fire Wave 1
 
-A **wave** is 2–4 `Agent` calls with `subagent_type: "Explore"`, fired **concurrently in a single message**. Each agent owns **one distinct focus**, matched by logic and complexity — never two agents on the same surface.
+A **wave** is 2–4 read-only explorers, started **together** before you wait for any. In Claude Code use `Agent` calls with `subagent_type: "Explore"` in a single message. In Codex use one `spawn_agent` each, with `agent_type: "explorer"` when supported. Each agent owns **one distinct focus**, matched by logic and complexity — never two agents on the same surface.
 
 Default Wave 1 focuses (adapt to the brief):
 - the primary change surface(s),
@@ -192,14 +191,14 @@ Return file:line-referenced findings only:
 - what is reusable vs what must be built,
 - risks, gotchas, and blast radius for this focus.
 
-Do NOT propose a design. Do NOT write or edit code. Findings, not prose — keep it tight.
+Do NOT propose a design. Do NOT write or edit code. Do NOT start other agents. Findings, not prose — keep it tight.
 ```
 
 ## Stage 4 — Implementation lock: synthesize, lock-check, iterate
 
 ### 4.1 Synthesize the wave
 
-When the wave returns, synthesize across its agents: what's now *known*, what reuse exists, what's still *unknown or risky*. Write the synthesis to an immutable research snapshot.
+When the wave returns, open the code behind each claim the plan will rest on. Only what you saw there goes under *Verified*. A missing or failed report is a gap for the next wave, never evidence. Then synthesize across its agents: what's now *known*, what reuse exists, what's still *unknown or risky*. Write the synthesis to an immutable research snapshot.
 
 **Overlap check** (once, after the first wave): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts graph files <the change-surface files the wave found>`. For each open spec it lists, read that spec's `CLAUDE.md` and decide what the relation is: `needs`, `part-of`, `supersedes`, `related`, or none. Record the decisions in the snapshot under `## Neighbors`; `create` turns them into frontmatter. A neighbor that owns part of the change is a scope question for the user, not a silent split. Skip this without Bun.
 
@@ -257,7 +256,7 @@ Implementation tells you *what* changes and *where*; craft tells you *how to wri
 
 ### 5.1 Fire the craft wave
 
-One wave, typically 3 `Agent` calls with `subagent_type: "Explore"`, one focus each:
+One wave, typically 3 explorers started as in Stage 3.2, one focus each:
 
 - **Naming & placement** — how the project names files / functions / types and where this *kind* of code lives; the existing "family" the new code joins (export style, structure, idioms). So new files are named and placed to match, not invented.
 - **Test conventions & fixtures** — the test patterns, and which fixtures / mocks / factories / helpers to **reuse as-is** vs **create** (and where a new fixture's home is). So the tests match the suite.
@@ -294,51 +293,9 @@ Decisions for the spec to lock: <craft decisions surfaced, or "none">
 Open risks: <anything unresolved, or "none">
 ```
 
-Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll write it here from the brief + research."* If the user confirms, read [create.md](create.md) and follow it **in this session** (its Discover stage loads the brief + research instead of cold-exploring). If they'd rather read the research first, stop.
+Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll write it here from the brief + research."* If the user confirms, read [create.md](create.md) and the [phase rules](references/phases.md) whole and follow them **in this session**. You already have the brief, the research and *Send to origin*, so don't gather or approve them again, and don't enter the skill a second time. Create's own registration is new: run it once. If they'd rather read the research first, stop.
 
-**Prep and create are one session.** Never launch create, or offer or suggest it, in a new session or tab: the session that ran the recon holds the context create needs, and a large context is not a reason to split (the `spec-driven context:` line doesn't apply here). Split only when the user asks for it in so many words, and then ask once first: *"Do you want me to really do the create separately from this session's context?"* A seeded spec (*Spin-off*) is the same: its prep session also writes the spec.
-
-## Spin-off — a new spec from another spec's session
-
-A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec card`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
-
-1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or card already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
-2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.
-3. **Seed.** Follow the Stage 2.1 card step for B before sending the folder. Write `docs/specs/<B>/seed.md` from the template below, at most 60 lines. It carries what a fresh session can't recover: quote the user, don't paraphrase; name rejected options; point at files, not memories.
-4. **Wave 0.** If this session's agents already ran recon that bears on B, write it as `research/<YYYY-MM-DD>-wave-0-<slug>.md`: the Stage 4.1 format with `wave: 0`, `lens: inherited`, `from: <A>`, keeping `file:line` refs and noting what you spot-checked or corrected. Findings only, never the transcript.
-5. **Link.** When A waits on B, declare it on A, not in prose: the waiting phase gets the edge with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase set <A> <phase> --needs <its needs>,<B>` (a whole spec resolves before it has phases; [Plan changes](references/plan-changes.md); without Bun, `needs: [<B>]` in its frontmatter), or A's `CLAUDE.md` gets `needs: [<B>]` when all of A waits. Narrow to `<B>#<N>` once B's phases exist.
-6. **Commit** B's folder and A's edge (`[seed] <B>: from <A>`), then send it as [*Send to origin*](references/send.md) says for B, passing each changed file in A with `--also <path>` when the edge lives in files, so B's prep session, in a fresh tree or on main, reads the seed. A refusal still standing after it goes to the user as is.
-7. **Launch** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch prep <B>`, one per spec; several run side by side. On `launch: run this in a new terminal: …`, or without Bun, give the user the line (`claude -n "<B> prep" "/spec-driven:spec prep <B>"` from the project directory).
-8. Tell the user one line per spec (`Seeded <B> — prep running in a new tab`), then return to A's work.
-
-```markdown
----
-from: <A, or the journal/incident it came from>
-from-session: <$CLAUDE_CODE_SESSION_ID, when set>
-created: <spec-bump.sh --now>
----
-
-# <B> — Seed
-
-## Why it branched
-<2–3 lines: what in A's work surfaced it>
-
-## In the user's words
-> "<verbatim>" (<user>, <date>)
-
-## Decided
-- <decision> — chosen <x>, rejected <y> (why) · <user | recommended, unconfirmed>
-
-## What <A> needs
-<A's phase N needs …, by <date>; or "nothing, a side discovery">
-
-## Evidence
-- `research/<date>-wave-0-<slug>.md` — <what it covers>
-- `<path>` § <section or lines> — <why it matters>
-
-## Open questions
-- <only what the brief can't be written without>
-```
+**Prep and create are one session.** Never launch create, or offer or suggest it, in a new session or tab: the session that ran the recon holds the context create needs, and a large context is not a reason to split (the `spec-driven context:` line doesn't apply here). Split only when the user asks for it in so many words, and then ask once first: *"Do you want me to really do the create separately from this session's context?"* A seeded spec ([Spin-off](references/spin-off.md)) is the same: its prep session also writes the spec.
 
 ## What this mode does not do
 

@@ -55,6 +55,8 @@ export interface LaunchFacts {
   hold?: true;
   // Which review of its PR it was sent for.
   review?: string;
+  // Every task was done and only its commits were missing on the shared branch.
+  mergeBack?: true;
   // Of the plugin.
   revision?: string;
   // Claude's folder it was started from. Another one knows nothing of it.

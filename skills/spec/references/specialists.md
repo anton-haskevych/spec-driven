@@ -4,11 +4,11 @@ Use only after [the council and its corrections](../review.md#2-the-persona-coun
 
 ## Shared inputs
 
-Use the selected persona for the lens. On Codex use the validated delegate path for that role and inherit model and permissions. On Claude use the named reviewer and the project's override where present. Never substitute a different reviewer.
+Call each role as the *Reviewers* list says that came with this procedure, or the newer one from registration. It holds the project's own personas. Never substitute a different reviewer. Without a list, start the review again through its usual entry before delegating.
 
-Send each agent the following instructions with the current spec path and the refreshed inputs from review §§1–2. Include the live phase table, readiness, graph, parent and dependency ledger paths, applicable playbooks, verbatim guidance for that reviewer and separately labelled author context.
+Send each agent the following instructions with the current spec path and the refreshed inputs from review §§1–2. Include the live phase table, readiness, graph, parent and dependency ledger paths, applicable playbooks, the guidance for everyone and for that role verbatim, and separately labelled author context.
 
-> Review the plan at [spec-path]. Read design.md and technical.md, the supplied phase table, the first open phase's entry, ledger/INDEX.md and relevant entries, and code-map.md where present. Check claims against the actual code. Treat settled parent and dependency decisions as context and flag contradictions. Check the plan against the project playbooks. Return findings using the appended contract.
+> Read only. Change no files or state, and start no agents or reviews. Review the plan at [spec-path]. Read design.md and technical.md, the supplied phase table, the first open phase's entry, ledger/INDEX.md and relevant entries, and code-map.md where present. Check claims against the actual code. Treat settled parent and dependency decisions as context and flag contradictions. Check the plan against the project playbooks. Return findings using the appended contract.
 
 ## Named prompts
 
@@ -20,7 +20,7 @@ Check whether the solution fits the problem. Examine dependency inversion, swapp
 
 Read the project's CLAUDE.md files. Trace data flows and all callers of the methods being changed. Verify endpoints, handlers and tables against the code and investigate undeclared overlaps in the graph.
 
-Use the refreshed live tasks and [work kinds](layout.md#work-kinds) for each phase, including old no-code work. Answer three questions with phase and task IDs.
+Use the refreshed live tasks and [work kinds](phases.md#work-kinds) for each phase, including old no-code work. Give this reviewer the absolute path of that file. Answer three questions with phase and task IDs.
 
 1. Does the kind match the result? Identify unsorted work from the actions and evidence.
 2. Is there exactly one kind? Flag mixed tasks and any approval outside design or setup.
