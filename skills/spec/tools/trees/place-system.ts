@@ -26,7 +26,7 @@ import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { addTree } from "./acquire";
 import { keepFolder } from "./folder-turn";
-import { bringForward } from "./freshness";
+import { bringForward, followBase } from "./freshness";
 import { treeRoot } from "./local-settings";
 import type { TreeName } from "./naming";
 import { openInBoth } from "./open-sessions";
@@ -47,6 +47,7 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     keepFolder: (path) => existsSync(path) ? keepFolder(path) : "it was just removed. Try again in a moment",
     fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, deps.asyncRunner, { ...NETWORK, cwd: projectDir }),
     bringForward: (folder, published, stay) => bringForward(folder, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
+    followBase: (folder, base, published, stay) => followBase(folder, base, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
   };
 }
 

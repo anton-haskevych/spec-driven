@@ -5,6 +5,8 @@ import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import { placeTree, type PlaceDeps } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
+import type { Pin } from "../publish/snapshot";
+import { followBase } from "../trees/freshness";
 import { newerPlugin } from "./newer-plugin";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { createTree, type Tree } from "./tree";
@@ -24,10 +26,11 @@ describe("trees place (real git)", () => {
     claude = createTree("spec-trees-claude-");
     repo.write(".gitignore", ".env\n");
     repo.write("docs/specs/a/CLAUDE.md", "---\nstatus: active\n---\n");
-    repo.write("docs/specs/a/progress.md", ["1 — One", "2 — Two", "3 — Three"].map((title, index) => `- [ ] Phase ${title} → \`phases/phase-${index + 1}.md\``).join("\n") + "\n");
+    repo.write("docs/specs/a/progress.md", ["1 — One", "2 — Two", "3 — Three", "4 — Four", "5 — Five"].map((title, index) => `- [ ] Phase ${title} → \`phases/phase-${index + 1}.md\``).join("\n") + "\n");
     repo.write("docs/specs/a/phases/phase-1.md", phase("A"));
     repo.write("docs/specs/a/phases/phase-2.md", phase("A"));
     repo.write("docs/specs/a/phases/phase-3.md", phase("B"));
+    for (const id of ["4", "5"]) repo.write(`docs/specs/a/phases/phase-${id}.md`, "---\nneeds: []\ncode: false\nwork: setup\n---\n- [ ] item\n");
     repo.write("docs/specs/_playbook/settings.md", "---\ngates:\n  bootstrap: bootstrap\n---\n");
     repo.commitAll("spec a");
     repo.git("push", "-q", "origin", "main");
@@ -178,6 +181,86 @@ describe("trees place (real git)", () => {
       try {
         expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toContain(`Not checked for newer commits: origin/${branch} could not be read (`);
       } finally { repo.git("remote", "set-url", "origin", repo.origin); }
+    });
+  });
+
+  describe("the own folder of a setup phase", () => {
+    const place = (id: string) => treesCommand(repo.dir, ["place", "a", id], deps());
+    const folder = (id: string) => join(home, "claude-worktrees", "work", "a-work-" + id);
+    const git = (id: string, ...args: string[]) => {
+      const { code, stdout, stderr } = isolatedRunner.run(["git", ...args], { cwd: folder(id) });
+      if (code !== 0) throw new Error(stderr);
+      return stdout.trim();
+    };
+    const head = (id: string) => git(id, "rev-parse", "HEAD");
+    const commitOnMain = (path: string) => {
+      repo.write(path, path);
+      repo.git("add", "-f", path);
+      repo.git("commit", "-q", "-m", path);
+      repo.git("push", "-q", "origin", "main");
+      return repo.git("rev-parse", "HEAD");
+    };
+
+    test("follows main at every start, also when only its branch is left, until it has a commit of its own", async () => {
+      expect(await place("4")).toContain(`Tree: ${folder("4")} · work/a/4 · new branch from origin`);
+      const second = commitOnMain("second.md");
+      expect(await place("4")).toBe(`Tree: ${folder("4")} · work/a/4 · existing · brought up to date (+1 commit)`);
+      expect(head("4")).toBe(second);
+      repo.git("worktree", "remove", "--force", folder("4"));
+      const third = commitOnMain("third.md");
+      expect(await place("4")).toContain("new tree on the existing local branch");
+      expect(head("4")).toBe(third);
+      git("4", "commit", "-q", "--allow-empty", "-m", "a note");
+      const own = head("4");
+      commitOnMain("fourth.md");
+      expect(await place("4")).toContain("Not up to date: 1 commit on origin/main is missing here, because it also has 1 commit of its own. Merge origin/main here before you change anything.");
+      expect(head("4")).toBe(own);
+    });
+
+    describe("whose shared branch was squashed into main and deleted", () => {
+      const absent: Pin = { ok: false, reason: "no such branch", absent: true };
+      let shared: string, main: string;
+      beforeAll(async () => {
+        await place("5");
+        git("5", "checkout", "-q", "--detach");
+        git("5", "commit", "-q", "--allow-empty", "-m", "on the shared branch");
+        shared = head("5");
+        main = commitOnMain("squashed.md");
+      });
+      beforeEach(() => {
+        git("5", "checkout", "-q", "-f", "--detach", shared);
+        git("5", "branch", "-D", "-q", "work/a/5");
+        git("5", "checkout", "-q", "-b", "work/a/5", shared);
+        rmSync(join(folder("5"), "squashed.md"), { force: true });
+      });
+      const follow = (published: Pin = absent) => followBase({ path: folder("5"), branch: "work/a/5" }, { branch: "main", tip: { ok: true, value: main } }, published, () => undefined, isolatedRunner);
+
+      test("goes to main", () => {
+        expect(follow()).toMatchObject({ kind: "moved" });
+        expect([head("5"), git("5", "branch", "--show-current"), git("5", "status", "--porcelain")]).toEqual([main, "work/a/5", ""]);
+        expect(isolatedRunner.run(["git", "config", "branch.work/a/5.merge"], { cwd: folder("5") }).stdout).toBe("");
+        // Moved once, it can move again.
+        main = commitOnMain("later.md");
+        expect(follow()).toMatchObject({ kind: "moved", commits: 1 });
+      });
+
+      test.each([
+        ["it has a commit that nobody published", () => { git("5", "commit", "-q", "--allow-empty", "-m", "own"); }, absent],
+        ["its branch was published", () => {}, { ok: true, value: "published" } as Pin],
+        ["origin could not say whether it was", () => {}, { ok: false, reason: "offline" } as Pin],
+      ])("stays when %s", (_name, prepare, published) => {
+        prepare();
+        const before = head("5");
+        expect(follow(published)).toMatchObject({ kind: "behind", base: "main", merge: true });
+        expect(head("5")).toBe(before);
+      });
+
+      test("stays when an ignored file is in the way", () => {
+        writeFileSync(join(repo.dir, ".git", "info", "exclude"), "squashed.md\n");
+        writeFileSync(join(folder("5"), "squashed.md"), "mine");
+        expect(follow()).toMatchObject({ kind: "behind", base: "main", why: "files here are in the way (squashed.md)" });
+        expect([head("5"), readFileSync(join(folder("5"), "squashed.md"), "utf8")]).toEqual([shared, "mine"]);
+      });
     });
   });
 });

@@ -1,0 +1,55 @@
+import { expect, test } from "bun:test";
+import type { PhaseActivity } from "../board/activity";
+import { treeTarget } from "../board/tree-target";
+import { takeRefusal } from "../claims/rules";
+import { rowKey } from "../core/row-key";
+import type { PhaseState } from "../core/spec-state";
+import { specLayout } from "../pr/groups";
+import { placeTree, type PlaceWorld } from "../trees/place";
+import { boardInputs, specFixture, workspaceView } from "./board-factories";
+import { heldClaim, phaseEdges, phaseState } from "./factories";
+
+const OLD = "/trees/x", CHECK = "/trees/x-work-9";
+const phases = [phaseState({ id: "1" }), phaseState({ id: "7", code: false, work: "setup" }), phaseState({ id: "9", code: false, work: "check", edges: phaseEdges({ needs: ["1"] }) })];
+// Phase 7 was begun in the spec's folder: it was held there, and one of its tasks was done there.
+const activity = new Map<string, PhaseActivity>([[rowKey({ spec: "x", phase: "7" }), { tickedIn: [], wipIn: [OLD] }]]);
+const claims = [heldClaim("closed", { spec: "x", phase: "7", sessionId: "earlier", workspace: OLD })];
+const folders = [{ path: OLD, branch: "feat/x" }, { path: CHECK, branch: "work/x/9" }];
+
+async function placedBy(views: PhaseState[][], phase: string): Promise<string> {
+  const states = views.map((phases) => ({ spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases }));
+  const world: PlaceWorld = {
+    defaultBranch: "main", sessions: { ok: true, value: [] }, claims, activity, views: states, layout: specLayout(states[0]!),
+    worktrees: folders.map((folder) => ({ ...folder, head: "abc", detached: false, locked: false, prunable: false, isMain: false })),
+    occupants: () => ({ sessions: { ok: true, value: [] }, claims }),
+  };
+  const placed = await placeTree({ spec: "x", phase }, {
+    loadWorld: async () => ({ ok: true, value: world }),
+    addTree: async (name) => ({ ok: false, reason: "new " + name.folder }),
+    hasUncommittedChanges: () => false, keepFolder: () => undefined,
+    fetchPublished: async () => ({ ok: true, value: "tip" }), bringForward: () => ({ kind: "current" }), followBase: () => ({ kind: "current" }),
+  });
+  return placed.ok ? placed.value.path : placed.reason;
+}
+
+function onTheBoard(phase: string): string {
+  const spec = specFixture("x", { phases });
+  const { target } = treeTarget(spec.state, phase, boardInputs([spec], { claims, workspaces: folders.map(({ path, branch }) => workspaceView(path, [], { branch })) }), activity);
+  return "workspace" in target ? target.workspace : "new " + target.newWorktree;
+}
+
+test.each([["7", "new x-work-7"], ["9", CHECK], ["1", OLD]])("the board and trees place send phase %s to %s", async (phase, where) => {
+  expect(onTheBoard(phase)).toBe(where);
+  expect(await placedBy([phases], phase)).toBe(where);
+});
+
+test("a setup phase that only this checkout has gets its own folder too", async () => {
+  expect(await placedBy([phases.slice(0, 1), phases], "7")).toBe("new x-work-7");
+});
+
+test("its own folder may take a phase that was begun elsewhere, and no other folder may", () => {
+  const state = { spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases };
+  const refusal = (currentPath: string, currentBranch: string) => takeRefusal("x", "7", { baseState: state, layout: specLayout(state), activity, currentPath, currentBranch });
+  expect(refusal("/trees/x-work-7", "work/x/7")).toBeUndefined();
+  expect(refusal(CHECK, "work/x/9")).toBe("phase 7 is in progress in " + OLD);
+});

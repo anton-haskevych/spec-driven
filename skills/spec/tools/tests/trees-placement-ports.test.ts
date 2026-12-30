@@ -14,10 +14,12 @@ const world: PlaceWorld = {
 };
 
 // A new tree, or one that is busy, never looks at its published branch.
-const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "keepFolder"> = {
+const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "followBase" | "keepFolder"> = {
   keepFolder: () => { throw new Error("must not keep"); },
   fetchPublished: async () => { throw new Error("must not fetch"); },
   bringForward: () => { throw new Error("must not move"); },
+  // Code never asks.
+  followBase: () => { throw new Error("must not follow a base"); },
 };
 
 test("placement awaits one world and uses only the injected dirty check", async () => {
@@ -181,6 +183,7 @@ describe("an existing folder never moves under somebody's work", () => {
       hasUncommittedChanges: () => dirty,
       keepFolder: () => removed,
       fetchPublished: async () => ({ ok: true, value: "newer" }),
+      followBase: unasked.followBase,
       bringForward: (_folder, _published, stay) => ({ kind: "unknown", why: stay() ?? "moved" }),
     });
     if (!result.ok || result.value.kind === "added") throw new Error("not placed");

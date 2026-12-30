@@ -42,6 +42,7 @@ export interface TakeView {
   ownState?: SpecState;
   activity: ReadonlyMap<string, PhaseActivity>;
   currentPath: string;
+  currentBranch?: string;
   layout?: SpecLayout;
 }
 
@@ -74,6 +75,8 @@ export function takeRefusal(spec: string, phase: string, view: TakeView): string
   const group = prClaimGroup(phase);
   if (group !== undefined) return isFinalPrGroup(view.layout, group) || states.some((state) => state.phases.some((candidate) => candidate.edges.pr === group)) ? undefined : `PR group ${group} is not in ${spec}`;
   if (!states.some((state) => state.phases.some((candidate) => candidate.id === phase))) return `phase ${phase} is not in ${spec}`;
+  // A setup or check phase begun in the spec's folder goes on in its own.
+  if (view.currentBranch !== undefined && view.layout?.ownPlaces.get(phase)?.branch === view.currentBranch) return undefined;
   const activity = view.activity.get(rowKey({ spec, phase }));
   const elsewhere = [...(activity?.wipIn ?? []), ...(activity?.tickedIn ?? [])].find((path) => path !== view.currentPath);
   return elsewhere ? `phase ${phase} is in progress in ${elsewhere}` : undefined;
