@@ -36,7 +36,21 @@
     {
       "id": "7a.2",
       "text": "Show with a count that verify always runs that eight crews at once start no more Git processes than the work needs [D10] [D3]",
-      "done": false
+      "done": true,
+      "evidence": "6f826c99c60bad4e851a57a350022595ba67df2c on origin/feat/local-first-commands-pr-k",
+      "doneAt": "2026-12-30T08:30:51.705Z",
+      "doneBy": "730d9b62-161e-46fd-afa5-5d0e28ad82e4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "730d9b62-161e-46fd-afa5-5d0e28ad82e4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-k"
     },
     {
       "id": "7a.3",
