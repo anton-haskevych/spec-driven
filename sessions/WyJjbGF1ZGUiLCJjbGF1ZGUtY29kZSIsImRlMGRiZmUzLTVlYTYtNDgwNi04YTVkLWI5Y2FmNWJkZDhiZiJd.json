@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "de0dbfe3-5ea6-4806-8a5d-b9caf5bdd8bf"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-29T20:04:59-08:00",
+  "spec": "local-first-commands",
+  "branch": "main",
+  "planVersion": 4,
+  "ahead": 10,
+  "edited": 14
+}
