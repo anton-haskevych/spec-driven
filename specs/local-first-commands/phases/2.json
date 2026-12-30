@@ -49,7 +49,21 @@
     {
       "id": "2.3",
       "text": "Fail when a command reaches the remote through a helper that is not on the list [D8]",
-      "done": false
+      "done": true,
+      "evidence": "0ac3ed88127dacc14da639c9cf3ad5017d9855c4 on origin/feat/local-first-commands-pr-b",
+      "doneAt": "2026-12-30T04:24:43.915Z",
+      "doneBy": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-b"
     },
     {
       "id": "2.4",
