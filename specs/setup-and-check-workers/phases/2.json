@@ -94,7 +94,21 @@
     {
       "id": "2.6",
       "text": "A phase that waits for a merge or deployment starts only when named and then goes on by itself after a break; the release line says how, also to the board's crew, and is silent while a worker has the phase",
-      "done": false
+      "done": true,
+      "evidence": "095600f5f8c67f527f02d2e2c7444f18dcb7de85 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:22:50.016Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.7",
