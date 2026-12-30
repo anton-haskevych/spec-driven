@@ -2,7 +2,7 @@
   "group": "default",
   "branch": "feat/local-first-commands",
   "number": 217,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "dd311e8789f9d74a78d30f55a98fe75d99fc6363",
   "delivery": {
     "number": 217,
@@ -35,5 +35,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-30",
+  "mergedSha": "5597893ec0dc24859d689e421fe349893c71406f",
+  "method": "squash"
 }

@@ -1,5 +1,9 @@
 {
   "group": "L",
   "branch": "feat/local-first-commands-pr-l",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 217,
+  "mergedAt": "2026-12-30",
+  "mergedSha": "5597893ec0dc24859d689e421fe349893c71406f",
+  "method": "squash"
 }
