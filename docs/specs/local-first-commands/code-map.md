@@ -25,6 +25,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/plan/revision/steps.ts` | A draft in words that mean the same on every board, and those applied | 6 |
 | `skills/spec/tools/plan/revision/saved-revision.ts` | A saved revision becomes a plan change again | 6 |
 | `skills/spec/tools/plan/revision/save-here.ts` | Saves an approved revision once | 6 |
+| `skills/spec/tools/plan/saved-new-plan.ts` | The plan of a new spec, as people here see it and as it is delivered | 6a |
+| `skills/spec/tools/sessions/registration.ts` | What a session said it does, as it waits to be sent | 6a |
+| `skills/spec/tools/plan/save-or-begin.ts` | Saves here, or writes the first thing on a project's board | 6a |
 | `skills/spec/tools/plan/ops/placed.ts` | The number and file a new phase keeps | 6 |
 | `skills/spec/tools/plan/replaced-rules.ts` | What a change replaced that its author had not seen | 6 |
 | `skills/spec/tools/sync/who-is-told.ts` | Which sessions the commit of a change tells about it | 6 |
