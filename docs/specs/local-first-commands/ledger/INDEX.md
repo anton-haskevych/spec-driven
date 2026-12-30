@@ -19,6 +19,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `decision-what-arrives-last-counts.md` — [phase 5a, 6, 6a] — both are told, nobody is refused
 - `decision-new-phase-files-stay-files.md` — [phase 5, 6] — an empty template needs no delivery of its own
 - `decision-doors-of-the-one-way-out.md` — [phase 3+] — hub modules are doors, their waiting calls are caught by name
+- `decision-showing-and-starting-ask-different-questions.md` — [phase 4+] — `live` decides a start, `isCurrent` is enough to show and save
 - `decision-one-set-of-documents.md` — [phase 4+] — read specs through `mainline/load-specs.ts`: main plus edits here
 
 ## Workarounds

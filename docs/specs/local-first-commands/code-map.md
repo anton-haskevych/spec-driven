@@ -18,6 +18,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/mainline/load-specs.ts` | How commands read specs: some with their links, or all | 3 |
 | `skills/spec/tools/graph/around.ts` | Which specs belong to an answer | 3 |
 | `skills/spec/tools/workspaces/edited-here.ts` | What this checkout has beside main | 3 |
+| `skills/spec/tools/sync/bring-up-to-date.ts` | What a command waits for before it runs, and what it says when GitHub is silent | 4 |
 | `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
 | `skills/spec/tools/commands/crew/send-before-start.ts` | Sends what a start depends on | 5 |
 | `skills/spec/tools/crew/phase-text.ts` | Where a cloud worker's phase text comes from | 5 |
@@ -35,7 +36,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/workspaces/folders.ts` | Paths and Git questions per worktree | |
 | `skills/spec/tools/commands/crew/observe-board.ts` | How a crew looks at the board | |
 | `skills/spec/tools/graph/nodes.ts` | Loads every spec | |
-| `skills/spec/tools/dispatch.ts` | Refreshes before a command answers | |
+| `skills/spec/tools/dispatch.ts` | Says what each command needs of the board | |
 | `skills/spec/tools/sync/cloud-tips.ts` | What cloud workers pushed | |
 | `skills/spec/tools/commands/crew/cloud-steps.ts` | What a cloud worker gets before it starts | |
 | `skills/spec/tools/commands/crew/tick-selection.ts` | Holds a phase whose spec has unsent changes | |
