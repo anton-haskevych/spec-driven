@@ -1,11 +1,16 @@
 {
   "id": "c41",
   "title": "Every planning command answers in under a second",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "local-first-commands"
   ],
-  "createdAt": "2026-12-29T19:08:42-08:00"
+  "createdAt": "2026-12-29T19:08:42-08:00",
+  "closed": {
+    "at": "2026-12-30T02:10:58-08:00",
+    "by": "anton-haskevych",
+    "why": "local-first-commands done: all 12 phases live, last PR #217 (2.137.0). Measured in the CRM checkout on 2026-12-30, alone: list 0.84 s, board ready 0.77 s, crew overview 0.71 s"
+  }
 }
