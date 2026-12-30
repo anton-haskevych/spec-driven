@@ -1,7 +1,7 @@
 import type { AnySpec } from "../core/spec-docs";
 import { normalizedRef, parseRef } from "../core/phase-ref";
 import type { PlanSource } from "../plan/read-plans";
-import { hasFinishedStatus, isFinished, markRequiredChecks, nodesFromSpecs, type SpecNode } from "./nodes";
+import { hasFinishedStatus, markRequiredChecks, nodesFromSpecs, type SpecNode } from "./nodes";
 import { specFieldsFrom } from "./spec-fields";
 import { docsOf } from "../core/spec-docs";
 import type { RelationType } from "./relations";
@@ -37,8 +37,8 @@ export function specsAround(names: readonly string[], index: SpecIndex, plans: P
   for (let next = asked; next.length;) next = load(next.flatMap(node => chained(node, index.names)));
   load(asked.flatMap(node => [...node.relations.map(({ target }) => target), ...sharedFileRefs(node, index.names, plans)]));
   load(index.pointingAt(asked.map(({ spec }) => spec.name)));
-  // A finished spec shares files with nobody.
-  const paths = asked.filter(node => !isFinished(node)).flatMap(node => node.codeMapPaths);
+  // A spec that ended shares files with nobody. Only its status can say so here: a check that somebody waits for keeps it open.
+  const paths = asked.filter(node => !hasFinishedStatus(node)).flatMap(node => node.codeMapPaths);
   const sharers = index.sharing([...new Set(paths)]).filter(name => !nodes.has(name));
   load(index.open(sharers).filter(spec => !endedByStatus(spec, plans)).map(({ name }) => name));
   // Last, because whether any of them is finished can hang on a check that somebody waits for.

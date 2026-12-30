@@ -114,6 +114,14 @@ test("a check that a third spec waits for keeps its spec open", () => {
   expect(neighborhoodReport(nodes, "pay", "/")).toContain("- needs: d  NOT DONE (blocks)");
 });
 
+// Its only phase is a check, so without "pay" it would count as finished and share files with nobody.
+test("a spec kept open by a check that another waits for still shares its files", () => {
+  const check: Made = { ...quiet, paths: ["src/a.ts"], phases: [{ work: "check", done: false, edges: [] }] };
+  const { files, plans } = documentsOf([["pay", waitsFor("d#1")], ["d", check], ["g", { ...quiet, paths: ["src/a.ts"] }]]);
+  const nodes = specsAround(["d"], specIndex(textsInMemory(files), plans, [], () => undefined), plans);
+  expect(neighborhoodReport(nodes, "d", "/")).toContain("- overlap?: g shares src/a.ts and no relation is declared");
+});
+
 test("one spec opens the same documents among a thousand specs as among ten", () => {
   const openedAmong = (count: number) => {
     const others = Array.from({ length: count - 4 }, (_, at): [string, Made] => ["other-" + at, { ...waitsFor(`other-${at + 1}`), board: at % 2 === 0, paths: ["src/other.ts"] }]);
