@@ -4,6 +4,8 @@ One row per lesson with its applicability. Use the existing spec ledger format a
 
 ## Gotchas
 
+- `gotcha-exercise-guides-in-an-isolated-copy.md` — [phase 3, 4, 5] — How to run the fictional catalog with real agents on both hosts
+
 ## Principles
 
 ## Domain

@@ -146,7 +146,7 @@ Template:
 ```markdown
 ## Requested deliverables
 
-- [D1] <a result they asked for, technical ones and comparisons too, in their words with its conditions>
+- [D1] <a result they asked for, technical ones and comparisons too, in their words. Its conditions and parts stay in this line>
 
 ## For the plan
 

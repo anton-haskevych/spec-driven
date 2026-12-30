@@ -27,7 +27,7 @@ related:
 
 ## Requested deliverables
 
-- [D1] <a result the user asked for, in their words with its conditions. Keep prep's labels. Leave the section out when the plan is just the one thing they asked for>
+- [D1] <a result the user asked for, in their words. Its conditions and parts stay in this line. Keep prep's labels. Leave the section out when the plan is just the one thing they asked for>
 
 ## Files
 
@@ -188,7 +188,7 @@ will move to the ledger during execution>
 
 ##### The opening paragraph
 
-The first paragraph of *Implementation guidance* has to do when the reader has nothing else. Say what to decide or build and who it helps, which limits apply to what, which evidence counts and how old it is, what would change the decision, and who uses the result. Name an idea nobody agreed to as a proposal. Link evidence the reader must open and say why. Mark other links as background. Leave out what doesn't apply. A small change needs a sentence.
+The first paragraph of *Implementation guidance* has to do when the reader has nothing else. Say what to decide or build, for whom and what goes wrong for them today, which limits apply to what, which evidence counts and how old it is, what would change the decision, and who uses the result. Name an idea nobody agreed to as a proposal. Link evidence the reader must open and say why. Mark other links as background. Leave out what doesn't apply. A small change needs a sentence.
 
 ```markdown
 Choose the parser for supplier price lists, because two shops showed last month's prices for a day. The 2-second limit covers the upload page only, a nightly import may take longer. The [failed files](../technical.md#failed-files) are from March, before suppliers added currencies, so test new ones too. The streaming parser is a proposal. Keep the current one if it reads all of them. Phase 3 builds its error messages on your list of failures. Background: [parser survey](../research/2026-04-02-wave-1-parsers.md).
