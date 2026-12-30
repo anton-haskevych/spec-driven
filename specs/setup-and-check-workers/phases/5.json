@@ -10,7 +10,21 @@
     {
       "id": "5.1",
       "text": "Record from one real Claude Cloud session whether public sites, gh and a browser work there and whether a commit with a Spec-Evidence note and its text arrives as written",
-      "done": false
+      "done": true,
+      "evidence": "2026-12-30, docs/specs/setup-and-check-workers/research/2026-12-30-phase-5-look-at-a-cloud-machine.md: public sites refused by the network settings, gh works over REST only, browser works for local pages, commit text and Spec-Evidence note arrive as written",
+      "doneAt": "2026-12-30T12:21:48.341Z",
+      "doneBy": "2d7c32fa-4c47-4fb2-9439-860ea081ab3b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2d7c32fa-4c47-4fb2-9439-860ea081ab3b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-work-5"
     }
   ],
   "handoff": {
