@@ -22,6 +22,11 @@
       "id": "3.3",
       "text": "Read the origin address and settings once per command",
       "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "List all specs from one read of the hub instead of parsing each from disk [D2] [D9]",
+      "done": false
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "local-first-commands",
-  "planVersion": 11,
+  "planVersion": 12,
   "phases": [
     "1",
     "2",

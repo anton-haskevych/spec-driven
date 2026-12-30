@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "local-first-commands",
   "mode": "create",
-  "lastWriteAt": "2026-12-29T20:05:58-08:00",
+  "lastWriteAt": "2026-12-29T20:05:59-08:00",
   "spec": "local-first-commands",
   "branch": "docs/local-first-commands",
   "title": "create local-first-commands",
-  "planVersion": 11,
+  "planVersion": 12,
   "ahead": 1,
   "edited": 4
 }
