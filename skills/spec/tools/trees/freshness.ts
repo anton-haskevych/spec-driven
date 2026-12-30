@@ -1,6 +1,7 @@
 import { counted } from "../core/counted";
 import { distanceFrom, fastForward, restartAt } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";
+import { originTip } from "../core/local-commits";
 import { previewPaths } from "../core/preview-paths";
 import type { Runner } from "../core/run";
 import type { Pin } from "../publish/snapshot";
@@ -59,14 +60,17 @@ function advance({ path, branch }: Required<OpenFolder>, target: string, stay: (
 }
 
 // All that ever happened to the branch is that it was cut and moved along. Its own log says so also when the branch it was
-// cut from is gone. No log, or anything else in it, counts as work.
+// cut from is gone. No log, or anything else in it, counts as work. So does a branch that origin had once: the commits may
+// be somebody's, and nowhere else by now.
 function hasNoOwnCommit(git: Git, branch: string): boolean {
+  if (originTip(git, branch).ok) return false;
   const log = git.run(["reflog", "show", "--format=%gs", `refs/heads/${branch}`, "--"]);
   const entries = log.stdout.split("\n").slice(0, -1);
   return log.code === 0 && entries.length > 0 && entries.every((entry) => CUT_OR_MOVED.test(entry));
 }
 
-const CUT_OR_MOVED = /^branch: (Created from|Reset to) |^merge .*: Fast-forward$/;
+// Placing names whole commits. A branch name or HEAD there is somebody's own doing, or a branch taken over from origin.
+const CUT_OR_MOVED = /^branch: (Created from|Reset to) [0-9a-f]{40,64}$|^merge [0-9a-f]{40,64}: Fast-forward$/;
 
 export function standingOf(git: Git, commit: string, published: string): Exclude<Freshness, { kind: "moved" }> {
   const distance = distanceFrom(git, commit, published);

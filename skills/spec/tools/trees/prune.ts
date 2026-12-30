@@ -91,10 +91,11 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: 
     }
     return lane.specBranch ? tipOf(lane.specBranch) : undefined;
   };
+  const mergedHeadsOf = (shared?: string) => prs.ok && shared !== undefined ? (prs.value.get(shared) ?? []).map(({ head }) => head).filter(fullCommit) : [];
   const ownBranches = finishedOwnBranches(layouts);
   const withEvidence = facts.map(tree => {
     const { branch, head } = tree.worktree, own = branch === undefined || !tree.placed || tree.busy ? undefined : ownBranches.get(branch);
-    return own && branch ? { ...tree, own: ownTreeFacts(git, { branch, head }, { ...own, main: base.sha, tipOf }) } : withLaneFacts(git, tree, lanes, published);
+    return own && branch ? { ...tree, own: ownTreeFacts(git, { branch, head }, { ...own, main: base.sha, mergedShared: mergedHeadsOf(own.shared), tipOf }) } : withLaneFacts(git, tree, lanes, published);
   });
   const candidates = pruneCandidates(withEvidence, prs.ok ? prs.value : undefined, branch);
   return { ok: true, value: { candidates, strays: strayFolders(worktrees.value), ...(prs.ok ? {} : { prsUnchecked: prs.reason }), ...(sessions.ok ? {} : { sessionsUnread: sessions.reason }) } };

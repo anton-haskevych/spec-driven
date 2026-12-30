@@ -230,6 +230,7 @@ describe("trees place (real git)", () => {
       beforeEach(() => {
         git("5", "checkout", "-q", "-f", "--detach", shared);
         git("5", "branch", "-D", "-q", "work/a/5");
+        git("5", "update-ref", "-d", "refs/remotes/origin/work/a/5");
         git("5", "checkout", "-q", "-b", "work/a/5", shared);
         rmSync(join(folder("5"), "squashed.md"), { force: true });
       });
@@ -247,6 +248,19 @@ describe("trees place (real git)", () => {
       test.each([
         ["it has a commit that nobody published", () => { git("5", "commit", "-q", "--allow-empty", "-m", "own"); }, absent],
         ["its branch was published", () => {}, { ok: true, value: "published" } as Pin],
+        ["it was taken over from origin, which deleted it since", () => {
+          git("5", "update-ref", "refs/remotes/origin/work/a/5", shared);
+          git("5", "checkout", "-q", "--detach");
+          git("5", "branch", "-D", "-q", "work/a/5");
+          git("5", "checkout", "-q", "-b", "work/a/5", "origin/work/a/5");
+          git("5", "update-ref", "-d", "refs/remotes/origin/work/a/5");
+        }, absent],
+        ["origin deleted what this clone knows of", () => { git("5", "update-ref", "refs/remotes/origin/work/a/5", shared); }, absent],
+        ["somebody set it to a commit by hand", () => {
+          git("5", "checkout", "-q", "--detach");
+          git("5", "commit", "-q", "--allow-empty", "-m", "made on no branch");
+          git("5", "checkout", "-q", "-B", "work/a/5", "HEAD");
+        }, absent],
         ["origin could not say whether it was", () => {}, { ok: false, reason: "offline" } as Pin],
       ])("stays when %s", (_name, prepare, published) => {
         prepare();

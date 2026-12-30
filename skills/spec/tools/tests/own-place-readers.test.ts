@@ -47,15 +47,19 @@ test.each([["7", "new x-work-7"], ["9", CHECK], ["1", OLD]])("the board and tree
   expect(await placedBy([phases], phase)).toBe(where);
 });
 
-test("an own folder nobody can read holds back its phase and what shares its files, nobody else", () => {
+test("a folder nobody can read holds back its phases and what shares their files, no setup or check beside it", () => {
   const spec = specFixture("x", { phases: [...phases, phaseState({ id: "2", edges: phaseEdges({ sameFilesAs: ["9"] }) })] }), other = specFixture("y", { phases: [phaseState({ id: "1" })] });
-  const incomplete = [{ workspace: folderAt(CHECK, "work/x/9"), kind: "timeout" as const, reason: "timed out", specs: ["x"] }];
   const plans = { ...boardInputs([spec]).plans, isJoined: () => true };
-  const inputs = boardInputs([spec, other], { incomplete, claims: [heldClaim("live", { spec: "x", phase: "9", workspace: CHECK })] });
-  const problem = (name: string, phase: string) => workspaceProblem({ ...inputs, plans, layouts: new Map([["x", specLayout(spec.state)]]) }, { spec: name, phase });
-  expect(["1", "7"].map((phase) => problem("x", phase))).toEqual([undefined, undefined]);
-  expect(["9", "2"].map((phase) => problem("x", phase))).toEqual([expect.stringContaining("shared checkout or files"), expect.stringContaining("shared checkout or files")]);
-  expect(problem("y", "1")).toBeUndefined();
+  const heldBy = (path: string, branch: string, holder: string) => {
+    const incomplete = [{ workspace: folderAt(path, branch), kind: "timeout" as const, reason: "timed out", specs: ["x"] }];
+    const inputs = boardInputs([spec, other], { incomplete, claims: [heldClaim("live", { spec: "x", phase: holder, workspace: path })] });
+    const world = { ...inputs, plans, layouts: new Map([["x", specLayout(spec.state)]]) };
+    return ["x 1", "x 2", "x 7", "x 9", "y 1"].filter((work) => workspaceProblem(world, { spec: work[0]!, phase: work.slice(2) }) !== undefined);
+  };
+  expect(heldBy(CHECK, "work/x/9", "9")).toEqual(["x 2", "x 9"]);
+  expect(heldBy(OLD, "feat/x", "1")).toEqual(["x 1", "x 2", "x 9"]);
+  // Begun there, and still held there.
+  expect(heldBy(OLD, "feat/x", "7")).toContain("x 7");
 });
 
 test("a setup phase that only this checkout has gets its own folder too", async () => {

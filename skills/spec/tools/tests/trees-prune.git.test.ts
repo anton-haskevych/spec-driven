@@ -287,13 +287,16 @@ describe("trees prune --auto --wait (the background run)", () => {
 
     test("documents of other lanes never keep one that was cut from the shared branch, its own do", () => {
       const branch = "work/laned/7";
-      const facts = (published: Record<string, string>) => ownTreeFacts(gitAt(repo.dir, runner), { branch, head: laned.git("rev-parse", "HEAD") },
-        { main: repo.git("rev-parse", "origin/main"), shared: "feat/laned", tipOf: (name) => published[name] });
+      const facts = (published: Record<string, string>, mergedShared: string[] = []) => ownTreeFacts(gitAt(repo.dir, runner), { branch, head: laned.git("rev-parse", "HEAD") },
+        { main: repo.git("rev-parse", "origin/main"), shared: "feat/laned", mergedShared, tipOf: (name) => published[name] });
       const lanes = commit(laned, "docs/specs/laned/lane.md");
       laned.git("push", "-q", "origin", "HEAD:refs/heads/feat/laned");
       expect(facts({ "feat/laned": lanes })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
+      // Released and deleted before the cleanup looked.
+      expect(facts({}, [lanes])).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
+      expect(facts({}).isOnOrigin).toBeFalse();
       const script = commit(laned, "scripts/seed.ts");
-      expect(facts({ "feat/laned": lanes }).isOnOrigin).toBeFalse();
+      expect(facts({ "feat/laned": lanes }, [lanes]).isOnOrigin).toBeFalse();
       // Origin deleted the shared branch after its release. This clone still knows what it had.
       expect(facts({ [branch]: script })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
       expect(facts({ [branch]: commit(laned, "docs/specs/laned/seen.md") })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: true });

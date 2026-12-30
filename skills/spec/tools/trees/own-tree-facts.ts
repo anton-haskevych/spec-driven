@@ -11,14 +11,16 @@ export interface Published {
   main: string;
   // Where the spec's lanes meet, when it has such a branch.
   shared?: string;
+  // What it had when its PRs were merged. Origin deletes it then.
+  mergedShared: readonly string[];
   // A branch's tip as origin has it now.
   tipOf(branch: string): string | undefined;
 }
 
 // Whatever can't be read keeps the folder.
-export function ownTreeFacts(git: Git, { branch, head }: BranchHead, { main, shared, tipOf }: Published): OwnTreeFacts {
+export function ownTreeFacts(git: Git, { branch, head }: BranchHead, { main, shared, mergedShared, tipOf }: Published): OwnTreeFacts {
   const isIn = gitAncestry(git);
-  const isOnOrigin = isIn(head, main) || [branch, ...(shared === undefined ? [] : [shared])].some((name) => {
+  const isOnOrigin = [main, ...mergedShared].some((tip) => isIn(head, tip)) || [branch, ...(shared === undefined ? [] : [shared])].some((name) => {
     const tip = tipOf(name);
     return tip !== undefined && isIn(head, tip);
   });
