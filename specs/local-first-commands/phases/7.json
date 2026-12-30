@@ -59,7 +59,21 @@
     {
       "id": "7.5",
       "text": "End with a list that holds only approved exceptions [D8]",
-      "done": false
+      "done": true,
+      "evidence": "05069f04c6409fd0565b7ad800fde897b05e13b7 on origin/feat/local-first-commands-pr-g",
+      "doneAt": "2026-12-30T07:51:18.541Z",
+      "doneBy": "fbea12e9-7bdb-4745-be1d-c96cdbd32a5d",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "fbea12e9-7bdb-4745-be1d-c96cdbd32a5d"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-g"
     }
   ],
   "why": {
