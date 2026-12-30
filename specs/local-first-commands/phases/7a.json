@@ -17,7 +17,21 @@
     {
       "id": "7a.1",
       "text": "Measure where crew tick, start, launch, overseer, list and board ready spend wall and processor time in CRM, alone and eight at once, and fix the largest costs first [D10] [D2]",
-      "done": false
+      "done": true,
+      "evidence": "8c73b8b86ee63238cfea455b7f340629edc3e749 on origin/feat/local-first-commands-pr-k",
+      "doneAt": "2026-12-30T08:28:28.686Z",
+      "doneBy": "5ee5ca35-37fa-4f21-96b8-12e401a96095",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5ee5ca35-37fa-4f21-96b8-12e401a96095"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-k"
     },
     {
       "id": "7a.2",
