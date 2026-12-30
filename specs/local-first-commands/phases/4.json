@@ -14,7 +14,21 @@
     {
       "id": "4.1",
       "text": "Answer commands that look or save from the hub, context included, and refresh behind them [D2]",
-      "done": false
+      "done": true,
+      "evidence": "000615e95bc3007cabc3a296a104bad030cf1848 on origin/feat/local-first-commands-pr-d",
+      "doneAt": "2026-12-30T06:05:55.837Z",
+      "doneBy": "2095883b-a093-420d-811e-7d2852a90397",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2095883b-a093-420d-811e-7d2852a90397"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-d"
     },
     {
       "id": "4.2",
