@@ -2,7 +2,7 @@ import { prerequisitesSettled } from "./checks";
 import * as fc from "fast-check";
 import { hasArrived, neverArrived } from "../../crew/rules/cloud-arrivals";
 import { stayAfter } from "../../crew/rules/cloud-places";
-import { sameWork, type Crews } from "../../crew/rules/crews";
+import { sameWork, type Crews, type Worker } from "../../crew/rules/crews";
 import { cloudKinds, withCloud, type CloudEvent } from "./cloud-events";
 import { BASE, laneOf } from "./cloud-world";
 import { computer, type Computer } from "./computer";
@@ -68,13 +68,15 @@ export function unfilled({ store, plan, cloud, origin, jobs, now }: Computer, cr
   const crews = store.read(), run = crews.runs.find(({ id }) => id === crew)!, live = crews.workers.filter(({ state }) => ["starting", "uncertain", "started"].includes(state));
   const own = live.filter((worker) => worker.cloud && worker.run === crew).length;
   if (run.state !== "running" || cloud.isLimitNear || origin.offline || jobs.waiting().length || own >= (run.cloudWorkers ?? 0)) return [];
-  // What is judged here is whether the machines there come up, and not what the crew makes of it.
-  const { dead, isPaused, tried } = cloud.trouble(now());
+  // Which machines died is judged by what they really did. That a later one began, the crew knows once its push is home.
+  // Read from the row and not by the crew's rule, or a rule by which nobody ever arrives would go unnoticed.
+  const isHome = ({ cloud: run }: Worker) => run?.carried !== undefined || run?.stayed !== undefined || !!run?.returned?.length;
+  const { dead, isPaused, tried } = cloud.trouble(now(), { begun: isHome });
   if (dead && (isPaused || tried.length)) return [];
   // It pushed too late for anybody to read it, so the crew can't know better.
   if (crews.workers.some((worker) => neverArrived(worker) && cloud.pushedAt(worker) !== undefined)) return [];
-  // One was refused in this very tick. The next one fills its place.
-  if (crews.workers.some((worker) => worker.run === crew && worker.cloud?.filled && worker.leftAt === now())) return [];
+  // One was refused in this very tick, also one that a person moved there. The next one fills its place.
+  if (crews.workers.some((worker) => worker.run === crew && worker.cloud && (worker.cloud.filled || worker.state === "withdrawn") && worker.leftAt === now())) return [];
   const isFresh = (phase: Phase) => !crews.workers.some((worker) => sameWork(worker, { project: PROJECT, kind: "execute", spec: phase.spec, target: phase.id }))
     && !live.some(({ spec, target }) => spec === phase.spec && plan.find((each) => each.spec === spec && each.id === target)?.group === phase.group);
   const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !phase.offCloud && !phase.edits && isFresh(phase) && !isClaimed(crews, phase)

@@ -2,7 +2,7 @@ import { cloudLaunch } from "../../crew/actions/launch-cloud";
 import type { LaunchPorts } from "../../crew/actions/launch";
 import type { CrewStore } from "../../crew/actions/worker-row";
 import { doubtAboutCloud } from "../../crew/rules/cloud-arrivals";
-import { clashWith, fullCloud, nameOf, type Crews, type Worker } from "../../crew/rules/crews";
+import { clashWith, fullCloud, nameOf, occupies, type Crews, type Worker } from "../../crew/rules/crews";
 import { laneOf, type CloudWorld } from "./cloud-world";
 import { editsIn, folderOf, wanted, type Phase } from "./plan";
 import type { Process } from "./processes";
@@ -39,6 +39,7 @@ export function cloudPlaces(self: Process, { cloud, plan, store, now, isOffline,
     async objection(worker) {
       await self.outside("read the board again");
       const crews = store.read(), run = crews.runs.find(({ id }) => id === worker.run)!;
+      cloud.overWhenAsked.set(worker.id, new Set(crews.workers.filter((row) => !occupies(row)).map(({ id }) => id)));
       const others = { ...crews, workers: crews.workers.filter(({ id }) => id !== worker.id) };
       const isClaimed = crews.claims.some(({ spec, phase }) => spec === worker.spec && phase === worker.target);
       const lower = worker.cloud?.filled ? cloud.isLimitNear ? "the limit is near" : isHeld(others, worker, now()) ? "one before it never began there" : fullCloud(crews, run, 0) : undefined;

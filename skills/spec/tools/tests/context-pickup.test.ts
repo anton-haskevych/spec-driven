@@ -32,6 +32,8 @@ async function pickup({ remote, session = registered, saved, actor }: {
     seedRecord(record, { [sessionDocPath(session.ref)]: session });
     const runner = stubRunner([
       [["git", "fetch"], {}],
+      // A project has its plans on the board only with an origin.
+      [["git", "remote", "get-url", "origin"], { stdout: "/origin" }],
       [["git", "log", "-1", "--format=%B"], { stdout: saved && savedMessage({ spec, phase }, saved) }],
     ]);
     return await contextPack(tree.root, { mode: "execute", name: spec, hint: phase }, contextDeps({
