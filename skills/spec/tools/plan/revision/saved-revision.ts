@@ -8,9 +8,10 @@ import type { RecordPlan } from "../../record/write";
 import type { PhaseDoc } from "../docs/phase-doc";
 import { completePlan, readWritablePlan, type JoinedPlan } from "../state-source";
 import { boardWaits } from "../wait-graph";
-import { PlaceTaken } from "./changes";
+import { bringing } from "../ops/placed";
 import { decideRevision } from "./decision";
 import { revisionOps } from "./record-ops";
+import { operationOf } from "./transfer";
 import { readSteps, type LeftOut, type Step } from "./steps";
 
 // An agreed revision of plans on the board, as it waits to be sent. It is applied to the board as it is by then.
@@ -43,7 +44,8 @@ export interface RevisionSeen { version: number; added: { spec: string; phase: P
 
 // Guides and plans in files that name one of its phases were checked at the preview.
 export function savedRevisionPlan({ spec, also, steps, order, request, filePlans }: SavedRevision, see: (seen: RevisionSeen) => void = () => {}): RecordPlan {
-  return view => {
+  const places = steps.flatMap(({ change, phases = [] }) => phases.map(({ id }) => ({ spec: String(operationOf(change).body.fromSpec ?? spec), id })));
+  return bringing(places, view => {
     const before = new Map<string, JoinedPlan>();
     for (const name of [spec, ...also]) {
       const plan = readWritablePlan(view, name);
@@ -58,9 +60,9 @@ export function savedRevisionPlan({ spec, also, steps, order, request, filePlans
       if (!ops.length) return left.length ? { refused: `nothing of it is left to change: ${left.map(({ text }) => text).join("; ")}` } : { unchanged: true };
       return { ops, message: "record: revise " + [spec, ...also].join(", "), ...(held[0] && { hold: held[0] }), ...(left.length && { said: left.map(({ text, ...where }) => ({ ...where, text: `your revision of ${spec} left something out: ${text}.` })) }) };
     } catch (error) {
-      return { refused: error instanceof Error ? error.message : String(error), ...(error instanceof PlaceTaken && { taken: error.taken }) };
+      return { refused: error instanceof Error ? error.message : String(error) };
     }
-  };
+  });
 }
 
 function waitsOn(view: RecordView, filePlans: SavedRevision["filePlans"]): WaitGraph {

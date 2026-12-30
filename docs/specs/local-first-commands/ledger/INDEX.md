@@ -9,6 +9,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-numbers-given-again-on-the-way.md` — [phase 6] — save the number, in a new kind
 - `gotcha-a-row-does-not-say-everything-about-revise.md` — [phase 6] — several specs, 500 operations and the words are still open [superseded → decision-a-revision-is-saved-as-steps]
 - `gotcha-task-numbers-still-change-on-the-way.md` — [phase 6] — later steps of one revision follow it, separate changes do not
+- `gotcha-any-refusal-loses-the-new-phase.md` — [phase 6+] — a refused change names its new phases, whatever the reason
 - `gotcha-planners-are-loaded-by-every-reader.md` — [phase 6+] — a planner may import no Git, files or hub
 - `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
 

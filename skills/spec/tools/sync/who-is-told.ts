@@ -26,7 +26,7 @@ export function whoIsTold(send: readonly Sent[], tip: string, history: () => Pic
     const lost = replacedBy(shapesOf(paths, (path) => madeOn.docs[path]), shapesOf(paths, (path) => before.doc(path)), shapesOf(paths, (path) => after.doc(path)));
     return [...left, ...lost.flatMap((replaced) => {
       const theirs = lastAuthor(replaced, madeOn.tip, tip, send.slice(0, index), history);
-      return self !== undefined && theirs?.bySession === self ? [] : wordsFor(replaced, { person: change.facts?.who, bySession: self }, theirs);
+      return theirs === "nobody" || (self !== undefined && theirs?.bySession === self) ? [] : wordsFor(replaced, { person: change.facts?.who, bySession: self }, theirs);
     })];
   });
 }
@@ -55,13 +55,14 @@ function wordsFor({ spec, phase, what, was }: Replaced, mine: Author, theirs: Au
   ];
 }
 
-// Who made that part what the change found. Undefined: nobody can tell any more.
-function lastAuthor({ path, what }: Replaced, from: string, tip: string, earlier: readonly Sent[], history: () => Pick<RecordHistory, "versions">): Author | undefined {
-  const landed = from === tip ? undefined : history().versions(path, from, tip);
-  const versions = landed?.ok && landed.value !== "replaced" ? landed.value : [];
-  const parts = [...versions.map(({ text, person, bySession }) => ({ by: { person, bySession }, doc: text === undefined ? undefined : parseDoc(text) })),
+// Who made that part what the change found. "nobody": it is as old as what the author knew, who had seen something newer that
+// did not land. Undefined: nobody can tell any more.
+function lastAuthor({ path, what }: Replaced, from: string, tip: string, earlier: readonly Sent[], history: () => Pick<RecordHistory, "versions">): Author | "nobody" | undefined {
+  const landed = from === tip ? { ok: true as const, value: [] } : history().versions(path, from, tip);
+  const versions = landed.ok && landed.value !== "replaced" ? landed.value : undefined;
+  const parts = [...(versions ?? []).map(({ text, person, bySession }) => ({ by: { person, bySession }, doc: text === undefined ? undefined : parseDoc(text) })),
     ...earlier.filter(({ changes }) => changes.some((each) => each.path === path)).flatMap(({ change, before, changes }) => [
       { by: undefined, doc: before.doc(path) }, { by: { person: change.facts?.who, bySession: sessionOf(change) }, doc: viewWith(before, changes).doc(path) }])]
     .map(({ by, doc }) => ({ by, part: partOf(shapeOf(path, doc), what) }));
-  return parts.findLast(({ by, part }, index) => by && index > 0 && part !== parts[index - 1]!.part)?.by;
+  return parts.findLast(({ by, part }, index) => by && index > 0 && part !== parts[index - 1]!.part)?.by ?? (versions && "nobody");
 }

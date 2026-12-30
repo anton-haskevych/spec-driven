@@ -10,7 +10,7 @@ import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
 import { confirmRelease, type Confirmation } from "./ops/confirm-release";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
-import type { Placed } from "./ops/placed";
+import { bringing, type Placed } from "./ops/placed";
 import { moveEdit, type MoveIntent } from "./ops/move";
 import { deployedEdit, matchesNoteAuthor, noteEdit, parkEdit, unparkEdit, type DeployedIntent, type NoteIntent, type ParkIntent, type UnparkIntent } from "./ops/phase-state";
 import { readBasedOn } from "./ops/note-baseline";
@@ -82,7 +82,7 @@ export const PLAN_INTENTS: PlanIntents = {
   },
   addPlaced: {
     read: (a) => { const read = readAdd(a), at = placed(a.at); return read && at && { ...read, at }; },
-    plan: (i, see) => planChangePlan(i.spec, "add", addEdit(i), see),
+    plan: (i, see) => bringing([{ spec: i.spec, id: i.at.id }], planChangePlan(i.spec, "add", addEdit(i), see)),
   },
   splitPlaced: {
     read(a) {
@@ -90,7 +90,7 @@ export const PLAN_INTENTS: PlanIntents = {
       const at = Array.isArray(a.at) ? a.at.flatMap((each) => placed(each) ?? []) : [];
       return read && at.length === read.titles.length ? { ...read, at } : undefined;
     },
-    plan: (i, see) => planChangePlan(i.spec, "split", splitEdit(i), see),
+    plan: (i, see) => bringing(i.at.map(({ id }) => ({ spec: i.spec, id })), planChangePlan(i.spec, "split", splitEdit(i), see)),
   },
   move: moveTasks,
   moveWork: moveTasks,

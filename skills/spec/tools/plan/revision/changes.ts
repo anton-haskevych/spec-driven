@@ -36,15 +36,10 @@ function edit(plan: JoinedPlan, name: string, body: Record<string, unknown>, at?
   }
 }
 
-// Somebody else has the number that a new phase was given.
-export class PlaceTaken extends Error {
-  constructor(reason: string, readonly taken: string[]) { super(reason); }
-}
-
 export function applyEdit(plan: JoinedPlan, name: string, body: Record<string, unknown>, at?: Placed[]): JoinedPlan {
   if ("spec" in body) throw Error("Invalid revision operation");
   const result = edit(plan, name, body, at);
-  if ("refused" in result) throw result.taken ? new PlaceTaken(result.refused, result.taken) : Error(result.refused);
+  if ("refused" in result) throw Error(result.refused);
   if ("unchanged" in result) return plan;
   const { phases } = result;
   return { ...plan, spec: { ...plan.spec, phases: phases.map(p => p.id) }, phases };
