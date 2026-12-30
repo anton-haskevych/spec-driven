@@ -23,7 +23,21 @@
     {
       "id": "2.3",
       "text": "Ask, design and phases without a kind are refused with the message that names the next step",
-      "done": false
+      "done": true,
+      "evidence": "845579eca756cd9d85e6bde944a4a7cf91e6c987 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:16:44.909Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.4",
