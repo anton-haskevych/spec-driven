@@ -86,5 +86,18 @@
       },
       "doneIn": "setup-and-check-workers-pr-a"
     }
+  ],
+  "merges": [
+    {
+      "number": 220,
+      "head": "0d796b7fcf70a40a701e4177be286b2626ca9bce",
+      "mergedSha": "aacc9c6ebee18e52f4199ad7369f6b3ebdbdece9",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4"
+      ]
+    }
   ]
 }
