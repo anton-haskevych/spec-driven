@@ -71,7 +71,21 @@
     {
       "id": "6.4",
       "text": "The commits land on the own branch, documents reach main, leftovers are reported and the phase ends, for check and setup, with and without a shared branch",
-      "done": false
+      "done": true,
+      "evidence": "71cbe224a386359506b14f22371952da593e6ae4 on origin/feat/setup-and-check-workers-pr-b",
+      "doneAt": "2026-12-30T12:25:10.048Z",
+      "doneBy": "39894151-76e9-40e3-937e-c78c7d3d52b5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "39894151-76e9-40e3-937e-c78c7d3d52b5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-b"
     }
   ]
 }
