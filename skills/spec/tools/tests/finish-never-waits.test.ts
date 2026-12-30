@@ -4,6 +4,10 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { resumeStarts } from "../commands/resume-starts";
 import { launchCommand } from "../commands/launch";
+import { leadBack } from "../commands/crew/lead-back";
+import { crewStore } from "../crew/crew-store";
+import type { ProjectCrews } from "../crew/project-crews";
+import type { CrewRun } from "../crew/rules/crews";
 import { run } from "../dispatch";
 import { jobsIn, documentNotice } from "../publish/doc-queue";
 import { deliverDocuments } from "../publish/delivery";
@@ -47,24 +51,33 @@ beforeEach(() => {
   mkdirSync(join(tree.root, ".git"));
   folder = realpathSync(tree.root);
   hub = valueOf(openHub());
-  const commonDir = join(tree.root, ".git"), record = fakeRecord();
-  project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
-  const tip = seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", PHASES, { status: "active", layout: RECORD_LAYOUT }) });
-  const step = valueOf(stepTo(historyOf(record), project, undefined, tip, true));
-  if (typeof step === "string") throw Error(step);
-  valueOf(storeStep(hub, project, step));
-  bookkeeping.markRead(hub, project, { record: NOW, claims: NOW, main: NOW });
+  project = valueOf(bookkeeping.rememberClone(hub, { commonDir: join(tree.root, ".git"), mainDir: tree.root, origin: STUB_ORIGIN }));
+  seedBoard();
   valueOf(change(hub, (db) => {
-    db.run("UPDATE synced SET prs_at = ?, main_name = 'main', main_tip = 'm' WHERE project = ?", [NOW, project]);
     db.run("INSERT INTO branches (project, name, tip) VALUES (?, ?, ?)", [project, BRANCH, TIP]);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   putClaim(hub, project, claim({ ...ON, sessionId: SESSION, workspace: folder }), { sha: "c1a1", user: "spec-tests" });
   valueOf(workHere(hub, { project, ...ON, session: SESSION, folder, person: "spec-tests", host: hostname() }));
 });
+// The crew of the whole board, led by this session.
+function boardCrew(state: CrewRun["state"]): ProjectCrews {
+  const crews = { hub, project, commonDir: join(tree.root, ".git"), store: crewStore(hub, () => NOW) };
+  valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "r1", project, commonDir: crews.commonDir, overseer: SESSION, runner: "anton", workers: 1, babysitters: 1, startedAt: 1, state }] } })));
+  return crews;
+}
+function seedBoard(phases = PHASES, fields: Parameters<typeof joinedDocs>[2] = {}) {
+  const record = fakeRecord();
+  const tip = seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { status: "active", layout: RECORD_LAYOUT, ...fields }) });
+  const step = valueOf(stepTo(historyOf(record), project, undefined, tip, true));
+  if (typeof step === "string") throw Error(step);
+  valueOf(storeStep(hub, project, step));
+  bookkeeping.markRead(hub, project, { record: NOW, claims: NOW, main: NOW });
+  valueOf(change(hub, (db) => ({ ok: true, value: db.run("UPDATE synced SET prs_at = ?, main_name = 'main', main_tip = 'm' WHERE project = ?", [NOW, project]), events: "bookkeeping" })));
+}
 afterEach(() => {
   valueOf(change(hub, (db) => {
-    for (const table of ["document_saves", "document_starts", "doc_receipts", "publications", "synced", "branches", "documents", "claims", "unsent", "closings", "phase_folders", "leases"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["runs", "document_saves", "document_starts", "doc_receipts", "publications", "synced", "branches", "documents", "claims", "unsent", "closings", "phase_folders", "leases"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -169,6 +182,34 @@ test("a requested Codex start follows publication once even when the first answe
   expect([issues,finds]).toEqual([1,1]);
   expect(await resume(0)).toBeFalse();
   expect([issues,finds]).toEqual([1,2]);
+});
+
+test("a start that waited opens nothing once its session leads the crew of that phase, also not after that crew ended", async () => {
+  const { runner, delivery, reconnect } = documents(folder, HEAD, TIP);
+  const env = { CLAUDE_CODE_SESSION_ID: SESSION };
+  const deps = { ...executionDeps(), runner, env, liveSessions: () => ({ ok: true as const, value: [] }) };
+  const asked: string[] = [];
+  const place = async (spec: string, phase: string) => { asked.push(`${spec} ${phase}`); return { ok: false as const, reason: "looked for a folder" }; };
+  await run(["publish-docs", "alpha"], tree.root, { deps });
+  expect(await launchCommand(folder, ["execute", "alpha", "1"], { runner: stubRunner([]), place, env, project })).toContain("waiting for publication");
+  deliverDocuments(hub, project, delivery);
+  reconnect();
+  deliverDocuments(hub, project, delivery);
+  const crews = boardCrew("running");
+  expect(await resumeStarts(hub, project, { ...deps, place }, crews)).toBeFalse();
+  boardCrew("finished");
+  expect(await resumeStarts(hub, project, { ...deps, place }, crews)).toBeFalse();
+  expect(asked).toEqual([]);
+});
+
+test("the overseer of the whole board opens a phase of a spec with a shared branch, which its crew leaves alone", () => {
+  const { runner } = documents(folder, HEAD, TIP);
+  const crews = boardCrew("running");
+  const asks = () => leadBack(crews, folder, { runner, env: { CLAUDE_CODE_SESSION_ID: SESSION }, now: () => new Date(NOW) }, "alpha", "1");
+  expect(asks()).toContain("Next: crew launch execute alpha 1");
+  valueOf(change(hub, (db) => ({ ok: true, value: db.run("DELETE FROM synced"), events: "bookkeeping" })));
+  seedBoard(PHASES.map((phase) => ({ ...phase, pr: "A" })), { specBranch: { cutFrom: HEAD, shipAlone: [] } });
+  expect(asks()).toBeUndefined();
 });
 
 test("an author who picks review right after writing gets one reviewer, at once or after publication, with the guidance intact", async () => {

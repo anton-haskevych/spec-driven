@@ -22,6 +22,7 @@ import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement } from "../trees/render-placement";
 import type { CrewsAtHand } from "./crew/open-crews";
+import { leadBack } from "./crew/lead-back";
 import { tabsInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
 import { workerHosts } from "./crew/worker-hosts";
@@ -35,9 +36,13 @@ interface LaunchDeps {
     check(cwd:string): string | undefined;
     record(identity:StartIdentity): boolean;
     result(opened:Opened): void;
+    // Nobody has to ask for this start again.
+    settled(): void;
   };
   place: PlaceFn;
   tabs?: TabPlaces;
+  // What the overseer of the phase's own crew hears instead.
+  leadBack?(spec: string, phase: string): string | undefined;
   env: Env;
   runner: Runner;
   codex?: Pick<WorkerHost, "start" | "find">;
@@ -46,7 +51,7 @@ interface LaunchDeps {
 export function systemLaunchDeps(projectDir: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
   const { env, runner, hosts } = deps;
-  return { project: crews?.project ?? projectHere(gitAt(projectDir,runner))?.project, place: deps.place ?? place, env, runner, codex: hosts.codex, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
+  return { project: crews?.project ?? projectHere(gitAt(projectDir,runner))?.project, place: deps.place ?? place, env, runner, codex: hosts.codex, ...(crews && { tabs: tabsInHub(crews, projectDir, deps), leadBack: (spec, phase) => leadBack(crews, projectDir, deps, spec, phase) }) };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
@@ -55,11 +60,17 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   if (!words) return `launch: usage: ${LAUNCH_USAGE}`;
   const request = launchRequest(words.positionals);
   if (!request.ok) return `launch: ${request.reason}`;
+  const { subCommand, spec, target } = request.value;
+  const back = subCommand === "execute" && target !== undefined ? deps.leadBack?.(spec, target) : undefined;
+  if (back) {
+    deps.deferred?.settled();
+    return `launch: ${back}`;
+  }
   const opener = openerFor(request.value, words, deps);
   if (!opener.ok) return `launch: ${opener.reason}`;
   const { place, runner, deferred } = deps;
-  if (deps.project && !deferred && !(request.value.subCommand === "review" && localReviewMatches(deps.project,request.value.spec,projectDir,runner))) {
-    const waiting = deferStart(deps.project, request.value.spec, deps.env, {kind:"launch",root:projectDir,args});
+  if (deps.project && !deferred && !(subCommand === "review" && localReviewMatches(deps.project,spec,projectDir,runner))) {
+    const waiting = deferStart(deps.project, spec, deps.env, {kind:"launch",root:projectDir,args});
     if (waiting) return waiting;
   }
   const open = async (cwd:string): Promise<Opened> => {
@@ -69,7 +80,6 @@ export async function launchCommand(projectDir: string, args: readonly string[],
     deferred?.result(result);
     return result;
   };
-  const { subCommand, spec, target } = request.value;
   if (target === undefined) return (await open(projectDir)).line;
 
   const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new" }) : undefined;

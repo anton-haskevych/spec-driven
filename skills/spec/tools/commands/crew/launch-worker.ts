@@ -4,7 +4,7 @@ import { atWorkNow } from "../../crew/at-work";
 import { factsOf } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import type { LaunchWorld, Told } from "../../crew/launch-ports";
-import { crewOn, type ProjectCrews } from "../../crew/project-crews";
+import { crewFor, type ProjectCrews } from "../../crew/project-crews";
 import { withWorker, occupies, sameWork, type CrewRun } from "../../crew/rules/crews";
 import { admit, lastOn, type Start } from "../../crew/rules/slots";
 import { startRefusal } from "../../crew/rules/takeover";
@@ -36,10 +36,7 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   const parsed = parseLaunch(args, by);
   if (!parsed.ok) return parsed.reason;
   const request = { ...parsed.value, ...(parsed.value.subCommand === "execute" && { target: normalizePhaseHint(parsed.value.target) }) };
-  // A spec with a crew of its own is that crew's, also when nobody said so.
-  const rows = crews.store.read();
-  const own = crewOn(rows, crews, request.spec);
-  const run = own && own.state !== "finished" ? own : crewOn(rows, crews, undefined);
+  const run = crewFor(crews.store.read(), crews, request.spec);
   if (saved && saved.request.run !== run?.id) return "crew launch: crew changed";
   const refused = run ? startRefusal(run, by) : "there is no crew for this spec or for the whole board. Next: crew start";
   if (!run || refused) return `crew launch: ${refused}`;

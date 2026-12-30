@@ -69,6 +69,10 @@ async function resumeLaunch(hub: Hub, job: WaitingStart, deps: CrewDeps, crews?:
         finished = !!opened.confirmed;
         uncertain = !!opened.uncertain;
       },
+      // Kept as waiting, it would open a window once the crew is gone.
+      settled: () => {
+        finished = true;
+      },
     },
   });
   startResult(hub, job.id, uncertain ? "checking the original start" : said, finished);
