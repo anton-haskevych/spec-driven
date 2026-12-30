@@ -1,0 +1,29 @@
+{
+  "id": "4",
+  "title": "The overseer stays with its crew",
+  "outcome": "No surprise windows from an overseer.",
+  "file": "phases/phase-4-no-more-tabs.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "launch execute from the overseer of a crew that covers the phase opens nothing and names crew launch; everybody else launches as before",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "An agent test gives fresh agents each new message in an isolated copy, and a script scores the next command they choose",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "The test ran once on the release candidate, and messages that misled an agent are corrected",
+      "done": false
+    }
+  ]
+}

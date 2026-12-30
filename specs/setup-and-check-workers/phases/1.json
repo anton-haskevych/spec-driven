@@ -1,0 +1,42 @@
+{
+  "id": "1",
+  "title": "A place of its own",
+  "outcome": "Nothing you'd notice yet. It is the base for the rest.",
+  "file": "phases/phase-1-own-place.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "One table says for each work kind whether a crew worker runs it here, in the cloud and by itself, and whether it ships; a phase without a kind has an answer of its own",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "One lookup gives a setup or check phase the branch work/<spec>/<phase>, a folder, a base and a key; code phases get what they get today",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "The base is the shared branch of the spec when there is one, so a check sees finished code that is not on main yet",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Branch names with ids like 9.10 and 2b-pre are read back to the right spec and are never taken for a shared branch",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "trees place and the board send such a phase to its own folder; one with a hand-off keeps its folder",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "Its folder goes with the ordinary cleanup once the phase is done and its documents are on main",
+      "done": false
+    }
+  ]
+}

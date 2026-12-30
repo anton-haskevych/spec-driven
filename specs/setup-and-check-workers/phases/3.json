@@ -1,0 +1,34 @@
+{
+  "id": "3",
+  "title": "Safe restarts",
+  "outcome": "A helper that broke off halfway doesn't do the same outside change twice.",
+  "file": "phases/phase-3-safe-restarts.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "The worker notes each outside change and how to check it before making it, and a worker that goes on looks first, with or without a note",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "For setup and checks only a finished task counts as progress, and a try counts also when its commits cannot be read",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "After two tries the crew stops and its line carries the last note",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "The simulator plays an outside change that is interrupted, and finds a repeat when the rule is broken on purpose",
+      "done": false
+    }
+  ]
+}

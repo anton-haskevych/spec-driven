@@ -1,0 +1,35 @@
+{
+  "id": "6",
+  "title": "Evidence comes home from the cloud",
+  "outcome": "Nothing you'd notice yet: a check that runs in the cloud can finish.",
+  "file": "phases/phase-6-evidence-comes-home.md",
+  "needs": [],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Spec-Evidence is read from a cloud commit, counts towards done, and the wrong note for the kind is answered with the right one",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "The kind is saved with the launch, and evidence counts only for the own phase while it still has that kind",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "The crew ticks each task with what the worker saw, the day and the commit",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "The commits land on the own branch, documents reach main, leftovers are reported and the phase ends, for check and setup",
+      "done": false
+    }
+  ]
+}

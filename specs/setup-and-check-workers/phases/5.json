@@ -1,0 +1,16 @@
+{
+  "id": "5",
+  "title": "What a cloud machine can reach",
+  "outcome": "Nothing you'd notice. We learn what a check in the cloud can look at.",
+  "file": "phases/phase-5-look-at-a-cloud-machine.md",
+  "needs": [],
+  "work": "check",
+  "code": false,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Record from one real Claude Cloud session whether public sites, gh and a browser work there and whether a Spec-Evidence line arrives as written",
+      "done": false
+    }
+  ]
+}

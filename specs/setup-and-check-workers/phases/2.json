@@ -1,0 +1,54 @@
+{
+  "id": "2",
+  "title": "Crews run setup and checks",
+  "outcome": "Setup and checks start by themselves in the background, and the overseer can message and stop them.",
+  "file": "phases/phase-2-crews-run-them.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "A crew picks ready setup and check phases and starts them in the background, by itself and by name",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Two of them run side by side, also beside code of the same spec, unless they share files",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Ask, design and phases without a kind are refused with the message that names the next step",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "At the end only spec documents reach main; other files stay on the branch and the overseer hears how many",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "An open or finished one never blocks a PR or a release check",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "A phase that waits for a merge or deployment starts only when named, and the release line says how",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "Worker texts authorise what the phase names; gates and anything beyond it still park",
+      "done": false
+    },
+    {
+      "id": "2.8",
+      "text": "Guides and messages no longer say that crews run code only or \"task phase\"",
+      "done": false
+    }
+  ]
+}

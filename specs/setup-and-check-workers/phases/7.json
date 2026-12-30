@@ -1,0 +1,38 @@
+{
+  "id": "7",
+  "title": "Checks go to the cloud",
+  "outcome": "Checks run in the cloud when the crew uses it, so the Mac has less to do.",
+  "file": "phases/phase-7-checks-go-to-the-cloud.md",
+  "needs": [
+    "5",
+    "6"
+  ],
+  "pr": "B",
+  "why": {
+    "5": "What the short text tells a worker about sites, gh and a browser"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "The cloud text is split into shared rules, building and work without code, and a code worker is told the same as before",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "A worker without code gets the short text with what phase 5 found, the note before an outside change and the look after a break",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "A crew that uses the cloud sends checks there by itself; setup goes only when named and says why it stays; cloud: false stays here",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "The cloud guide for overseers says which kinds go there",
+      "done": false
+    }
+  ]
+}
