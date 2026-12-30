@@ -15,7 +15,21 @@
     {
       "id": "5.1",
       "text": "Deliver resume, update and handoff procedures with one confirmed transition and one final report.",
-      "done": false
+      "done": true,
+      "evidence": "0ca8cb68d7d3f49dfa55eeaa828ccedb065d7ba9 on origin/feat/workflow-procedures-pr-e",
+      "doneAt": "2026-12-30T04:01:01.209Z",
+      "doneBy": "cloud-44213ac6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-44213ac6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-e"
     },
     {
       "id": "5.2",
