@@ -1,0 +1,54 @@
+// "No notes", the hard cases. variant "x": merge main with the document commit. variant "head": merge main with HEAD, take only the documents.
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs"; import { join } from "node:path"; import { tmpdir } from "node:os";
+const variant = process.argv[4] ?? "head";
+const env = { ...process.env, GIT_AUTHOR_NAME: "p", GIT_AUTHOR_EMAIL: "p@e", GIT_COMMITTER_NAME: "p", GIT_COMMITTER_EMAIL: "p@e", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const raw = (dir: string, args: string[], input?: string, extra = {}) => { const r = Bun.spawnSync(["git", ...args], { cwd: dir, env: { ...env, ...extra }, stdin: input === undefined ? "ignore" : Buffer.from(input), stderr: "pipe" }); return { code: r.exitCode, out: r.stdout.toString().replace(/\n$/, ""), err: r.stderr.toString() }; };
+const git = (dir: string, ...a: string[]) => { const r = raw(dir, a); if (r.code) throw Error(a.slice(0, 4).join(" ") + ": " + r.err.slice(0, 120)); return r.out; };
+const entry = (dir: string, tree: string, p: string) => { const l = git(dir, "ls-tree", tree, "--", p); return l ? l.replace(/^(\d+) blob (\w+)\t/, "$1 $2\t") : `0 ${"0".repeat(40)}\t${p}`; };
+const treeWith = (dir: string, base: string, from: string, paths: string[]) => { const index = { GIT_INDEX_FILE: join(git(dir, "rev-parse", "--absolute-git-dir"), "probe-index") }; raw(dir, ["read-tree", base], undefined, index); raw(dir, ["update-index", "--index-info"], paths.map((p) => entry(dir, from, p)).join("\n") + "\n", index); return raw(dir, ["write-tree"], undefined, index).out; };
+const docsIn = (dir: string, a: string, b: string) => git(dir, "diff", "--name-only", "--no-renames", a, b, "--", "docs").split("\n").filter(Boolean);
+const merge = (dir: string, a: string, b: string) => { const r = raw(dir, ["merge-tree", "--write-tree", "--name-only", "--no-messages", a, b]); if (r.code > 1) throw Error(r.err); const [tree, ...bad] = r.out.split("\n"); return { tree: tree!, bad: bad.filter((p) => p.startsWith("docs/")) }; };
+type Fate = "ok" | "stopped before the push" | "refused" | "no answer, arrived" | "only the branch arrived";
+interface Conflict { x: string; main: string }
+function send(dir: string, fate: Fate, specs: string[]) { if (fate === "refused") return "again"; const r = raw(dir, ["push", "-q", "origin", ...(fate === "only the branch arrived" ? specs.slice(0, 1) : specs)]); return fate === "ok" && r.code === 0 ? "saved" : "again"; }
+function save(dir: string, fate: Fate): string | Conflict {
+  git(dir, "fetch", "-q", "origin", "main"); const head = git(dir, "rev-parse", "HEAD"), main = git(dir, "rev-parse", "origin/main"), bases = git(dir, "merge-base", "--all", head, main).split("\n"), base = bases[0]!;
+  const paths = docsIn(dir, base, head), news = docsIn(dir, main, head).filter((p) => paths.includes(p)); if (!news.length) return send(dir, fate, [`${head}:refs/heads/feat`]);
+  const x = git(dir, "commit-tree", treeWith(dir, base, head, paths), ...(variant === "head" ? bases : [base]).flatMap((b) => ["-p", b]), "-m", "documents");
+  const m = merge(dir, main, variant === "head" ? head : x);
+  const mine = git(dir, "commit-tree", head + "^{tree}", "-p", head, "-p", x, "-m", "record"); git(dir, "update-ref", "refs/heads/feat", mine, head);
+  if (m.bad.length) return { x, main };
+  const pub = git(dir, "commit-tree", treeWith(dir, main, m.tree, paths), "-p", main, "-p", x, "-m", "publish");
+  if (fate === "stopped before the push") return "again";
+  return docsIn(dir, main, pub).length ? send(dir, fate, [`${mine}:refs/heads/feat`, `${pub}:refs/heads/main`]) : send(dir, fate, [`${mine}:refs/heads/feat`]);
+}
+let seed = Number(process.argv[2] ?? 1); const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >> 8) % n; };
+const fates: Fate[] = ["ok", "ok", "stopped before the push", "refused", "no answer, arrived", "only the branch arrived"]; const c = { runs: 0, cuts: 0, fixes: 0, stale: 0, bad: 0 };
+const until = Date.now() + Number(process.argv[3] ?? 25000); const seen: Record<string, number> = {};
+while (Date.now() < until) {
+  c.runs++; const root = mkdtempSync(join(tmpdir(), "probe-model2-")), dir = join(root, "w"), peer = join(root, "p"), log: string[] = [];
+  try {
+    git(root, "init", "-q", "--bare", "-b", "main", "o.git"); git(root, "clone", "-q", "o.git", "w"); mkdirSync(join(dir, "docs")); const rows = Array.from({ length: 13 }, (_, i) => i % 3 === 0 ? `row ${i}` : "-"); writeFileSync(join(dir, "docs/a"), rows.join("\n") + "\n"); writeFileSync(join(dir, "code"), "0\n"); git(dir, "add", "-A"); git(dir, "commit", "-qm", "base"); git(dir, "push", "-q", "origin", "HEAD:main"); git(root, "clone", "-q", "o.git", "p"); git(dir, "switch", "-qc", "feat");
+    let v = 0; const lost = new Set<string>(); const put = (d: string, i: number, t: string) => { const f = join(d, "docs/a"), l = readFileSync(f, "utf8").split("\n"); if (d === dir) for (const w of l[i]?.match(/peer \d+/g) ?? []) lost.add(w); l[i] = t; writeFileSync(f, l.join("\n")); };
+    const words = new Set<string>(); const agent = () => { v++; put(dir, 3 * rnd(3), `mine ${v}`); if (rnd(3) === 0) writeFileSync(join(dir, "code"), v + "\n"); git(dir, "add", "-A"); git(dir, "commit", "-qm", "agent " + v); log.push("commit"); };
+    const other = () => { v++; git(peer, "pull", "-q", "origin", "main"); put(peer, 3 * (rnd(4) + 1), `peer ${v}`); git(peer, "commit", "-qam", "peer"); git(peer, "push", "-q", "origin", "HEAD:main"); log.push("peer"); };
+    const fix = (k: Conflict) => {
+      c.fixes++; const side = join(root, "side" + c.fixes); git(dir, "worktree", "add", "-q", "--detach", side, k.main); raw(side, ["merge", "-q", "--no-edit", k.x]); const f = join(side, "docs/a"); v++;
+      writeFileSync(f, readFileSync(f, "utf8").replace(/<<<<<<<[^\n]*\n([\s\S]*?)=======\n([\s\S]*?)>>>>>>>[^\n]*\n/g, (_, a: string, b: string) => `both ${v}: ${a.trim()} + ${b.trim()}\n`)); git(side, "commit", "-qam", "resolved");
+      log.push("fix"); if (rnd(2)) agent(); if (rnd(3) === 0) other(); // the agent goes on, and so does the teammate
+      const r = git(side, "rev-parse", "HEAD"), paths = docsIn(dir, k.main, r), rx = git(dir, "commit-tree", treeWith(dir, k.x, r, paths), "-p", k.x, "-m", "documents, both"); let mine = git(dir, "commit-tree", treeWith(dir, k.main, r, paths), "-p", k.main, "-p", rx, "-m", "publish");
+      git(dir, "fetch", "-q", "origin", "main"); const now = git(dir, "rev-parse", "origin/main"); if (now !== k.main) { const m = merge(dir, now, mine); if (m.bad.length) return void log.push("another round"); mine = git(dir, "commit-tree", m.tree, "-p", now, "-p", mine, "-m", "publish"); }
+      git(dir, "push", "-q", "origin", `${mine}:refs/heads/main`); // nothing is brought back to the branch on purpose
+    };
+    agent();
+    for (let s = 0; s < 9; s++) switch (rnd(7)) { case 0: agent(); break; case 1: other(); break; case 2: raw(dir, ["push", "-q", "origin", "HEAD:refs/heads/feat"]); break;
+      case 3: c.stale++; case 4: { if (log.at(-1) !== "merge") { if (rnd(2)) git(dir, "fetch", "-q", "origin"); const m = raw(dir, ["merge", "-q", "--no-edit", "origin/main"]); log.push("merge"); if (m.code) { const f = join(dir, "docs/a"); const t = readFileSync(f, "utf8"); if (/mine (\d+)[\s\S]*=======\n(?:both|mine)[^\n]*/.test(t) === false && !/peer|both/.test(t)) throw Error("conflict with itself"); writeFileSync(f, t.replace(/<<<<<<<[^\n]*\n([\s\S]*?)=======\n([\s\S]*?)>>>>>>>[^\n]*\n/g, (_, a: string, b: string) => `both ${++v}: ${a.trim()} + ${b.trim()}\n`)); git(dir, "commit", "-qam", "merged main"); } } break; }
+      default: { const f = fates[rnd(fates.length)]!; if (f !== "ok") c.cuts++; const r = save(dir, f); log.push(typeof r === "string" ? `save[${f}]` : "save: conflict"); if (typeof r !== "string") fix(r); if (rnd(3)) agent(); } }
+    let r: string | Conflict = "", n = 0; do { r = save(dir, "ok"); n++; if (typeof r !== "string") fix(r); } while (r !== "saved" && n < 9); if (r !== "saved") throw Error("never saved");
+    // Everything the agent has is on main or was settled there, main's own text was never overwritten, no code went along.
+    git(dir, "fetch", "-q", "origin"); const main = git(dir, "rev-parse", "origin/main"); if (git(dir, "show", main + ":code") !== "0") throw Error("code leaked"); const last = save(dir, "ok"); if (last !== "saved") throw Error("not settled"); if (git(dir, "rev-parse", "origin/main") !== main) throw Error("a second save sent something again");
+    const m = merge(dir, "HEAD", main); if (m.bad.length) throw Error("merging main conflicts with itself"); if (docsIn(dir, m.tree, main).length) throw Error("branch has documents main lacks");
+    const hist = git(dir, "log", "--format=%H", "--first-parent", main).split("\n").reverse(); let before = ""; for (const h of hist) { const t = git(dir, "show", h + ":docs/a"); for (const w of before.match(/peer \d+/g) ?? []) if (!t.includes(w) && !lost.has(w) && !git(dir, "show", "-s", "--format=%an %s", h).includes("peer")) { throw Error("a teammate's text was overwritten: " + w); } before = t; }
+  } catch (e) { c.bad++; const k = (e as Error).message.slice(0, 60); seen[k] = (seen[k] ?? 0) + 1; if (c.bad < 2) console.log("BAD", variant, k, "|", log.join(" · ").slice(0, 420)); } finally { rmSync(root, { recursive: true, force: true }); }
+}
+console.log(variant, process.argv[2], JSON.stringify({ ...c, seen }));
