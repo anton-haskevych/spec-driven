@@ -41,36 +41,29 @@ async function reviewed() {
   return { ...fixture, hold, inTheCloud, apply: (session?: string) => revise("preview.json", preview, session && { CLAUDE_CODE_SESSION_ID: session }, "--apply") };
 }
 
-const CONFIRMED = expect.stringMatching(/^plan: revision confirmed/);
+const SAVED = expect.stringMatching(/^plan: (saved|already on the board)/);
 
 test("the overseer of a worker in the cloud gets the command that reaches it, and anybody else the overseer to ask", async () => {
   const { inTheCloud, apply } = await reviewed();
   inTheCloud();
-  expect((await apply(OVERSEER)).split("\n")).toEqual([expect.stringContaining(`crew message ${CLOUD} "<what changed>" --spec alpha`), CONFIRMED]);
+  expect((await apply(OVERSEER)).split("\n")).toEqual([expect.stringContaining(`crew message ${CLOUD} "<what changed>" --spec alpha`), SAVED]);
   const others = (await apply()).split("\n");
-  expect(others).toEqual([expect.stringContaining(`Ask its overseer, session ${OVERSEER}`), CONFIRMED]);
+  expect(others).toEqual([expect.stringContaining(`Ask its overseer, session ${OVERSEER}`), SAVED]);
   expect(others[0]).not.toContain("crew message");
   inTheCloud({ overseer: undefined });
   expect((await apply())).toContain("nobody directs that crew now");
 });
 
-test("a retry after a lost reply names who works there too, and the author's own phase is left out", async () => {
-  const { record, hold, apply } = await reviewed();
+test("the same command again names who works there too, and the author's own phase is left out", async () => {
+  const { hold, apply } = await reviewed();
   hold(claim({ phase: "2", sessionId: OVERSEER }));
-  const push = record.push;
-  record.push = (commit, lease) => {
-    push(commit, lease);
-    record.offline = true;
-    return { kind: "offline", reason: "reply lost" };
-  };
-  expect(await apply()).toMatch(/^plan: publication unconfirmed/);
-  record.offline = false;
-  expect((await apply()).split("\n")).toEqual([expect.stringContaining("They hear of the change as news."), CONFIRMED]);
-  expect((await apply(OVERSEER)).split("\n")).toEqual([CONFIRMED]);
+  await apply();
+  expect((await apply()).split("\n")).toEqual([expect.stringContaining("They hear of the change as news."), SAVED]);
+  expect((await apply(OVERSEER)).split("\n")).toEqual([SAVED]);
 });
 
 test("a change is saved when nobody can tell who works there, and says so", async () => {
   const { apply } = await reviewed();
   tree.write(".git/spec-board/crew/reservations.json", "{}");
-  expect((await apply()).split("\n")).toEqual([expect.stringContaining("Others may work there too"), CONFIRMED]);
+  expect((await apply()).split("\n")).toEqual([expect.stringContaining("Others may work there too"), SAVED]);
 });

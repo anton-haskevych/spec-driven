@@ -6,7 +6,8 @@ import { planCommand } from "../commands/plan";
 import { serializeDoc } from "../record/document";
 import { RECORD_LAYOUT } from "../record/layout";
 import { joinDeps, phaseDeps } from "./command-deps";
-import { commitLog, docOf, fakeChanges, recordPhaseOf, seedRecord } from "./fake-record";
+import type { ChangesHere } from "../record/changes-here";
+import { commitLog, docOf, recordPhaseOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, releaseRequest, specDoc, task } from "./record-factories";
 import { revisionFixture } from "./revision-fixture";
 import { createTree, joinedFiles, type Tree } from "./tree";
@@ -22,11 +23,11 @@ const SAVED = /^plan: saved\. The board has it here, GitHub gets it in the backg
 
 // Nothing leaves before `sends`.
 function offline(phases = PHASES) {
-  const fixture = revisionFixture(tree, phases), { record } = fixture, now = fakeChanges(record);
+  const fixture = revisionFixture(tree, phases), { record } = fixture;
   const seams = { ...fixture.seams, recordPorts: (...git: Parameters<NonNullable<typeof fixture.seams.recordPorts>>) => {
     const ports = fixture.seams.recordPorts!(...git)!;
     return { ...ports, changes: ports.changes && { ...ports.changes,
-      save: (...asked: Parameters<typeof now.save>) => quiet(ports.changes!.save(...asked)), saveOnce: (...asked: Parameters<typeof now.saveOnce>) => quiet(ports.changes!.saveOnce(...asked)) } };
+      save: (...asked: Parameters<ChangesHere["save"]>) => quiet(ports.changes!.save(...asked)), saveOnce: (...asked: Parameters<ChangesHere["saveOnce"]>) => quiet(ports.changes!.saveOnce(...asked)) } };
   } };
   const plan = (args: string[]) => planCommand(tree.root, args, joinDeps({ ...fixture, seams }));
   const preview = async (changes: object[], more: { also?: string[]; preferredOrder?: object[] } = {}) => {
