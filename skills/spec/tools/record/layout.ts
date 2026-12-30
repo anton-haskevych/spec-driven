@@ -2,6 +2,7 @@ export const RECORD_REF = "refs/spec-board/record";
 export const RECORD_TRACKING_REF = "refs/spec-board-remote/record";
 // The board's own, in meta.json. A version that reads fewer neither reads nor writes the board. Spec writer floors are independent.
 export const BOARD_LAYOUT = 7;
+export const OLDER_PLUGIN = "record: this plugin is older than the board's layout; update it";
 // A spec below this one still keeps something in its files.
 export const RECORD_LAYOUT = 4;
 // The layout each step of data reached the record at: a spec below it still keeps that data in its files.

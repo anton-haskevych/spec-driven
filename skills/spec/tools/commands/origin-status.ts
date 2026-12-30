@@ -1,3 +1,4 @@
+import { readHolder } from "../claims/read-holder";
 import { isDeepStrictEqual } from "node:util";
 import { hostname } from "node:os";
 import { loadRuntimeBoardInputs, type RuntimeBoardInputs } from "../board/load";
@@ -6,7 +7,6 @@ import { claimOriginKey } from "../claims/managed-store";
 import { validClaimSha } from "../claims/remote-documents";
 import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import type { Holder } from "../claims/holder";
-import { readHolder } from "../claims/remote";
 import { readOriginClaims } from "../claims/remote-read";
 import { pendingBoardChange } from "../close/board";
 import { exactPhase } from "../context/select-phase";

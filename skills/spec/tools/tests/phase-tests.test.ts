@@ -35,7 +35,7 @@ test("a guide missing from the import index still selects its checks alongside e
 test("verification keeps architecture and the simulator with empty, config-only or unrelated selections", () => {
   const root = "skills/spec/tools/tests/";
   const suite = (name: string) => root + name + ".test.ts";
-  const required = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
+  const required = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "one-way-out", "host-decisions",
     "contributor-hooks", "contributor-checks", "phase-tests",
     "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch", "simulator/crew"].map(suite);
   const smoke = ["playbook", "settings"].map(suite);
