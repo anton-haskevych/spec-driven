@@ -168,6 +168,13 @@ test.each([...TERMS])("after an older version wrote what a session heard, the ne
   expect(await hears(world)).toEqual([expect.stringMatching(/^taras changed phase 1 of alpha: phase 1 /)]);
 });
 
+test("a reason on a phase it waits for is told, also when that phase waits for nothing", async () => {
+  using world = await started();
+  world.changes("taras", "beta", "1", "gives a reason");
+  await looks(world);
+  expect(await hears(world)).toEqual(["taras changed phase 1 of beta: phase 1 now why 8 words 1. Phase 1 of alpha waits for it."]);
+});
+
 test("a competing close tells the author where their refused tick was kept", async () => {
   using world = await started();
   world.changes("taras", "alpha", "1", "finishes");

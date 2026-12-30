@@ -23,7 +23,7 @@ export function readLine(line: string, now: Facts): Said {
 // How a line speaks of a fact. A task by its number, and what a phase is for in words.
 function saysOf(fact: string): RegExp {
   const [, , phase, about] = fact.split(" ");
-  const said = { title: "is called", outcome: "has another outcome", gate: "has the gate", waits: "(?:now needs|now same-files|needs nothing now)" }[about!];
+  const said = { title: "is called", outcome: "has another outcome", gate: "has the gate", waits: "(?:now needs|now same-files|now why|needs nothing now)" }[about!];
   return said ? new RegExp(`phase ${phase} ${said}`) : new RegExp(about!.replace(".", "\\."));
 }
 
