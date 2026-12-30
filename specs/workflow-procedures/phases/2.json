@@ -33,7 +33,21 @@
     {
       "id": "2.2",
       "text": "Supply investigation, preflight and code council calls with the selected phase, amended inputs and required outputs.",
-      "done": false
+      "done": true,
+      "evidence": "8a09ee52baeb4762c4e2039a54435be12a0c962e on origin/feat/workflow-procedures-pr-b",
+      "doneAt": "2026-12-30T03:24:39.685Z",
+      "doneBy": "cloud-d80da10b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-d80da10b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-b"
     },
     {
       "id": "2.3",
