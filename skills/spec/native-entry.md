@@ -13,7 +13,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts <skill-name> "<request>"
 bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 ```
 
-- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For prep, create, a review, a phase, a crew and a PR it holds the whole procedure of that job.
+- **Start with the request.** The one exception: when this chat wrote the plan and is asked for its review, go to [Sending a review](#sending-a-review). The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. It holds the whole procedure of the job too, unless it is a finished result, a stop or a question.
 - **Then type commands.** Wherever a mode file says `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts X`, run `codex.ts X`. Every command of `spec.ts` works, with the same rules and the same answers. Read the answer even on exit zero.
 - **Keep the request in front when you babysit**, exactly as it was given: `codex.ts spec "babysit <spec> <group> hold" -- pr merge <n>`. The word `hold` in it stops a merge.
 - **A package revision** (`sha256:…`) that you were given goes after the request, or into `--revision`. Another package than that refuses. Without one, leave it out.
@@ -23,11 +23,11 @@ Commands work without Codex's own server. It is asked who is still at work, whet
 
 ### Changing modes
 
-Use [the shared transition rule](SKILL.md#changing-modes-in-this-chat). When a transition (including a bare name, prep-stage redirect or automatic ready row) selects a job missing its taxonomy, validated delegates or, for a review, its whole procedure, enter that destination once before registration or delegation. Use the same package and revision. Keep the original arguments for the resolved job, including the row's spec and any selected phase.
+Use [the shared transition rule](SKILL.md#changing-modes-in-this-chat). When a transition (including a bare name, prep-stage redirect or automatic ready row) selects a job that lacks its taxonomy, its validated delegates or, for a phase, a PR, a crew and a review, its whole procedure, enter that destination once before registration or delegation. Use the same package and revision. Keep the original arguments for the resolved job, including the row's spec and any selected phase.
 
 For example, an independent critique uses `codex.ts spec "review <spec>"` and prep uses `codex.ts spec "prep <spec>"`. Raw `context` lacks reviewer bindings. Prep's delegate list cannot validate a review. If a reviewer override fails validation on review entry, stop without substitution. The review lead instructions apply only to an independent lead. An author sends the review instead.
 
-Read an overview directly when inputs suffice. Confirmed resume follows Stage B with its one execute pack. Never repeat dispatch for prose.
+Read the guide whole from this package when only the guide is missing. A confirmed resume enters `execute <spec> <phase>` once ([Stage B](resume.md#b0-obtain-the-execute-pack)). Never repeat dispatch for prose.
 
 ## Ordinary daily work
 

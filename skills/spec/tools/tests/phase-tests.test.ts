@@ -28,7 +28,7 @@ test("a guide missing from the import index still selects its checks alongside e
   }
   expect(focusedTests(["skills/spec/references/send.md"], index)).toContain(files("skill-send-wiring")[0]!);
   expect(focusedTests(["skills/spec/references/ledger.md"], index)).toContain(files("skill-close-wiring")[0]!);
-  expect(focusedTests(["skills/spec/prep.md"], index)).toEqual(files(...checks, "skill-send-wiring", "skill-close-wiring"));
+  expect(focusedTests(["skills/spec/prep.md"], index)).toEqual(files(...checks, "procedure-coverage", "skill-send-wiring", "skill-close-wiring"));
   expect(focusedTests(["skills/spec/tools/tests/fixtures/runtime-2.51.0/README.md"], index)).toEqual([]);
 });
 

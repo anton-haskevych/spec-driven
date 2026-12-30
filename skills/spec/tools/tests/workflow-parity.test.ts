@@ -179,7 +179,7 @@ test("a review lead receives the council call, five briefs and completion rules 
   expect(read("skills/persona-council/SKILL.md")).toMatch(/caller.*question.*word for word/is);
 });
 
-test.each(["prep", "create", "review"])("Claude shows a longer answer than this only as a preview, so %s stays below it", (mode) => {
+test.each([...SUB_COMMANDS].filter(mode => !["execute", "oversee-crew"].includes(mode)))("Claude shows a longer answer than this only as a preview, so %s stays below it", (mode) => {
   const limit = 30_000, roomForPathsAndWarnings = 2_000;
   expect(withWorkflow("", join(root, "skills/spec"), mode).length).toBeLessThan(limit - roomForPathsAndWarnings);
 });

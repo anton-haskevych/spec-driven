@@ -24,23 +24,18 @@ const root = realpathSync(join(import.meta.dir, "../../../.."));
 const REVISION = "sha256:" + "a".repeat(64);
 const plugin = () => ({ ok: true as const, value: { root, revision: REVISION } });
 
-test("the selected package supplies only its opening paragraphs or a guide pointer", () => {
+test("a missing guide stops before any action, and what was already read stays in the answer", () => {
   const tree = createTree();
   try {
-    const options = { root: tree.root, project: tree.root, mode: "handoff" };
-    const guide = join(tree.root, "skills/spec/handoff.md");
     const pack = "Long " + "ø".repeat(33000) + "</spec-pack>";
-    const answer = () => withInstructions(pack, options);
-    const pointer = "Workflow: handoff. Follow " + guide + ".\n\n";
-    expect(answer()).toBe(pointer + pack);
-    const start = "# Example\n\n## Overview\n\n";
-    const decoys = "### Details\n\nExtra\n\n~~~\n## Overview\n~~~\n\n> ## Overview\n> quoted";
-    tree.write("skills/spec/handoff.md", start + "One & two.\n\nThen stop.\n\n" + decoys);
-    expect(answer() === pointer + "One & two.\n\nThen stop.\n\n" + pack).toBeTrue();
-    for (const wrong of ["> Quoted", "~~~\nFake\n~~~", "One\n\nTwo\n\nThree", "[link](elsewhere.md)"]) {
-      tree.write("skills/spec/handoff.md", start + wrong + "\n\n" + decoys);
-      expect(answer() === pointer + pack).toBeTrue();
-    }
+    const answer = () => withInstructions(pack, { root: tree.root, project: tree.root, mode: "handoff" });
+    const guide = join(tree.root, "skills/spec/handoff.md");
+    const failure = () => { try { return answer(); } catch (cause) { return String(cause); } };
+    expect(failure()).toMatch(/^Error: Stop before you change/);
+    expect(failure()).toContain(`${guide} is missing or empty`);
+    expect(failure().endsWith("\n\n" + pack)).toBeTrue();
+    tree.write("skills/spec/handoff.md", "# Handoff\n\n~~~\n</procedure>\n~~~\n");
+    expect(answer().includes(`${pack}\n\n<procedure file="${guide}">\n# Handoff\n\n~~~\n</procedure>\n~~~\n</procedure>`)).toBeTrue();
   } finally { tree.cleanup(); }
 });
 
@@ -215,7 +210,7 @@ test("a bare request answers like Claude's skill, with the instructions Claude h
     });
     const asked: string[] = [];
     expect(await answers("spec-execute", "alpha 99")).toContain("Stop: no Phase 99");
-    expect(await answers("spec-list", "")).toMatch(/list\.md[\s\S]+Show the requested board[\s\S]+source warning/);
+    expect(await answers("spec-list", "")).toMatch(/list\.md[\s\S]+source warning[\s\S]+Show the requested board/);
     const review = await answers("spec", "alpha REVIEW!");
     for (const part of ["review.md", "## Taxonomy", "principal-engineer"]) expect(review).toContain(part);
     expect(asked).toEqual(["context execute alpha 99", "context list ", "context alpha REVIEW!"]);
