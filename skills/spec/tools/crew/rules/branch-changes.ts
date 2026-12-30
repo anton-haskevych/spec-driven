@@ -7,6 +7,12 @@ export interface BranchCommit {
   paths: string[];
 }
 
+// Paths a commit changed and this merge left as they are on the default branch, or away when it has none.
+export interface DroppedChange {
+  merge: string;
+  paths: string[];
+}
+
 export interface LaneHistory {
   lane: string;
   phases: { id: string; done: boolean }[];

@@ -132,8 +132,33 @@ export function contentsBeforeMerge(getRepo: () => TestRepo,
     a.git("checkout", "--theirs", shared);
     a.commitAll("take main's");
     eps.commit(a, "src/resolve/more.ts");
+    const threwAway = a.git("rev-parse", "HEAD^");
     await eps.mergeBack("A", "1");
     expect(eps.check()).toMatchObject({ kind: "reconcile", reason: expect.stringContaining(shared) });
+
+    // Somebody read that merge. The next one renames a file main never had: another merge, so it is asked about too.
+    const read: { commit: string; by: { phase: string } }[] = [];
+    const settle = (commit: string) => {
+      read.push({ commit, by: { phase: "1" } });
+      return eps.write([{ op: "update", path: specDocPath("resolve"), patch: { specBranch: { attributed: read } } }]);
+    };
+    await settle(threwAway);
+    expect(ids(eps.check())).toEqual({ ships: ["1", "2"], leftOut: ["3"] });
+
+    const [born, renamed] = ["src/resolve/0012.sql", "src/resolve/0013.sql"];
+    eps.commit(a, born, "create table food;\n");
+    eps.commit(getRepo(), "src/resolve/0012-main.sql");
+    getRepo().git("push", "-q", "origin", "main");
+    a.git("fetch", "-q", "origin");
+    a.git("merge", "-q", "--no-commit", "--no-ff", "origin/main");
+    a.git("mv", born, renamed);
+    a.commitAll("merge main, which took 0012");
+    const rename = a.git("rev-parse", "HEAD");
+    await eps.mergeBack("A", "1");
+    expect(eps.check()).toMatchObject({ kind: "reconcile", reason: expect.stringMatching(new RegExp(`${rename.slice(0, 12)}.*${born}`)) });
+    await settle(rename);
+    expect(ids(eps.check())).toEqual({ ships: ["1", "2"], leftOut: ["3"] });
+    expect(eps.delivers()).toContain(renamed);
   }, 60_000);
 
   test("an open question on finished work blocks, one on untouched work doesn't, and shipped work is nothing new", async () => {

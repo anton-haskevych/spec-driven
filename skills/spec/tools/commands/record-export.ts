@@ -35,7 +35,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   if (plan.spec.preferredOrder?.length || plan.phases.some(p => p.retired || p.transferred || p.tasks.some(t => t.origin)))
     return "export: refused, nothing written. A file export would lose revision history.";
   if (unjoin) {
-    if (plan.spec.release) return `export: refused, nothing written. A release of ${spec} is under way, asked for by ${plan.spec.release.askedBy}. Finish it, or drop it with crew release --stop.`;
+    if (plan.spec.release) return `export: refused, nothing written. A release of ${spec} is under way, asked for by ${plan.spec.release.askedBy}. Finish it, or drop it with crew release --spec ${spec} --stop.`;
     if (!plans.record.live) return "export: refused, nothing written. The board can't be read from origin.";
     const invalid = specPaths(view, spec).find((path) => deps.validate(path, view.doc(path)).length > 0);
     if (invalid) return `export: refused, nothing written. Cannot safely unjoin ${invalid}.`;

@@ -112,7 +112,7 @@ function readFacts(source: Source, { base, head }: { base: string; head: string 
   const late = new Set(lanes.filter(({ phases: all, own }) => all.every(({ done }) => done) && own.length > 0).flatMap(({ phases: all }) => all.map(({ id }) => id)));
   return { ok: true, value: {
     phases: phases.map((phase, at) => releasePhase(phase, recorded[at]!, { plan, docs, git, head, candidate: candidate.value, changed, late })),
-    changes, unexplained, dropped, writers: writers.value } };
+    changes, unexplained, dropped, attributed: new Set(cut.attributed?.map(({ commit }) => commit)), writers: writers.value } };
 }
 
 interface Recorded {

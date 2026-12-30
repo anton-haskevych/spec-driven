@@ -1,5 +1,5 @@
 import type { DeliveredPhase } from "../../plan/docs/delivery-doc";
-import type { BranchChange } from "./branch-changes";
+import type { BranchChange, DroppedChange } from "./branch-changes";
 
 export interface ReleasePhase extends DeliveredPhase {
   done: boolean;
@@ -15,9 +15,11 @@ export interface ReleaseFacts {
   // Every phase that ships through this branch, unfinished ones too.
   phases: readonly ReleasePhase[];
   changes: readonly BranchChange[];
-  // Differing paths no commit of the candidate explains, and changes a merge threw away.
+  // Differing paths no commit of the candidate explains.
   unexplained: readonly string[];
-  dropped: readonly string[];
+  // Changes a merge threw away. A merge somebody read and attributed is settled: a rename looks the same in Git's paths.
+  dropped: readonly DroppedChange[];
+  attributed: ReadonlySet<string>;
   // Who can still push to the branch.
   writers: readonly { phase: string; session: string }[];
   known?: { number: number; state: string };
@@ -68,7 +70,7 @@ function blockers({ phases, writers }: ReleaseFacts): Blocker[] {
   ];
 }
 
-function unclearIn({ phases, changes, unexplained, dropped }: ReleaseFacts): ReleaseContents | undefined {
+function unclearIn({ phases, changes, unexplained, dropped, attributed }: ReleaseFacts): ReleaseContents | undefined {
   for (const { id, shipped, onBranch } of phases)
     if (!shipped && typeof onBranch === "object") return { kind: "reconcile", reason: `phase ${id}: ${onBranch.unknown}` };
   const ids = new Set(phases.map(({ id }) => id));
@@ -79,7 +81,9 @@ function unclearIn({ phases, changes, unexplained, dropped }: ReleaseFacts): Rel
     if (!ids.has(owner.phase)) return { kind: "reconcile", reason: `${what} for phase ${owner.phase}, which doesn't ship through this branch` };
   }
   if (unexplained.length > 0) return { kind: "reconcile", reason: `no commit on the branch explains the change in ${some(unexplained)}` };
-  if (dropped.length > 0) return { kind: "reconcile", reason: `a merge put ${some(dropped)} back as it is on the default branch, although a commit changed it` };
+  const unread = dropped.find(({ merge }) => !attributed.has(merge));
+  // Every path is named: whoever settles the merge accepts them all.
+  if (unread) return { kind: "reconcile", reason: `merge ${unread.merge.slice(0, 12)} threw away what a commit changed in ${unread.paths.join(", ")}` };
   return undefined;
 }
 

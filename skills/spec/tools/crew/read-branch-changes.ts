@@ -5,13 +5,13 @@ import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
-import type { BranchCommit } from "./rules/branch-changes";
+import type { BranchCommit, DroppedChange } from "./rules/branch-changes";
 
 export interface Candidate {
   commits: BranchCommit[];
   differs: ReadonlySet<string>;
   unexplained: string[];
-  dropped: string[];
+  dropped: DroppedChange[];
 }
 
 // Everything a merge of `head` would bring to `base`. `delivered` are heads of merged PRs: what they held is history,
@@ -29,10 +29,15 @@ export function readCandidate(git: Git, base: string, head: string, delivered: r
 }
 
 // A merge can throw a change away while its commit stays an ancestor.
-function droppedBy(commits: readonly BranchCommit[], differs: ReadonlySet<string>): string[] {
+function droppedBy(commits: readonly BranchCommit[], differs: ReadonlySet<string>): DroppedChange[] {
   const edited = new Set(commits.filter(({ parents }) => parents.length < 2).flatMap(({ paths }) => paths));
-  const undone = commits.filter(({ parents }) => parents.length > 1).flatMap(({ paths }) => paths);
-  return [...new Set(undone)].filter((path) => edited.has(path) && !differs.has(path) && !isSpecDocPath(path));
+  // Newest first: the last merge that settled a path answers for it, not an older one that resolved it well.
+  const settled = new Set<string>();
+  return commits.filter(({ parents }) => parents.length > 1).flatMap(({ id, paths }) => {
+    const dropped = paths.filter((path) => edited.has(path) && !differs.has(path) && !settled.has(path) && !isSpecDocPath(path));
+    for (const path of dropped) settled.add(path);
+    return dropped.length > 0 ? [{ merge: id, paths: dropped }] : [];
+  });
 }
 
 function readCommits(git: Git, range: readonly string[]): Result<BranchCommit[]> {
