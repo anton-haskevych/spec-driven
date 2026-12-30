@@ -15,6 +15,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/core/remote-git.ts` | `RemoteGit`: push, fetch and listRefs, each with a time limit | 2 |
 | `skills/spec/tools/core/local-verbs.ts` | The Git words that stay in this clone, for the type and the rule | 2 |
 | `skills/spec/tools/tests/one-way-out.test.ts` | Follows commands through their helpers | 2 |
+| `skills/spec/tools/mainline/load-specs.ts` | How commands read specs: some with their links, or all | 3 |
+| `skills/spec/tools/graph/around.ts` | Which specs belong to an answer | 3 |
+| `skills/spec/tools/workspaces/edited-here.ts` | What this checkout has beside main | 3 |
 | `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
 | `skills/spec/tools/commands/crew/send-before-start.ts` | Sends what a start depends on | 5 |
 | `skills/spec/tools/crew/phase-text.ts` | Where a cloud worker's phase text comes from | 5 |
