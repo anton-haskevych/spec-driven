@@ -6,6 +6,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-unsent-changes-are-asked-four-times.md` — [phase 5, 6, load-bearing] — send first, then ask only about what was sent
 - `gotcha-a-later-look-voids-the-earlier-one.md` — [phase 1] — rows are guarded one by one, the lease only removes
 - `gotcha-numbers-given-again-on-the-way.md` — [phase 6] — save the number, in a new kind
+- `gotcha-a-row-does-not-say-everything-about-revise.md` — [phase 6] — several specs, 500 operations and the words are still open
 
 ## Principles
 ## Domain
