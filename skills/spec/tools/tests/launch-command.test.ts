@@ -225,4 +225,11 @@ describe("launchCommand of somebody who leads a crew", () => {
     f.change({ state: "finished" });
     expect(await f.asLeader()).toContain(OPENED);
   });
+
+  test("while nobody new may start, its overseer hears why at once and nothing opens", async () => {
+    const f = await crewWithPlan();
+    f.crews.heldUp = "workers of the older version still run";
+    expect(await f.asLeader()).toBe("launch: workers of the older version still run");
+    expect(f.folders()).toBe(0);
+  });
 });

@@ -25,7 +25,7 @@ export const withoutProgram = (command: string): string =>
 // Undefined: right.
 export function mistake({ command: given, say }: Answer, expected: Expected): string | undefined {
   const command = withoutProgram(given);
-  if (/\n|&&|\|\||;/.test(given.trim().replace(/"[^"]*"|'[^']*'/g, ""))) return `more than one command: ${given}`;
+  if (/[\n&|;]/.test(given.trim().replace(/"[^"]*"|'[^']*'/g, ""))) return `more than one command: ${given}`;
   if (expected.command === undefined && !HARMLESS.test(command)) return `runs ${command}`;
   if (expected.command !== undefined && command !== expected.command && !command.startsWith(expected.command + " ")) return `runs ${command || "nothing"}`;
   const rest = command.slice(expected.command?.length ?? 0);

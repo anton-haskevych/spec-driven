@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { PACKAGE } from "../../skills/spec/tools/core/from-source";
 
 // A folder outside the repo in which agents follow the committed guides. They find neither this test nor the spec it is about,
-// and nothing they do reaches the hub, the sessions or the terminal of whoever runs it.
+// and nothing they do reaches the hub or the terminal of whoever runs it. Their sessions stay in the run too, unless it borrows a
+// home for its login.
 
 export interface IsolatedRun {
   folder: string;
@@ -16,6 +17,8 @@ const HIDDEN = ["docs", "scripts", "skills/spec/tools/tests", "AGENTS.md", "CLAU
 export function isolatedRun(folder: string, home: string | undefined): IsolatedRun {
   const plugin = join(folder, "plugin"), programs = join(folder, "programs"), ownHome = join(folder, "home");
   for (const each of [plugin, programs, ownHome]) mkdirSync(each, { recursive: true });
+  // The messages come from the working tree and the guides from the commit.
+  if (checked(["git", "status", "--porcelain"], PACKAGE)) throw Error("commit first: the agents get the guides of the last commit");
   checked(["git", "archive", "--output", join(folder, "plugin.tar"), "HEAD"], PACKAGE);
   checked(["tar", "-xf", join(folder, "plugin.tar"), "-C", plugin], folder);
   for (const path of HIDDEN) rmSync(join(plugin, path), { recursive: true, force: true });

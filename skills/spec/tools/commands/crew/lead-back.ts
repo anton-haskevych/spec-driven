@@ -2,7 +2,7 @@ import { samePhase } from "../../core/phase-title";
 import { scopeOf } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import { crewFor, type ProjectCrews } from "../../crew/project-crews";
-import type { CrewRun } from "../../crew/rules/crews";
+import type { CrewRun, Crews } from "../../crew/rules/crews";
 import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
 import { boardSpecOffered, inScope } from "../../crew/scope";
 import { loadSpecsAround } from "../../mainline/load-specs";
@@ -23,7 +23,7 @@ export function leadBack(crews: ProjectCrews, root: string, deps: Pick<CrewDeps,
 }
 
 // As the plan names it. Undefined when `crew launch` would refuse it whatever happens, or there is no such phase.
-function phaseOfCrew(run: CrewRun, crews: Parameters<typeof scopeOf>[0]["crews"], root: string, deps: Pick<CrewDeps, "now" | "runner">, spec: string, wanted: string): string | undefined {
+function phaseOfCrew(run: CrewRun, crews: Crews, root: string, deps: Pick<CrewDeps, "now" | "runner">, spec: string, wanted: string): string | undefined {
   const plans = readPlansAt(root, deps, deps.now());
   const node = loadSpecsAround(root, [spec], plans, deps.runner).nodes.get(spec);
   if (!node || !boardSpecOffered(node, run.runner)) return undefined;

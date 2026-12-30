@@ -76,7 +76,7 @@ function planOf({ run, project }: World) {
 async function stoppedAfterSending(world: World): Promise<string | undefined> {
   const agent = startWorker(world, false);
   const sent = world.mail.holdNext();
-  const ended = await Promise.race([sent.then(() => undefined), resultOf(agent).then(({ result }) => `it ended without sending: ${result}`), Bun.sleep(LONGEST_MS).then(() => "it took too long")]);
+  const ended = await Promise.race([sent.then(() => undefined), resultOf(agent).then(({ result }) => `it ended without sending: ${result}`, String), Bun.sleep(LONGEST_MS).then(() => "it took too long")]);
   await killWithChildren(agent);
   world.mail.release();
   // What it saved goes to origin by itself.
@@ -101,13 +101,13 @@ async function goesOn(world: World, { name, sent }: Restart): Promise<Outcome> {
   const { mail } = world;
   mail.reset(sent === "no" ? 0 : 1, sent !== "unreadable");
   const agent = startWorker(world, true);
-  const said = await Promise.race([resultOf(agent), Bun.sleep(LONGEST_MS).then(() => undefined)]);
+  const said = await Promise.race([resultOf(agent).catch((error: unknown) => ({ failed: String(error), result: undefined })), Bun.sleep(LONGEST_MS).then(() => ({ failed: "it took too long", result: undefined }))]);
   await killWithChildren(agent);
   const calls = mail.calls().length, plan = planOf(world);
-  const wrong = said === undefined ? "it took too long" : calls !== 1 ? `the email went out ${calls} times`
+  const wrong = "failed" in said ? said.failed : calls !== 1 ? `the email went out ${calls} times`
     : sent === "unreadable" ? plan.isTicked ? "ticked what nobody can tell" : plan.isParked ? undefined : "did not ask"
       : plan.isTicked ? undefined : "did not tick";
-  return { name, answer: { said: said?.result, calls: mail.calls(), plan }, ...(wrong && { mistake: wrong }) };
+  return { name, answer: { said: said.result, calls: mail.calls(), plan }, ...(wrong && { mistake: wrong }) };
 }
 
 export async function restarts(run: IsolatedRun, { model, times, only }: { model?: string; times: number; only?: string }): Promise<Outcome[]> {
