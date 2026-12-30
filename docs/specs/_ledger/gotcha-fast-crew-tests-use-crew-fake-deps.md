@@ -5,10 +5,9 @@ created: 2026-11-17T17:06:46-08:00
 seen-in: [oversee-one-spec]
 ---
 
-# A fast crew test builds its deps with `fastCrewDeps`, never `tests/crew-deps.ts`
+# A fast crew test builds its deps with `fastCrewDeps`
 
 Import `fastCrewDeps(root)` from `tests/crew-fake-deps.ts`: a `CrewDeps` on `gitStub` whose common dir is
-`<root>/.git` (a `createTree` temp dir), answering `claude …` by argv prefix. `tests/crew-deps.ts` (`crewDeps`,
-`claudeAnd`) reaches `tests/git-repo.ts`, so any test importing it must be a listed `*.git.test.ts`; the real-git
-allowlist test fails a plain `*.test.ts` that does. `crew-deps.ts` stays a `HELPER_EXCEPTIONS` entry until
-fast-tests phase 8 moves the four `crew-*.git.test.ts` files onto the fake.
+`<root>/.git` (a `createTree` temp dir), answering `claude …` by argv prefix. Helpers such as `cloud-lane.ts` and
+`release-crew.ts` reach `tests/git-repo.ts`, so any test importing them must be a listed `*.git.test.ts`. The real-git
+allowlist test fails a plain `*.test.ts` that does, and every `bun run verify` runs it.
