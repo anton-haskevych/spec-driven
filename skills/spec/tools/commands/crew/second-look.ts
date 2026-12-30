@@ -26,7 +26,7 @@ interface Look {
 // Another session may have changed the board while the worker's folder was made. Undefined: it may start.
 export async function secondLook({ root, crews, deps, observe, check, remember, unsent = [] }: Look, worker: Worker): Promise<LaunchObjection | undefined> {
   const { run = "", cwd } = worker;
-  const board = await observe(deps.now().getTime(), undefined, worker.spec), now = crews.store.read();
+  const board = await observe({ after: deps.now().getTime(), spec: worker.spec, readNow: "all" }), now = crews.store.read();
   // Its own row says already what it is sent for.
   const others = now.workers.filter(({ id, project }) => id !== worker.id && project === worker.project);
   const answer = check(board, askingCrew(factsOf(crews, run, { ...now, workers: others })), unsent, cwd);

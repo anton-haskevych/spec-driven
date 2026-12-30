@@ -15,6 +15,8 @@ export interface FolderToCheck {
   path: string;
   // Absent: nobody read its files since it is at this commit.
   files?: FilesChecked;
+  // When it last couldn't be read.
+  unreadAt?: number;
 }
 
 // Undefined: nobody knows who is at work, so it may be anybody.
@@ -25,18 +27,23 @@ const TURNS_PER_LOOK = 2;
 
 export const maybeAtWork = (activity: Activities, path: string) => !activity || !!activity.get(path)?.busy;
 
-// Whose files to read in this look whatever anybody says. An edit leaves no trace, and one read keeps every core busy, so
-// folders take turns, whoever waited longest first. Only the folder the command runs in doesn't wait: whoever just edited
-// something there wants to see it.
-export function turnsNow(folders: readonly FolderToCheck[], now: number, own: string): Set<string> {
-  const read = folders.flatMap(({ path, files }) => (files ? [{ path, at: files.at }] : []));
-  const waiting = read.filter(({ path, at }) => path !== own && now - at >= LOOK_AGAIN_MS).toSorted((a, b) => a.at - b.at);
-  return new Set([...read.filter(({ path }) => path === own), ...waiting.slice(0, TURNS_PER_LOOK)].map(({ path }) => path));
+const lastTried = ({ files, unreadAt = 0 }: FolderToCheck) => Math.max(files?.at ?? 0, unreadAt);
+
+// An edit leaves no trace, and one read keeps every core busy, so folders take turns, whoever waited longest first. One that
+// fails goes to the end like the others.
+export function waitingLongest(folders: readonly FolderToCheck[], now: number): string[] {
+  const waiting = folders.filter((folder) => lastTried(folder) > 0 && now - lastTried(folder) >= LOOK_AGAIN_MS);
+  return waiting.toSorted((a, b) => lastTried(a) - lastTried(b)).slice(0, TURNS_PER_LOOK).map(({ path }) => path);
 }
 
-// The others that can't wait: nobody read them at their commit, or work there stopped since.
-export function changedSince(folders: readonly FolderToCheck[], now: number, activity: Activities): Set<string> {
-  return new Set(folders.filter(({ path, files }) => !files || files.at > now || (files.at < now && (!activity || stoppedSince(files, activity.get(path))))).map(({ path }) => path));
+// Those that can't wait: nobody read them at their commit, or work there stopped since. One that couldn't be read costs
+// seconds each time, so it is left alone for a while. When nobody knows who is at work, everything else waits for its turn.
+export function changedSince(folders: readonly FolderToCheck[], now: number, activity: Activities): string[] {
+  return folders.filter((folder) => {
+    const { path, files, unreadAt } = folder;
+    if (unreadAt !== undefined && unreadAt <= now && now - unreadAt < LOOK_AGAIN_MS) return false;
+    return !files || files.at > now || (files.at < now && activity !== undefined && stoppedSince(files, activity.get(path)));
+  }).map(({ path }) => path);
 }
 
 // Nothing more follows, and what came last nobody saw. A session that closed leaves only `busy` behind.

@@ -21,7 +21,7 @@ export async function observePlans(root: string, deps: JoinDeps | CrewDeps, name
   if (!own) return local("session unavailable");
   const crew = "hosts" in deps ? deps : { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
   try {
-    const board = await (crew.observeBoard?.() ?? loadBoardInputs(root, { local: false, ownSessionId: own, names }, crew, now));
+    const board = await (crew.observeBoard?.() ?? loadBoardInputs(root, { local: false, ownSessionId: own, names, readNow: "nothing" }, crew, now));
     if (!board.ok) return local(board.reason);
     const plans = keepingStates(board.value.plans, board.value.states.values());
     return { plans, board: { ok: true, value: { inputs: board.value, crew } } };
