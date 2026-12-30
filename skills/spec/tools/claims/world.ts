@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { dirname } from "node:path";
 import { readHolder } from "./read-holder";
 import type { JoinedPlan } from "../plan/state-source";
@@ -12,7 +13,6 @@ import { documentsAt } from "../mainline/main-documents";
 import { prDocsFolder } from "../plan/kinds";
 import { planWriteProblem, readPlansAt, sourceProblem, type PlanSource } from "../plan/read-plans";
 import { specLayout, type SpecLayout } from "../pr/groups";
-import { originTip } from "../publish/snapshot";
 import { loadLiveSessions } from "../sessions/live";
 import { mayMissSessions, ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";

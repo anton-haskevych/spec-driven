@@ -12,9 +12,10 @@ import { checkLedgerEntry } from "./ledger";
 import { checkProjectLesson } from "./project-lesson";
 import { checkSpecMeta } from "./spec-meta";
 import { linkIssues } from "../graph/checks";
-import { loadNodes } from "../graph/nodes";
+import type { SpecNodes } from "../graph/around";
+import { loadSpecsAround } from "../mainline/load-specs";
 import type { Runner } from "../core/run";
-import { readLocalPlans, type PlanSource } from "../plan/read-plans";
+import { FILES_ONLY, readLocalPlans, type PlanSource } from "../plan/read-plans";
 import { hasBoardBanner } from "../plan/banner";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { specFieldsFromFiles } from "../plan/upgrade";
@@ -40,16 +41,20 @@ const PROJECT_FILES = [PROJECT_LESSON, BACKLOG_ITEM, PLAYBOOK];
 function fileCheckInputs(projectDir: string, runner: Runner) {
   const now = new Date();
   let plans: PlanSource | undefined;
-  let guides: ReturnType<typeof loadNodes> | undefined;
-  let phases: ReturnType<typeof loadNodes> | undefined;
+  const guides = new Map<string, SpecNodes>(), phases = new Map<string, SpecNodes>();
   let playbooks: Set<string> | undefined;
   const states = new Map<string, SpecState<SpecFolder>>();
   const localPlans = () => plans ??= readLocalPlans(projectDir, { runner }, now);
+  function around(kept: Map<string, SpecNodes>, spec: string, source: PlanSource): SpecNodes {
+    const nodes = kept.get(spec) ?? loadSpecsAround(projectDir, [spec], source, runner).nodes;
+    kept.set(spec, nodes);
+    return nodes;
+  }
   return {
     projectDir, runner, today: isoDay(now),
     plans: localPlans,
-    guideNodes: () => guides ??= loadNodes(projectDir),
-    phaseNodes: () => phases ??= loadNodes(projectDir, localPlans()),
+    guideNodes: (spec: string) => around(guides, spec, FILES_ONLY),
+    phaseNodes: (spec: string) => around(phases, spec, localPlans()),
     playbooks: () => playbooks ??= new Set(loadPlaybooks(projectDir).map(book => book.name)),
     state({ spec }: SpecFileLocation) {
       const state = states.get(spec.dir) ?? localPlans().state(spec);
@@ -85,7 +90,7 @@ function projectFileIssues(filePath: string, text: string, projectDir: string): 
 function specFileIssues(location: SpecFileLocation, filePath: string, text: string, check: FileCheck): Issue[] {
   const { projectDir } = check;
   if (location.pathInSpec === "CLAUDE.md") {
-    const links = linkIssues(check.guideNodes(), location.spec.name, filePath);
+    const links = linkIssues(check.guideNodes(location.spec.name), location.spec.name, filePath);
     const plan = check.plans().joined(location.spec.name)?.spec;
     const moved = plan && plan.layout >= FIELDS_LAYOUT ? movedFieldIssues(plan, filePath, text, check) : [];
     return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...moved];
@@ -136,9 +141,9 @@ function phaseFileIssues(location: SpecFileLocation, check: FileCheck): Issue[] 
   const state = check.state(location);
   const pointer = location.pathInSpec;
   return [
-    ...phaseEdgeIssues(state, check.phaseNodes(), pointer),
+    ...phaseEdgeIssues(state, check.phaseNodes(location.spec.name), pointer),
     ...phaseScheduleIssues(state, check.today, pointer),
-    ...taskPhaseIssues(state, pointer, projectWaits(check.phaseNodes(), check.plans().state)),
+    ...taskPhaseIssues(state, pointer, projectWaits(check.phaseNodes(location.spec.name), check.plans().state)),
     ...phaseGateIssues(state, pointer),
     ...phasePlaybookIssues(state, check.playbooks(), pointer),
   ];

@@ -1,6 +1,7 @@
+import { hasCommit } from "../core/local-commits";
 import { IMPORT_TRAILERS } from "./event-rules";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
-import { bringCommit, hasCommit } from "../core/bring-commit";
+import { bringCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";

@@ -1,6 +1,8 @@
 import { documentNotice } from "./publish/doc-queue";
 import { projectHere } from "./workspaces/clone-hub";
 import { gitAt } from "./core/git";
+import { askOriginOnce } from "./core/ask-origin-once";
+import { systemPhaseDeps } from "./commands/phase/context";
 import { afterChange } from "./core/command-change";
 import { upkeepSoon } from "./plan/upkeep-soon";
 import { withUpkeepNotice } from "./plan/upkeep-notice";
@@ -76,7 +78,7 @@ const sentElsewhereLine = ({ spec, target, state }: Worker) => state === "ended"
   : `Stop: a crew sent this session for ${spec} ${target}. Ask for exactly that: execute ${spec} ${target}.`;
 
 export const COMMANDS: Record<string, Command> = {
-  doctor: { usage: DOCTOR_USAGE, run: (dir, args) => doctorCommand(dir, args) },
+  doctor: { usage: DOCTOR_USAGE, run: (dir, args, { deps }) => doctorCommand(dir, args, deps?.runner) },
   context: {
     board: always,
     usage: "context <sub-command> <spec-name> [hint]",
@@ -87,7 +89,7 @@ export const COMMANDS: Record<string, Command> = {
       const sent = request.mode === "execute" && !assignment && own ? sentElsewhere(given.crews?.store.read().workers ?? [], own, request) : undefined;
       const sentWithHold = request.mode === "babysit" && own !== undefined && given.crews && workerOfSession(given.crews.store.read().workers, given.crews.project, own)?.launch?.hold;
       if (isPersons) await releaseLeftClaims(dir, given);
-      const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: sent ? undefined : given.onWorkflow, ...(assignment && { worker: assignment }), ...(sentWithHold && { sentWithHold }) });
+      const pack = await contextPack(dir, request, { ...systemContextDeps(given.deps?.runner), onWorkflow: sent ? undefined : given.onWorkflow, ...(assignment && { worker: assignment }), ...(sentWithHold && { sentWithHold }) });
       const project = given.crews?.project ?? (given.deps && request.name && projectHere(gitAt(dir,given.deps.runner))?.project);
       const notices = project && request.name ? documentNotice(project,request.name) : [];
       const text = [...sent ? [sentElsewhereLine(sent)] : [], pack, ...pack && isPersons ? keptForPerson(dir,given) : [], ...notices].join("\n");
@@ -95,13 +97,13 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
-  graph: { usage: "graph …", run: graphCommand },
+  graph: { usage: "graph …", run: (dir, args, { deps }) => graphCommand(dir, args, deps?.runner) },
   ready: { board: always, usage: READY_USAGE, run: (dir, args, { deps }) => readyCommand(dir, args, deps) },
   gates: { usage: GATES_USAGE, run: gatesReport },
-  list: { board: always, usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
-  board: { board: always, usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
+  list: { board: always, usage: LIST_USAGE, run: (dir, args, { deps }) => listCommand(dir, args, systemBoardDeps(deps?.runner)) },
+  board: { board: always, usage: BOARD_USAGE, run: (dir, args, { deps }) => boardCommand(dir, args, systemBoardDeps(deps?.runner)) },
   playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
-  phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
+  phase: { board: always, usage: PHASE_USAGE, run: (dir, args, { deps }) => phaseCommand(dir, args, systemPhaseDeps(deps?.runner)) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
   pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
   push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
@@ -136,8 +138,8 @@ export const COMMANDS: Record<string, Command> = {
   record: { usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
   join: { usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
   plan: { board: ([action]) => action !== "revise", usage: PLAN_USAGE, run: (dir, args, { deps }) => planCommand(dir, args, deps) },
-  question: { board: always, usage: QUESTION_USAGE, run: (dir, args) => questionCommand(dir, args) },
-  card: { board: always, usage: CARD_USAGE, run: (dir, args) => cardCommand(dir, args) },
+  question: { board: always, usage: QUESTION_USAGE, run: (dir, args, { deps }) => questionCommand(dir, args, systemPhaseDeps(deps?.runner)) },
+  card: { board: always, usage: CARD_USAGE, run: (dir, args, { deps }) => cardCommand(dir, args, systemPhaseDeps(deps?.runner)) },
   page: { board: (args) => args.includes("--json"), usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },
 };
 
@@ -176,7 +178,9 @@ async function sayingWhichHub(argv: readonly string[], act: () => Promise<string
 // A command as a session types it, in either app.
 export async function runForSession(argv: readonly string[], projectDir: string, givenDeps?: CrewDeps, { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
-  const deps = givenDeps ?? executionDeps();
+  const asked = givenDeps ?? executionDeps();
+  // Every part of a command asks which project this is. It stays the same while the command runs.
+  const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold, onWorkflow }), deps, options));
   return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

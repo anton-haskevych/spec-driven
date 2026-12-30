@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { readHolder } from "../claims/read-holder";
 import { readPlansAt } from "../plan/read-plans";
 import { hostname } from "node:os";
@@ -7,7 +8,6 @@ import { remoteHolderName } from "../claims/holder";
 import { gitRemotePort } from "../claims/remote";
 import { takeOnRemote } from "../claims/take-claim";
 import { defaultBranch } from "../core/run";
-import { originTip } from "../publish/snapshot";
 import { gitAt } from "../core/git";
 import type { Seamed } from "../core/git-seams";
 import type { Result } from "../core/result";

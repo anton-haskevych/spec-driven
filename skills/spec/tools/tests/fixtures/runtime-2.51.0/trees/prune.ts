@@ -1,3 +1,4 @@
+import { originTip } from "../../../../core/local-commits";
 import { existsSync } from "node:fs";
 import { heldClaims } from "../claims/held";
 import { gitAt, type Git } from "../../../../core/git";
@@ -6,7 +7,7 @@ import type { Result } from "../../../../core/result";
 import { defaultBranch, limited, type AsyncRunner } from "../../../../core/run";
 import { GH_TIMEOUT_MS } from "../../../../pr/gh-lists";
 import { parseJson } from "../../../../core/json";
-import { originTip, pinDefault } from "../../../../publish/snapshot";
+import { pinDefault } from "../../../../publish/snapshot";
 import { loadLiveSessions, type LiveSession } from "../../../../sessions/live";
 import { ownSessionId } from "../../../../sessions/own";
 import { psProcStarts } from "../../../../sessions/proc-starts";

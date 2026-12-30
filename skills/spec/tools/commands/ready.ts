@@ -5,9 +5,10 @@ import { inCrews } from "./crew/open-crews";
 import { previewCrew } from "./crew/preview-crew";
 import { executionDeps } from "./crew/runtime";
 import { parseArgs } from "node:util";
-import { listSpecs, type SpecFolder } from "../core/spec-folders";
+import { findSpecs, type SpecFolder } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
-import { nodesFromSpecs } from "../graph/nodes";
+import type { SpecNodes } from "../graph/around";
+import { loadSpecsAround } from "../mainline/load-specs";
 import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { specLayout } from "../pr/groups";
 import { buildOrder } from "../ready/build-order";
@@ -38,12 +39,11 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
   if (typeof request === "string") return request;
   const runner = "runner" in given ? given.runner : given;
   if (!request.order) return readyFor(projectDir, request.spec, { runner }, new Date());
-  const specs = listSpecs(projectDir);
-  const spec = specs.find(entry => entry.name === request.spec);
+  const spec = findSpecs(projectDir, request.spec)[0];
   if (!spec) return `ready: no spec named ${request.spec}`;
   const deps = "runner" in given ? given : { ...executionDeps(), runner };
   const { plans, board } = await observePlans(projectDir, deps, [spec.name]);
-  const order = orderReport(specs, spec, plans);
+  const order = orderReport(spec, plans, loadSpecsAround(projectDir, [spec.name], plans, runner).nodes);
   const preview = board.ok
     ? await inCrews(projectDir, deps, crews => previewCrew(projectDir, spec.name, crews, deps, { board: board.value.inputs }))
     : "Crew conditional · " + board.reason;
@@ -52,17 +52,15 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
 
 function readyFor(projectDir: string, specName: string | undefined, deps: PlanReadDeps, now: Date): string {
   if (!specName) return `usage: ${READY_USAGE}`;
-  const specs = listSpecs(projectDir);
-  const spec = specs.find(entry => entry.name === specName);
+  const spec = findSpecs(projectDir, specName)[0];
   if (!spec) return `ready: no spec named ${specName}`;
   const plans = readPlansAt(projectDir, deps, now);
   const state = plans.state(spec);
-  return `${renderReadySet(readySet(state, nodesFromSpecs(specs, plans)))}\n\n${renderPrGroups(state)}`;
+  return `${renderReadySet(readySet(state, loadSpecsAround(projectDir, [specName], plans, deps.runner).nodes))}\n\n${renderPrGroups(state)}`;
 }
 
-function orderReport(specs: SpecFolder[], spec: SpecFolder, plans: PlanSource): string {
+function orderReport(spec: SpecFolder, plans: PlanSource, nodes: SpecNodes): string {
   const state = plans.state(spec);
-  const nodes = nodesFromSpecs(specs, plans);
   const branch = nodes.get(spec.name)?.specBranch;
   const neighbors = neighborsOf(nodes, plans.state);
   const suggested = shipAloneSuggestions(state, nodes, plans.joined(spec.name), neighbors);

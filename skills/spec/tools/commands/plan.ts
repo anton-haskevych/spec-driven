@@ -1,5 +1,6 @@
 import { projectWaits } from "../plan/wait-graph";
-import { loadNodes } from "../graph/nodes";
+import { loadSpecsAround, wordsIn } from "../mainline/load-specs";
+import { FILES_ONLY } from "../plan/read-plans";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
@@ -40,8 +41,7 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     const observed = await observePlans(projectDir, deps, [spec]);
     const { board, plans } = observed;
     const inputs = board.ok ? board.value.inputs : undefined;
-    const main = inputs && new Map([...inputs.states].map(([name, state]) => [name, { ...inputs.nodes.get(name)!, spec: state.spec }]));
-    return showPlan(projectDir, spec, args.slice(2), deps, { plans, main, claims: inputs?.knownClaims }, nodes => planReadiness(projectDir, spec, observed, undefined, nodes));
+    return showPlan(projectDir, spec, args.slice(2), deps, { plans, claims: inputs?.knownClaims }, nodes => planReadiness(projectDir, spec, observed, undefined, nodes));
   }
   if (action === "revise" && spec && flag === "--file" && file) {
     const { apply, also } = revisionOptions(extra);
@@ -99,7 +99,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
   const card = specCardSeed(claudeMd, folder.name, readTextIfExists(join(folder.dir, "product-brief.md")));
-  const files = projectWaits(loadNodes(projectDir));
+  const files = projectWaits(loadSpecsAround(projectDir, [folder.name], FILES_ONLY, deps.runner, wordsIn(draft)).nodes);
   const create = newSpecPlan({ ...planned, spec, card }, "plan", files);
   const written = await writeRecord(confirmedByReading(port), stamp(create), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);

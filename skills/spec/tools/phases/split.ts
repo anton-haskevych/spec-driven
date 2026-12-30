@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { phaseNeeds } from "../ready/ready-set";
 import { DESIGN_MOVE, pendingDesign } from "../core/gate";
 import { entryTasks } from "../plan/entry-tasks";
@@ -34,7 +35,7 @@ export type Split =
 
 const FOLDER_PLAN = /\/plan\.md$/;
 
-export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode>, source?: SpecSource): Split {
+export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: ReadonlyMap<string, SpecNode<AnySpec>>, source?: SpecSource): Split {
   const state = loadSpecStateFromFiles(spec);
   const phase = findPhase(state, request.id);
   if (typeof phase === "string") return invalid(phase);

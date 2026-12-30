@@ -2,7 +2,8 @@ import type { BoardInputs } from "../../board/inputs";
 import type { ObservedPlans } from "./observe-plans";
 import { joinedActivity } from "../../board/joined-activity";
 import { docsOf, type AnySpec } from "../../core/spec-docs";
-import { loadNodes, markRequiredChecks, type SpecNode } from "../../graph/nodes";
+import { markRequiredChecks, type SpecNode } from "../../graph/nodes";
+import { loadSpecsAround } from "../../mainline/load-specs";
 import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
 import { specLayout } from "../../pr/groups";
 import { deliveryFinding } from "../../ready/delivery";
@@ -46,10 +47,10 @@ function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, propos
   return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined, published: inputs.plans.published ?? inputs.plans } };
 }
 
-export async function planReadiness(root: string, spec: string, { plans, board: read }: ObservedPlans, after: Changes = new Map(), around?: ReadonlyMap<string, SpecNode<AnySpec>>) {
+export async function planReadiness(root: string, spec: string, { plans, board: read, runner }: ObservedPlans, after: Changes = new Map(), around?: ReadonlyMap<string, SpecNode<AnySpec>>) {
   const findings: string[] = [];
   try {
-    const nodes = new Map<string, SpecNode<AnySpec>>(around ?? loadNodes(root, plans));
+    const nodes = new Map<string, SpecNode<AnySpec>>(around ?? loadSpecsAround(root, [spec, ...after.keys()], plans, runner).nodes);
     const states = projectedStates(nodes, after, read.ok ? read.value.inputs : undefined);
     const stateOf = (one: AnySpec): SpecState => states.get(one.name) ?? plans.state(one);
     const neighbors = neighborsOf(nodes, stateOf);

@@ -82,7 +82,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | What versions up to 2.101 kept in `spec-board/` | Files, brought into the hub once by the first changing command (`crew/move/`, `old-files/`) and kept in `spec-board/moved-to-hub/`. Nothing else reads them |
 | Worker briefs and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone |
 
-A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
+A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`. Specs themselves are read with `mainline/load-specs.ts`: main from the hub, with the files edited in this checkout laid over it.
 
 **Changing commands pass a guard, not a lock.** `runtime/write-guard.ts` stops one when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`) or when its session lost the work, and lets reads through. A new read-only command must be listed in its `onlyLooks` function. Commands run side by side, so a rule that needs one at a time belongs in a hub transaction or a hub lease (`hub/lease.ts`). Only the moves out of old files still take the lock file older versions stop at (`old-files/older-writers.ts`).
 

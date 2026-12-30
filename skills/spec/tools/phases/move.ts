@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { DESIGN_MOVE, gateItemText, pendingDesign } from "../core/gate";
 import { entryTasks } from "../plan/entry-tasks";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ export interface MoveRequest {
 
 export type Move = { kind: "ok"; plan: Extract<EditPlan, { kind: "ok" }>; from: string; to: string; count: number } | { kind: "invalid"; reason: string };
 
-export function planMove(spec: SpecFolder, request: MoveRequest, nodes: ReadonlyMap<string, SpecNode> = new Map()): Move {
+export function planMove(spec: SpecFolder, request: MoveRequest, nodes: ReadonlyMap<string, SpecNode<AnySpec>> = new Map()): Move {
   if (!request.from) return invalid("on a spec in files, name the phase the items are in: --from <phase>");
   const state = loadSpecStateFromFiles(spec);
   const from = findPhase(state, request.from);

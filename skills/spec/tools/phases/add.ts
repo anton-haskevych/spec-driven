@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { newWorkProblem } from "../core/work-kind";
 import type { SpecSource } from "../plan/state-source";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ interface Placement {
   anchors: string[];
 }
 
-export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMap<string, SpecNode>, source?: SpecSource): Added {
+export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMap<string, SpecNode<AnySpec>>, source?: SpecSource): Added {
   const state = loadSpecStateFromFiles(spec);
   const placement = request.after === undefined ? atEnd(state) : afterFamily(state, request.after);
   if (typeof placement === "string") return invalid(placement);

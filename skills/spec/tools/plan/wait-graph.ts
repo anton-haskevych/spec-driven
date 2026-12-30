@@ -1,5 +1,6 @@
 import type { RecordView } from "../record/view";
 import { fileWaits, type WaitGraph } from "../ready/work-waits";
+import type { AnySpec } from "../core/spec-docs";
 import type { SpecNode } from "../graph/nodes";
 import { readWritablePlan, type SpecSource } from "./state-source";
 import { loadSpecStateFromFiles } from "../core/spec-state";
@@ -13,10 +14,8 @@ export function boardWaits(view: RecordView, files: WaitGraph = new Map()): Wait
   return graph;
 }
 
-export function projectWaits(nodes: ReadonlyMap<string, SpecNode>, state: SpecSource = loadSpecStateFromFiles): WaitGraph {
+export function projectWaits(nodes: ReadonlyMap<string, SpecNode<AnySpec>>, state: SpecSource = loadSpecStateFromFiles): WaitGraph {
   const graph: WaitGraph = new Map();
-  for (const [name, { spec }] of nodes) {
-    if (spec.dir) graph.set(name, fileWaits(state({ name, dir: spec.dir })));
-  }
+  for (const [name, { spec }] of nodes) graph.set(name, fileWaits(state(spec)));
   return graph;
 }

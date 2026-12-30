@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { WorkspaceView } from "../board/inputs";
 import { findSpecs, type SpecFolder } from "../core/spec-folders";
 import { loadSpecStateFromFiles, type SpecState } from "../core/spec-state";
-import { loadNodes, type SpecNode } from "../graph/nodes";
+import { nodesFromSpecs, type SpecNode } from "../graph/nodes";
 import type { WorkspaceScan } from "./scan";
 
 // Each live worktree's own state of the specs it changed. findSpecs requires CLAUDE.md, so a spec folder
@@ -11,7 +11,7 @@ import type { WorkspaceScan } from "./scan";
 export function loadWorkspaceViews(scans: readonly WorkspaceScan[], baseNodes: ReadonlyMap<string, SpecNode>, isJoined: (spec: string) => boolean = () => false): WorkspaceView[] {
   return workspaceStates(scans, spec => !isJoined(spec)).map(view => {
     const missing = [...view.states.keys()].filter(name => !baseNodes.has(name));
-    return { ...view, branchOnly: branchOnlyNodes(view.path, missing) };
+    return { ...view, branchOnly: branchOnlyNodes(view.states, missing) };
   });
 }
 
@@ -29,9 +29,10 @@ export function workspaceStates(scans: readonly WorkspaceScan[], include: (spec:
   });
 }
 
-function branchOnlyNodes(path: string, names: readonly string[]): Map<string, SpecNode> {
+// Only a spec that this worktree changed can wait for one that main doesn't have.
+function branchOnlyNodes(states: ReadonlyMap<string, SpecState<SpecFolder>>, names: readonly string[]): Map<string, SpecNode> {
   if (names.length === 0) return new Map();
-  const nodes = loadNodes(path);
+  const nodes = nodesFromSpecs([...states.values()].map(({ spec }) => spec), { marks: () => undefined });
   return new Map(names.flatMap((name) => {
     const node = nodes.get(name);
     return node ? [[name, node] as const] : [];

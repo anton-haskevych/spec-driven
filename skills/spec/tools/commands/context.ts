@@ -22,7 +22,8 @@ import { pickUp, savedWork, systemOriginReads, type OriginReads, type PickedUp }
 import { neighborhoodReport } from "./graph";
 import { standingShip } from "../graph/spec-fields";
 import type { SpecMeta } from "../core/spec-meta";
-import { hasFinishedStatus, loadNodes } from "../graph/nodes";
+import { hasFinishedStatus } from "../graph/nodes";
+import { loadSpecsAround } from "../mainline/load-specs";
 import { readySet } from "../ready/ready-set";
 import { loadProjectLessons } from "../lessons/project-ledger";
 import { doctorReport } from "./doctor";
@@ -33,7 +34,7 @@ import { existingPlanRefusal } from "../context/existing-plan";
 import { withoutContext } from "../context/without-context";
 import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
-import { systemAsyncRunner, systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
@@ -82,13 +83,13 @@ export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   sentWithHold?: boolean;
 }
 
-export function systemContextDeps(): ContextDeps {
+export function systemContextDeps(runner: Runner = systemRunner): ContextDeps {
   return {
-    runner: systemRunner,
-    readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
+    runner,
+    readHeld: (projectDir) => heldByOthers(projectDir, { runner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts, overseerChat), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
-    origin: systemOriginReads(systemRunner, systemAsyncRunner),
+    origin: systemOriginReads(runner, systemAsyncRunner),
     env: process.env,
   };
 }
@@ -147,7 +148,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   const loaded = loadTarget(projectDir, name, request.mode, deps);
   if (typeof loaded === "string") return loaded;
   const { plans, found, listen } = loaded;
-  const nodes = loadNodes(projectDir, plans);
+  const { nodes } = loadSpecsAround(projectDir, [name], plans, deps.runner);
   const doctor = doctorReport(projectDir, name, deps.runner, { nodes, plans }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name ? { dir: projectDir, runner: deps.runner } : undefined;

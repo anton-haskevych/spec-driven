@@ -63,6 +63,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
   "snapshot.git.test.ts": "specDocChanges: spec docs changed since a base, from git's NUL-separated name-status",
   "sender.git.test.ts": "a tick's commit pushed from the clone that made it, before its change",
+  "spec-list.git.test.ts": "what a checkout has beside main: commits, moved and untracked files, and a main that went on",
   "spec-field-commands.git.test.ts": "installed replay, layout upgrade and real main versus record publication",
   "tree-work.git.test.ts": "treeWork: commits on no remote and edited paths, from git",
   "trees-acquire.git.test.ts": "addTree: cuts a branch from freshly fetched origin, never local HEAD",
@@ -75,7 +76,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 73;
+export const REAL_GIT_CAP = 74;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
@@ -112,6 +113,7 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "session-command.git.test.ts": "registration against main, host identity and publication replay",
   "session-facts.git.test.ts": "one repo per file in phase 9",
   "ship-command.git.test.ts": "published shipping policy and unchanged local checkout",
+  "spec-list.git.test.ts": "what a checkout has beside main: commits, moved and untracked files, and a main that went on",
   "spec-field-commands.git.test.ts": "installed replay, layout upgrade and real main versus record publication",
   "tree-work.git.test.ts": "one repo per file in phase 9",
   "trees-place-owner.git.test.ts": "a folder made before the other cases changes what they find",

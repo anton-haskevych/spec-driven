@@ -11,7 +11,7 @@ import { parkOf } from "../../core/park";
 import { planChanges, phaseShapes } from "../plan-diff";
 import { sourceProblem, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
-import { loadNodes } from "../../graph/nodes";
+import { loadSpecsAround, wordsIn } from "../../mainline/load-specs";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publicationFiles } from "./files";
 import { decideRevision } from "./decision";
@@ -77,7 +77,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   if (new Set([spec, ...also]).size !== inputs.length) throw Error("Duplicate revision scope");
   const request = readDraft(draft, applying, inputs[0]!);
   const before = new Map(inputs.map(i => [i.folder.name, i.plan]));
-  const nodes = loadNodes(root, plans);
+  const { nodes } = loadSpecsAround(root, [spec, ...also], plans, deps.runner, wordsIn(draft));
   const view = recordViewOf(plans.record);
   const filesGraph = projectWaits(nodes, plans.state);
   const graph = view ? boardWaits(view, filesGraph) : filesGraph;
