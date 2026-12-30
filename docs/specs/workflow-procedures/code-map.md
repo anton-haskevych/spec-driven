@@ -6,6 +6,10 @@ Record the files a future agent needs to navigate the implementation.
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/context/existing-plan.ts` | Refuses prep and create for a spec that has a plan, before a mode is signalled | 4 |
+| `skills/spec/references/phases.md` | Work kinds, waits and edges, cut out of `layout.md` so create can deliver them | 4 |
+| `skills/spec/references/spin-off.md` | A spec found while working another one, cut out of `prep.md` | 4 |
+| `skills/spec/tools/tests/planning-entry.test.ts` | Starting a plan through both entries, up to the procedure or the refusal | 4 |
 
 ## Existing files touched
 
