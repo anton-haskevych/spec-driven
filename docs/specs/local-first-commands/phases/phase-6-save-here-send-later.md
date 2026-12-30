@@ -10,9 +10,9 @@ code: true
 **Outcome:** Changing a plan takes under a second instead of minutes. The team sees it within minutes.
 
 **Files to touch:**
-- `skills/spec/tools/plan/revision/replay.ts` (new) and the rest of the folder
+- `skills/spec/tools/plan/revision/{steps,saved-revision,save-here}.ts` (new) and the rest of the folder
 - `skills/spec/tools/plan/record-plan.ts`
-- `skills/spec/tools/sessions/clash-rules.ts` (new)
+- `skills/spec/tools/plan/replaced-rules.ts` (new)
 - `bunfig.toml`, the public entries of `plan/revision`
 - `skills/spec/tools/plan/intents.ts`
 - `skills/spec/tools/record/{save-change,next-group,unsent,plan-writes}.ts`
