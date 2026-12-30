@@ -39,7 +39,21 @@
     {
       "id": "7aa.2",
       "text": "When two computers took the same phase, let the one that reached origin first keep it and tell the other session and its overseer [D10]",
-      "done": false
+      "done": true,
+      "evidence": "e8c1c8c17830d07a83b10d49588fe90910206111 on origin/feat/local-first-commands-pr-l",
+      "doneAt": "2026-12-30T09:52:05.519Z",
+      "doneBy": "e8a236a0-ffc0-4499-82b8-5b5d1cb6d5c5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e8a236a0-ffc0-4499-82b8-5b5d1cb6d5c5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-l"
     },
     {
       "id": "7aa.3",
