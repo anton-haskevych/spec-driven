@@ -88,7 +88,7 @@ After dispatching, **stop**. Do not also evaluate the routing section below.
 
 ## Changing modes in this chat
 
-Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Never repeat the source request, registration or claim just to change guides.
+Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Prep and create need more than an Overview: read `prep.md` with [Send to origin](references/send.md), or `create.md` with [phase rules](references/phases.md) and Send to origin, whole unless this chat has them. Never repeat the source request, registration or claim just to change guides.
 
 For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs the whole procedure and its *Reviewers* list before registration or delegation. Without them enter the review once for the resolved spec: on Codex as in [Changing modes](native-entry.md#changing-modes), on Claude by pasting `review <spec>` into the context command at the top of this skill, `spec.ts context -`, which reads it from standard input.
 
@@ -102,7 +102,7 @@ One session works one spec, usually one chunk. A fresh `/spec resume <name>` or 
 
 **Prep and create are one session.** The session that preps a spec writes it too (prep.md → *Lock and hand off*), however large its context: never launch, offer or suggest that spec's `create` in another session. Split them only when the user asks for it in so many words, and even then ask once first: *"Do you want me to really do the create separately from this session's context?"*
 
-**A spec the user asks for is prepped and written here.** "Make / create / prep a spec for X" is a request to this session, not a spin-off. Only a spec this session finds on its own while working another one is spun off (prep.md → *Spin-off*): it writes the `seed.md`, links the dependency and launches a fresh session, which preps and writes that spec itself; this session stays on its spec.
+**A spec the user asks for is prepped and written here.** "Make / create / prep a spec for X" is a request to this session, not a spin-off. Only a spec this session finds on its own while working another one is spun off ([Spin-off](references/spin-off.md)): it writes the `seed.md`, links the dependency and launches a fresh session, which preps and writes that spec itself; this session stays on its spec.
 
 Compaction is not part of the flow. If the conversation does get compacted, treat it as a stop signal and hand off at the next clean boundary. An overseer rotates then, and a hook tells it so.
 
@@ -138,7 +138,7 @@ Before sending or resolving a conflict, follow [publication and recovery](refere
 
 ## Plan changes
 
-Give each phase exactly one [work kind](references/layout.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. Use the readiness line from the plan view or revision preview to explain what could start. A preview never grants approval. Never recreate an existing plan with `plan apply`.
+Give each phase exactly one [work kind](references/phases.md#work-kinds). Separate different results before writing tasks. Before a plan edit or manual board read, open [plan changes and sources](references/plan-changes.md). Use [revision](references/plan-changes.md#revise-existing-work-together) for agreed reorganizations. Use the readiness line from the plan view or revision preview to explain what could start. A preview never grants approval. Never recreate an existing plan with `plan apply`.
 
 Join before individual phase changes in execute, review, update or handoff. Revisions preserve each plan’s original home. Read live progress with `context status <spec>` or `context execute <spec> <phase>`. Keep joined progress, questions and handoffs on the board, even when origin is unavailable. Use the phase writers and report their actual result. Preserve all gate and evidence requirements. Only a file plan can be changed by hand without Bun.
 
@@ -177,7 +177,7 @@ For an existing spec resolve `docs/specs/<name>/` and check in order. Prep folde
 ## Next-chunk rule
 
 For automatic `resume` suggestions and `execute` picks, use the pack. Without Bun apply the same rule by hand.
-1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/layout.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. Rank design and code first. Within each group put work already begun first. For undeclared edges use the implicit predecessors in the linked rules.
+1. **Ready set** = every open phase whose edges are satisfied ([Phase edges](references/phases.md#phase-edges)): each `needs` phase is ticked, each `needs-merged` phase is proven merged on the default branch, each `needs-deployed` phase is ticked and marked deployed, and no `same-files-as` sibling is in progress or ahead of it in `progress.md` order. Rank design and code first. Within each group put work already begun first. For undeclared edges use the implicit predecessors in the linked rules.
    Writable board refresh marks finished code live after every merge’s release is proven and closes eligible finished specs. A matching deploy gate proves one PR. Manual paths wait for a person ([update](update.md)).
 2. **Active phase** = the first ready design or code phase that nobody else has claimed here or elsewhere ([Claims](references/tools/worktrees.md#claims)). The packs name the claimed phases they skip. The rest of the set are phases that can run in parallel, for example in another worktree and session.
 3. **Next chunk** = the first contiguous run of `- [ ]` lines under the same heading in that phase's entry, capped at 5 items. If the unchecked items span sub-headings or are split by checked items, take the first contiguous run.
@@ -237,7 +237,7 @@ Always asked, whatever the recommendation: the prep brief stop, review's forks, 
 
 Read only the section for the work at hand. Resolve references from the loaded package.
 
-- Before scaffolding a spec or changing its structure, check [layout and phase rules](references/layout.md), [edges and approvals](references/layout.md#phase-edges) or [relations and lifecycle](references/layout.md#relations-between-specs). Use [templates](references/templates.md) only at create's writing step.
+- Before scaffolding a spec or changing its structure, check the [layout](references/layout.md), [edges and approvals](references/phases.md#phase-edges) or [relations and lifecycle](references/layout.md#relations-between-specs). Use [templates](references/templates.md) only at create's writing step.
 - Before writing a lesson, use [ledger formats and scope](references/ledger.md) or [project lessons](references/ledger.md#write-path). Supersede outdated entries and keep their history.
 - For pending work, follow [handoff notes](references/writing.md#in-flight-semantics). Keep progress a thin index. Put checks in [PR opening](references/writing.md#pr-openingmd-semantics).
 - For [reviews and research](references/writing.md#reviews-and-research-semantics), write immutable dated snapshots. Never edit or delete one.

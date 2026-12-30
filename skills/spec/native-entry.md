@@ -13,7 +13,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts <skill-name> "<request>"
 bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 ```
 
-- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For a review it holds the whole procedure.
+- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For prep, create and a review it holds the whole procedure.
 - **Then type commands.** Wherever a mode file says `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts X`, run `codex.ts X`. Every command of `spec.ts` works, with the same rules and the same answers. Read the answer even on exit zero.
 - **Keep the request in front when you babysit**, exactly as it was given: `codex.ts spec "babysit <spec> <group> hold" -- pr merge <n>`. The word `hold` in it stops a merge.
 - **A package revision** (`sha256:…`) that you were given goes after the request, or into `--revision`. Another package than that refuses. Without one, leave it out.
