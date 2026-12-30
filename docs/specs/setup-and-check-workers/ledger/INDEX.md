@@ -10,6 +10,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Principles
 ## Domain
+- `domain-what-a-cloud-check-reaches.md` — [phase 7] — No websites, `gh` over REST only, a browser for local pages
 ## Decisions
 - `decision-places-in-the-layout.md` — [phase 1+, load-bearing] — Places are a field of `specLayout`, never groups
 - `decision-own-work-is-read-from-the-reflog.md` — [phase 1+] — When a folder may follow its base sideways
