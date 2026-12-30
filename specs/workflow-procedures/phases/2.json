@@ -71,7 +71,21 @@
     {
       "id": "2.4",
       "text": "Verify paired execution through the real worker brief, distinguishing handoff ownership, approval handling and PR rights.",
-      "done": false
+      "done": true,
+      "evidence": "fb6adab82d5048bca91dee35ee27bf1e9f3d3301 on origin/feat/workflow-procedures-pr-b",
+      "doneAt": "2026-12-30T03:27:27.503Z",
+      "doneBy": "cloud-d80da10b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-d80da10b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-b"
     }
   ]
 }
