@@ -33,7 +33,21 @@
     {
       "id": "4.2",
       "text": "Reuse prepared evidence in create and supply cold creation when needed, preserving design and phase agreement.",
-      "done": false
+      "done": true,
+      "evidence": "31e40eecf88cb6beb8e2a3796454803a3f4f402d on origin/feat/workflow-procedures-pr-d",
+      "doneAt": "2026-12-30T03:20:16.958Z",
+      "doneBy": "cloud-7d6cdc1c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-7d6cdc1c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-d"
     },
     {
       "id": "4.3",
