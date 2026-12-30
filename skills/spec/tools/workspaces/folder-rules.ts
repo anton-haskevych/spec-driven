@@ -22,7 +22,7 @@ export interface FolderToCheck {
 // Undefined: nobody knows who is at work, so it may be anybody.
 export type Activities = ReadonlyMap<string, Activity> | undefined;
 
-const LOOK_AGAIN_MS = 60_000;
+export const LOOK_AGAIN_MS = 60_000;
 const TURNS_PER_LOOK = 2;
 
 export const maybeAtWork = (activity: Activities, path: string) => !activity || !!activity.get(path)?.busy;
@@ -31,9 +31,9 @@ const lastTried = ({ files, unreadAt = 0 }: FolderToCheck) => Math.max(files?.at
 
 // An edit leaves no trace, and one read keeps every core busy, so folders take turns, whoever waited longest first. One that
 // fails goes to the end like the others.
-export function waitingLongest(folders: readonly FolderToCheck[], now: number): string[] {
+export function waitingLongest(folders: readonly FolderToCheck[], now: number, most = TURNS_PER_LOOK): string[] {
   const waiting = folders.filter((folder) => lastTried(folder) > 0 && now - lastTried(folder) >= LOOK_AGAIN_MS);
-  return waiting.toSorted((a, b) => lastTried(a) - lastTried(b)).slice(0, TURNS_PER_LOOK).map(({ path }) => path);
+  return waiting.toSorted((a, b) => lastTried(a) - lastTried(b)).slice(0, most).map(({ path }) => path);
 }
 
 // Those that can't wait: nobody read them at their commit, or work there stopped since. One that couldn't be read costs

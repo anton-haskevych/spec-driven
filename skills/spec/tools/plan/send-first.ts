@@ -9,7 +9,7 @@ import { crewId } from "../runtime/identity";
 export const madeBy = (session: string, spec: string) => (change: UnsentChange) =>
   aboutSpec(spec)(change) && change.actor !== undefined && crewId(change.actor.ref) === session;
 
-export const aboutSpec = (spec: string) => ({ args }: UnsentChange) => namesSpec(args, spec);
+export const aboutSpec = (spec: string) => (change: UnsentChange) => namesSpec(change, spec);
 
 // Waits for those there are now, and answers with the ones that stay. Undefined: this clone has no board, or nobody can read
 // what waits.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { newSpecPlan } from "../plan/new-spec";
+import { withKnownWaits } from "../plan/saved-new-plan";
 import { prDocPath } from "../plan/kinds";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -41,9 +42,9 @@ describe("newSpecPlan", () => {
   });
 });
 
-test("fresh drafts validate current external release targets without blocking legacy joins", () => {
+test("whoever saves a new plan hears of waits that lead nowhere, and a join lands with them", () => {
   const draft = { spec: specDoc(), phases: [phaseDoc({ needsDeployed: ["other#1-2"] })] };
-  const plan = newSpecPlan(draft, "plan");
+  const plan = withKnownWaits(newSpecPlan(draft, "plan"), { spec: "checkout", phases: draft.phases });
   expect(plan(viewOf({}))).toMatchObject({ refused: expect.stringContaining("unresolved") });
   const external = viewOf(joinedDocs("other", [phaseDoc(), phaseDoc({ id: "2", code: false, work: "setup" })]));
   expect(plan(external)).toMatchObject({ refused: expect.stringContaining("other#1-2 (setup)") });

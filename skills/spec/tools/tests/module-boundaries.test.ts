@@ -40,9 +40,9 @@ test("a helper cannot hide editing with a folded import, or launch with require"
 
 const actions = /^(crew|pr)\/actions\//;
 const revision = /^plan\/revision\/(?!history\.|priority\.)/;
-// Whoever reads the board plans what waits on this computer, so it loads how a saved revision is applied. That is no workflow:
+// Whoever reads the board plans what waits on this computer, so it loads how a saved plan, revision or registration is applied. That is no workflow:
 // it knows no Git, files or hub.
-const planner = /^plan\/revision\/(saved-revision|steps|transfer|changes|reasons|record-ops|decision|approvals)\./;
+const planner = /^(?:plan\/revision\/(?:saved-revision|steps|transfer|changes|reasons|record-ops|decision|approvals)|plan\/saved-new-plan|sessions\/registration)\./;
 const launch = /^(launch\/(?!title\.)|crew\/(actions\/launch|launch-ports|worker-ports)|commands\/crew\/(launch|crew-launcher|crew-workers))/;
 
 function isEffect(path: string) {
@@ -67,7 +67,7 @@ test("workflows cannot reach one another through a helper", () => {
   }
 });
 
-test("applying a saved revision needs no Git, files, hub or sender", () => {
+test("applying a saved plan, revision or registration needs no Git, files, hub or sender", () => {
   const outside = (path: string) => /^(hub|sync|publish|commands|hooks|launch)\/|^plan\/(read-plans|revision\/(save|save-here|preview|view|files|assignments|receipt|authority))\.ts$|^record\/(read|ref|changes-here|save-change)\.ts$/.test(path);
   expect(shippedAt(planner).flatMap(entry => reaches(entry, outside))).toEqual([]);
 });

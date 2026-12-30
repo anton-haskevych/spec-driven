@@ -16,8 +16,8 @@ const FOLDERS = [CARDS_FOLDER, SOURCES_FOLDER, TAGS_FOLDER];
 type Phased = ReadonlyMap<string, { status?: string; phases: readonly { id: string }[] }>;
 
 // What no single document can see: each source's card exists, each card has exactly one origin, and with
-// the specs at hand, what an open card's cover names still exists.
-export function cardProblems(view: RecordView, specs?: Phased): CardProblem[] {
+// the specs at hand, what an open card's cover names still exists. `coming`: specs whose card is on its way to the board.
+export function cardProblems(view: RecordView, specs?: Phased, coming?: ReadonlySet<string>): CardProblem[] {
   const paths = view.paths().filter((path) => FOLDERS.some((folder) => path.startsWith(folder)));
   const cards = new Set(readCards(view).map((card) => card.id));
   const origins = new Map<string, number>();
@@ -30,12 +30,12 @@ export function cardProblems(view: RecordView, specs?: Phased): CardProblem[] {
     const problem = coverRefProblem(ref, specs);
     return problem ? [{ path: cardDocPath(card.id), problem: `covered by ${ref}: ${problem}` }] : [];
   })) : [];
-  const missing = specs ? missingCardProblems(view, specs) : [];
+  const missing = specs ? missingCardProblems(view, specs, coming) : [];
   return [...problems, ...originProblems, ...coverProblems, ...missing].toSorted((a, b) => a.path.localeCompare(b.path));
 }
 
-export function missingCardProblems(view: RecordView, specs: Phased): CardProblem[] {
-  return missingSpecCards(view, specs).map(name => ({ path: CARDS_FOLDER, problem: `${name} has no open card` }));
+export function missingCardProblems(view: RecordView, specs: Phased, coming: ReadonlySet<string> = new Set()): CardProblem[] {
+  return missingSpecCards(view, specs).filter(name => !coming.has(name)).map(name => ({ path: CARDS_FOLDER, problem: `${name} has no open card` }));
 }
 
 function documentProblems(view: RecordView, path: string, cards: ReadonlySet<string>, origins: Map<string, number>): CardProblem[] {

@@ -63,15 +63,15 @@ describe("cardIssues", () => {
 
   test("doctor names uncovered prep and ignores terminal specs", () => {
     const specs = new Map(["draft", "abandoned"].map(status => [status, { status, phases: [] }]));
-    const issues = cardIssues("/repo", viewOf({}), specs);
+    const issues = cardIssues("/repo", { kind: "read", live: true, view: viewOf({}) }, specs);
     expect(issues).toHaveLength(1);
     expect(formatIssues(issues, "/repo")).toContain("draft has no open card");
   });
 
   test("the doctor names each problem by its place on the record; no record, no issues", () => {
     const view = viewOf({ "cards/0/c1.json": cardDoc({ id: "c1" }) });
-    expect(formatIssues(cardIssues("/repo", view), "/repo")).toBe("error  refs/spec-board/record/cards/0/c1.json: has 0 origin sources, needs exactly 1");
-    expect(cardIssues("/repo", undefined)).toEqual([]);
+    expect(formatIssues(cardIssues("/repo", { kind: "read", live: true, view }), "/repo")).toBe("error  refs/spec-board/record/cards/0/c1.json: has 0 origin sources, needs exactly 1");
+    expect(cardIssues("/repo", { kind: "none" })).toEqual([]);
   });
 });
 

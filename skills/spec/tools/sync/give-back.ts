@@ -87,9 +87,10 @@ function forget(hub: Hub, closing: Closing): Step {
 }
 
 // A phase waits for what its session did on that spec, the session itself for everything.
-function isOf({ session, phase }: Closing, { actor, args }: UnsentChange): boolean {
+function isOf({ session, phase }: Closing, change: UnsentChange): boolean {
+  const { actor } = change;
   if (actor === undefined || crewId(actor.ref) !== session) return false;
-  return !phase || namesSpec(args, phase.spec);
+  return !phase || namesSpec(change, phase.spec);
 }
 
 const isOn = ({ phase }: Closing, at: { spec: string; phase: string }): boolean => at.spec === phase?.spec && at.phase === phase.phase;

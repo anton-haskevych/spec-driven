@@ -1,6 +1,7 @@
 import { versionProblem, type WaitingStart } from "../../launch/document-starts";
 import { contains } from "../../crew/read-landed-work";
 import { systemAsyncRunner } from "../../core/run";
+import { askedOrigin } from "../../crew/origin-branches";
 import { branchHistory, type BranchHistory } from "../../crew/branch-history";
 import { specBranchRefusal, type ExistingBranch } from "../../crew/spec-branch-start";
 import { hasBoardBanner } from "../../plan/banner";
@@ -48,10 +49,11 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   // Someone asked for a release, here or on another machine. Whoever starts a crew carries on with it: after its merge
   // there is no shared branch until crew continue publishes the next one.
   if (prior?.spec.release) return { ok: true, lines: [`Release of ${spec} · asked for by ${prior.spec.release.askedBy} at ${prior.spec.release.askedAt}. This run carries on with it: crew tick`] };
-  const existing = prior?.spec.specBranch ? { ok: true as const, value: [] } : existingSpecBranches(git, spec);
+  const origin = askedOrigin(git, projectDir, systemAsyncRunner);
+  const existing = prior?.spec.specBranch ? { ok: true as const, value: [] } : existingSpecBranches(git, origin, spec);
   if (!existing.ok) return refused(existing.reason);
   const history = prior?.spec.specBranch ? undefined :
-    await branchHistory(git, projectDir, systemAsyncRunner, base.value.tip, spec, existing.value);
+    await branchHistory(git, origin, base.value.tip, spec, existing.value);
   if (history && "reason" in history) return refused(history.reason);
   const prepared = await ensurePlan({ projectDir, git, branch, port, base: base.value }, { spec, shipAlone, existing: existing.value, history, graph: boardGraph(view.value), prior }, deps);
   if ("reason" in prepared) return refused(prepared.reason);

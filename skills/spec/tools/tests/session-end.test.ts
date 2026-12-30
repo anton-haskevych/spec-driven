@@ -4,13 +4,15 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { sessionCommand } from "../commands/session";
 import { tickPlan } from "../plan/ops/tick";
+import { validateRecordDoc } from "../plan/kinds";
+import { writeRecord } from "../record/write";
 import { recordWorld, saveChangeOf, saveRecordChange } from "../plan/record-send";
 import { legacyClaudeRef } from "../sessions/own";
 import type { SenderStart } from "../record/sending-turn";
 import { endPlan } from "../sessions/stamp";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, phaseDeps } from "./command-deps";
-import { docOf, seedRecord, viewOf } from "./fake-record";
+import { docOf, fakeRecord, seedRecord, viewOf } from "./fake-record";
 import { ALPHA_PHASES, joinedDocs, phaseDoc, sessionDoc, task } from "./record-factories";
 
 const now = new Date("2026-12-11T12:00:00Z");
@@ -23,24 +25,20 @@ let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "spec-replay-")); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-test("session end cannot delete a remote namesake at the same qualified path", async () => {
-  const checkout = fakeCheckout({ commonDir: dir });
-  const tip = seedRecord(checkout.record, { [sessionDocPath(ref)]: sessionDoc({ ref, host: "elsewhere", who: "spec-tests" }) });
-  const deps = phaseDeps({ ...checkout, now: () => now, env: { CLAUDE_CODE_SESSION_ID: ref.id } });
-  expect(await sessionCommand(dir, ["end"], deps)).toContain("not ended");
-  expect(checkout.record.tip).toBe(tip);
-});
-
-test("session end rechecks a replacement even within the same timestamp", async () => {
-  const checkout = fakeCheckout({ commonDir: dir });
-  const path = sessionDocPath(ref);
-  const original = sessionDoc({ ref, host, who: "spec-tests", lastWriteAt: "2026-12-11T12:00:00Z" });
-  seedRecord(checkout.record, { [path]: original });
-  const next = { ...original, title: "resumed" };
-  checkout.record.racerBeforeNextPush = () => { seedRecord(checkout.record, { [path]: next }); };
-  const deps = phaseDeps({ ...checkout, now: () => now, env: { CLAUDE_CODE_SESSION_ID: ref.id } });
-  expect(await sessionCommand(dir, ["end"], deps)).toContain("not ended");
-  expect(docOf(checkout.record, path)).toEqual(next);
+test("a session's document goes only while it is its own and nobody wrote it again", async () => {
+  const path = sessionDocPath(ref), own = sessionDoc({ ref, host, who: "spec-tests", lastWriteAt: "2026-12-11T12:00:00Z" });
+  const end = async (docs: Record<string, unknown>, racer?: unknown) => {
+    const record = fakeRecord();
+    seedRecord(record, docs);
+    if (racer) record.racerBeforeNextPush = () => void seedRecord(record, { [path]: racer });
+    const { kind } = await writeRecord(record, endPlan({ ref, host, who: "spec-tests" }, now), { validate: validateRecordDoc });
+    return [kind, docOf(record, path)];
+  };
+  expect(await end({ [path]: own })).toEqual(["landed", undefined]);
+  expect(await end({})).toEqual(["unchanged", undefined]);
+  const namesake = { ...own, host: "elsewhere" }, resumed = { ...own, title: "resumed" };
+  expect(await end({ [path]: namesake })).toEqual(["refused", namesake]);
+  expect(await end({ [path]: own }, resumed), "written again within the same second").toEqual(["refused", resumed]);
 });
 
 test("a session that can't be verified changes nothing", async () => {

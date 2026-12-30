@@ -4,7 +4,7 @@ import { supportsSpecLayout } from "../record/layout";
 import { withoutUndefined } from "../core/read-fields";
 import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
-import type { RecordView } from "../record/view";
+import { pathsIn, type RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { protectTracking } from "./live-candidates";
 import { withDelivery } from "./delivery-history";
@@ -85,9 +85,12 @@ export function staleForDoc(spec: Pick<SpecDoc, "specBranch">, doc: Pick<PrDoc, 
   return elsewhere || endedBeforeCut(spec.specBranch, seen, isAncestor);
 }
 
+// What archiveNames makes. Asked for each pair of a document and a PR, so it builds no list.
+const ARCHIVE_NAME = /^pr(\d+)[b-z]?$/;
+
 // A document a new delivery filed under its PR's number. That PR is history: no sighting changes it.
 export function isArchivedPr(doc: Pick<PrDoc, "group" | "number">): boolean {
-  return doc.number !== undefined && archiveNames(doc.number).includes(doc.group);
+  return doc.number !== undefined && ARCHIVE_NAME.exec(doc.group)?.[1] === String(doc.number);
 }
 
 // A PR closed without a merge and then filed away: its branch is free for the next one.
@@ -118,9 +121,7 @@ export function matchPrDoc(docs: readonly PrDoc[], seen: Pick<PrObserved, "numbe
 }
 
 export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
-  const folder = prDocsFolder(spec);
-  return view.paths().flatMap((path) => {
-    if (!path.startsWith(folder) || path.slice(folder.length).includes("/")) return [];
+  return pathsIn(view, prDocsFolder(spec)).flatMap((path) => {
     const doc = readPrDoc(view.doc(path)).doc;
     return doc && path === prDocPath(spec, doc.group) ? [doc] : [];
   });

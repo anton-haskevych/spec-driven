@@ -51,8 +51,7 @@ function phasesOf({ spec, steps }: Record<string, unknown>): string[] {
 
 export const displacedLines = (changes: Pick<ChangesHere, "displaced"> | undefined, spec: string): string[] =>
   open(changes).flatMap((change) => {
-    const args = parseJson(change.args);
-    if (!namesSpec(args, spec)) return [];
+    if (!namesSpec({ command: change.command, args: parseJson(change.args) }, spec)) return [];
     const advice = change.command === "note" ? SETTLES_IT : `\`record status\` shows all of it. ${CORRECT}`;
     return [`Kept on this computer and not on the board: ${about(change)} (${change.reason}). ${advice}`];
   });

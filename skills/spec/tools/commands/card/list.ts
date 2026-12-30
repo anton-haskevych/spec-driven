@@ -6,6 +6,7 @@ import { isGoodToShow } from "../../record/read";
 import { recordPortsOf } from "../../sync/write-ports";
 import { openCoverWork } from "../../cards/coverage";
 import { cardProblems } from "../../cards/check";
+import { newPlansIn } from "../../plan/saved-new-plan";
 import { cardDocPath } from "../../cards/paths";
 import { readTags } from "../../cards/tags";
 import { loadEverySpec } from "../../mainline/load-specs";
@@ -48,7 +49,7 @@ export function checkCards(projectDir: string, deps: PhaseDeps): string {
   if (plans.record.kind === "newer") return `card check: ${OLDER_PLUGIN}`;
   const view = recordViewOf(plans.record);
   if (!view) return NO_RECORD;
-  const problems = cardProblems(view, loadEverySpec(projectDir, plans, deps.runner).nodes);
+  const problems = cardProblems(view, loadEverySpec(projectDir, plans, deps.runner).nodes, newPlansIn(plans.record));
   if (problems.length === 0) return "card check: clean";
   return [...problems.map(({ path, problem }) => `${path}: ${problem}`), `card check: ${problems.length} ${problems.length === 1 ? "problem" : "problems"}`].join("\n");
 }

@@ -12,6 +12,20 @@ export interface RecordView {
   doc(path: string): unknown;
 }
 
+// The documents directly in a folder, which ends with a slash. One question per spec is asked of thousands of paths.
+export function pathsIn(view: Pick<RecordView, "paths">, folder: string): string[] {
+  const paths = view.paths();
+  let from = 0;
+  for (let to = paths.length; from < to;) {
+    const middle = (from + to) >> 1;
+    if (paths[middle]! < folder) from = middle + 1;
+    else to = middle;
+  }
+  const inside: string[] = [];
+  for (let path = paths[from]; path?.startsWith(folder); path = paths[++from]) if (!path.includes("/", folder.length)) inside.push(path);
+  return inside;
+}
+
 // Every document read up front: a reader over many specs costs two git spawns, however many it opens.
 export function readRecordSnapshot(port: Pick<RecordPort, "blobIdsByPath" | "readBlobs">, tip: string): Result<RecordView> {
   const versions = port.blobIdsByPath(tip);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { branchProblem } from "../commands/crew/before-start";
 import { executionDeps } from "../commands/crew/runtime";
 import { run } from "../dispatch";
 import { bookkeeping, change } from "../hub/change";
@@ -8,20 +9,24 @@ import { openHub, type Hub } from "../hub/open";
 import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { stepTo, storeStep } from "../record/confirmed";
 import type { OpenUpkeep } from "../sync/keep-current";
+import { FILES_LAYOUT } from "../mainline/committed-files";
 import { silenceLine } from "../sync/bring-up-to-date";
 import { storeRemoteRefs } from "../sync/remote-refs";
+import { planSourceOf } from "../plan/read-plans";
+import { boardInputs, specFixture } from "./board-factories";
 import { putClaim } from "./claims-in-hub";
 import { claim } from "./factories";
-import { fakeRecord, historyOf, seedRecord } from "./fake-record";
+import { fakeRecord, historyOf, seedRecord, viewOf } from "./fake-record";
 import { valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
-import { gitStub, STUB_ORIGIN } from "./stub-runner";
+import { gitStub, publishedBranch, STUB_ORIGIN, type CannedRuns } from "./stub-runner";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 // Commands where GitHub never answers. Whatever asks it waits for good, and the test with it.
 
 const NOW = new Date(2026, 11, 29, 14, 0).getTime(), HOUR = 60 * 60_000, SESSION = "ab12cd34-0000-4000-8000-000000000000";
 const PHASES = [phaseDoc({ id: "1", tasks: [task({ id: "1.1" }), task({ id: "1.2" })] })];
+const MAIN = "a".repeat(40);
 const ASKS = /^(?:ls-remote|fetch|push|pull)$/;
 let tree: Tree, hub: Hub, project: string, said: string[], asked: string[], looks: string[], waits: number;
 let quiet: ReturnType<typeof spyOn<Console, "error">>;
@@ -39,7 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   quiet.mockRestore();
   valueOf(change(hub, (db) => {
-    for (const table of ["remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["folders", "remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -68,11 +73,11 @@ function storeBoard(): void {
 }
 
 // The other commands of this clone that Git answers without a network. Whatever is not listed fails, as in a new clone.
-function command(now = NOW, answers = false) {
+function command(now = NOW, answers = false, more: CannedRuns = []) {
   const known = (argv: readonly string[]) => {
     try { return git.run(argv); } catch { return { code: 1, stdout: "", stderr: "unknown here" }; }
   };
-  const git = gitStub({ commonDir: join(tree.root, ".git"), answers: [[["git", "rev-parse", "--show-toplevel"], { stdout: tree.root }]] });
+  const git = gitStub({ commonDir: join(tree.root, ".git"), answers: [[["git", "rev-parse", "--show-toplevel"], { stdout: tree.root }], ...more] });
   const never = new Promise<never>(() => {});
   const upkeep: OpenUpkeep = () => ({ ok: true, value: { hub, project, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "unused" }), settle: async () => {}, current: async () => {},
     refresh: async () => { waits++; if (!answers) return never; readAt(now); return true; } } });
@@ -96,10 +101,55 @@ test("whoever shows or saves gets the last known board at once, and one look sta
   expect({ looks, waits, said, asked }).toEqual({ looks: [tree.root], waits: 0, said: [], asked: [] });
 });
 
+test("a new plan and a session's document are saved at once, and everybody here sees them", async () => {
+  readAt(NOW - HOUR);
+  valueOf(change(hub, (db) => (db.run("UPDATE synced SET main_name = 'main', main_tip = ? WHERE project = ?", [MAIN, project]), { ok: true, value: undefined, events: "bookkeeping" })));
+  valueOf(bookkeeping.keepMainDocuments(hub, project, { was: null, tip: MAIN, layout: FILES_LAYOUT, files: new Map([["docs/specs/beta/CLAUDE.md", "# Beta"]]) }));
+  const { dir } = tree.spec("beta", { "CLAUDE.md": "# Beta", "ledger/INDEX.md": "# Ledger", "phases/phase-1.md": "# Build" });
+  const draft = tree.write("draft.json", JSON.stringify({ phases: [{ id: "1", file: "phases/phase-1.md", title: "Build", work: "code", needs: [], pr: "A", tasks: ["Write it"] }] }));
+  const ask = command(NOW, false, [[["git", "rev-parse", "--show-prefix"], {}], [["git", "rev-parse", "HEAD"], { stdout: MAIN }], [["git", "cat-file", "-e", MAIN + "^{commit}"], {}],
+    [["git", "diff", "--quiet", `${MAIN}...${MAIN}`, "--", dir], {}]]);
+  expect(await ask("session", "register", "create", "beta")).toContain("session: create beta registered");
+  expect(await ask("plan", "apply", "beta", "--file", draft)).toContain("plan: beta is on the board (1 phase, 1 task) · progress.md written · saved here, not sent yet");
+  expect(await ask("plan", "show", "beta")).toContain("1 Build · 1 open");
+  // As after a crash between the two.
+  unlinkSync(join(dir, "progress.md"));
+  expect(await ask("plan", "apply", "beta", "--file", draft)).toContain("progress.md written");
+  expect(hub.db.query("SELECT kind FROM unsent ORDER BY id").all()).toEqual([{ kind: "session" }, { kind: "newPlan" }]);
+  const pack = await ask("context", "status", "beta");
+  expect(pack).toContain("Session: create by");
+  expect(pack).toContain("doctor: clean");
+  expect(await ask("session", "end")).toContain("ends by itself");
+  expect({ waits, asked }).toEqual({ waits: 0, asked: [] });
+});
+
+test("whoever registers in the main folder goes by the main that is known, and asks when nobody looked for a while", async () => {
+  const register = async (looked: number) => {
+    readAt(looked);
+    asked = [];
+    await command(NOW, false, [[["git", "symbolic-ref", "--short", "-q", "HEAD"], { stdout: "main" }], ...publishedBranch("main", MAIN)])("session", "register", "prep", "beta");
+    return asked.map((argv) => argv.split(" ")[1]);
+  };
+  expect(await register(NOW - HOUR)).toEqual(["ls-remote", "fetch"]);
+  expect(await register(NOW - 60_000)).toEqual([]);
+});
+
 test("a board that was just read starts no look", async () => {
   readAt(NOW - 5_000);
   await command()("plan", "show", "alpha");
   expect(looks).toEqual([]);
+});
+
+test("a folder whose turn has come is reason enough for a look, also while somebody who waits keeps the board young", async () => {
+  const folder = (checkedAt: number) => valueOf(bookkeeping.rememberFolders(hub, join(tree.root, ".git"), checkedAt, [{ path: "/w/1", head: MAIN, main: MAIN, mergeBase: MAIN, committed: "[]", edited: "[]", editedSpecs: "[]", checkedAt, busy: 0, unreadAt: null, unreadWhy: null }], []));
+  readAt(NOW - 5_000);
+  folder(NOW - 50_000);
+  await command()("plan", "show", "alpha");
+  expect(looks).toEqual([]);
+  readAt(NOW + 10_000);
+  await command(NOW + 15_000)("plan", "show", "alpha");
+  await command(NOW + 16_000)("plan", "show", "alpha");
+  expect({ looks, waits }).toEqual({ looks: [tree.root], waits: 0 });
 });
 
 test("the first command of a project waits once, because there is nothing to show", async () => {
@@ -164,4 +214,16 @@ test("a round of an older version doesn't list what others left, so the board is
   listed({}, NOW - HOUR);
   await command()("plan", "show", "alpha");
   expect(looks).toEqual([tree.root]);
+});
+
+test("a preview names the branches in the way of a start as a round listed them, and says when none did", async () => {
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phaseDoc({ id: "1", pr: "A" })], { layout: RECORD_LAYOUT })) });
+  const git = gitStub({ commonDir: join(tree.root, ".git"), answers: [[["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], { stdout: "main\n" }],
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree ${tree.root}\nHEAD ${MAIN}\nbranch refs/heads/main\n` }], [["git", "cat-file", "-e", "c".repeat(40) + "^{commit}"], { code: 1 }]] });
+  const problem = () => branchProblem(tree.root, "alpha", boardInputs([specFixture("alpha")], { plans, prs: { ok: true, value: [] } }), { runner: git }, []);
+  expect(await problem()).toBe("origin's branches were not listed yet");
+  listed({ "refs/heads/feat/alpha-pr-z": MAIN, "refs/heads/feat/alphabet-pr-a": MAIN }, NOW - HOUR);
+  expect(await problem()).toBe("feat/alpha-pr-z already exists (origin); remove or merge it first");
+  listed({ "refs/heads/feat/alpha": "c".repeat(40) }, NOW);
+  expect(await problem()).toBe("Unverified work on origin/feat/alpha");
 });

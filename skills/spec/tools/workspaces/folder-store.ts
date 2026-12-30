@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { processGone, processHolder } from "../core/pid-file";
 import { gitCommonDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
@@ -5,6 +6,7 @@ import { bookkeeping, type FolderRow } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import type { Lease } from "../hub/lease";
 import { fromHub, tellHub } from "./clone-hub";
+import { LOOK_AGAIN_MS } from "./folder-rules";
 import type { FolderFacts } from "./folders";
 
 // What earlier looks found in the folders of this clone. Empty where there is no hub to ask, and then every folder is read.
@@ -13,9 +15,14 @@ export function knownFolders(git: Git): ReadonlyMap<string, FolderFacts> {
   return (common.ok && fromHub(git, (hub) => foldersIn(hub, common.value))) || new Map();
 }
 
+// Whether a folder's turn has come. Commands read none of those themselves (shared-look.ts).
+export const foldersWait = (db: Database, commonDir: string, now: number): boolean =>
+  db.query("SELECT 1 FROM folders WHERE common_dir = ? AND max(coalesce(checked_at, 0), coalesce(unread_at, 0)) BETWEEN 1 AND ? LIMIT 1").get(commonDir, now - LOOK_AGAIN_MS) !== null;
+
 // A read ends after 10 s and a look after 15 s. What a process holds that died is free at once.
 const READ_MS = 30_000;
-// Folders whose turn has come are read this often in a clone, whoever looks and however many do.
+// Folders whose turn has come are read this often in a clone, whoever looks and however many do. A command ends long before
+// that, so its end frees nothing.
 const PERIOD_MS = 15_000;
 
 // What only one look at a time does. Nobody waits for a turn that somebody else has. Without a hub there is nobody to share
@@ -32,12 +39,12 @@ export interface FolderTurns {
 export function folderTurns(git: Git, now: number): FolderTurns {
   const common = gitCommonDir(git), clone = common.ok ? common.value : "";
   const held: Lease[] = [];
-  const taken = (names: readonly string[], ms: number): readonly Lease[] | undefined => {
-    const leases = names.length ? fromHub(git, (hub) => bookkeeping.takeLeases(hub, names, processHolder(process.pid), now, ms, processGone)) : undefined;
+  const taken = (names: readonly string[], ms: number, isFree?: (holder: string) => boolean): readonly Lease[] | undefined => {
+    const leases = names.length ? fromHub(git, (hub) => bookkeeping.takeLeases(hub, names, processHolder(process.pid), now, ms, isFree)) : undefined;
     return leases?.ok ? leases.value : undefined;
   };
   const take = (names: readonly string[]) => {
-    const leases = taken(names, READ_MS);
+    const leases = taken(names, READ_MS, processGone);
     held.push(...leases ?? []);
     return leases ? new Set(leases.map(({ name }) => name)) : new Set(names);
   };

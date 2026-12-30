@@ -1,5 +1,5 @@
 import type { FileChange } from "../core/land-on-ref";
-import { namedSpecs } from "./change-kinds";
+import { kindOf, namedSpecs } from "./change-kinds";
 import { planSaved, type RecordOp, type Validate } from "./plan-writes";
 import type { UnsentChange } from "./unsent";
 import { viewWith, type RecordView } from "./view";
@@ -51,7 +51,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   const group: Group = { send: [], wait: [], drop: [] };
   let withWaiting = confirmed, board = confirmed;
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>(), unplannedSpecs = new Set<unknown>();
-  const taken = new Map<string, string>();
+  const taken = new Map<string, string>(), lostPlans = new Map<unknown, string>();
   for (const change of unsent) {
     const dependency = ports.dependency?.(change);
     const plan = planForGroup(change, ports, group, unplannedSpecs);
@@ -60,7 +60,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       continue;
     }
     const later = plan(withWaiting), touched = "ops" in later ? later.ops : [];
-    const lost = touched.flatMap(({ path }) => taken.get(path) ?? [])[0];
+    const lost = specsOf(change).flatMap((spec) => lostPlans.get(spec) ?? [])[0] ?? touched.flatMap(({ path }) => taken.get(path) ?? [])[0];
     if (lost !== undefined) {
       group.drop.push({ change, reason: `it was meant for something that found no place: ${lost}`, keep: true });
       continue;
@@ -85,6 +85,7 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       else {
         group.drop.push({ change, reason: written.refused });
         for (const path of written.taken ?? []) taken.set(path, written.refused);
+        if (kindOf(change.command)?.bringsPlan) for (const spec of specs) lostPlans.set(spec, written.refused);
       }
     } else if (written && "hold" in written && written.hold !== undefined) wait(written.hold, "board");
     else if (written && "wait" in written) wait(written.wait, "publication");
@@ -134,4 +135,4 @@ function planForGroup(change: UnsentChange, { planners, tooEarly }: GroupPorts, 
   for (const spec of specsOf(change)) unplanned.add(spec);
 }
 
-const specsOf = ({ args, id }: UnsentChange): (string | number)[] => { const specs = namedSpecs(args); return specs.length ? specs : [id]; };
+const specsOf = (change: UnsentChange): (string | number)[] => { const specs = namedSpecs(change); return specs.length ? specs : [change.id]; };
