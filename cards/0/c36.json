@@ -8,5 +8,6 @@
     "spec-workflow"
   ],
   "coveredBy": [],
-  "createdAt": "2026-12-26T09:16:35-08:00"
+  "createdAt": "2026-12-26T09:16:35-08:00",
+  "note": "Checked 2026-12-30 at 2.137.0. Fixed: 2, 3, 7. Open: 1 (a worker that stops on text while it holds its phase gets Hand off now on every tick, crew/tick-step.ts), 4 (a phase without tasks never counts as done), 5 (phase add --needs none is refused, phases/args.ts idList), 6 (ship-alone groups are frozen at start, crew release covers most of it). Two more of the same kind, reproduced: a PR group with a hyphen can't be babysat (launch/title.ts, claims/pr-claim.ts), and a task finished with evidence on main makes its phase look in progress in the main checkout, so a claim is refused (board/joined-activity.ts, claims/rules.ts)."
 }
