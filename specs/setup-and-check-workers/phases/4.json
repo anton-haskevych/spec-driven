@@ -4,7 +4,8 @@
   "outcome": "No surprise windows from an overseer.",
   "file": "phases/phase-4-no-more-tabs.md",
   "needs": [
-    "2"
+    "2",
+    "3"
   ],
   "pr": "A",
   "work": "code",
@@ -17,12 +18,17 @@
     },
     {
       "id": "4.2",
-      "text": "An agent test gives fresh agents each new message in an isolated copy, and a script scores the next command they choose",
+      "text": "An agent test gives fresh agents each new message, taken from the code that prints it, in an isolated copy, and a script scores the next command they choose",
       "done": false
     },
     {
       "id": "4.3",
       "text": "The test ran once on the release candidate, and messages that misled an agent are corrected",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "The agent test also stops a setup worker right after a pretend outside change and before its tick; a fresh agent goes on with a note, without one and with an unclear result, and the change happens once",
       "done": false
     }
   ]

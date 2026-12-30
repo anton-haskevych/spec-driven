@@ -9,7 +9,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "Record from one real Claude Cloud session whether public sites, gh and a browser work there and whether a Spec-Evidence line arrives as written",
+      "text": "Record from one real Claude Cloud session whether public sites, gh and a browser work there and whether a commit with a Spec-Evidence note and its text arrives as written",
       "done": false
     }
   ]

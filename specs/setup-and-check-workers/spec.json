@@ -1,6 +1,6 @@
 {
   "name": "setup-and-check-workers",
-  "planVersion": 1,
+  "planVersion": 2,
   "phases": [
     "1",
     "2",
@@ -13,5 +13,6 @@
   "joinedAt": "2026-12-30T02:24:32-08:00",
   "joinedFrom": "75cb313ed9a1816ff6dff6a5276b6c4272e48ae6",
   "layout": 5,
-  "status": "draft"
+  "status": "draft",
+  "lastRevision": "addd6a430c88c02772fa740f16143e07c251408c405c890b3c778d1d813d8f5f"
 }

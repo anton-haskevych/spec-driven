@@ -12,12 +12,12 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "A crew picks ready setup and check phases and starts them in the background, by itself and by name",
+      "text": "A crew picks ready setup and check phases and starts them in the background, by itself and by name; the overseer can message and stop them, and the line at the end says what was seen or done",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "Two of them run side by side, also beside code of the same spec, unless they share files",
+      "text": "Two of them run side by side, also beside code of the same spec, with and without a shared branch, unless they share files",
       "done": false
     },
     {
@@ -48,6 +48,16 @@
     {
       "id": "2.8",
       "text": "Guides and messages no longer say that crews run code only or \"task phase\"",
+      "done": false
+    },
+    {
+      "id": "2.9",
+      "text": "The work kind and the tasks already finished are saved with every launch, here and in the cloud",
+      "done": false
+    },
+    {
+      "id": "2.10",
+      "text": "The worker's brief names needed code that its folder lacks and the branch that has it",
       "done": false
     }
   ]

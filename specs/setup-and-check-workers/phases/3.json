@@ -17,7 +17,7 @@
     },
     {
       "id": "3.2",
-      "text": "For setup and checks only a finished task counts as progress, and a try counts also when its commits cannot be read",
+      "text": "For setup and checks only a task finished since the launch counts as progress, so tasks finished before the first try don't add one; a try counts also when its commits or tasks cannot be read",
       "done": false
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "id": "3.4",
-      "text": "The simulator plays an outside change that is interrupted, and finds a repeat when the rule is broken on purpose",
+      "text": "The simulator interrupts an outside change: the note reaches the next worker and the crew stops after two tries, and it notices when either rule is broken on purpose",
       "done": false
     }
   ]
