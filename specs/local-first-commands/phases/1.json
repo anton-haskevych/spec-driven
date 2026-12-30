@@ -37,6 +37,11 @@
       "id": "1.6",
       "text": "Ask Git once which branches are on main instead of once per branch [D9]",
       "done": false
+    },
+    {
+      "id": "1.7",
+      "text": "Ask Git once which worktrees are on main in trees prune [D4] [D9]",
+      "done": false
     }
   ]
 }
