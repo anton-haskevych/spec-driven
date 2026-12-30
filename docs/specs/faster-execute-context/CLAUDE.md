@@ -1,7 +1,7 @@
 ---
 created: 2026-12-11T14:20:58-08:00
 updated: 2026-12-11T14:36:19-08:00
-status: draft
+status: done
 area: [agent-tooling, tools]
 domain: [spec-workflow]
 scope: [improvement]
