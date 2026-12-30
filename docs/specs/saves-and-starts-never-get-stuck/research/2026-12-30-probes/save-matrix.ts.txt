@@ -1,0 +1,31 @@
+// Every push of one save × what can become of it, then ONE new commit, then the same command again (twice).
+import { join } from "node:path";
+const root = Bun.argv[2]!, tools = join(root, "skills/spec/tools");
+const { repoWithOrigin, isolatedRunner } = await import(join(tools, "tests/git-repo.ts"));
+const { publishDocsReport } = await import(join(tools, "commands/publish-docs.ts"));
+const doc = "docs/specs/a/progress.md", steps = ["1 branch", "2 docs to main", "3 merge back to branch"];
+const timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
+const refused = { code: 1, stdout: "", stderr: "error: failed to push some refs to 'origin'" };
+for (const [at, step] of steps.entries()) for (const fate of ["refused", "no answer, never arrived", "no answer, but arrived"]) {
+  const repo = repoWithOrigin("probe-matrix-", "main", "pilot");
+  repo.write(doc, "start\n"); repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\n---\n");
+  repo.commitAll("spec a"); repo.git("push", "-q", "origin", "main"); repo.git("checkout", "-q", "-b", "feat");
+  repo.write(doc, "round 1\n"); repo.commitAll("round 1");
+  let pushes = 0, offline = false;
+  const faulty = { run(argv: string[], options: unknown) {
+    if (offline && argv[1] === "ls-remote") return timeout;
+    if (argv[1] !== "push" || pushes++ !== at) return isolatedRunner.run(argv, options);
+    if (fate === "refused") return refused;
+    offline = true;
+    if (fate.endsWith("but arrived")) isolatedRunner.run(argv, options);
+    return timeout;
+  } } as typeof isolatedRunner;
+  const save = (r: typeof isolatedRunner) => { try { return publishDocsReport(repo.dir, ["a"], r); } catch (e) { return "THREW " + (e as Error).message; } };
+  save(faulty);
+  repo.write(doc, "round 2\n"); repo.commitAll("round 2");
+  save(isolatedRunner); const last = save(isolatedRunner);
+  const main = repo.git("--git-dir", repo.origin, "show", "main:" + doc).trim();
+  const why = last.split("\n").filter(l => l.startsWith("publish-docs:")).at(-1)?.slice(14, 110) ?? "";
+  console.log(`${step.padEnd(24)}| ${fate.padEnd(26)}| ${main === "round 2" ? "recovers" : /resolve-docs/.test(why) ? "names a next step: " + why : "STUCK: " + why}`);
+  repo.cleanup();
+}

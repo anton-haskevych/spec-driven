@@ -1,0 +1,14 @@
+// The crew-lane road (merge-back --push publishes with "lane-docs"): main took the docs, the merge back failed once, then the worker commits on.
+import { join } from "node:path";
+const root = process.argv[2]!, tools = join(root, "skills/spec/tools");
+const { repoWithOrigin, isolatedRunner } = await import(join(tools, "tests/git-repo.ts")); const { gitAt } = await import(join(tools, "core/git.ts"));
+const { publishDocs } = await import(join(tools, "publish/publish.ts"));
+const doc = "docs/specs/a/progress.md", repo = repoWithOrigin("probe-lane-", "main", "pilot");
+repo.write(doc, "start\n"); repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\n---\n"); repo.commitAll("spec a"); repo.git("push", "-q", "origin", "main"); repo.git("checkout", "-q", "-b", "lane");
+const onMain = () => repo.git("--git-dir", repo.origin, "show", "main:" + doc).trim();
+const show = (n: string, r: any) => console.log(n, JSON.stringify(r.ok ? { ok: true, kind: r.value.kind, sha: r.value.sha?.slice(0, 7), mergedBack: r.value.snapshotMerged } : r).slice(0, 260), `· main has "${onMain()}"`);
+repo.write(doc, "round 1\n"); repo.commitAll("round 1"); repo.git("push", "-q", "origin", "lane");
+const failing = { run(argv: string[], o: unknown) { return argv[1] === "merge" ? { code: 1, stdout: "", stderr: "error: Your local changes would be overwritten by merge" } : isolatedRunner.run(argv, o); } } as typeof isolatedRunner;
+show("1. publish, merge back fails once:", publishDocs(gitAt(repo.dir, failing), { defaultBranch: "main", spec: "a" }));
+for (const n of [2, 3]) { repo.write(doc, `round ${n}\n`); repo.commitAll(`round ${n}`); repo.git("push", "-q", "origin", "lane"); show(`${n}. round ${n}, publish again:         `, publishDocs(gitAt(repo.dir, isolatedRunner), { defaultBranch: "main", spec: "a" })); }
+repo.cleanup();

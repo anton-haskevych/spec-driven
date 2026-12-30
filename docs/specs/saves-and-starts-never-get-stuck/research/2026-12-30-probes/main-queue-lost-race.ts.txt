@@ -1,0 +1,24 @@
+// Unmodified code, on main: the queue's own dead end. The push loses a race against a merge on GitHub, in GitHub's words.
+import { join } from "node:path";
+const root = process.argv[2]!, tools = join(root, "skills/spec/tools");
+const { repoWithOrigin, isolatedRunner } = await import(join(tools, "tests/git-repo.ts"));
+const { publishDocsReport } = await import(join(tools, "commands/publish-docs.ts")); const { resolveDocsReport } = await import(join(tools, "commands/resolve-docs.ts")); const { pushReport } = await import(join(tools, "commands/push.ts"));
+const { deliverDocuments } = await import(join(tools, "publish/delivery.ts")); const { openHub } = await import(join(tools, "hub/open.ts")); const { documentNotice } = await import(join(tools, "publish/doc-queue.ts"));
+const doc = "docs/specs/a/progress.md", repo = repoWithOrigin("probe-mainroad-", "main", "pilot"), hub = openHub().value;
+repo.write(doc, "start\n"); repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\n---\n"); repo.commitAll("spec a"); repo.git("push", "-q", "origin", "main");
+const onMain = () => repo.git("--git-dir", repo.origin, "show", "main:" + doc).trim(), last = (t: string) => t.trim().split("\n").at(-1)!.slice(0, 200);
+let first = true;
+const race = { run(argv: string[], o: unknown) {
+  if (argv[1] !== "push" || !first) return isolatedRunner.run(argv, o);
+  first = false; const ref = "refs/heads/main";
+  return { code: 1, stdout: `To https://github.com/o/r.git\n!\tabc:${ref}\t[remote rejected] (cannot lock ref '${ref}': is at ${"1".repeat(40)} but expected ${"2".repeat(40)})\nDone\n`, stderr: "remote: GitHub found 358 vulnerabilities on o/r's default branch\nerror: failed to push some refs\n" };
+} } as typeof isolatedRunner;
+repo.write(doc, "round 1\n"); repo.commitAll("round 1");
+console.log("1. save:", last(publishDocsReport(repo.dir, ["a"], isolatedRunner)));
+const project = hub.db.query("SELECT project FROM document_saves LIMIT 1").get().project; deliverDocuments(hub, project, race);
+console.log("   what the agent is told later:", JSON.stringify(documentNotice(project, "a")));
+for (const n of [2, 3]) { repo.write(doc, `round ${n}\n`); repo.commitAll(`round ${n}`); console.log(`${n}. save round ${n}:`, last(publishDocsReport(repo.dir, ["a"], isolatedRunner))); deliverDocuments(hub, project, isolatedRunner); }
+console.log("4. push:", last(pushReport(repo.dir, [], isolatedRunner))); deliverDocuments(hub, project, isolatedRunner);
+console.log("5. resolve-docs a:", last(resolveDocsReport(repo.dir, ["a"], { runner: isolatedRunner, home: repo.root, now: new Date(), env: { CLAUDE_CODE_SESSION_ID: "probe" } }))); deliverDocuments(hub, project, isolatedRunner);
+console.log("   main has", JSON.stringify(onMain()), "· waiting:", hub.db.query("SELECT held, count(*) AS n FROM document_saves WHERE landed IS NULL GROUP BY held").all());
+hub.close(); repo.cleanup();

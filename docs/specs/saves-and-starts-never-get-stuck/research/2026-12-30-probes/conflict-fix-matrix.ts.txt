@@ -1,0 +1,24 @@
+// Conflict fixes: when does the folder get its new commit, and what became of each push?
+import { writeFileSync } from "node:fs"; import { join } from "node:path";
+const root = process.argv[2]!, tools = join(root, "skills/spec/tools");
+const { repoWithOrigin, isolatedRunner } = await import(join(tools, "tests/git-repo.ts"));
+const { publishDocsReport } = await import(join(tools, "commands/publish-docs.ts")); const { resolveDocsReport } = await import(join(tools, "commands/resolve-docs.ts"));
+const doc = "docs/specs/a/progress.md", timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" }, refused = { code: 1, stdout: "", stderr: "error: failed to push some refs to 'origin'" };
+for (const when of ["during the fix", "after push 1 failed", "after push 2 failed"]) for (const fate of when === "during the fix" ? ["works"] : ["refused", "no answer, but arrived"]) {
+  const repo = repoWithOrigin("probe-rm-", "main", "pilot");
+  repo.write(doc, "start\n"); repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\n---\n"); repo.commitAll("spec a"); repo.git("push", "-q", "origin", "main");
+  repo.git("branch", "feat"); repo.write(doc, "peer\n"); repo.commitAll("peer"); repo.git("push", "-q", "origin", "main"); repo.git("switch", "-q", "feat"); repo.write(doc, "mine\n"); repo.commitAll("mine");
+  publishDocsReport(repo.dir, ["a"], isolatedRunner);
+  let n = 0, offline = false; const at = when.includes("push 1") ? 1 : 2;
+  const faulty = { run(argv: string[], o: unknown) { if (offline && argv[1] === "ls-remote") return timeout; if (argv[1] !== "push" || ++n !== at || fate === "works") return isolatedRunner.run(argv, o); if (fate === "refused") return refused; offline = true; isolatedRunner.run(argv, o); return timeout; } } as typeof isolatedRunner;
+  const resolve = (r: typeof isolatedRunner, ...a: string[]) => { try { return resolveDocsReport(repo.dir, ["a", ...a], { runner: r, home: repo.root, now: new Date(), env: { CLAUDE_CODE_SESSION_ID: "probe" } }); } catch (e) { return "THREW " + (e as Error).message; } };
+  resolve(isolatedRunner); const tree = repo.git("worktree", "list", "--porcelain").split("\n").find((x: string) => x.includes(".resolve-docs-"))!.slice(9);
+  writeFileSync(join(tree, doc), "both\n"); repo.git("-C", tree, "commit", "-qam", "resolve");
+  if (when !== "during the fix") resolve(faulty, "--push"); offline = false;
+  repo.write("docs/specs/a/notes.md", "more\n"); repo.commitAll("the agent goes on");
+  const one = resolve(isolatedRunner, "--push"), two = resolve(isolatedRunner, "--push"), save = publishDocsReport(repo.dir, ["a"], isolatedRunner);
+  const show = (p: string) => { try { return repo.git("--git-dir", repo.origin, "show", "main:" + p).trim(); } catch { return "—"; } };
+  const done = show(doc) === "both" && show("docs/specs/a/notes.md") === "more";
+  console.log(`new commit ${when.padEnd(20)}| ${fate.padEnd(23)}| ${done ? "recovers" : "STUCK"} | fix on main: ${show(doc) === "both"} · later notes on main: ${show("docs/specs/a/notes.md") === "more"} | ${(done ? "" : (two.split("\n").at(-1) + " ‖ " + save.split("\n").at(-1)).replaceAll(repo.root, "…")).slice(0, 230)}`);
+  repo.cleanup();
+}

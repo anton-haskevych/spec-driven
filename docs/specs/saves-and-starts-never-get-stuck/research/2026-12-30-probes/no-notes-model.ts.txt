@@ -1,0 +1,54 @@
+// My own model of "no notes": a save is worked out from HEAD and origin alone. Git's ancestry is the only record.
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs"; import { join } from "node:path"; import { tmpdir } from "node:os";
+const env = { ...process.env, GIT_AUTHOR_NAME: "p", GIT_AUTHOR_EMAIL: "p@e", GIT_COMMITTER_NAME: "p", GIT_COMMITTER_EMAIL: "p@e", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const raw = (dir: string, args: string[], input?: string, extra = {}) => { const r = Bun.spawnSync(["git", ...args], { cwd: dir, env: { ...env, ...extra }, stdin: input === undefined ? "ignore" : Buffer.from(input), stderr: "pipe" }); return { code: r.exitCode, out: r.stdout.toString().trim(), err: r.stderr.toString() }; };
+const git = (dir: string, ...a: string[]) => { const r = raw(dir, a); if (r.code) throw Error(a.join(" ") + ": " + r.err); return r.out; };
+type Fate = "ok" | "offline at fetch" | "stopped before the push" | "refused" | "no answer, arrived" | "no answer, never arrived" | "only the branch arrived";
+let net = 0;
+function save(dir: string, fate: Fate): string {
+  net++; if (fate === "offline at fetch") return "try again: offline";
+  git(dir, "fetch", "-q", "origin", "main");
+  const head = git(dir, "rev-parse", "HEAD"), main = git(dir, "rev-parse", "origin/main"), base = git(dir, "merge-base", head, main);
+  const changed = raw(dir, ["diff", "--name-status", "--no-renames", base, head, "--", "docs"]).out.split("\n").filter(Boolean).map((l) => l.split("\t") as [string, string]);
+  const news = changed.filter(([, p]) => raw(dir, ["diff", "--quiet", main, head, "--", p]).code !== 0);
+  let mine = head, pub = "";
+  if (news.length) {
+    const index = { GIT_INDEX_FILE: join(dir, ".git", "probe-index") }; raw(dir, ["read-tree", base], undefined, index);
+    const entries = changed.map(([s, p]) => s === "D" ? `0 ${"0".repeat(40)}\t${p}` : git(dir, "ls-tree", head, "--", p).replace(/^(\d+) blob (\w+)\t/, "$1 $2\t")).join("\n") + "\n";
+    raw(dir, ["update-index", "--index-info"], entries, index);
+    const x = git(dir, "commit-tree", raw(dir, ["write-tree"], undefined, index).out, "-p", base, "-m", "documents of feat");
+    const merged = raw(dir, ["merge-tree", "--write-tree", main, x]); if (merged.code === 1) return "conflict"; if (merged.code) throw Error(merged.err);
+    pub = git(dir, "commit-tree", merged.out.split("\n")[0]!, "-p", main, "-p", x, "-m", "publish");
+    mine = git(dir, "commit-tree", head + "^{tree}", "-p", head, "-p", x, "-m", "record"); git(dir, "update-ref", "refs/heads/feat", mine, head);
+  }
+  if (fate === "stopped before the push") return "stopped";
+  const specs = [`${mine}:refs/heads/feat`, ...(pub ? [`${pub}:refs/heads/main`] : [])]; net++;
+  if (fate === "refused" || fate === "no answer, never arrived") return "try again: " + fate;
+  const sent = raw(dir, ["push", "-q", "origin", ...(fate === "only the branch arrived" ? specs.slice(0, 1) : specs)]);
+  return fate === "ok" && sent.code === 0 ? "saved" : "try again: " + fate + sent.err.slice(0, 80);
+}
+const lines = (n: number) => Array.from({ length: 12 }, (_, i) => `line ${i} v${n}`);
+const fates: Fate[] = ["ok", "offline at fetch", "stopped before the push", "refused", "no answer, arrived", "no answer, never arrived", "only the branch arrived"];
+let seed = Number(process.argv[2] ?? 1); const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+let bad = 0, runs = 0, cuts = 0, self = 0, most = 0; const until = Date.now() + Number(process.argv[3] ?? 25000);
+while (Date.now() < until) {
+  runs++; const root = mkdtempSync(join(tmpdir(), "probe-model-")), dir = join(root, "w"), peer = join(root, "p"), log: string[] = [];
+  try {
+    git(root, "init", "-q", "--bare", "-b", "main", "o.git"); git(root, "clone", "-q", "o.git", "w"); mkdirSync(join(dir, "docs")); const doc = lines(0); writeFileSync(join(dir, "docs/a"), doc.join("\n") + "\n"); writeFileSync(join(dir, "code"), "0\n"); git(dir, "add", "-A"); git(dir, "commit", "-qm", "base"); git(dir, "push", "-q", "origin", "HEAD:main"); git(root, "clone", "-q", "o.git", "p"); git(dir, "switch", "-qc", "feat");
+    const want: string[] = [...doc]; let extra: string | undefined, v = 0;
+    const agent = () => { v++; const i = rnd(4); const text = readFileSync(join(dir, "docs/a"), "utf8").split("\n"); text[i] = want[i] = `mine ${v}`; writeFileSync(join(dir, "docs/a"), text.join("\n")); if (rnd(3) === 0) writeFileSync(join(dir, "code"), v + "\n"); if (rnd(4) === 0) { if (extra === undefined) { extra = `note ${v}`; writeFileSync(join(dir, "docs/b"), extra + "\n"); } else { extra = undefined; rmSync(join(dir, "docs/b")); } } git(dir, "add", "-A"); git(dir, "commit", "-qm", "agent " + v); log.push("commit"); };
+    const other = () => { v++; git(peer, "pull", "-q", "origin", "main"); const i = 8 + rnd(4), text = readFileSync(join(peer, "docs/a"), "utf8").split("\n"); text[i] = want[i] = `peer ${v}`; writeFileSync(join(peer, "docs/a"), text.join("\n")); git(peer, "commit", "-qam", "peer " + v); git(peer, "push", "-q", "origin", "HEAD:main"); log.push("peer"); };
+    agent();
+    for (let step = 0; step < 9; step++) switch (rnd(6)) {
+      case 0: agent(); break; case 1: other(); break;
+      case 2: raw(dir, ["push", "-q", "origin", "HEAD:refs/heads/feat"]); log.push("background push"); break;
+      case 3: { git(dir, "fetch", "-q", "origin"); const m = raw(dir, ["merge", "-q", "--no-edit", "origin/main"]); log.push("merge main"); if (m.code) { self++; throw Error("merge main conflicts with itself"); } break; }
+      default: { const f = fates[rnd(fates.length)]!; const r = save(dir, f); log.push(`save [${f}] ${r.slice(0, 24)}`); if (f !== "ok") cuts++; if (r === "conflict") throw Error("self conflict"); agent(); }
+    }
+    let tries = 0, r = ""; do { r = save(dir, "ok"); tries++; } while (r !== "saved" && tries < 4); most = Math.max(most, tries);
+    const show = (p: string) => raw(root, ["--git-dir", "o.git", "show", "main:" + p]), got = show("docs/a").out.split("\n");
+    if (r !== "saved" || want.some((l, i) => got[i] !== l)) throw Error("main lacks something: " + r); if ((show("docs/b").code === 0) !== (extra !== undefined)) throw Error("added or deleted document is wrong"); if (show("code").out !== "0") throw Error("code leaked");
+    git(dir, "fetch", "-q", "origin"); if (raw(dir, ["merge", "-q", "--no-edit", "origin/main"]).code) throw Error("last merge of main conflicts");
+  } catch (e) { bad++; if (bad < 4) console.log("BAD", (e as Error).message.slice(0, 160), "|", log.join(" · ")); } finally { rmSync(root, { recursive: true, force: true }); }
+}
+console.log(JSON.stringify({ seed: process.argv[2], runs, cuts, bad, self, mostTries: most }));
