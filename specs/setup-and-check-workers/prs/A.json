@@ -1,5 +1,80 @@
 {
   "group": "A",
   "branch": "feat/setup-and-check-workers-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 220,
+  "headRefOid": "0d796b7fcf70a40a701e4177be286b2626ca9bce",
+  "delivery": {
+    "number": 220,
+    "base": "main",
+    "head": "0d796b7fcf70a40a701e4177be286b2626ca9bce",
+    "phases": [
+      {
+        "id": "1",
+        "tasks": [
+          "1.2",
+          "1.3",
+          "1.4",
+          "1.5",
+          "1.6"
+        ],
+        "commits": [
+          "f13e427c7bce13df5460bae4a4f39a723b6dbdb0",
+          "3fa45ef365379b7ef5c5c6860fc006a696394bb5",
+          "797c4edf498bef7f55b0b4518a1993275b32964d"
+        ]
+      },
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4",
+          "2.5",
+          "2.6",
+          "2.7",
+          "2.8",
+          "2.9",
+          "2.10",
+          "1.1",
+          "2.11",
+          "2.12"
+        ],
+        "commits": [
+          "095600f5f8c67f527f02d2e2c7444f18dcb7de85",
+          "845579eca756cd9d85e6bde944a4a7cf91e6c987",
+          "f50559a5aaaae11487aac07cb61f8fd969e811c4",
+          "1fd9b323449770fea47969c9c8a78312d43d9135"
+        ]
+      },
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3",
+          "3.4"
+        ],
+        "commits": [
+          "86d9ca17c1e95983651de3a8bc29e55b73ac695b",
+          "39b353f8c400f002d2c64383205acb38ee949a54"
+        ]
+      },
+      {
+        "id": "4",
+        "tasks": [
+          "4.1",
+          "4.2",
+          "4.3",
+          "4.4"
+        ],
+        "commits": [
+          "fc9e9ee141b47ccd26bad1c2a02f8168f9716f7f",
+          "778e8a96695e7048219a34b3b93b11d2ae8f0444",
+          "f3acdef89e30cd033baf130c67f60fa02b672d68"
+        ]
+      }
+    ]
+  }
 }
