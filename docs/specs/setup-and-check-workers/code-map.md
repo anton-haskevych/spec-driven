@@ -12,6 +12,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/crew/own-place-landed.ts` | Whether a finished setup or check phase arrived | 2 |
 | `skills/spec/tools/crew/finished-line.ts` | What the overseer hears at its end, with the files that stay | 2 |
 | `skills/spec/tools/crew/needed-code.ts` | Needed code that the folder lacks, for the brief | 2 |
+| `skills/spec/tools/commands/crew/no-progress.ts` | What the overseer reads about a phase that isn't started again | 3 |
+| `skills/spec/tools/tests/simulator/outside-changes.ts` | Outside changes, notes and checks of restarted setup in the simulator | 3 |
 | `skills/spec/cloud-worker-code.md`, `skills/spec/cloud-worker-without-code.md` | What a cloud worker is told for its kind of work | 7 |
 
 ## Existing files touched
@@ -28,7 +30,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/crew/pick.ts` | What a crew takes, and what may run side by side | |
 | `skills/spec/tools/commands/crew/start-check.ts` | The refusal | |
 | `skills/spec/tools/crew/deliver-lane.ts` | What leaves a branch | |
-| `skills/spec/tools/crew/attempts.ts` | When a crew stops trying | |
+| `skills/spec/tools/crew/attempts.ts` | When a crew stops trying | `decision-a-question-is-no-failed-try.md` |
 | `skills/spec/tools/commands/launch.ts` | Opens tabs | |
 | `skills/spec/tools/crew/rules/cloud-report.ts` | Reads a cloud worker's notes | `gotcha-wrapped-notes.md` |
 | `skills/spec/tools/crew/cloud-brief.ts` | What a cloud worker is told | |

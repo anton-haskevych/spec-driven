@@ -20,13 +20,7 @@ import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
-import type { SpecNode } from "../graph/nodes";
-import { readySet } from "../ready/ready-set";
-import { whyNoWorker } from "../ready/who-runs";
-import type { ClosedWork } from "./closed-work";
 import type { CrewDeps } from "./deps";
-import type { Pick as Work } from "./pick";
-import type { LandedWorld } from "./read-landed-work";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import { unpublishedPlan } from "./worker-progress";
 
@@ -86,24 +80,6 @@ export function finishedLine(spec: string, source: PlanSource | undefined) {
   const plan = plans?.joined(spec);
   const left = plan && remainingWork(plan, plans?.prs(spec));
   return `Finished: ${spec} delivered, run ended` + (left?.length ? ". Left: " + left.join(", ") : "");
-}
-
-// Open setup and checks are no obligation of the crew's. But whatever a worker could do now, also when it has to be named, would
-// find no crew any more. What was tried in vain or stopped by a person doesn't count.
-export function hasWorkForCrew(spec: string, world: ReadyWorld, closed: Pick<ClosedWork, "stopped" | "stoodDown">): boolean {
-  return workersCouldDo(spec, world).some((work) => !closed.stopped(work) && !closed.stoodDown(work));
-}
-
-export function stoppedWork(spec: string, world: ReadyWorld, closed: Pick<ClosedWork, "stopped" | "stoodDown">): Work[] {
-  return workersCouldDo(spec, world).filter((work) => closed.stopped(work) && !closed.stoodDown(work));
-}
-
-type ReadyWorld = Pick<LandedWorld, "states"> & { nodes?: ReadonlyMap<string, SpecNode> };
-
-function workersCouldDo(spec: string, { states, nodes }: ReadyWorld): Work[] {
-  const state = states.get(spec);
-  if (!state || !nodes) return [];
-  return readySet(state, nodes).ready.filter((phase) => !whyNoWorker(spec, phase, { place: "here", by: "named" })).map(({ id }) => ({ spec, phase: id }));
 }
 
 // The board display tolerates offline reads and hides unreadable phases. Neither is completion evidence.

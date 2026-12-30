@@ -8,7 +8,8 @@ import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts
 import { atWorkNow, type AtWork } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork } from "../../crew/closed-work";
-import { completionProblem, finishedLine, hasWorkForCrew, stoppedWork } from "../../crew/completion";
+import { completionProblem, finishedLine } from "../../crew/completion";
+import { hasWorkForCrew } from "../../crew/work-left";
 import type { CrewDeps } from "../../crew/deps";
 import { toldAbout, type LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
@@ -195,8 +196,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { spec } = run;
     const isOut = (rows: Pick<Crews, "workers">) => workersOfRun(rows, run).some(occupies);
     if (spec === undefined || releaseIn(world, spec) || isOut(crews.store.read()) || questions.some(({ answer }) => answer === undefined)) return false;
-    // Nobody reads what a background tick says, and a finished crew has no other.
-    if (pendingDocumentWork(crews.hub.db, crews.project, spec) || hasWorkForCrew(spec, world, closed) || (background && stoppedWork(spec, world, closed).length > 0)) return false;
+    if (pendingDocumentWork(crews.hub.db, crews.project, spec) || hasWorkForCrew(spec, world, closed, background)) return false;
     const missing = completionProblem(spec, { ...world, unlanded }, root, deps);
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;

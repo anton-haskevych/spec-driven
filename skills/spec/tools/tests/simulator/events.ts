@@ -5,6 +5,7 @@ import { handOff, pause, resumeCrew, takeOver } from "../../crew/rules/takeover"
 import { idle } from "./checks";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
+import { breaksOff, type Does } from "./outside-changes";
 import { folderOf, PROJECT, titleOf } from "./plan";
 import type { Luck } from "./processes";
 
@@ -12,7 +13,7 @@ import type { Luck } from "./processes";
 export type Event =
   | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session" | "open tab" | "take away"; crew: string }
   | { what: "go on"; which: number; luck: Luck }
-  | { what: "session"; which: number; does: "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" }
+  | { what: "session"; which: number; does: Does | "claims" | "dies" | "leaves edits" | "gives back" }
   | { what: "by hand" | "crash"; which: number }
   | { what: "wait"; seconds: number }
   | { what: "restart" | "origin goes" | "origin is back" };
@@ -101,8 +102,8 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
 
 export function act(computer: Computer, session: Session, does: Extract<Event, { what: "session" }>["does"]): void {
   // It can only push.
-  if (session.host === "claude-cloud") return computer.cloud.act(session, does);
-  const { store } = computer;
+  if (session.host === "claude-cloud") return breaksOff(does) ? undefined : computer.cloud.act(session, does);
+  const { store, outside } = computer;
   const phase = computer.workOf(session);
   const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
@@ -123,6 +124,12 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
     if (!phase) return;
     computer.giveClaimBack(session);
     return settle(session.host === "claude" ? "idle" : "settled");
+  }
+  if (breaksOff(does) || (phase && outside.has(phase))) {
+    if (!phase || !outside.has(phase) || outside.work(session, phase, does) === "goes on") return;
+    phase.edits = 0;
+    computer.giveClaimBack(session);
+    return settle("settled");
   }
   if (phase && does === "finishes") Object.assign(phase, { done: true, edits: 0 });
   if (phase && does === "asks") Object.assign(phase, { asked: !phase.done, edits: 0 });

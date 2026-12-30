@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { gitAt } from "../core/git";
 import { hasCommit } from "../core/local-commits";
 import type { Runner } from "../core/run";
-import { resolveSpec } from "../core/spec-folders";
 import { knownDefaultBranch } from "../mainline/default-branch";
 import type { PrRow } from "../pr/checks/rollup";
 import { uncommitted } from "../workspaces/changes";
@@ -16,18 +15,12 @@ import { phaseLanded, releasedHeads, type LandedWorld } from "./read-landed-work
 import { hasArrived } from "./rules/cloud-arrivals";
 import { stopStatus, type Leaving } from "./rules/cloud-run";
 import type { Worker } from "./rules/crews";
+import { worldOf } from "./world-of-worker";
 
 // What became of the work of a worker that ended, and the line its overseer reads about it.
 
 export interface EndedWorld extends LandedWorld {
   prs?: readonly PrRow[];
-}
-
-// A phase whose spec is not on the board is read from the worker's own folder, where its boxes were ticked.
-export function worldOf(world: EndedWorld, spec: string, cwd: string | undefined): LandedWorld {
-  if (!world.plans || world.plans.joined(spec) || !cwd || !existsSync(cwd)) return world;
-  const folder = resolveSpec(cwd, spec);
-  return typeof folder === "string" ? world : { ...world, states: new Map(world.states).set(spec, world.plans.state(folder)) };
 }
 
 // A babysitter's work is its PR. Offering it again is the PR moment's job.

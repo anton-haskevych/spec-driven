@@ -112,7 +112,7 @@ The guides say the opposite today, "no worker runs it" (`references/crew/one-spe
 
 **Setup stopped**
 ```
-No progress: tags execute 9 · 2 tries ended without a finished task. Not trying again. Its note says: <note>. Next: crew launch execute tags 9 --note "<what to change>"
+No progress: tags execute 9 · 2 tries ended without a finished task. Not trying again. Its note says: "<note>". Next: crew launch execute tags 9 --note "<what to change>"
 ```
 
 ## Edge cases
@@ -120,6 +120,7 @@ No progress: tags execute 9 · 2 tries ended without a finished task. Not trying
 - **Two of them at once, or one beside code:** they run in parallel unless they share files.
 - **The worker dies after an outside change and before the tick:** the note names the change and how to check it. Done: tick. Not done: do it. Unclear: ask.
 - **No note after a break:** look before acting all the same.
+- **The next one asks:** that isn't one of the two tries, so the answer finds the phase going on.
 - **The phase changes kind while a worker runs:** a cloud worker's evidence no longer counts, and the overseer hears why.
 - **Uncommitted leftovers at the end:** they are committed to the own branch, never to another.
 - **A phase begun earlier in the spec's own folder:** it goes on in its own. The hand-off note says what stayed behind.

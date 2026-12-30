@@ -46,7 +46,7 @@ export function prerequisitesSettled(phase: Phase, plan: readonly Phase[], crews
 }
 
 // After a tick that nobody disturbed: a crew that runs, with work it could start and a free slot, has started it.
-export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
+export function idle({ store, plan, hosts, outside }: Computer, crew: string): string[] {
   const crews = store.read();
   const run = crews.runs.find(({ id }) => id === crew)!;
   const placed = live(crews);
@@ -64,7 +64,7 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   };
   // The crew has just tried it in the cloud. The next tick starts it here.
   const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
-  const lost = plan.filter((phase) => phase.spec === run.spec && isForCrews(phase) && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
+  const lost = plan.filter((phase) => phase.spec === run.spec && isForCrews(phase) && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase) && !outside.mayRest(phase)
     && prerequisitesSettled(phase, plan, crews)
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
     && !folders.includes(`/trees/${phase.spec}-${placeNameOf(phase)}`)
