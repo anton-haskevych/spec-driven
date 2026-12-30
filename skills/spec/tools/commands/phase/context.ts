@@ -1,8 +1,8 @@
+import { OLDER_PLUGIN } from "../../record/layout";
 import { systemRunner } from "../../core/run";
 import { resolveSpec } from "../../core/spec-folders";
 import { phaseWriterFor, type PhaseDeps, type PhaseWriter } from "../../plan/phase-writer";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
-import { OLDER_PLUGIN } from "../../record/write";
 
 // What every action gets: the writer for its spec, picked once from one read of the record. A record on a
 // newer layout reads as nothing; writing the files then would put the change where nobody reads it.

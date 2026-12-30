@@ -1,5 +1,6 @@
 import { projectChanged } from "./command-change";
 import { gitFailureReason, type Git } from "./git";
+import { remoteGit, type RemoteLimit } from "./remote-git";
 import type { RunOptions, RunResult } from "./run";
 import type { OperationOutcome } from "./operation-outcome";
 
@@ -10,7 +11,7 @@ export type PushOutcome = { kind: "failed"; reason: string } | { kind: "pushed" 
 export const REMOTE_TIMEOUT_MS = 10_000;
 
 // A shared write must never wait on a credential prompt.
-export const NETWORK: Omit<RunOptions, "cwd"> = { timeoutMs: REMOTE_TIMEOUT_MS, env: { GIT_TERMINAL_PROMPT: "0" } };
+export const NETWORK: RemoteLimit = { timeoutMs: REMOTE_TIMEOUT_MS, env: { GIT_TERMINAL_PROMPT: "0" } };
 
 // For a push that nobody asked for: a person's settings can send tags or submodules along.
 export const NOTHING_ELSE = ["--no-follow-tags", "--recurse-submodules=no"] as const;
@@ -26,7 +27,7 @@ export function leasePush(git: Git, ref: string, expected: string, refspec: stri
 }
 
 export function leasePushRun(git: Git, ref: string, expected: string, refspec: string, destination?: string): RunResult {
-  return git.run(["push", "--porcelain", "--no-verify", `--force-with-lease=${ref}:${expected}`, ...(destination ? ["--", destination] : ["origin"]), refspec], NETWORK);
+  return remoteGit(git).push([refspec], { leases: [[ref, expected]], destination }, NETWORK);
 }
 
 // Keep the leased ref port's vocabulary. Only a lost comparison permits replanning.
