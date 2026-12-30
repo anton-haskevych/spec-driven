@@ -4,7 +4,7 @@
 
 A team moved a service comparison earlier in its plan. The revision preserved the benchmark matrix, a scoped budget and the new order. The author had also learned why the team was considering a persistent service, what production incidents showed and what would justify carrying a new operating cost. The worker could run a technically sound benchmark without understanding which failure mattered to the people using the site. A follow-up question prompted a second edit to recover that information.
 
-Two failures can happen independently. A requested comparison can disappear from the plan. A task called “compare the two approaches” can also survive while the reason for comparing them disappears. A task label can catch the first failure. Only someone reasoning from the remaining evidence can assess the second.
+Two failures can happen independently. A requested comparison can be left out while the plan is written. A task called “compare the two approaches” can also survive while the reason for comparing them disappears. Both happen in the author's hands, so the author compares the plan with the conversation. The review looks at what is left.
 
 The plugin already asks for this reflection at handoff. A planning conversation can end as soon as the author publishes, and a revision can send work immediately. Capture the knowledge while the author still has it.
 
@@ -56,11 +56,14 @@ A small copy change may need one sentence. An architectural comparison may need 
 |---|---|---|
 | Authors reconcile the original ask while it is available | A reviewer can spot contradictions but cannot reconstruct a private fact missing from every source | Depend entirely on independent review |
 | Keep the short brief and store technical detail alongside the decision it informs | Product intent survives and implementation evidence remains available | Expand every brief into a technical report |
-| Check identifiable omissions mechanically and assess meaning in review | A reference can prove traceability. It cannot prove that a vague task preserves the requested result | Treat label presence or keyword scores as completeness |
-| Protect the last reference when a saved change reaches the board | Two authors can each remove one of two references in good faith. Neither can see the combined loss at review time | Rely only on author reconciliation, review and diagnostics after the change |
+| Compare the plan with the request while writing it | Both failures happened there. A tool can only check what the author already listed | Labels on tasks and a check that refuses edits, built in PR #215 and cut |
 | Give the existing integration architect the worker perspective | This role already receives the live tasks and waits for every phase | Add a sixth specialist or a new approval |
 | Summarize once and link the source | The phase must stand on its own for the decision. Detailed evidence can be checked when needed | Attach all research to every assignment |
 | Revise current guidance and preserve dated history | Workers get the latest decision and can inspect its basis | Rewrite evidence or append conflicting instructions indefinitely |
+
+## Left out
+
+The guard on plan edits with its labels, version comparison during a review, label collisions between specs, extra notices to running workers, choosing research by importance, live agent runs on every path. Anton did not ask for them and agreed to cut them.
 
 ## Limits
 
