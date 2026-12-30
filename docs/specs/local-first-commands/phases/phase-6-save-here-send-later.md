@@ -5,36 +5,40 @@ code: true
 
 # Phase 6 — Plan changes save here first
 
-**Goal:** A plan change is saved in the hub, returns at once and is delivered in the background. Whoever it touches is told.
+**Goal:** A plan change is saved in the hub, returns at once and is delivered in the background. Nothing gets lost or applied twice.
 
-**Outcome:** Changing a plan takes about a second instead of minutes. If it touches work in progress, the worker and overseer are told and decide. The team sees it within minutes.
+**Outcome:** Changing a plan takes about a second instead of minutes. The team sees it within minutes.
 
 **Files to touch:**
-- `skills/spec/tools/plan/revision/`
+- `skills/spec/tools/plan/revision/replay.ts` (new) and the rest of the folder
+- `skills/spec/tools/plan/record-plan.ts`
+- `skills/spec/tools/sessions/clash-rules.ts` (new)
+- `bunfig.toml`, the public entries of `plan/revision`
 - `skills/spec/tools/plan/intents.ts`
 - `skills/spec/tools/record/{save-change,next-group,unsent,plan-writes}.ts`
 - `skills/spec/tools/sync/send.ts`
-- `skills/spec/tools/publish/revision.ts`
-- `skills/spec/tools/claims/revision-claim.ts`
-- `skills/spec/tools/sessions/news-rules.ts`
-- `skills/spec/oversee-crew.md`
+- `skills/spec/tools/record/{confirmed,change-kinds}.ts`
+- `skills/spec/tools/tests/simulator/{two-people,news}.test.ts`
 
 ## Implementation guidance
 
-The largest phase. Read [Plan changes through the hub](../technical.md#plan-changes-through-the-hub), [Telling instead of blocking](../technical.md#telling-instead-of-blocking) and the [report on saving](../research/2026-12-29-wave-1-how-plan-changes-are-saved.md), which lists each step for a new kind of saved change.
+The largest phase. Read [Plan changes through the hub](../technical.md#plan-changes-through-the-hub), the clash in [Telling instead of blocking](../technical.md#telling-instead-of-blocking) and the [report on saving](../research/2026-12-29-wave-1-how-plan-changes-are-saved.md), which lists each step for a new kind of saved change.
 
-**Tell, don't block.** Anton: "I would much rather prefer to notify workers that something happened [...] rather than just blocking something." So the temporary locks go, and so does the refusal to change a phase somebody works on. When two people change the same thing, the newest counts and the other is told what it replaced. No real clash is known. Don't add a check for one.
+The new kinds each fill in a row from phase 4a.
 
-**What must not get lost:** a saved change survives a crash, is applied once also after a lost answer, and is kept whole when it has no place any more. That is how ticks and notes work today.
+**When two people change the same thing,** what arrives last counts and both are told. Example: you edit at 10:00 without a network, your teammate at 10:03, yours goes out at 10:10. Yours counts. You hear what you replaced, they hear that you did. No real clash is known. Don't refuse one.
 
-**Order of delivery:** the text of a new phase first, then the board. The first push runs the project's hooks for one ref. The second needs none.
+**What must not get lost:** a saved change survives a crash, is applied once also after a lost answer or a repeated command, and is kept whole when it has no place any more. That is how ticks and notes work today.
 
-**Overseers talk freely.** `oversee-crew.md` says to write to another overseer only for a conflict, dependency, incident or handover. Anton called such a limit "overly strict". Say instead that status is on the board and that they can write to each other whenever it helps.
+**New phases** keep the number and file name they got when they were saved. Their file is written here and published like any document.
+
+**Try to break it** in the simulator: a tick between saving and arriving, a crash after saving, a lost answer, the command run again after another revision, two people, two edits by one author before anything is sent.
 
 **Traps**
 - The planner runs inside the hub's transaction. No Git, no files.
-- An old sender must leave the new kind alone. Try it with 2.119.1 and a hub of its own.
+- An old sender leaves the new kind alone and sends what comes after it. The later edit must still count. Try it with 2.119.1 and a hub of its own.
 - A revision over several specs has to be found under each of them.
+- Plans that are still in files keep today's direct path.
 
 ## Deliverables
 
