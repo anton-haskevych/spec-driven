@@ -13,7 +13,21 @@
     {
       "id": "3.1",
       "text": "The worker notes each outside change and how to check it before making it, and a worker that goes on looks first, with or without a note",
-      "done": false
+      "done": true,
+      "evidence": "86d9ca17c1e95983651de3a8bc29e55b73ac695b on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:39:51.730Z",
+      "doneBy": "cloud-676ba870",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-676ba870"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "3.2",
