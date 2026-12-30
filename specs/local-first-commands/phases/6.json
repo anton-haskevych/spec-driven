@@ -73,7 +73,21 @@
     {
       "id": "6.6",
       "text": "Tell whoever replaced a change they had not seen, and whoever was replaced, what it said",
-      "done": false
+      "done": true,
+      "evidence": "048dc23cd0ce828f0300b01751577aa775b00b8e on origin/feat/local-first-commands-pr-f",
+      "doneAt": "2026-12-30T06:00:01.351Z",
+      "doneBy": "2f6202da-2875-4096-b7bd-af1f5a98442f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2f6202da-2875-4096-b7bd-af1f5a98442f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-f"
     },
     {
       "id": "6.7",
