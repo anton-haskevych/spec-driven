@@ -1,8 +1,8 @@
 {
   "group": "A",
   "branch": "feat/setup-and-check-workers-pr-a",
-  "state": "open",
   "number": 220,
+  "state": "merged",
   "headRefOid": "0d796b7fcf70a40a701e4177be286b2626ca9bce",
   "delivery": {
     "number": 220,
@@ -76,5 +76,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-30",
+  "mergedSha": "aacc9c6ebee18e52f4199ad7369f6b3ebdbdece9",
+  "method": "squash"
 }
