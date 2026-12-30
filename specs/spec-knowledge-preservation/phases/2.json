@@ -210,7 +210,21 @@
     {
       "id": "4.3",
       "text": "Ask handoff's existing question, what you know that a fresh agent won't, after every plan change too.",
-      "done": false
+      "done": true,
+      "evidence": "4d9b91a841ac20ff5264e840c2ae008baefcd8a5 on origin/feat/spec-knowledge-preservation-followups · 4d9b91a84 in PR #216, verify 398 pass",
+      "doneAt": "2026-12-30T09:08:41.123Z",
+      "doneBy": "4869df52-0660-4660-bf9c-ecc7097b50c3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4869df52-0660-4660-bf9c-ecc7097b50c3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-knowledge-preservation-followups"
     }
   ]
 }
