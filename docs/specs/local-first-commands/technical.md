@@ -53,7 +53,7 @@ Built in phase 5. The [council note](research/phase-5/2026-12-29-cloud-starts-se
 
 `plan revise --apply` joins the path that ticks and notes use: `record/save-change.ts`, `record/next-group.ts`, `sync/send.ts`.
 
-Built in phase 6: saving, delivery and the numbers. Clashes (below) are not built yet.
+Built in phase 6: saving, delivery, the numbers and the news about clashes (below).
 
 ```ts
 // plan/revision/saved-revision.ts, saved as kind `revise`. `steps` are the operations of the draft with their tasks named by id
@@ -65,14 +65,14 @@ interface Step { change: {...}; phases?: { id, file }[]; tasks?: string[] }
 
 - **Two functions.** `bindSteps` reads a draft on the plan its author sees and is strict. `applySteps` applies steps to any later board and is forgiving. The preview shows what `applySteps` made. "Remaining tasks" and split positions only mean something at the preview.
 - **The planner** (`savedRevisionPlan`) knows no Git, files or hub, and a test checks that. Guides and plans in files that name a retired phase are checked once, at the preview. It is registered in `plan/intents.ts`, not in `PLAN_INTENTS`.
-- **It applies to the board as it is then.** Finished tasks stay where they are. The author reads that in the answer when it happened before the save. News about one that finishes later comes with the clash below. A task that is gone, or a retired phase with a new open task, refuses with the number and name of the step. All of it stays in `displaced_changes`. A spec whose part has nothing left is skipped.
+- **It applies to the board as it is then.** Finished tasks stay where they are. The author reads that in the answer when it happened before the save. One that finishes later is news to them (*A clash*). A task that is gone, or a retired phase with a new open task, refuses with the number and name of the step. All of it stays in `displaced_changes`. A spec whose part has nothing left is skipped.
 - **A release that holds is no refusal.** The plan answers with its changes and `hold`. People here see them, and the sender waits.
 - **Once.** The marker is the request. `saveOnce` looks for it among waiting and displaced changes in the saving transaction, and `landedAt` (`save-here.ts`) in the board's history before that. When the board moved in between, it looks again. Landed phases are never compared with the preview.
 - **Numbers.** `phase add` and `phase split` save theirs in the transaction (`addPlaced`, `splitPlaced`). When one is taken by then, the change is kept here, and so is every later one that was meant for that phase (`taken` in `nextGroup`).
 - **`ifText`** is checked when somebody applies, and is not saved.
-- **New phase files stay files.** `writtenProse` writes the template here. Board plans no longer go through `publicationFiles`.
+- **New phase files stay files.** `writtenProse` writes the template here. Only a revision that mixes both kinds of plan still publishes it with the rest (`publicationFiles`).
 - **Older versions** skip a kind they don't know and send what comes later. While a `goesFirst` kind waits, every later change that names one of its specs is stored as `behindPlanChange`. `unsentIn` and `displacedChanges` take the envelope off, so nobody else knows it. Don't raise `min_writer`.
-- **`made_on`** on `unsent` holds the documents a change touches as its author saw them, and their board. Every kind has it. Nothing reads it yet.
+- **`made_on`** on `unsent` holds the documents a change touches as its author saw them, and their board. Every kind has it. The sender reads it to tell people what a change replaced.
 - **Plans that are still in files** have no board change to save. They keep today's direct path (`!names.length` in `plan/revision/save.ts`), and so does a revision that mixes both.
 - **The locks** go in phase 5a: `revisionClaims`, `clearPublished` and the `claims` of `prepareRevision`. `publishedRevision` stays as long as older versions can leave such a marker.
 
@@ -80,7 +80,13 @@ interface Step { change: {...}; phases?: { id, file }[]; tasks?: string[] }
 
 News is decided in `sessions/news-rules.ts` by comparing what a session last heard with the board, and `Authors` says who changed it. A session with a phase already hears about changed tasks. `PhaseHeard` (`sessions/board-now.ts`) leaves out the title, the outcome, the kind, the gate, shared files and the reasons, and it mixes the three kinds of wait. The comparison itself is `planChanges` in `plan/plan-diff.ts`, which doesn't know most of them either. Add them in both, or a phase in progress changes and nobody hears. Rows stored before the update must not turn into false news.
 
-**A clash** (still to build, [council](research/phase-6/2026-12-29-plan-changes-save-here-council-plan.md)). What arrives last counts. That is not always what was typed last: a Mac that was offline for an hour delivers an older edit on top. Only the sender knows what the author had seen, and only the commit reaches both computers. So the sender compares right before the push, on the board it pushes onto: a field clashes when its value there is neither the one in `made_on` nor the new one. The rule goes in `plan/replaced-rules.ts` on top of `PhaseShape`. History is read only to name who was replaced. The commit says who is to be told what in `Spec-Told` trailers, and `storeStep` makes events of those for sessions that are on this computer. `said` in a plan (tasks it left out) goes the same way. An older sender writes no such trailer, so then nobody is told.
+**A clash.** What arrives last counts. That is not always what was typed last: a Mac that was offline for an hour delivers an older edit on top. Only the sender knows what the author had seen, and only the commit reaches both computers.
+
+- `plan/replaced-rules.ts` compares three versions: `made_on`, the board under the change, and the result. A part clashes when the board has neither what the author saw nor what the change says. Waits are compared one by one, because two people can add one each. Phases that came or went are no other order.
+- `sync/who-is-told.ts` asks it for each change right before the push. It reads history only to name who had changed that part last, and leaves out the author's own earlier changes. A revision's `made_on` starts at its preview.
+- The commit carries one `Spec-Told` trailer for each session, with its whole sentence. `storeStep` stores it as a `change-replaced` event where that session listens. `newsWrittenFor` shows it once.
+- What a revision left out because it was finished (`said`) goes the same way. What was finished between the preview and the save is told twice, in the answer and as news.
+- An older sender writes no trailer, so then nobody is told. Neither is a session that never followed a spec.
 
 Since phase 5a the preview refuses nothing because of who works there, and saving takes no locks. `commands/who-works-there.ts` reads the workers and claims from the hub after a confirmed save and tells the author. For a cloud worker it prints `crew message` for that crew's overseer, and names the overseer for anybody else. When somebody can't be read, the change stays saved.
 
