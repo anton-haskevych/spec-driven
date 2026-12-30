@@ -47,8 +47,9 @@ export const sitterTitle = (spec: string) => `${spec} babysit default`;
 export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Worker, "spec" | "kind" | "target">) =>
   `/trees/${spec}-${kind === "babysit" ? "final" : plan.find((each) => each.spec === spec && each.id === target)?.group}`;
 
-// What this crew would start next, asked the way the tick asks today.
-export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): Work[] => firstPicks(queueOf(plan, crews, run), 6);
+// All that this crew could start now, asked the way the tick asks today. Cut to the slots, what waits for a person would
+// keep the phases after it out.
+export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): Work[] => firstPicks(queueOf(plan, crews, run), Infinity);
 
 export function queueOf(plan: readonly Phase[], crews: Crews, run: CrewRun, places?: Placing): Iterator<Work, void> {
   const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, needsMerged = [], merged = false, done, work = "code" }) =>
