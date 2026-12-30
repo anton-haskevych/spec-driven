@@ -2,7 +2,7 @@
   "group": "B",
   "branch": "feat/spec-knowledge-preservation-pr-b",
   "number": 216,
-  "state": "green",
+  "state": "merged",
   "headRefOid": "4d9b91a841ac20ff5264e840c2ae008baefcd8a5",
   "delivery": {
     "number": 216,
@@ -22,5 +22,7 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-30",
+  "mergedSha": "c85989d272899dd35f9cf9b18bbb7f27c0fbfc5c"
 }
