@@ -12,6 +12,7 @@ import { bringing } from "../ops/placed";
 import { decideRevision } from "./decision";
 import { revisionOps } from "./record-ops";
 import { operationOf } from "./transfer";
+import { readRequests, type SpecRequests } from "../requested";
 import { readSteps, type LeftOut, type Step } from "./steps";
 
 // An agreed revision of plans on the board, as it waits to be sent. It is applied to the board as it is by then.
@@ -24,18 +25,24 @@ export interface SavedRevision {
   request: string;
   // The phases that its waits name in plans that are still in files. Nobody can read those when it is sent.
   filePlans: { spec: string; phases: FilePhase[] }[];
+  // What the user asked for, by the guides when it was saved. Nobody can read those when it is sent.
+  requested?: SpecRequests[];
 }
 
 export interface FilePhase { id: string; code: boolean; work?: WorkKind }
 
 export function readRevision(args: unknown): SavedRevision | undefined {
   if (!isPlainObject(args)) return;
-  const { spec, also, order, request, filePlans } = args, steps = readSteps(args.steps);
+  const { spec, also, order, request, filePlans, requested } = args, steps = readSteps(args.steps);
   if (typeof spec !== "string" || typeof request !== "string" || !steps || !Array.isArray(also) || !also.every(name => typeof name === "string")) return;
   if ((order !== undefined && !Array.isArray(order)) || !Array.isArray(filePlans) || !filePlans.every(isFilePlan)) return;
-  const saved = { spec, also, steps, ...(order && { order }), request, filePlans };
+  if (requested !== undefined && (!Array.isArray(requested) || !requested.every(isSpecRequests))) return;
+  const saved = { spec, also, steps, ...(order && { order }), request, filePlans, ...(requested && { requested }) };
   return isDeepStrictEqual(saved, args) ? saved : undefined;
 }
+
+const isSpecRequests = (value: unknown): value is SpecRequests => isPlainObject(value) && typeof value.spec === "string" && readRequests(value.requests) !== undefined
+  && Array.isArray(value.promised) && value.promised.every(id => typeof id === "string");
 
 const isFilePlan = (value: unknown) => isPlainObject(value) && typeof value.spec === "string" && Array.isArray(value.phases) && value.phases.every(phase =>
   isPlainObject(phase) && typeof phase.id === "string" && typeof phase.code === "boolean" && (phase.work === undefined || isWorkKind(phase.work)));
@@ -43,7 +50,7 @@ const isFilePlan = (value: unknown) => isPlainObject(value) && typeof value.spec
 export interface RevisionSeen { version: number; added: { spec: string; phase: PhaseDoc }[]; left: LeftOut[] }
 
 // Guides and plans in files that name one of its phases were checked at the preview.
-export function savedRevisionPlan({ spec, also, steps, order, request, filePlans }: SavedRevision, see: (seen: RevisionSeen) => void = () => {}): RecordPlan {
+export function savedRevisionPlan({ spec, also, steps, order, request, filePlans, requested }: SavedRevision, see: (seen: RevisionSeen) => void = () => {}): RecordPlan {
   const places = steps.flatMap(({ change, phases = [] }) => phases.map(({ id }) => ({ spec: String(operationOf(change).body.fromSpec ?? spec), id })));
   return bringing(places, view => {
     const before = new Map<string, JoinedPlan>();
@@ -53,7 +60,7 @@ export function savedRevisionPlan({ spec, also, steps, order, request, filePlans
       before.set(name, plan);
     }
     try {
-      const { after, left, held } = decideRevision(before, spec, { steps, order, isLater: true }, waitsOn(view, filePlans), new Map());
+      const { after, left, held } = decideRevision(before, spec, { steps, order, isLater: true, requested }, waitsOn(view, filePlans), new Map());
       const ops = revisionOps(view, before, after, request);
       const added = [...after].flatMap(([name, { phases }]) => phases.filter(p => !before.get(name)!.phases.some(old => old.id === p.id)).map(phase => ({ spec: name, phase })));
       see({ version: before.get(spec)!.spec.planVersion + (ops.length ? 1 : 0), added, left });

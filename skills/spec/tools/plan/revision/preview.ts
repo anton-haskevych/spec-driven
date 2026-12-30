@@ -15,6 +15,7 @@ import type { JoinedPlan } from "../state-source";
 import { loadSpecsAround, wordsIn } from "../../mainline/load-specs";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publicationFiles } from "./files";
+import { requestsOf } from "../requested-guide";
 import { decideRevision } from "./decision";
 import { bindSteps, readSteps } from "./steps";
 import { aboutOf } from "../../questions/question-doc";
@@ -85,7 +86,8 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const graph = view ? boardWaits(view, filesGraph) : filesGraph;
   const steps = reviewed ? readSteps(reviewed) : bindSteps(before, spec, request.changes);
   if (!steps) throw Error("Unreadable steps in the preview");
-  const { after, affected, dependencies, held } = decideRevision(before, spec, { steps, order: request.order }, graph, nodes);
+  const requested = inputs.map(({ folder }) => ({ spec: folder.name, requests: requestsOf(root, folder, deps.runner), promised: [] }));
+  const { after, affected, dependencies, held } = decideRevision(before, spec, { steps, order: request.order, requested }, graph, nodes);
   if (held[0]) throw Error(held[0]);
   if (!affected.length && request.order === undefined) throw Error("No plan changes requested");
   const sources = inputs.map(({ plan, folder, source, files }) => {

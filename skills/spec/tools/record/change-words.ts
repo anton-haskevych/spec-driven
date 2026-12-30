@@ -4,7 +4,7 @@ import type { SavedChange } from "./unsent";
 
 // What a saved change was, for people: which command, on what, and what it said.
 
-const WHERE_AND_WHO = new Set(["spec", "phase", "task", "id", "card", "action", "at", "by", "session", "tree", "actor", "ifVersion", "ifText", "expected", "evidence", "unpushed", "key", "also", "request", "filePlans"]);
+const WHERE_AND_WHO = new Set(["spec", "phase", "task", "id", "card", "action", "at", "by", "session", "tree", "actor", "ifVersion", "ifText", "expected", "evidence", "unpushed", "key", "also", "request", "filePlans", "requested"]);
 const MOST = 160;
 
 export function changeWords({ command, args }: Pick<SavedChange, "command" | "args">): string {

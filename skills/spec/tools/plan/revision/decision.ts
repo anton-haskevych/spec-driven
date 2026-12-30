@@ -15,7 +15,9 @@ import type { JoinedPlan } from "../state-source";
 import { deployedProblem } from "../ops/edit-guards";
 import { movedApprovals } from "./approvals";
 import { applySteps, type Step } from "./steps";
-import type { Plans } from "./transfer";
+import { aboutPhase } from "../../questions/question-doc";
+import { labelsIn, lostRequests, type SpecRequests } from "../requested";
+import { within, type Plans } from "./transfer";
 
 function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
   const problems = [...proofProblems(before.phases, after.phases), ...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
@@ -55,11 +57,27 @@ function effects(before: JoinedPlan, after: JoinedPlan) {
   });
 }
 
-export interface Agreed { steps: readonly Step[]; order: unknown; isLater?: boolean }
+// Two specs number their requests on their own, so a task that moves over must not pass for the other one's.
+function keepRequested(before: Plans, after: Plans, requested: readonly SpecRequests[]) {
+  const homes = new Map([...before].flatMap(([name, { phases }]) => phases.flatMap(phase => phase.tasks.map(task => [task.origin ?? aboutPhase(name, phase.id, task.id), name] as const))));
+  const declares = (name: string | undefined, id: string) => requested.some(({ spec, requests }) => spec === name && Object.hasOwn(requests, id));
+  for (const each of requested) {
+    const plan = within(before, each.spec), next = within(after, each.spec), lost = lostRequests(each, plan.phases, next.phases);
+    if (lost) throw Error(each.spec + ": " + lost);
+    for (const { origin, text } of next.phases.flatMap(phase => phase.tasks)) {
+      const from = origin === undefined ? undefined : homes.get(origin);
+      const same = from !== each.spec && labelsIn(text).find(id => declares(from, id) && declares(each.spec, id));
+      if (same) throw Error(`[${same}] means one request in ${from} and another in ${each.spec}. Give the task a label that is free in both before it moves: "${text}"`);
+    }
+  }
+}
+
+export interface Agreed { steps: readonly Step[]; order: unknown; isLater?: boolean; requested?: readonly SpecRequests[] }
 
 // `held`: why a release has to end first. It fits all the same.
-export function decideRevision(before: Plans, spec: string, { steps, order, isLater = false }: Agreed, initial: WaitGraph, nodes: ReadonlyMap<string, SpecNode>) {
+export function decideRevision(before: Plans, spec: string, { steps, order, isLater = false, requested = [] }: Agreed, initial: WaitGraph, nodes: ReadonlyMap<string, SpecNode>) {
   const { next: after, left } = applySteps(before, spec, steps), held: string[] = [];
+  keepRequested(before, after, requested);
   setOrder(after.get(spec)!, order, isLater);
   const graph = new Map(initial);
   for (const [name, plan] of before) graph.set(name, plan.phases);

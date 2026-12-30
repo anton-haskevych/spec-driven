@@ -32,8 +32,9 @@ export function corrections(changes: ChangesHere, command: string, args: unknown
     if (phaseCommandName(earlier.command) !== phaseCommandName(command) || !earlier.shownTo.includes(reader)) return [];
     const saved = parseJson(earlier.args);
     if (!isPlainObject(saved) || !isPlainObject(args)) return [];
-    if (phaseCommandName(command) === "tick") return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
-    if (command === "revise") return phasesOf(saved).every((phase) => phasesOf(args).includes(phase)) ? [earlier.id] : [];
+    // An edit or a drop: whatever is said about that task now is the answer. Tasks that were added have no number yet.
+    if (phaseCommandName(command) === "tick" || (phaseCommandName(command) === "task" && typeof args.task === "string")) return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
+    if (phaseCommandName(command) === "revise") return phasesOf(saved).every((phase) => phasesOf(args).includes(phase)) ? [earlier.id] : [];
     const { at: _then, ...original } = saved, { at: _now, ...current } = args;
     return isDeepStrictEqual(original, current) ? [earlier.id] : [];
   });

@@ -70,6 +70,7 @@ export const changePlanners: PlannerOfEveryKind = {
   newPlan: (args) => { const saved = readNewPlan(args); return saved && shownNewPlan(saved); },
   session: (args, actor) => { const saved = readRegistration(args); return saved && actor && registrationPlan(saved, actor); },
   revise: (args) => { const revision = readRevision(args); return revision && savedRevisionPlan(revision); },
+  reviseCovered: (args) => { const revision = readRevision(args); return revision?.requested && savedRevisionPlan(revision); },
   [EXPLICIT_STATUS]: (args) => {
     const intent = readFieldIntent(args);
     return intent?.key === "status" && isDeepStrictEqual(intent, args) ? fieldPlan(intent) : undefined;

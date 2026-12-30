@@ -11,6 +11,9 @@ import { recordWorld, signedChange, type RecordWorld } from "../record-send";
 import type { PhaseDeps } from "../phase-writer";
 import { readRevision, savedRevisionPlan, type RevisionSeen, type SavedRevision } from "./saved-revision";
 import type { Step } from "./steps";
+import { readPhaseDoc } from "../docs/phase-doc";
+import { newlyCovered, type SpecRequests } from "../requested";
+import { requestsOf } from "../requested-guide";
 
 interface Approved { revision: SavedRevision; base: string; affected: unknown }
 
@@ -33,7 +36,7 @@ export async function saveRevisionHere(root: string, preview: Record<string, unk
     if (!landed.ok) return refused(landed.reason + ". Nothing was saved now. Keep this preview and try again.");
     if (landed.commit) return saved("already on the board at " + landed.commit);
     let seen: RevisionSeen | undefined;
-    const outcome = await save(world, approved, tip, each => (seen = each));
+    const outcome = await save(world, withRequests(root, approved, deps), tip, each => (seen = each));
     switch (outcome.kind) {
       case "moved": continue;
       case "waits": return saved(["already saved here. GitHub gets it in the background.", ...files(root, approved, deps)].join("\n"));
@@ -67,11 +70,22 @@ function landedAt(history: RecordHistory, { revision: { spec, also, request }, b
 }
 
 async function save(world: RecordWorld, { revision, base, affected }: Approved, seenOn: string, see: (seen: RevisionSeen) => void) {
-  const change = signedChange(world, "revise", { ...revision, steps: revision.steps.map(unconditional) });
+  const change = signedChange(world, revision.requested ? "reviseCovered" : "revise", { ...revision, steps: revision.steps.map(unconditional) });
   const docs = Object.fromEntries((Array.isArray(affected) ? affected : []).flatMap(row => isPlainObject(row) && row.before ? [[phaseDocPath(String(row.spec), String(row.phase)), row.before]] : []));
   const outcome = world.changes!.saveOnce(change.change, savedRevisionPlan(revision, see), planning, { settles: change.settles, marker: revision.request, madeOn: { tip: base, docs } }, seenOn);
   if (outcome.kind === "saved") await outcome.send?.();
   return outcome;
+}
+
+// By the guides as they are now: they can have changed since the preview. What it was reviewed to add stays a part of it.
+function withRequests(root: string, { revision, affected, ...approved }: Approved, deps: PhaseDeps): Approved {
+  const rows = Array.isArray(affected) ? affected.filter(isPlainObject) : [];
+  const requested = [revision.spec, ...revision.also].flatMap((spec): SpecRequests[] => {
+    const folder = resolveSpec(root, spec), requests = typeof folder === "string" ? {} : requestsOf(root, folder, deps.runner);
+    const phases = (side: "before" | "after") => rows.flatMap(row => row.spec === spec ? readPhaseDoc(row[side]).doc ?? [] : []);
+    return Object.keys(requests).length ? [{ spec, requests, promised: newlyCovered(requests, phases("before"), phases("after")) }] : [];
+  });
+  return { ...approved, affected, revision: requested.length ? { ...revision, requested } : revision };
 }
 
 // Whoever asks reads the words of a task before they replace them. On the way what arrives last counts.

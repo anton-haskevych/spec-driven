@@ -12,6 +12,7 @@ const SAMPLES: Record<PlanCommand, object> = {
   split: { spec: "s", id: "3", titles: ["Rest"], items: [[1, 2]] },
   move: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },
   task: { spec: "s", phase: "3", action: "edit", task: "3.1", text: "x" },
+  taskCovered: { spec: "s", phase: "3", action: "drop", task: "3.1", requested: { D1: "Compare both" } },
   setWork: { spec: "s", phase: "1", fields: { work: "design", why: { "2": "sample" } } },
   set: { spec: "s", phase: "3", fields: { needs: [], needsDeployed: ["1"], sameFilesAs: [], pr: null, gate: "design", title: "T", outcome: "" } },
   "confirm-release": { spec: "s", phase: "1", day: "2026-11-12", coverage: "v1" },

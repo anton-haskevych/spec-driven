@@ -5,9 +5,20 @@ import { listIds } from "./id-list";
 import { newTasks } from "../docs/new-tasks";
 import { findTask } from "./tick";
 import type { TaskRequest } from "../../phases/task";
+import { lostRequests, type Requests } from "../requested";
 
 // `phase` is only where to look first: a task keeps its id when it moves.
 export type TaskIntent = { spec: string } & TaskRequest;
+
+// The same for a spec whose guide names results that the user asked for.
+export type CoveredTaskIntent = TaskIntent & { requested: Requests };
+
+export function coveredTaskEdit({ requested, ...intent }: CoveredTaskIntent): (plan: JoinedPlan) => Edit<PlanChange> {
+  return (plan) => {
+    const change = taskEdit(intent)(plan), lost = "phases" in change && lostRequests({ requests: requested }, plan.phases, change.phases);
+    return lost ? { refused: lost } : change;
+  };
+}
 
 export function taskEdit(intent: TaskIntent): (plan: JoinedPlan) => Edit<PlanChange> {
   return (plan) => {

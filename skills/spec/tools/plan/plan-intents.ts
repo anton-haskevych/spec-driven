@@ -17,7 +17,8 @@ import { readBasedOn } from "./ops/note-baseline";
 import type { PhaseFields } from "../phases/set";
 import { setEdit, type SetIntent } from "./ops/set";
 import { splitEdit, type SplitIntent } from "./ops/split";
-import { taskEdit, type TaskIntent } from "./ops/task";
+import { coveredTaskEdit, taskEdit, type CoveredTaskIntent, type TaskIntent } from "./ops/task";
+import { readRequests } from "./requested";
 import { answerPlan, askPlan, type AnswerIntent, type AskIntent } from "../questions/plans";
 
 type See = (seen: ChangeSeen) => void;
@@ -41,6 +42,7 @@ export interface PlanIntents {
   set: PlanIntent<SetIntent>;
   setWork: PlanIntent<SetIntent>;
   task: PlanIntent<TaskIntent>;
+  taskCovered: PlanIntent<CoveredTaskIntent>;
   "confirm-release": PlanIntent<Confirmation>;
   deployed: PlanIntent<DeployedIntent>;
   park: PlanIntent<ParkIntent>;
@@ -99,6 +101,10 @@ export const PLAN_INTENTS: PlanIntents = {
   task: {
     read: (a) => taskIntentOf(a),
     plan: (i, see) => planChangePlan(i.spec, "task", taskEdit(i), see),
+  },
+  taskCovered: {
+    read: ({ requested, ...a }) => { const read = taskIntentOf(a), requests = readRequests(requested); return read && requests && { ...read, requested: requests }; },
+    plan: (i, see) => planChangePlan(i.spec, "task", coveredTaskEdit(i), see),
   },
   "confirm-release": {
     read: a => withSpec(a, { phase: text(a.phase), day: text(a.day), coverage: text(a.coverage), gate: optional(a.gate, text), pr: optional(a.pr, text), merge: optional(a.merge, text) }),

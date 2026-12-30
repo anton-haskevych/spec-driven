@@ -30,12 +30,16 @@ export const CHANGE_KINDS = {
   newPlan: { name: "new plan", about: "spec", keptWhenDropped: true, mostOps: 500, goesFirst: true, bringsPlan: true },
   session: { name: "session", about: "session", keptWhenDropped: false },
   revise: { name: "revise", about: "spec", keptWhenDropped: true, mostOps: 500, goesFirst: true },
+  // The same with the results that the user asked for.
+  reviseCovered: { name: "revise", about: "spec", keptWhenDropped: true, mostOps: 500, goesFirst: true },
   splitWork: { name: "split", about: "spec", keptWhenDropped: false },
   move: { name: "move", about: "spec", keptWhenDropped: false },
   moveWork: { name: "move", about: "spec", keptWhenDropped: false },
   set: { name: "set", about: "spec", keptWhenDropped: false },
   setWork: { name: "set", about: "spec", keptWhenDropped: false },
   task: { name: "task", about: "spec", keptWhenDropped: false },
+  // With the results that the user asked for, so that it never takes away the last task for one.
+  taskCovered: { name: "task", about: "spec", keptWhenDropped: true, goesFirst: true },
   tick: { name: "tick", about: "spec", keptWhenDropped: true },
   tickWork: { name: "tick", about: "spec", keptWhenDropped: true },
   deployed: { name: "deployed", about: "spec", keptWhenDropped: true },

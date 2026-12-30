@@ -16,10 +16,13 @@ import { PLAN_INTENTS } from "./plan-intents";
 import type { PhaseDeps, PhaseOutcome, PhaseWriter } from "./phase-writer";
 import { recordNote, type BoardSeen } from "./record-note";
 import { recordPlanCommand, type PlannedIntent } from "./record-plan";
-import type { RecordWorld } from "./record-send";
+import { signedChange, type RecordWorld } from "./record-send";
+import { requestsOf } from "./requested-guide";
+import type { TaskRequest } from "../phases/task";
 import { recordTick } from "./record-tick";
 import type { PhaseDoc } from "./docs/phase-doc";
 import type { Placed } from "./ops/placed";
+import type { Requests } from "./requested";
 import type { JoinedPlan } from "./state-source";
 import { withWriteNotice } from "./write-notice";
 
@@ -40,6 +43,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
   return {
     tick: (request) => noticed((world) => recordTick(world, name, joined, request)),
     ...planEdits(name, joined, send),
+    task: (request) => noticed((world) => recordTask(world, spec, { joined, view }, request, requestsOf(projectDir, spec, deps.runner))),
     deployed(request) {
       if (!isCalendarDay(request.day)) return { kind: "invalid", reason: `--date "${request.day}" is not a date; use YYYY-MM-DD` };
       const phase = findPhaseDoc(joined, request.phase);
@@ -71,7 +75,7 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
 
 type SendEdit = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"], settled?: PlannedIntent["settled"]) => Promise<PhaseOutcome>;
 
-function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<PhaseWriter, "add" | "split" | "move" | "set" | "task"> {
+function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<PhaseWriter, "add" | "split" | "move" | "set"> {
   return {
     add(request) {
       const intent = { spec: name, title: request.title, ...(request.after ? { after: request.after } : {}), edges: request.edges, tasks: [...(request.tasks ?? [])] };
@@ -93,11 +97,17 @@ function planEdits(name: string, joined: JoinedPlan, send: SendEdit): Pick<Phase
       const intent = { spec: name, phase: request.phase, fields: request.fields };
       return send("setWork", intent, (see) => PLAN_INTENTS.setWork.plan(intent, see));
     },
-    task(request) {
-      const intent = { spec: name, ...request };
-      return send("task", intent, (see) => PLAN_INTENTS.task.plan(intent, see));
-    },
   };
+}
+
+async function recordTask(world: RecordWorld, spec: SpecFolder, { joined, view }: Pick<RecordInputs, "joined" | "view">, request: TaskRequest, requested: Requests): Promise<PhaseOutcome> {
+  const intent = { spec: spec.name, ...request }, covered = { ...intent, requested };
+  const isPlain = request.action === "add" || !Object.keys(requested).length;
+  const outcome = await recordPlanCommand(world, spec, joined, isPlain ? { command: "task", args: intent, plan: (see) => PLAN_INTENTS.task.plan(intent, see) }
+    : { command: "taskCovered", args: covered, plan: (see) => PLAN_INTENTS.taskCovered.plan(covered, see) }, view);
+  // To leave a task as it is can be the answer to an edit of it that found no place.
+  if (outcome.kind === "unchanged") world.changes?.settle(signedChange(world, "task", intent).settles);
+  return outcome;
 }
 
 const placeOf = ({ id, file }: PhaseDoc): Placed => ({ id, file });

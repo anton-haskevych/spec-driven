@@ -1,15 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { phaseCommand } from "../commands/phase";
-import { planCommand } from "../commands/plan";
-import { serializeDoc } from "../record/document";
 import { RECORD_LAYOUT } from "../record/layout";
-import { joinDeps, phaseDeps } from "./command-deps";
-import type { ChangesHere } from "../record/changes-here";
 import { commitLog, docOf, recordPhaseOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, releaseRequest, specDoc, task } from "./record-factories";
-import { revisionFixture } from "./revision-fixture";
+import { offlinePlan } from "./offline-plan";
 import { createTree, joinedFiles, type Tree } from "./tree";
 
 // A revision of plans on the board is saved here and leaves later. What happens on the board in between is the point.
@@ -19,29 +14,8 @@ beforeEach(() => { tree = createTree(); });
 afterEach(() => tree.cleanup());
 
 const PHASES = [phaseDoc({ tasks: ["1.1", "1.2", "1.3"].map(id => task({ id, text: "Work " + id })) }), phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Other work" })] })];
+const offline = (phases = PHASES) => offlinePlan(tree, phases);
 const SAVED = /^plan: saved\. The board has it here, GitHub gets it in the background\./;
-
-// Nothing leaves before `sends`.
-function offline(phases = PHASES) {
-  const fixture = revisionFixture(tree, phases), { record } = fixture;
-  const seams = { ...fixture.seams, recordPorts: (...git: Parameters<NonNullable<typeof fixture.seams.recordPorts>>) => {
-    const ports = fixture.seams.recordPorts!(...git)!;
-    return { ...ports, changes: ports.changes && { ...ports.changes,
-      save: (...asked: Parameters<ChangesHere["save"]>) => quiet(ports.changes!.save(...asked)), saveOnce: (...asked: Parameters<ChangesHere["saveOnce"]>) => quiet(ports.changes!.saveOnce(...asked)) } };
-  } };
-  const plan = (args: string[]) => planCommand(tree.root, args, joinDeps({ ...fixture, seams }));
-  const preview = async (changes: object[], more: { also?: string[]; preferredOrder?: object[] } = {}) => {
-    const also = (more.also ?? []).flatMap(name => ["--also", name]), version = (docOf(record, "specs/alpha/spec.json") as { planVersion: number }).planVersion;
-    const shown = await plan(["revise", "alpha", "--file", tree.write("draft.json", JSON.stringify({ planVersion: version, changes, preferredOrder: more.preferredOrder })), ...also]);
-    expect(shown).toStartWith("{");
-    return { shown: JSON.parse(shown), apply: () => plan(["revise", "alpha", "--file", tree.write("preview.json", shown), ...also, "--apply"]) };
-  };
-  const phase = (...args: string[]) => phaseCommand(tree.root, args, phaseDeps({ ...fixture, seams }));
-  const changes = fixture.seams.recordPorts!(undefined as never)!.changes!;
-  const lands = (id: string, doc: object, spec = "alpha") => record.landFromAnotherMachine([{ path: `specs/${spec}/phases/${id}.json`, text: serializeDoc(doc) }]);
-  return { ...fixture, show: () => plan(["show", "alpha"]), preview, phase, lands, sends: () => changes.letLeave(() => true), changes, version: (spec = "alpha") => (docOf(record, `specs/${spec}/spec.json`) as { planVersion: number }).planVersion };
-}
-const quiet = <T extends object>(saved: T) => ({ ...saved, send: undefined });
 
 const tasksOf = (record: Parameters<typeof recordPhaseOf>[0], spec: string, id: string) => (recordPhaseOf(record, spec, id) as { tasks: { id: string }[] }).tasks.map(each => each.id);
 
