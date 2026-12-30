@@ -1,5 +1,39 @@
 {
   "group": "default",
   "branch": "feat/setup-and-check-workers",
-  "state": "not-opened"
+  "state": "open",
+  "number": 221,
+  "headRefOid": "b1a2617e6090bd44af80affe55d6b51122b95d5b",
+  "delivery": {
+    "number": 221,
+    "base": "main",
+    "head": "b1a2617e6090bd44af80affe55d6b51122b95d5b",
+    "phases": [
+      {
+        "id": "6",
+        "tasks": [
+          "6.1",
+          "6.2",
+          "6.3",
+          "6.4"
+        ],
+        "commits": [
+          "65421336a4a13107ee4f1165986bfd554294bd08",
+          "71cbe224a386359506b14f22371952da593e6ae4"
+        ]
+      },
+      {
+        "id": "7",
+        "tasks": [
+          "7.1",
+          "7.2",
+          "7.3",
+          "7.4"
+        ],
+        "commits": [
+          "6bb7b6dbfc172f34ab30f724a46c00f4d6b7faf5"
+        ]
+      }
+    ]
+  }
 }
