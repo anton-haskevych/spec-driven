@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "cloud-f3fd21c4"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "setup-and-check-workers-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-30T03:53:50-08:00",
+  "spec": "setup-and-check-workers",
+  "branch": "feat/setup-and-check-workers-pr-a",
+  "planVersion": 3,
+  "ahead": 0,
+  "edited": 0
+}

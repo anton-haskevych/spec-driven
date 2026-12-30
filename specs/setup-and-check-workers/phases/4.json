@@ -14,7 +14,21 @@
     {
       "id": "4.1",
       "text": "launch execute from the overseer of a crew that covers the phase opens nothing and names crew launch; everybody else launches as before",
-      "done": false
+      "done": true,
+      "evidence": "fc9e9ee141b47ccd26bad1c2a02f8168f9716f7f on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:53:50.632Z",
+      "doneBy": "cloud-f3fd21c4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f3fd21c4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "4.2",
