@@ -54,7 +54,21 @@
     {
       "id": "7.4",
       "text": "Move tests of moved code from real Git to the fakes and a temporary hub [D5]",
-      "done": false
+      "done": true,
+      "evidence": "920f124679bf302e4c281507cbb18809eff8846f on origin/feat/local-first-commands-pr-g",
+      "doneAt": "2026-12-30T07:54:41.726Z",
+      "doneBy": "f8245d46-bb36-402a-9a71-6089a08aedd8",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f8245d46-bb36-402a-9a71-6089a08aedd8"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-g"
     },
     {
       "id": "7.5",
