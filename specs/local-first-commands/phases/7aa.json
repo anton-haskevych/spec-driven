@@ -20,7 +20,21 @@
     {
       "id": "7aa.1",
       "text": "Take and give back a phase in the hub at once and send it to origin in the background, also when GitHub does not answer [D2] [D10]",
-      "done": false
+      "done": true,
+      "evidence": "e8c1c8c17830d07a83b10d49588fe90910206111 on origin/feat/local-first-commands-pr-l",
+      "doneAt": "2026-12-30T09:52:04.716Z",
+      "doneBy": "e8a236a0-ffc0-4499-82b8-5b5d1cb6d5c5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e8a236a0-ffc0-4499-82b8-5b5d1cb6d5c5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-l"
     },
     {
       "id": "7aa.2",
