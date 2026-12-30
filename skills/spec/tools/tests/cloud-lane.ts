@@ -61,7 +61,15 @@ export function existingLane({ repo, shared }: ReturnType<typeof cloudLane>) {
   return folder;
 }
 
-export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | "integration" | "unreadable") {
+export function pushToMain({ repo }: ReturnType<typeof cloudLane>, name: string) {
+  const other = repo.clone(name);
+  other.write(name, "landed");
+  other.commitAll(name);
+  other.git("push", "-q", "origin", "HEAD:main");
+  return other.git("rev-parse", "HEAD");
+}
+
+export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | "integration" | "unreadable" | "main") {
   const runner = it.deps.runner;
   let cut = false;
   it.deps.runner = { run(args, options) {
@@ -72,7 +80,8 @@ export function changeAtCut(it: ReturnType<typeof cloudLane>, change: "owner" | 
       if (change === "integration") {
         it.shared.commitAll("another worker finished");
         it.shared.git("push", "-q", "origin", integration);
-      } else if (change === "owner") {
+      } else if (change === "main") pushToMain(it, "again");
+      else if (change === "owner") {
         const remote = gitRemotePort(gitAt(it.repo.dir, isolatedRunner))!;
         const prior = valueOf(remote.fetch())[0]!;
         const next = valueOf(remote.prepare({ holder: prior.holder, claim: { ...prior.claim, sessionId: "new-owner" } }));

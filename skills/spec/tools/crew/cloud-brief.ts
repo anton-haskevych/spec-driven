@@ -20,7 +20,8 @@ import { loadSettings, type ProjectSettings } from "../playbook/settings";
 
 export interface CloudAssignment {
   base?: string;
-  preparedLane?: true;
+  // Main could not be merged into the lane because of these files.
+  unmerged?: { main: string; files: readonly string[] };
   // The launch's own branch, and the phase's, which gets the work.
   branch: string;
   phaseBranch: string;
@@ -77,13 +78,13 @@ export const OFF_CLOUD = "its file says cloud: false";
 export function cloudPhaseObjection(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
   if (cloud === false) return OFF_CLOUD;
   if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
-  if (!liveTasks.lines?.length || liveTasks.prose === undefined) return `the text or the tasks of phase ${id} can't be read here`;
+  if (!liveTasks.lines?.length) return `the tasks of phase ${id} can't be read here`;
   return done ? `phase ${id} has nothing left to build` : undefined;
 }
 
-function branchBlock({ branch, phaseBranch, sharedBranch, base, preparedLane }: CloudAssignment): string {
+function branchBlock({ branch, phaseBranch, sharedBranch, base, unmerged }: CloudAssignment): string {
   const check = base ? `\nBefore the arrival push, confirm that \`git rev-parse HEAD\` gives \`${base}\`. If it differs, stop without pushing.\n` : "";
-  const merge = preparedLane ? "Run the merge checks on this prepared lane after setup, even on a retry where there is nothing left to merge.\n" : "";
+  const merge = base ? `${unmerged ? mergeMain(unmerged, branch) : ""}Run the merge checks on this prepared lane after setup, even on a retry where there is nothing left to merge.\n` : "";
   return `## Your branch
 
 \`${branch}\`, which exists on origin. The clone starts with a part of the history, and without the rest a merge can be refused.
@@ -114,6 +115,20 @@ git fetch origin
 git merge --no-ff origin/${phaseBranch}
 \`\`\``;
 }
+
+// Its documents and its code can be old until then.
+const mergeMain = ({ main, files }: NonNullable<CloudAssignment["unmerged"]>, branch: string) => `
+**Merge ${main} first.** It conflicts with your branch in ${files.map((file) => `\`${file}\``).join(", ")}, so it is not in there yet. After the arrival push, and before you set up the machine or read the documents, merge it, solve the conflicts so that both sides keep what they wanted, and push:
+
+\`\`\`bash
+git fetch origin +refs/heads/${main}:refs/remotes/origin/${main}
+git merge --no-ff origin/${main}
+git push origin HEAD:refs/heads/${branch}
+\`\`\`
+
+When that brings a newer text of the phase, it wins over the one below.
+
+`;
 
 function checksBlock(gates: ProjectSettings["gates"], defined: ReturnType<typeof loadGates>): string {
   const linesOf = (names: readonly (string | undefined)[]) => [...new Set(names)].flatMap((name) => name === undefined ? []

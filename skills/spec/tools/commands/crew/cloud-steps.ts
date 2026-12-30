@@ -1,6 +1,6 @@
 import { claimsOf } from "../../claims/claim-store";
 import { claimRef } from "../../claims/remote-payload";
-import { committedText, gitAt } from "../../core/git";
+import { gitAt } from "../../core/git";
 import { leasePush } from "../../core/remote-push";
 import type { Result } from "../../core/result";
 import { defaultBranch } from "../../core/run";
@@ -11,6 +11,7 @@ import { claimForWorker } from "../../crew/claim-for-worker";
 import { cloudBrief, type CloudAssignment } from "../../crew/cloud-brief";
 import type { CrewDeps } from "../../crew/deps";
 import { push } from "../../crew/land-cloud";
+import { phaseText } from "../../crew/phase-text";
 import { unseenInCloud } from "../../crew/left-work";
 import { changedCheckout, changedRefs, prepareCloudBranch, type CloudBase } from "../../crew/prepare-cloud-branch";
 import { verifyStart } from "../../crew/verify-start";
@@ -76,8 +77,7 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
   const own = claims.value.find(c => c.spec === worker.spec && c.phase === worker.target && c.session === worker.session);
   if (!own?.sha) return refuse("the cloud worker's claim is missing");
   const claim: [string, string] = [claimRef(worker.spec, worker.target), own.sha];
-  const sources = shared ? [shared, at.main] : facts?.producers.some(p => p.merges) ? [at.main] : [];
-  const result = prepareCloudBranch(git, at.branch, sources, claim, facts);
+  const result = prepareCloudBranch(git, at.branch, { ...(shared && { shared }), main: at.main }, claim, facts);
   if (!result.ok) return result;
   const { head } = result.value;
   const pushed = push(git, { ...at, gate(branch, leaving) {
@@ -110,7 +110,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
     },
     async brief(worker, instructions) {
       const { cwd = root, title } = worker;
-      const text = briefFor(cwd, deps, worker, { notes: toldTo(worker).notes, instructions }, prepared.get(worker.id));
+      const text = briefFor(cwd, root, deps, worker, { notes: toldTo(worker).notes, instructions }, prepared.get(worker.id));
       return text.ok ? { ok: true, value: { cwd: mainFolder(worker) ?? root, title, prompt: text.value } } : text;
     },
     async cut(worker, { branch, base }) {
@@ -135,22 +135,22 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
 type Briefed = Pick<Worker, "spec" | "target" | "branch" | "cloud"> & Partial<Pick<Worker, "host">>;
 
 // Also asked before anything is taken, to hear whether it refuses.
-export function briefFor(tree: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">, prepared?: Prepared): Result<string> {
+export function briefFor(tree: string, root: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">, prepared?: Prepared): Result<string> {
   const folder = resolveSpec(tree, spec), source = readPlansAt(tree, deps, deps.now());
   const plans = source.published ?? source;
   if (typeof folder === "string") return refuse(folder);
   const file = plans.joined(spec)?.phases.find(p => p.id === target)?.file;
   const base = cloud?.base;
-  const text = base && file ? committedText(gitAt(folder.dir, deps.runner), base, file) : undefined;
-  if (text && (!text.ok || !text.value)) return refuse(`the text of phase ${target} can't be read at ${base}`);
-  const state = plans.state(folder, text ? path => path === file ? text.value : docsOf(folder).read(path) : undefined);
+  const main = defaultBranch(tree, deps.runner);
+  const text = file && phaseText(folder, { root, runner: deps.runner, file, from: [base, main && "origin/" + main] });
+  const state = plans.state(folder, text ? path => path === file ? text : docsOf(folder).read(path) : undefined);
   const phase = state.phases.find(({ id }) => id === target);
   const found = cloudLane(tree, deps, { spec, target, branch }, plans);
   if (!found.ok) return found;
   const lane = found.value;
   if (prepared && lane !== prepared.shared) return refuse("the shared branch changed during cloud launch");
-  const sharedBranch = lane ?? defaultBranch(tree, deps.runner);
+  const sharedBranch = lane ?? main;
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
   return cloudBrief(tree, { provider: deps.hosts[cloudKey(host)].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
-    ...(base && { base }), ...(lane && { preparedLane: true }), ...said } });
+    ...(base && { base }), ...(prepared?.conflicts && main && { unmerged: { main, files: prepared.conflicts } }), ...said } });
 }

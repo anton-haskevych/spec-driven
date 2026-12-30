@@ -50,7 +50,9 @@ export async function placeWorker(deps: Deps, work: Work & Pick<Worker, "host" |
   const head = gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
   if (!head.ok) return { ok: false, reason: "missing worker commit" };
   const tasksKnown = kind === "execute" && existsSync(tree) && !(placed.value.kind === "added" && placed.value.offline);
-  const progress = tasksKnown ? phaseProgress(readPlansAt(tree, deps, deps.now()), spec, target) : undefined;
+  const plans = tasksKnown ? readPlansAt(tree, deps, deps.now()) : undefined;
+  // As its claim will find it on the remote.
+  const progress = plans && phaseProgress(plans.published ?? plans, spec, target);
   return { ok: true, value: { ...found, head: head.value, ...(progress && { progress }) } };
 }
 

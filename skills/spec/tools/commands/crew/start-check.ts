@@ -18,6 +18,7 @@ import { inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
+import type { UnsentChange } from "../../record/unsent";
 import type { CrewLaunchRequest } from "./launch-request";
 import { checkPreviousDelivery } from "./delivery";
 import { selectionWorld } from "./tick-ports";
@@ -52,13 +53,13 @@ interface StartOf {
 const heldOf = ({ spec, phase }: Work) => (reason: string) => spec + " " + phase + " held · " + reason;
 
 // Answers with the checked selection or the reason nothing is launched. A later answer has to
-// name the same branch, dependencies and shared files as the first.
+// name the same branch and dependencies as the first. `unsent`: what can hold it. After the first look that is nothing.
 export function startCheck({ root, deps, request }: StartOf) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
   const held = heldOf(work);
   const unverified = (reason: string) => ({ kind: "workspace", reason: held(reason) } as const);
   let prior: Selection | undefined;
-  return (read: Result<BoardInputs>, crew: AskingCrew, placed?: string): LaunchObjection | { world: SelectionWorld; decide(others: AtWork): Checked } => {
+  return (read: Result<BoardInputs>, crew: AskingCrew, unsent: readonly UnsentChange[] | undefined, placed?: string): LaunchObjection | { world: SelectionWorld; decide(others: AtWork): Checked } => {
     if (!read.ok) return unverified("cannot read the board: " + read.reason);
     const { fetch } = read.value.base;
     if (fetch === "local" || !fetch.ok) return unverified("the published board could not be fetched");
@@ -72,9 +73,9 @@ export function startCheck({ root, deps, request }: StartOf) {
     const scope = crew.scope(world);
     if (!inScope(work.spec, scope)) return held(crew.run.spec ? "this crew works on " + crew.run.spec + " only" : "its spec has a crew of its own");
     return { world, decide(others) {
-      const checked = checkOne({ work, crew, scope, found, others, placed, start: { root, deps, request } });
+      const checked = checkOne({ work, crew, scope, found, others, placed, unsent, start: { root, deps, request } });
       if (typeof checked === "string") return checked;
-      if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch, dependencies or shared files changed while it was being prepared. Try again");
+      if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch or dependencies changed while it was being prepared. Try again");
       prior = structuredClone(checked);
       return checked;
     } };
@@ -146,10 +147,11 @@ interface Question {
   found: Evidence;
   others: AtWork;
   placed?: string;
+  unsent: readonly UnsentChange[] | undefined;
   start: StartOf;
 }
 
-function checkOne({ work, crew, scope, found, others, placed, start }: Question): Checked {
+function checkOne({ work, crew, scope, found, others, placed, unsent, start }: Question): Checked {
   const { root, deps, request } = start;
   const { world, exceptional, finished, lane } = found;
   const { holds, claims, unlanded, awaited, closed } = others;
@@ -174,7 +176,7 @@ function checkOne({ work, crew, scope, found, others, placed, start }: Question)
   const ready = coordinated ? world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate) : world.ready;
   const { picks, reasons } = selectWork({ world: { ...world, ready }, run: crew.run, unread: crew.unread(world), projectDir: root, deps, scope, paused: false,
     holds: holds.filter(({ source }) => source !== "claim"), awaited, slots: 1, target: finished ? { ...work, mergeBack: true } : work,
-    exceptional: exceptional && (!request.picked || request.picked.toCloud === true), placed, closed, noted });
+    exceptional: exceptional && (!request.picked || request.picked.toCloud === true), placed, unsent, closed, noted });
   if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
   return { ...selection, ...(coordinated && { coordination: coordinated }) };
 }

@@ -9,8 +9,12 @@ import { aboutPhase } from "../questions/question-doc";
 import { boardInputs, specFixture } from "./board-factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { heldClaim } from "./factories";
-import { viewOf } from "./fake-record";
+import type { PlanSource } from "../plan/read-plans";
+import { BOARD_LAYOUT, META_PATH } from "../record/layout";
+import type { UnsentChange } from "../record/unsent";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
+import { withSettings } from "./tree";
 
 let crew: CrewInHub | undefined;
 afterEach(() => { crew?.cleanup(); crew = undefined; });
@@ -98,6 +102,43 @@ test.each(["tick", "named"])("%s requires a scan after placement when a producer
   await (path === "tick" ? f.schedule() : f.start());
   expect(f.sent()).toBe(0);
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+});
+
+// What waits to be sent, and a sender that takes what `goes` lets it. More is saved while it works.
+function waitingToGo(f: Awaited<ReturnType<typeof dependent>>, goes: boolean) {
+  const change = (id: number, spec: string): UnsentChange => ({ id, command: "field", args: { spec, key: "status", value: "active" }, commonDir: f.common, marker: "m" + id, madeAt: f.now(), held: false });
+  let waiting = ["alpha", "beta", "gamma"].map((spec, index) => change(index + 1, spec));
+  withSettings(f.tree);
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (args, options) => args.join(" ") === "git remote get-url origin" ? { code: 0, stdout: "/origin", stderr: "" } : run(args, options);
+  const record = fakeRecord(), awaited: number[][] = [];
+  const { view } = f.board().plans.record as Extract<PlanSource["record"], { kind: "read" }>;
+  seedRecord(record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...Object.fromEntries(view.paths().map(path => [path, view.doc(path)])) });
+  f.deps.seams = { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: { ...fakeChanges(record), waiting: () => ({ ok: true, value: waiting }),
+    async letLeave(these) {
+      const asked = waiting.filter(these);
+      awaited.push(asked.map(({ id }) => id));
+      waiting = [...goes ? waiting.filter(each => !asked.includes(each)) : waiting, change(9, "alpha")];
+      return goes ? [] : asked;
+    } } }) };
+  return awaited;
+}
+
+test.each(["tick", "named", "tick, nothing goes", "named, nothing goes"])("%s waits once for what the start depends on", async path => {
+  const f = await dependent({ needs: ["beta#1"] }), goes = !path.includes("nothing");
+  const awaited = waitingToGo(f, goes);
+  const said = await (path.startsWith("tick") ? f.schedule() : f.start());
+  expect(awaited, said).toEqual([[1, 2]]);
+  expect(f.sent(), said).toBe(goes ? 1 : 0);
+  if (!goes) expect(said).toContain("unpublished board change #1");
+});
+
+test("a crew without room waits for nothing", async () => {
+  const f = await dependent({ needs: ["beta#1"] });
+  await f.start();
+  const awaited = waitingToGo(f, true);
+  await f.schedule();
+  expect(awaited).toBeEmpty();
 });
 
 test("a second claimant cannot launch even when its producer is ready", async () => {

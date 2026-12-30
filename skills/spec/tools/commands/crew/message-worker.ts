@@ -19,6 +19,7 @@ import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
 import { boardObserver } from "./observe-board";
+import { sendBeforeStart } from "./send-before-start";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
 import { confirmedBy } from "./confirmed-by";
@@ -67,7 +68,8 @@ async function send({ root, crews, deps, by, worker: { id, title }, resume, text
   if (against) return against;
   if (resume && !occupies(worker) && worker.kind === "execute" && !worker.cloud) {
     const check = startCheck({ root, deps, request: { subCommand: "execute", spec: worker.spec, target: worker.target, notes: [], hold: false } });
-    const reason = await secondLook({ root, crews, deps, observe: boardObserver(root, deps), check }, worker);
+    const unsent = await sendBeforeStart({ root, deps, spec: worker.spec, phase: worker.target });
+    const reason = await secondLook({ root, crews, deps, observe: boardObserver(root, deps), check, unsent }, worker);
     if (reason) return "crew message: " + (typeof reason === "string" ? reason : reason.reason);
   }
   const plugin = deps.plugin();

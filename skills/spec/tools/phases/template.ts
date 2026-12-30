@@ -23,6 +23,7 @@ export interface PhaseFileInput {
   onBoard?: boolean;
 }
 
+const GOAL = "**Goal:** <one-sentence phase goal>", GUIDANCE = "<how to approach this phase>";
 const PLACEHOLDER_ITEM = "- [ ] <specific deliverable>";
 export const ON_BOARD = "The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.";
 
@@ -48,7 +49,7 @@ export function phaseFileText({ id, title, edges, items, onBoard }: PhaseFileInp
     "",
     `# Phase ${id} — ${title}`,
     "",
-    "**Goal:** <one-sentence phase goal>",
+    GOAL,
     "",
     "**Outcome:** <plain words: what changes for the user · cost · risk>",
     "",
@@ -57,7 +58,7 @@ export function phaseFileText({ id, title, edges, items, onBoard }: PhaseFileInp
     "",
     "## Implementation guidance",
     "",
-    "<how to approach this phase>",
+    GUIDANCE,
     "",
     "## Deliverables",
     "",
@@ -65,6 +66,9 @@ export function phaseFileText({ id, title, edges, items, onBoard }: PhaseFileInp
     "",
   ].join("\n");
 }
+
+// `phase add` writes the file, and nobody has written in it yet.
+export const isUntouched = (text: string): boolean => text.includes(GOAL) && text.includes(GUIDANCE);
 
 function frontmatter(edges: PhaseFileEdges): string {
   const lines = [`needs: ${idList(edges.needs ?? [])}`];
