@@ -27,5 +27,15 @@
       },
       "doneIn": "local-first-commands-pr-j"
     }
+  ],
+  "merges": [
+    {
+      "number": 201,
+      "head": "a4fe7031fbe9734d4dbaa726263c5eed3c9503d4",
+      "mergedSha": "501eacba2b2254c720511f6ae876fcc1a23672fc",
+      "tasks": [
+        "6.9"
+      ]
+    }
   ]
 }
