@@ -57,7 +57,21 @@
     {
       "id": "4.4",
       "text": "Keep showing cloud workers from the last good look when a refresh fails, and say since when GitHub has not answered [D7]",
-      "done": false
+      "done": true,
+      "evidence": "d6c6d247fe571eb8149ffd2f9790d1b183d51f99 on origin/feat/local-first-commands-pr-d",
+      "doneAt": "2026-12-30T05:55:54.581Z",
+      "doneBy": "2095883b-a093-420d-811e-7d2852a90397",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2095883b-a093-420d-811e-7d2852a90397"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-d"
     }
   ],
   "handoff": {
