@@ -106,7 +106,21 @@
     {
       "id": "1.6",
       "text": "Ask Git once which branches are on main instead of once per branch [D9]",
-      "done": false
+      "done": true,
+      "evidence": "bf6bebd780e737519cfd44cf19775926e4fdaa17 on origin/feat/local-first-commands-pr-a",
+      "doneAt": "2026-12-30T04:44:11.384Z",
+      "doneBy": "301af19c-a45b-4023-82c1-e37da7af0058",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "301af19c-a45b-4023-82c1-e37da7af0058"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-a"
     },
     {
       "id": "1.7",
