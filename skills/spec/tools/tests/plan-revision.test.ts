@@ -14,7 +14,7 @@ import { withCommits } from "./committed-tree";
 import { fakeOrigin } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { STUB_ORIGIN } from "./stub-runner";
-import { seedRecord } from "./fake-record";
+import { recordPhaseOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { createTree, joinedFiles, type Tree } from "./tree";
 
@@ -157,38 +157,48 @@ test("a lost reply followed by a fresh apply confirms the one batch without repe
   });
 });
 
-test("a late assignment blocks a reviewed edit and malformed priorities never change the plan", async () => {
-  const { run, record, runner } = fixture();
+test("malformed priorities never change the plan", async () => {
+  const { run, record } = fixture();
   const tip = record.tip;
   const preview = (draft: object) => run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, ...draft })));
   expect(await preview({ preferredOrder: [{ phases: ["2","2"] }] })).toContain("Duplicate");
   expect(await preview({ preferredOrder: [{ phases: ["other"] }] })).toContain("known phase");
-  const reviewed = await preview({ changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] });
-  holdInHub(gitAt(tree.root, runner), claim({ phase: "2" }));
-  expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
   expect(record.tip).toBe(tip);
 });
 
-test("show has other machines' claims from the last round, and a change asks origin again before it is saved", async () => {
+test("a phase somebody works on can change: only the board is pushed, their claim stays, and the author hears who works there", async () => {
+  const { run, record, runner, claims } = fixture();
+  const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] })));
+  const theirs = claim({ phase: "2", sessionId: "peer" }), prepared = valueOf(claims.prepare({ claim: theirs, holder: { user: "taras", host: "taras-mac" } }));
+  claims.push(prepared, { kind: "absent" });
+  holdInHub(gitAt(tree.root, runner), theirs);
+  const pushes: string[] = [], git = runner.run;
+  runner.run = (argv, options) => {
+    if (argv[1] === "push") pushes.push(...argv.slice(argv.indexOf("origin") + 1));
+    return git(argv, options);
+  };
+  const answer = await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply");
+  expect(answer.split("\n").at(-1)).toMatch(/^plan: revision confirmed/);
+  expect(answer).toContain("Phase 2 of alpha is worked on by");
+  expect(recordPhaseOf(record, "alpha", "2")).toMatchObject({ title: "Collect" });
+  expect([pushes, [...claims.refs.values()].map(({ sha }) => sha)]).toEqual([[], [prepared.sha]]);
+});
+
+test("show has other machines' claims from the last round, and neither it nor a change asks origin for them", async () => {
   using home = hubFolder();
   const before = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
   try {
-    const { run, record, commonDir, onOrigin } = fixture();
+    const { run, commonDir, onOrigin } = fixture();
     const elsewhere = fakeOrigin(), hub = home.open();
     const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
     const lease = valueOf(bookkeeping.takeLease(hub, "sync", "me", 1, 1_000))!;
     storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0, true);
     bookkeeping.markRead(hub, project, { claims: 1 }, lease);
     expect(await run("show", "alpha")).toMatch(/^1 .* at taras@taras-mac/m);
+    const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "1", fields: { title: "Collect" } } }] })));
+    expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toMatch(/taras@taras-mac.*hear of the change as news\.\nplan: revision confirmed/);
     expect(onOrigin.asked).toBe(0);
-
-    const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] })));
-    const taken = `tree 1\n\n${elsewhere.take("taras", "alpha", "2")!.body}`, sha = "b".repeat(40);
-    Object.assign(onOrigin, { listed: `${sha}\trefs/spec-claims/alpha/2\n`, commits: `${sha} commit ${Buffer.byteLength(taken)}\n${taken}\n` });
-    const tip = record.tip;
-    expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
-    expect(record.tip).toBe(tip);
   } finally {
     if (before === undefined) delete process.env.SPEC_HUB;
     else process.env.SPEC_HUB = before;

@@ -36,6 +36,18 @@ test("names tasks added, removed or reworded, and edges changed", () => {
   expect(textOf(base, base)).toEqual([]);
 });
 
+test("names another gate, kind, title and outcome before the rest, and a task that went to another spec", () => {
+  const was = shape([{ id: "3", work: "code", tasks: tasks("3.1", "3.2") }]);
+  const is = shape([{ id: "3", work: "check", code: false, gate: "outward", title: "Collect", outcome: "Money arrives.", needs: ["2"], transferred: ["3.2"], tasks: tasks("3.1") }]);
+  expect(planChanges(was, is)).toEqual([
+    { phases: ["3"], text: 'phase 3 has the gate "outward" now' }, { phases: ["3"], text: "phase 3 is check work now" },
+    { phases: ["3"], text: "phase 3 has another outcome", quotes: "outcome" }, { phases: ["3"], text: 'phase 3 is called "Collect" now' },
+    { phases: ["3"], text: "3.2 moved to another spec" }, { phases: ["3"], text: "phase 3 now needs 2" },
+  ]);
+  expect(textOf(is, was)[0]).toBe("phase 3 has no gate any more");
+  expect(textOf(shape([{ id: "3" }]), shape([{ id: "3", work: "code" }])), "an old phase that only got its kind written down").toEqual([]);
+});
+
 test("switching to merge and editing reasons keeps every remaining wait visible", () => {
   const waits = { id: "4", needsMerged: ["3"], needsDeployed: ["2"], sameFilesAs: ["5"], why: { "3": "use the API" } };
   const next = shape([waits]);

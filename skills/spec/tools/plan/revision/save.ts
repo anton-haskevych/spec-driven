@@ -16,7 +16,7 @@ import { changes } from "./record-ops";
 import { acceptance, type Receipt } from "./receipt";
 import { prepareRevision } from "./preview";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
-import { publish, reconcile, stage } from "../../publish/revision";
+import { publish, reconcile, stage, type Saved } from "../../publish/revision";
 
 type Dependencies = PlanReadDeps & { env?: Env };
 type Preview = Record<string, unknown>;
@@ -29,7 +29,7 @@ function documents(git: Git, preview: Preview, key: string, commit?: string) {
   return reconcile(git, { ...base, head: shown.head }, key, preview.outputs, commit);
 }
 
-export async function saveRevision(root: string, spec: string, input: unknown, deps: Dependencies, also: string[]) {
+export async function saveRevision(root: string, spec: string, input: unknown, deps: Dependencies, also: string[]): Promise<Saved> {
   if (!isPlainObject(input)) throw Error("Apply requires the resolved preview");
   const { readiness: _advice, ...preview } = input;
   if (preview.spec !== spec || !isPlainObject(preview.draft)) throw Error("Apply requires the resolved preview");
@@ -54,17 +54,19 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
     if (status) return status;
     const docs = prepareFiles(prepare());
     if (!docs) throw Error("Missing document publication");
-    const sent = publish(git, docs, prepare().claims);
-    if (sent.kind === "failed") return "plan: " + sent.reason;
-    return documents(git, preview, key, docs.commit) ?? "plan: file publication unconfirmed";
+    const sent = publish(git, docs);
+    if (sent.kind === "failed") return unconfirmed(sent.reason);
+    return documents(git, preview, key, docs.commit) ?? unconfirmed("file publication unconfirmed");
   }
   if (!ports) throw Error("Missing board origin");
   const stamp = stampedBy(git, deps.env, root, new Date());
   const result = await saveBoard({ git, ports, prepare, prepareFiles, stamp }, names, preview, key);
-  if (typeof result === "string") return result;
-  if (preview.publication) return documents(git, preview, key, result.documents) ?? "plan: document publication unconfirmed";
-  return "plan: revision confirmed at " + result.tip;
+  if ("line" in result) return result;
+  if (preview.publication) return documents(git, preview, key, result.documents) ?? unconfirmed("document publication unconfirmed");
+  return { confirmed: true, line: "plan: revision confirmed at " + result.tip };
 }
+
+const unconfirmed = (reason: string): Saved => ({ confirmed: false, line: "plan: " + reason });
 
 interface BoardSave {
   git: Git;
@@ -74,14 +76,13 @@ interface BoardSave {
   stamp: ReturnType<typeof stampedBy>;
 }
 
-async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave, names: string[], preview: Preview, key: string) {
+async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave, names: string[], preview: Preview, key: string): Promise<Receipt | Saved> {
   const { port, read } = ports;
   const accepted = acceptance(port, ports.history ?? gitHistory(git, port), names, key, preview);
   let saved: Receipt | undefined, docs: ReturnType<typeof stage> | undefined;
-  let targets: ReturnType<typeof prepareRevision>["claims"] = [];
   const destination = { ...port, push(commit: string, lease: Parameters<typeof port.push>[1]) {
     if (destinationOf(git) !== preview.destination) throw Error("Origin changed");
-    return targets.length || docs ? publish(git, docs, targets, { commit, lease }) : port.push(commit, lease);
+    return docs ? publish(git, docs, { commit, lease }) : port.push(commit, lease);
   } };
   const result = await writeRecord(destination, stamp(view => {
     try {
@@ -90,7 +91,6 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
       const revision = prepare(view);
       const pending = read.unsent();
       if (pending.length) prepare(pendingView(view, pending, revision));
-      targets = revision.claims;
       docs ??= prepareFiles(revision);
       const receipt = docs ? key + ":" + docs.commit : key;
       return { ops: changes(view, revision, receipt), message: "record: revise " + names.join(", ") };
@@ -98,8 +98,8 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
   }), { validate: validateRecordDoc, maxOps: 500, snapshot: true });
   if (saved) return saved;
   if (result.kind === "landed") return { tip: result.tip, documents: docs?.commit };
-  if (result.kind === "refused" || result.kind === "invalid") return "plan: " + (result.kind === "refused" ? result.reason : result.problems.join(", "));
-  if (result.kind === "failed") return "plan: " + result.reason + ". Keep this preview for reconciliation.";
+  if (result.kind === "refused" || result.kind === "invalid") return unconfirmed(result.kind === "refused" ? result.reason : result.problems.join(", "));
+  if (result.kind === "failed") return unconfirmed(result.reason + ". Keep this preview for reconciliation.");
   if (result.kind === "offline") {
     const tip = port.fetchTip();
     const snapshot = tip.kind === "at" && readRecordSnapshot(port, tip.sha);
@@ -108,5 +108,5 @@ async function saveBoard({ git, ports, prepare, prepareFiles, stamp }: BoardSave
       if (found) return found;
     }
   }
-  return "plan: publication unconfirmed. Keep this preview for reconciliation.";
+  return unconfirmed("publication unconfirmed. Keep this preview for reconciliation.");
 }

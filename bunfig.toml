@@ -8,7 +8,7 @@ pathIgnorePatterns = ["**/fixtures/**"]
 "import/no-restricted-paths" = ["error", {
   basePath = "./skills/spec/tools",
   zones = [
-    { target = ["commands", "board", "core", "crew", "pr"], from = "plan/revision", except = ["preview.ts", "save.ts", "view.ts", "history.ts", "priority.ts"], message = "Use a public revision entry." },
+    { target = ["commands", "board", "core", "crew", "pr"], from = "plan/revision", except = ["assignments.ts", "preview.ts", "save.ts", "view.ts", "history.ts", "priority.ts"], message = "Use a public revision entry." },
     { target = ["commands", "crew", "plan"], from = "pr/actions", except = ["open.ts", "hold.ts", "merge.ts", "rerun.ts"], message = "Use a public PR entry." },
     { target = ["commands", "pr", "plan"], from = "crew/actions", except = ["carry-cloud.ts", "launch-cloud.ts", "leave-cloud.ts", "look-after.ts", "message.ts", "rotate.ts", "started-chat.ts", "tell-instructions.ts", "tick.ts", "worker-row.ts"], message = "Use a public crew entry." },
     { target = ["pr/actions", "plan/revision"], from = "crew/actions", message = "Do not invoke another workflow. Compose at the entry." },

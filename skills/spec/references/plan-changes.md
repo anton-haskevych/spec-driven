@@ -33,6 +33,7 @@ Claude Code and Codex use the same plan and crew recommendations. `plan show`, `
 2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Keep single-spec reviews within their own spec.
 3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. Reconcile a pending change if it conflicts with the reviewed work. Independent progress can continue.
 4. When authorized, use `plan revise <spec> --file <preview.json> [--also <name> …] --apply`. Use the normal protected entry on each host. Keep that file until publication is confirmed. Keep all review reports. A contradictory edit requires a fresh view and a new decision on the conflicting wording. A lost response or pending checkout uses the same preview and scope for reconciliation. Never recreate the transfer to recover. Read the affected plans again and report outstanding approvals.
+5. A phase can change while somebody works on it. The answer names who does. Sessions with a plan on the board hear of it as news and decide themselves what it means for their work. Do what the line says for a worker that no news reaches. A task ticked or a note written since the preview changes its inputs, so preview again.
 
 ```json
 {

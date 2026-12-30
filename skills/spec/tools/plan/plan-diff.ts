@@ -1,8 +1,18 @@
+import type { GateKind } from "../core/gate";
+import type { WorkKind } from "../core/work-kind";
 import type { JoinedPlan } from "./state-source";
 
 // What of a plan is compared.
 export interface PhaseShape {
   id: string;
+  title?: string;
+  // Its words, or anything that is another one when they are.
+  outcome?: string;
+  // An old phase can lack it, and then nobody wrote down which kind it is.
+  work?: WorkKind;
+  gate?: GateKind;
+  // Tasks that went to another spec.
+  transferred?: string[];
   pr?: string;
   needs: string[];
   needsMerged?: string[];
@@ -23,10 +33,13 @@ export interface PlanChange {
   text: string;
   // Tasks with new words.
   worded?: string[];
+  // Its words tell more: the new outcome, or why the phase was retired.
+  quotes?: "outcome" | "retirement";
 }
 
 export function phaseShapes(plan: Pick<JoinedPlan, "phases">): PhaseShape[] {
-  return plan.phases.map((phase) => ({ id: phase.id, ...(phase.pr ? { pr: phase.pr } : {}), needs: [...phase.needs],
+  return plan.phases.map((phase) => ({ id: phase.id, title: phase.title, outcome: phase.outcome, work: phase.work, gate: phase.gate, transferred: phase.transferred,
+    ...(phase.pr ? { pr: phase.pr } : {}), needs: [...phase.needs],
     needsMerged: phase.needsMerged, needsDeployed: phase.needsDeployed, sameFilesAs: phase.sameFilesAs, why: phase.why, tasks: phase.tasks.map(({ id, text }) => ({ id, text })) }));
 }
 
@@ -36,11 +49,12 @@ export function planChanges(from: readonly PhaseShape[], to: readonly PhaseShape
   const kept = to.filter((phase) => before.has(phase.id));
   return [
     ...to.filter((phase) => !before.has(phase.id)).map((phase) => newPhase(phase, homeBefore)),
-    ...from.filter((phase) => !to.some((each) => each.id === phase.id)).map(({ id }) => ({ phases: [id], text: `phase ${id} removed` })),
+    ...from.filter((phase) => !to.some((each) => each.id === phase.id)).map(({ id }) => ({ phases: [id], text: `phase ${id} removed`, quotes: "retirement" as const })),
+    ...kept.flatMap((phase) => newTerms(before.get(phase.id), phase)),
     ...kept.flatMap((phase) => newPr(before.get(phase.id), phase)),
     ...movedTasks(kept, homeBefore),
     ...kept.flatMap((phase) => addedTasks(phase, homeBefore)),
-    ...removedTasks(from, taskHomes(to)),
+    ...kept.flatMap((phase) => removedTasks(before.get(phase.id), phase, taskHomes(to))),
     ...kept.flatMap((phase) => rewordedTasks(before.get(phase.id), phase)),
     ...kept.flatMap((phase) => newNeeds(before.get(phase.id), phase)),
   ];
@@ -56,6 +70,18 @@ const idsOf = (tasks: readonly TaskShape[]) => tasks.map(({ id }) => id);
 function newPhase({ id, tasks }: PhaseShape, homeBefore: Map<string, string>): PlanChange {
   const source = idsOf(tasks).map((task) => homeBefore.get(task)).find((home) => home !== undefined);
   return source ? { phases: [source, id], text: `phase ${source} split into ${source} and ${id}` } : { phases: [id], text: `phase ${id} added` };
+}
+
+// What the phase is for and what it waits for a person with. They come first, because news shows only a few changes.
+function newTerms(before: PhaseShape | undefined, { id, title, outcome, work, gate }: PhaseShape): PlanChange[] {
+  if (!before) return [];
+  const about = (text: string, quotes?: "outcome"): PlanChange => ({ phases: [id], text: `phase ${id} ${text}`, ...(quotes && { quotes }) });
+  return [
+    ...before.gate !== gate ? [about(gate ? `has the gate "${gate}" now` : "has no gate any more")] : [],
+    ...before.work && work && before.work !== work ? [about(`is ${work} work now`)] : [],
+    ...before.outcome !== outcome ? [about("has another outcome", "outcome")] : [],
+    ...before.title !== title ? [about(`is called "${title}" now`)] : [],
+  ];
 }
 
 function newPr(before: PhaseShape | undefined, { id, pr }: PhaseShape): PlanChange[] {
@@ -76,11 +102,12 @@ function addedTasks({ id: phase, tasks }: PhaseShape, homeBefore: Map<string, st
   return added.length === 0 ? [] : [{ phases: [phase], text: `${added.join(", ")} added to phase ${phase}`, worded: added }];
 }
 
-function removedTasks(from: readonly PhaseShape[], homeAfter: Map<string, string>): PlanChange[] {
-  return from.flatMap(({ id: phase, tasks }) => {
-    const gone = idsOf(tasks).filter((id) => !homeAfter.has(id));
-    return gone.length === 0 ? [] : [{ phases: [phase], text: `${gone.join(", ")} removed` }];
-  });
+function removedTasks(before: PhaseShape | undefined, { id: phase, transferred = [] }: PhaseShape, homeAfter: Map<string, string>): PlanChange[] {
+  const gone = idsOf(before?.tasks ?? []).filter((id) => !homeAfter.has(id)), [moved, removed] = [gone.filter((id) => transferred.includes(id)), gone.filter((id) => !transferred.includes(id))];
+  return [
+    ...moved.length ? [{ phases: [phase], text: `${moved.join(", ")} moved to another spec` }] : [],
+    ...removed.length ? [{ phases: [phase], text: `${removed.join(", ")} removed` }] : [],
+  ];
 }
 
 function rewordedTasks(before: PhaseShape | undefined, { id: phase, tasks }: PhaseShape): PlanChange[] {
