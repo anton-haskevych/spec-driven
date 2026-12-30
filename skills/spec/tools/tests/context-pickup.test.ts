@@ -53,6 +53,20 @@ test("a holder on another machine with the same native ID still shows their edit
   }
 });
 
+test.each([["7", "work/alpha/7"], ["1", "feat/alpha"], ["8", undefined]])("the newest documents of unclaimed phase %s are looked for on %s", async (hint, branch) => {
+  const tree = createTree();
+  try {
+    const { seams } = joinedCheckout(tree, [phaseDoc(), phaseDoc({ id: "7", work: "setup", code: false }), phaseDoc({ id: "8", work: "design", code: false })]);
+    const asked: string[] = [];
+    await contextPack(tree.root, { mode: "execute", name: spec, hint }, contextDeps({
+      runner: stubRunner([[["git", "remote", "get-url", "origin"], { stdout: "/origin" }]]), seams, env: { CLAUDE_CODE_SESSION_ID: id }, now,
+      origin: () => ({ claims: [], isFresh: true, copies: () => ({ found: { ok: true, value: [] }, missing: [] }),
+        branch: (name) => (asked.push(name), { ok: false, absent: true, reason: "no branch" }) }),
+    }));
+    expect(asked).toEqual(branch === undefined ? [] : [branch]);
+  } finally { tree.cleanup(); }
+});
+
 test("only the same writer on this machine hides the summary, never the saved copy", async () => {
   const here = hostname();
   for (const other of [codex, { source: { ...ref.source, key: "other" }, id }]) {

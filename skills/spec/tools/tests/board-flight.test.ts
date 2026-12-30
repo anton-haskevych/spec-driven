@@ -61,6 +61,12 @@ describe("ready in a workspace", () => {
     expect(keys(board.lanes.blocked)).toEqual([]);
   });
 
+  test("a setup phase that is ready there still goes to a folder of its own", () => {
+    const phases = [done("1"), open("2", ["1"]), open("3", ["2"], { code: false, work: "setup" })];
+    const board = boardOf([alpha(...phases)], workspaceView("/wt/a", [alpha(done("1"), done("2", ["1"]), phases[2]!)]));
+    expect(board.lanes.noCode.find((candidate) => candidate.phase === "3")).toMatchObject({ target: { newWorktree: "alpha-work-3" }, readyIn: { workspace: "/wt/a", needs: ["2"] }, safe: false });
+  });
+
   test("its workspace busy with another session: the row says whom it waits for", () => {
     const view = workspaceView("/wt/a", [alpha(done("1"), done("2", ["1"]), open("3", ["2"]), open("4", ["2"]))]);
     const claim = { spec: "alpha", phase: "2", sessionId: "s1", sessionName: "alpha execute 2", workspace: "/wt/a", claimedAt: NOW.toISOString() };

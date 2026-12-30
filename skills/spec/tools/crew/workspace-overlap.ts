@@ -32,10 +32,15 @@ export function waitsForFolder(world: Observed & { ready: readonly ReadyRow[] })
 function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, specs }: IncompleteFolder) {
   const target = world.states.get(spec)?.phases.find(p => p.id === phase);
   if (!target || !world.nodes || !world.plans?.isJoined(spec)) return "cannot verify phase activity";
+  const placed = ownPlaceOn(world, workspace.branch);
+  if (placed?.spec === spec && (placed.phase.id === phase || shareFiles(target, placed.phase))) return "shared checkout or files";
   const owners = new Set<string>();
-  for (const { claim } of world.claims) if (claim.workspace === workspace.path) owners.add(claim.spec);
-  if (owners.has(spec) || specs.includes(spec)) return "possible work on " + spec;
-  let identified = false;
+  for (const { claim } of world.claims) if (claim.workspace === workspace.path && !(claim.spec === placed?.spec && claim.phase === placed.phase.id)) owners.add(claim.spec);
+  // The documents of its spec that a setup or check changes in its own folder are about its own phase.
+  const documented = specs.filter(name => name !== placed?.spec);
+  if (owners.has(spec) || documented.includes(spec)) return "possible work on " + spec;
+  if (placed && placed.spec !== spec) owners.add(placed.spec);
+  let identified = placed !== undefined;
   for (const [other, layout] of world.layouts) {
     if (layout.finalPr?.head === workspace.branch) owners.add(other);
     for (const group of layout.groups.values()) {
@@ -47,8 +52,15 @@ function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, sp
   }
   if (owners.has(spec)) return "shared delivery branch";
   if (!identified && !owners.size) return "unknown workspace owner";
-  for (const name of specs) owners.add(name);
+  for (const name of documented) owners.add(name);
   if ([...owners].some(name => !world.nodes?.has(name))) return "unknown workspace owner";
   const overlap = inFlightOverlaps(world.nodes, spec, owners)[0];
   if (overlap) return `shares ${overlap.shared.join(", ")} with ${overlap.other}`;
+}
+
+function ownPlaceOn({ layouts, states }: Observed, branch: string | undefined) {
+  for (const [spec, { ownPlaces }] of layouts) {
+    const phase = states.get(spec)?.phases.find(({ id }) => ownPlaces.get(id)?.branch === branch);
+    if (branch !== undefined && phase) return { spec, phase };
+  }
 }

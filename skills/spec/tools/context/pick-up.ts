@@ -77,13 +77,14 @@ export function pickUp(before: Before, choose: (state: SpecState<SpecFolder>, he
   return { lines: [...work, ...left.lines, problem, documents?.note].filter((line) => line !== undefined), state, held, elsewhere, ...(documents?.read && { read: documents.read }) };
 }
 
-// The documents of the branch this phase was worked on: where its holder is, else its PR group's.
+// The documents of the branch this phase was worked on: where its holder is, else its own place's or its PR group's.
 function documentsOf(phase: PhaseState, { runner, plans, state }: Facts, origin: OnOrigin): BranchDocuments | undefined {
   const { name, dir } = state.spec;
   const claimed = claimOn(origin, name, phase.id)?.claim.branch;
-  if (!claimed && !phase.code) return undefined;
   const layout = specLayout(state, plans.joined(name)?.spec.specBranch);
-  const branch = claimed ?? branchOf(layout, phase.edges.pr ?? DEFAULT_PR_GROUP);
+  const own = layout.ownPlaces.get(phase.id)?.branch;
+  if (!claimed && !own && !phase.code) return undefined;
+  const branch = claimed ?? own ?? branchOf(layout, phase.edges.pr ?? DEFAULT_PR_GROUP);
   // After a squash merge the old branch would bring back what main removed since.
   if (plans.prs(name)?.some((pr) => pr.branch === branch && pr.state === "merged")) return undefined;
   return branchDocuments(dir, branch, origin.branch(branch), runner);

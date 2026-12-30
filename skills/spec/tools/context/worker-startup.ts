@@ -55,8 +55,8 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
   const spec = plans.joined(name)?.spec;
   if (!spec?.specBranch || !isOffered(spec.owner, worker.person)) return false;
   const layout = specLayout(state, spec.specBranch);
-  const group = layout.groups.get(phase.edges.pr ?? "default");
-  if (!group || group.branch !== worker.branch || !freeCheckout(root, runner, state, worker)) return false;
+  const assigned = (layout.ownPlaces.get(phase.id) ?? layout.groups.get(phase.edges.pr ?? "default"))?.branch;
+  if (!assigned || assigned !== worker.branch || !freeCheckout(root, runner, state, worker)) return false;
   const branch = defaultBranch(root, runner);
   if (!branch) return false;
   const base = boardBase(gitAt(root, runner), branch, "a join");

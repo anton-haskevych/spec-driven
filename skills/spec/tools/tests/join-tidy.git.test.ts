@@ -131,14 +131,14 @@ describe("spec.ts join --tidy (real git)", () => {
     expect(onMain("phases/phase-1.md")).toContain(ON_BOARD);
   });
 
-  test("a remote branch of the spec, pushed from another machine, holds the files it changed", async () => {
+  test.each([`feat/${SPEC}-pr-c`, `work/${SPEC}/9.10`])("%s, pushed from another machine, holds the files it changed", async (branch) => {
     const other = repo.clone("other");
-    other.git("checkout", "-q", "-b", `feat/${SPEC}-pr-c`);
+    other.git("checkout", "-q", "-b", branch);
     other.write(`${SPEC_DIR}/phases/phase-1.md`, "# Phase 1 — changed elsewhere\n\n- [x] One\n");
     other.commitAll("work on the other machine");
-    other.git("push", "-q", "origin", `feat/${SPEC}-pr-c`);
+    other.git("push", "-q", "origin", branch);
 
-    expect(await tidy()).toContain(`left phases/phase-1.md (branch origin/feat/${SPEC}-pr-c)`);
+    expect(await tidy()).toContain(`left phases/phase-1.md (branch origin/${branch})`);
     expect(onMain("phases/phase-1.md")).toContain("- [x] One");
     expect(onMain("progress.md")).toContain(manualReadLine(SPEC));
   });

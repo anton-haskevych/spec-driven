@@ -49,8 +49,11 @@ export function groupKey(spec: string, group: string | undefined, layout: SpecLa
 }
 
 export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layouts: ReadonlyMap<string, SpecLayout>, gap?: PickInputs["gap"]): string {
+  if (hasOwnPlace(work, layouts)) return `${work.spec}#work/${work.phase}`;
   return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec), gap?.spec === work.spec && gap.verifiedLayout);
 }
+
+const hasOwnPlace = ({ spec, phase }: Pick, layouts: PickInputs["layouts"]): boolean => layouts.get(spec)?.ownPlaces.has(phase) === true;
 
 // As many as there are slots, or for as long as there is room.
 export function firstPicks(queue: Iterator<Pick, void>, slots: number | (() => boolean)): Pick[] {
@@ -145,6 +148,8 @@ function independent(work: Pick, other: Pick & { cwd?: string | undefined }, inp
   const path = checkout(work, input);
   if (path && other.cwd && (path === other.cwd || path.endsWith("/" + other.cwd) || other.cwd.endsWith("/" + path))) return false;
   const phase = phaseOf(input.states, work), peer = phaseOf(input.states, other);
+  if (work.spec === other.spec && (hasOwnPlace(work, input.layouts) || hasOwnPlace(other, input.layouts)))
+    return !!phase && !!peer && phase !== peer && !shareFiles(phase, peer);
   const layout = input.layouts.get(work.spec);
   const branch = phase?.edges.pr && layout?.groups.get(phase.edges.pr)?.branch;
   const second = peer?.edges.pr && input.layouts.get(other.spec)?.groups.get(peer.edges.pr)?.branch;

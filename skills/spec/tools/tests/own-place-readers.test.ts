@@ -3,9 +3,11 @@ import type { PhaseActivity } from "../board/activity";
 import { treeTarget } from "../board/tree-target";
 import { takeRefusal } from "../claims/rules";
 import { rowKey } from "../core/row-key";
+import { workspaceProblem } from "../crew/workspace-overlap";
 import type { PhaseState } from "../core/spec-state";
 import { specLayout } from "../pr/groups";
 import { placeTree, type PlaceWorld } from "../trees/place";
+import type { Workspace } from "../workspaces/list";
 import { boardInputs, specFixture, workspaceView } from "./board-factories";
 import { heldClaim, phaseEdges, phaseState } from "./factories";
 
@@ -16,11 +18,13 @@ const activity = new Map<string, PhaseActivity>([[rowKey({ spec: "x", phase: "7"
 const claims = [heldClaim("closed", { spec: "x", phase: "7", sessionId: "earlier", workspace: OLD })];
 const folders = [{ path: OLD, branch: "feat/x" }, { path: CHECK, branch: "work/x/9" }];
 
+const folderAt = (path: string, branch: string): Workspace => ({ path, branch, head: "abc", detached: false, locked: false, prunable: false, isMain: false });
+
 async function placedBy(views: PhaseState[][], phase: string): Promise<string> {
   const states = views.map((phases) => ({ spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases }));
   const world: PlaceWorld = {
     defaultBranch: "main", sessions: { ok: true, value: [] }, claims, activity, views: states, layout: specLayout(states[0]!),
-    worktrees: folders.map((folder) => ({ ...folder, head: "abc", detached: false, locked: false, prunable: false, isMain: false })),
+    worktrees: folders.map(({ path, branch }) => folderAt(path, branch)),
     occupants: () => ({ sessions: { ok: true, value: [] }, claims }),
   };
   const placed = await placeTree({ spec: "x", phase }, {
@@ -41,6 +45,17 @@ function onTheBoard(phase: string): string {
 test.each([["7", "new x-work-7"], ["9", CHECK], ["1", OLD]])("the board and trees place send phase %s to %s", async (phase, where) => {
   expect(onTheBoard(phase)).toBe(where);
   expect(await placedBy([phases], phase)).toBe(where);
+});
+
+test("an own folder nobody can read holds back its phase and what shares its files, nobody else", () => {
+  const spec = specFixture("x", { phases: [...phases, phaseState({ id: "2", edges: phaseEdges({ sameFilesAs: ["9"] }) })] }), other = specFixture("y", { phases: [phaseState({ id: "1" })] });
+  const incomplete = [{ workspace: folderAt(CHECK, "work/x/9"), kind: "timeout" as const, reason: "timed out", specs: ["x"] }];
+  const plans = { ...boardInputs([spec]).plans, isJoined: () => true };
+  const inputs = boardInputs([spec, other], { incomplete, claims: [heldClaim("live", { spec: "x", phase: "9", workspace: CHECK })] });
+  const problem = (name: string, phase: string) => workspaceProblem({ ...inputs, plans, layouts: new Map([["x", specLayout(spec.state)]]) }, { spec: name, phase });
+  expect(["1", "7"].map((phase) => problem("x", phase))).toEqual([undefined, undefined]);
+  expect(["9", "2"].map((phase) => problem("x", phase))).toEqual([expect.stringContaining("shared checkout or files"), expect.stringContaining("shared checkout or files")]);
+  expect(problem("y", "1")).toBeUndefined();
 });
 
 test("a setup phase that only this checkout has gets its own folder too", async () => {
