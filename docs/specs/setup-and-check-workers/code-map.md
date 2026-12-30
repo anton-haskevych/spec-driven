@@ -6,12 +6,18 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/pr/phase-place.ts` | `placeOf`: branch, folder, base and phases of one place | 1 |
+| `skills/spec/tools/ready/who-runs.ts` | Who runs a kind, here and in the cloud, and the reason when nobody does | 2 |
+| `skills/spec/cloud-worker-code.md`, `skills/spec/cloud-worker-without-code.md` | What a cloud worker is told for its kind of work | 7 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `skills/spec/tools/core/work-kind.ts` | Who runs a kind | |
+| `skills/spec/tools/core/work-kind.ts` | The kinds, and which one a phase has | |
+| `skills/spec/tools/pr/groups.ts` | The layout. Holds the places | `decision-places-in-the-layout.md` |
+| `skills/spec/tools/crew/read-landed-work.ts` | Whether finished work arrived | `gotcha-done-is-not-landed.md` |
+| `skills/spec/tools/close/gather.ts` | How a local worker ends | `gotcha-two-ends.md` |
 | `skills/spec/tools/pr/lane.ts` | Neighbor of the lookup for branch, folder, base and key | |
 | `skills/spec/tools/trees/place.ts` | Gives a phase its folder | |
 | `skills/spec/tools/trees/naming.ts` | Reads a spec from a branch name | |
@@ -20,7 +26,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/crew/deliver-lane.ts` | What leaves a branch | |
 | `skills/spec/tools/crew/attempts.ts` | When a crew stops trying | |
 | `skills/spec/tools/commands/launch.ts` | Opens tabs | |
-| `skills/spec/tools/crew/rules/cloud-report.ts` | Reads a cloud worker's notes | |
+| `skills/spec/tools/crew/rules/cloud-report.ts` | Reads a cloud worker's notes | `gotcha-wrapped-notes.md` |
 | `skills/spec/tools/crew/cloud-brief.ts` | What a cloud worker is told | |
 | `skills/spec/cloud-worker.md` | The cloud worker's rules | |
 

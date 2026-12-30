@@ -10,7 +10,8 @@ code: true
 **Outcome:** Checks run in the cloud when the crew uses it, so the Mac has less to do. Risk: low, `cloud: false` keeps one here.
 
 **Files to touch:**
-- skills/spec/cloud-worker.md and two files beside it
+- skills/spec/cloud-worker.md, cloud-worker-code.md and cloud-worker-without-code.md (new)
+- skills/spec/tools/ready/who-runs.ts
 - skills/spec/tools/crew/cloud-brief.ts
 - skills/spec/tools/commands/crew/{cloud-filling,cloud-objection}.ts
 - skills/spec/tools/runtime/package/candidate.ts
@@ -21,7 +22,9 @@ code: true
 
 A cloud worker is told to build, to write a failing test first and to have a diff reviewed. An agent that should only look would start building. Split the text as [technical.md](../technical.md#cloud-evidence) says, so that the shared rules exist once. The code worker's text must say the same as before.
 
-Phase 5 says what a machine there can reach. Write it into the short text. The short text also has the two rules of phase 3: note before an outside change, look first after a break. There the note is a commit.
+Phase 2 closed the cloud to setup and checks in `ready/who-runs.ts`. Open it here, after the text fits.
+
+Phase 5 says what a machine there can reach. Write it into the short text. The short text also has the two rules of phase 3: note before an outside change, look first after a break. There the note is a commit, pushed before the change.
 
 ## Deliverables
 
