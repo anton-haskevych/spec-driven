@@ -12,5 +12,20 @@
       "text": "Record from one real Claude Cloud session whether public sites, gh and a browser work there and whether a commit with a Spec-Evidence note and its text arrives as written",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-30T04:20:17-08:00",
+    "by": "2d7c32fa-4c47-4fb2-9439-860ea081ab3b",
+    "note": "Outside change, noted before it is made: one Claude Cloud session on this repository, started by hand from this folder. It pushes only the throwaway branch `cloud/setup-and-check-workers-look-5`.\nHow to check whether it happened: `git ls-remote origin refs/heads/cloud/setup-and-check-workers-look-5`. When the branch is there, read its commits and write the result into research/. Start no second session.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "2d7c32fa-4c47-4fb2-9439-860ea081ab3b"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
