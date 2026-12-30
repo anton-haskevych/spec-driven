@@ -73,6 +73,7 @@ interface Step { change: {...}; phases?: { id, file }[]; tasks?: string[] }
 - **New phase files stay files.** `writtenProse` writes the template here. Only a revision that mixes both kinds of plan still publishes it with the rest (`publicationFiles`).
 - **Older versions** skip a kind they don't know and send what comes later. While a `goesFirst` kind waits, every later change that names one of its specs is stored as `behindPlanChange`. `unsentIn` and `displacedChanges` take the envelope off, so nobody else knows it. Don't raise `min_writer`.
 - **`made_on`** on `unsent` holds the documents a change touches as its author saw them, and their board. Every kind has it. The sender reads it to tell people what a change replaced.
+- **New plans and session documents** (built in phase 6a) are the kinds `newPlan` (`plan/saved-new-plan.ts`) and `session` (`sessions/registration.ts`). A plan that finds somebody else's is kept whole with all that was saved for it ([why](ledger/decision-a-new-plan-is-lost-whole-or-not-at-all.md)). The first write of a project's board waits for origin (`plan/save-or-begin.ts`). `session end` only notes, and the sender removes the document.
 - **Plans that are still in files** have no board change to save. They keep today's direct path (`!names.length` in `plan/revision/save.ts`), and so does a revision that mixes both.
 - **The locks** go in phase 5a: `revisionClaims`, `clearPublished` and the `claims` of `prepareRevision`. `publishedRevision` stays as long as older versions can leave such a marker.
 
