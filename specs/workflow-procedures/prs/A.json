@@ -1,9 +1,9 @@
 {
   "group": "A",
   "branch": "feat/workflow-procedures-pr-a",
-  "state": "open",
   "number": 196,
-  "headRefOid": "81727bbbc4912376817f0687dcce8ba5e9039815",
+  "state": "open",
+  "headRefOid": "b5263a967e3258cac9b5b4f62529e7a0426494f5",
   "delivery": {
     "number": 196,
     "base": "main",
