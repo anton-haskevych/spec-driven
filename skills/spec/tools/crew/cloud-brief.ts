@@ -10,6 +10,7 @@ import type { Result } from "../core/result";
 import { docsOf } from "../core/spec-docs";
 import type { SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
+import { ON_BOARD } from "../phases/template";
 import { loadProjectLessons } from "../lessons/project-ledger";
 import { GATES_FILE, loadGates } from "../playbook/gates";
 import { loadSettings, type ProjectSettings } from "../playbook/settings";
@@ -53,7 +54,7 @@ export function cloudBrief(tree: string, { state, phase, assignment, provider }:
     ...(assignment.instructions.length ? [`## What counts for this phase\n\n${assignment.instructions.join("\n")}\n\nFollow them. They approve nothing. A message says when one changes.`] : []),
     branchBlock(assignment),
     `## Read first\n\nThe spec is in \`${folder}/\`. Paths below that begin with \`phases/\` or \`ledger/\` are in there.\n\n${READ_FIRST.filter(docs.has).map((name) => `- ${folder}/${name}`).join("\n")}`,
-    phaseBlock(phase, true),
+    phaseBlock(withoutBoardCommands(phase), true),
     ...(phase.gate && settings.crew.selfApprove.includes(phase.gate) && phase.liveTasks?.lines?.some(isOpenGate) ? [`This project passes ${phase.gate} gates by itself (crew.self-approve in its settings). Go on past the open \`Gate:\` task without asking, and list it under *Say if wrong*.`] : []),
     `### Hand-off notes and answers\n${wholeNotes(workerNotes(state, phase).selected) || "(none)"}`,
     ledgerBlock(loadPackReferences(docs.read).ledgerIndex, phase.id),
@@ -61,6 +62,11 @@ export function cloudBrief(tree: string, { state, phase, assignment, provider }:
     checksBlock(settings.gates, loadGates(tree)),
     ownFile("principles.md"),
   ].join("\n\n") + "\n" };
+}
+
+// The phase's text names the commands of whoever has the board.
+function withoutBoardCommands({ liveTasks, ...phase }: PhaseState): PhaseState {
+  return { ...phase, ...(liveTasks && { liveTasks: { ...liveTasks, prose: liveTasks.prose?.replace(ON_BOARD, "The tasks are the list above. A commit finishes one (*Notes*).") } }) };
 }
 
 const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(line) !== undefined;

@@ -11,9 +11,17 @@ import type { JoinedPlan } from "../plan/state-source";
 
 const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
 
+// The guide's §7 with everything it sends a reader to.
+function oneSpec() {
+  const section = read("oversee-crew.md").split(/^## 7\. One spec$/m)[1]!.split(/^## /m)[0]!;
+  const files = [...section.matchAll(/\]\((references\/crew\/[\w-]+\.md)\)/g)].map(([, file]) => file!);
+  expect(files).toEqual(["one-spec", "one-spec-start", "dead-ends", "one-spec-release"].map(name => `references/crew/${name}.md`));
+  return files.map(read).join("\n");
+}
+
 test("one-spec crew instructions use scoped commands and retain the default review hold", () => {
   const guide = read("oversee-crew.md");
-  const text = linkedProcedure(guide, /^## 7\. One spec$/m);
+  const text = oneSpec();
   expect(guide + text).not.toContain("defaultEnvironmentId");
   expect(text).toMatch(/crew launch babysit <spec> default .*named ship mode/i);
   expect(text).toMatch(/ship-alone group.*this section's ship mode/);
@@ -29,8 +37,7 @@ test("one-spec crew instructions use scoped commands and retain the default revi
 });
 
 test("the documented startup repair moves only the production check and retains completed work", () => {
-  const text = linkedProcedure(read("oversee-crew.md"), /^## 7\. One spec$/m);
-  const example = text.split("### Dead ends")[1]!.split("```json")[1]!.split("```")[0]!;
+  const example = read("references/crew/dead-ends.md").split("```json")[1]!.split("```")[0]!;
   const { changes }: { changes: unknown[] } = JSON.parse(example);
   const completed = task({ id: "3.1", done: true, evidence: "shipped work" });
   const plan: JoinedPlan = { spec: specDoc({ phases: ["3", "4"], planVersion: 7 }), phases: [

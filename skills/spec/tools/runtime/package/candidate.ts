@@ -20,7 +20,7 @@ const REQUIRED = [
   ...ALIASES.keys(), ...GUIDES,
   ...PERSONAS.map(role => `agents/${role}.md`),
   ...["SKILL", "native-entry", "capabilities", "taxonomy", "principles", "archetypes", "crew-brief", "cloud-worker", "legacy-layout"].map(name => `skills/spec/${name}.md`),
-  ...["crew/start", "crew/succession", "crew/rotation", "crew/one-spec", "crew/cloud"].map(name => `skills/spec/references/${name}.md`),
+  ...["crew/start", "crew/succession", "crew/rotation", "crew/one-spec", "crew/one-spec-start", "crew/one-spec-release", "crew/dead-ends", "crew/pr-moment", "crew/needs-you", "crew/notes", "crew/other-lines", "crew/cloud"].map(name => `skills/spec/references/${name}.md`),
   ...["worker", "start-phase", "without-code", "merge-back", "review-correction", "pr-gate", "specialists", "layout", "phases", "spin-off", "ledger", "writing", "templates", "send", "plan-changes"]
     .map(name => `skills/spec/references/${name}.md`),
   ...["board", "checks", "crew", "plans", "publication", "sessions", "worktrees"].map(name => `skills/spec/references/tools/${name}.md`),

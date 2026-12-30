@@ -43,6 +43,7 @@ test("a name that is a skill and a command is told apart by what follows", () =>
 test("only a babysitter's request can say hold", () => {
   const hold = (request: string) => parse("spec", request, "--", "pr", "merge", "7").hold;
   expect([hold("babysit xyz default hold"), hold("babysit xyz default"), hold("execute xyz hold"), hold("babysit hold default")]).toEqual([true, false, false, false]);
+  expect([hold("babysit xyz B HOLD"), hold("babysit xyz hold"), hold("xyz hold B babysit"), hold("babysit hold B Hold")]).toEqual([true, true, true, true]);
   expect(parse("--skill", skill("spec"), "--request", "babysit xyz A hold", "--revision", REVISION, "--", "pr", "merge", "7").hold).toBeTrue();
 });
 

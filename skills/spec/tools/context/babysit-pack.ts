@@ -1,5 +1,6 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { WorkflowEntry } from "./overview";
+import { splitHold } from "./request";
 import { phasesToShip } from "../plan/delivery-history";
 import { carriedPhases } from "../plan/release-phases";
 import { prBranch, type PrDoc } from "../plan/docs/pr-doc";
@@ -15,6 +16,8 @@ export interface BabysitPackInput extends WorkflowEntry {
   // What earlier PRs of this spec carried.
   plan?: JoinedPlan;
   prs?: readonly PrDoc[];
+  // This session was sent with hold, whatever its request says now.
+  sentWithHold?: boolean;
 }
 
 interface PackGroup {
@@ -28,11 +31,9 @@ const FINAL_PR_LINE = "The final PR: every phase outside the ship-alone groups s
 
 const releaseLine = (head: string) => `A requested release: this PR ships only the phases below, checked at ${head.slice(0, 7)}. Other phases of the spec stay open and are not part of it. Follow babysit.md → *A requested release*.`;
 
-// `rest` after the spec is `<group> [hold]`; `hold` is a flag, never part of the group.
-export function babysitPack({ state, doctor, settings, layout, plan, prs, onWorkflow }: BabysitPackInput, hint: string | undefined): string {
-  const words = hint?.split(/\s+/).filter(Boolean) ?? [];
-  const hold = words.some((word) => word.toLowerCase() === "hold");
-  const requested = words.filter((word) => word.toLowerCase() !== "hold").join(" ") || undefined;
+export function babysitPack({ state, doctor, settings, layout, plan, prs, sentWithHold = false, onWorkflow }: BabysitPackInput, hint: string | undefined): string {
+  const typed = splitHold(hint?.split(/\s+/).filter(Boolean) ?? []), hold = typed.hold || sentWithHold;
+  const requested = typed.group.join(" ") || undefined;
   const spec = state.spec.name;
   const groups = [...new Set(state.phases.flatMap((phase) => (phase.edges.pr === undefined ? [] : [phase.edges.pr])))];
   const whole = packGroup(state, groups, requested, layout);
@@ -45,7 +46,7 @@ export function babysitPack({ state, doctor, settings, layout, plan, prs, onWork
   const open = group.phases.filter((phase) => !phase.done).map((phase) => phase.id);
   if (!open.length) onWorkflow?.("babysit");
   return [
-    "Covers babysit.md's reads: the PR group's phases and the project settings. Read [babysit.md](babysit.md) now and follow it.",
+    `Covers babysit.md's reads: the PR group's phases and the project settings.${onWorkflow ? "" : " Read [babysit.md](babysit.md) now and follow it."}`,
     ...(hold ? ["Mode: hold-for-review (`hold`)."] : []),
     ...(settings ? [settings] : []),
     ...(release ? [releaseLine(release.head)] : group.final ? [FINAL_PR_LINE] : []),

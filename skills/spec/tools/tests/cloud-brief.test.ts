@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
 import { specStateFrom, type PhaseState } from "../core/spec-state";
+import { cloudHost } from "../runtime/claude/cloud-host";
+import { codexCloudHost } from "../runtime/codex/cloud-host";
 import { forbiddenCloud } from "./crew-fake-deps";
 import { cloudBrief, type CloudAssignment } from "../crew/cloud-brief";
 import { ON_BOARD } from "../phases/template";
@@ -25,7 +27,7 @@ const phase = phaseState({ id: "2", name: "Host slots", pointer: "phases/phase-2
   liveTasks: { record: "specs/tags/phases/2.json", prose, lines: ["- [x] 2.1 Gate: design agreed", "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason"] } });
 const assignment: CloudAssignment = { branch: "cloud/tags-2-1a2b3c4d", phaseBranch: "feat/tags-pr-a", sharedBranch: "feat/tags", notes: ["Anton: keep the old colours"], instructions: ["i7 · for tags 2", "   \"no weekends\""] };
 
-function briefFor(chosen: PhaseState = phase, settings = SETTINGS) {
+function briefFor(chosen: PhaseState = phase, settings = SETTINGS, provider = forbiddenCloud.instructions) {
   tree?.cleanup();
   tree = createTree("cloud-brief-");
   tree.write("docs/specs/_playbook/gates.md", GATES);
@@ -33,7 +35,7 @@ function briefFor(chosen: PhaseState = phase, settings = SETTINGS) {
   tree.write("docs/specs/_ledger/gotcha-dates.md", LESSON);
   const spec: SpecFolder = tree.spec("tags", { "ledger/INDEX.md": INDEX, "design.md": "# Design\n" });
   const inFlight = [{ file: "in-flight/phase-2.md", text: 'Asked "Show closed days?" Anton answered: "Yes, greyed out."' }];
-  return cloudBrief(tree.root, { provider: forbiddenCloud.instructions, state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
+  return cloudBrief(tree.root, { provider, state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
 }
 
 function textFor(...args: Parameters<typeof briefFor>): string {
@@ -53,6 +55,25 @@ test("the brief holds everything a worker needs that only reads its checkout", (
     "$CLAUDE_CODE_REMOTE_SESSION_ID", "Co-Authored-By: Claude", skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
   ]) expect(brief).toContain(part);
   for (const foreign of ["mail is queued", "Run everything", "docs/specs/tags/technical.md", tree?.root ?? "", "lessons recall"]) expect(brief).not.toContain(foreign);
+});
+
+const PROVIDERS = {
+  claude: [cloudHost({} as Parameters<typeof cloudHost>[0]).instructions, "Co-Authored-By: Claude", "$CLAUDE_CODE_REMOTE"],
+  codex: [codexCloudHost().instructions, "Co-Authored-By: Codex", "assigned Codex Cloud environment"],
+} as const;
+
+test.each(Object.entries(PROVIDERS))("on %s the brief alone says how to plan, build and review, and leaves the board and the PR to the overseer", (name, [instructions, ...own]) => {
+  const brief = textFor(phase, SETTINGS, instructions);
+  const steps = [...own.slice(1), "## Start", "Trace the code first", "Check the plan yourself", "Have the plan challenged", "One behavior at a time", "## Before you say \"done\"", "Have the result reviewed",
+    "# Your assignment", "git switch -c cloud/tags-2-1a2b3c4d", "- [ ] 2.2 Skip days away", "Run the quick tests"];
+  const places = steps.map((step) => brief.indexOf(step));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+  expect(brief).toContain(own[0]);
+  for (const other of Object.entries(PROVIDERS)) if (other[0] !== name) expect(brief).not.toContain(other[1][0]);
+  // It can only push its branch. These belong to the overseer's computer.
+  expect(brief).not.toMatch(/phase (tick|task|add|move)\b|claim take|pr open|pr merge|launch babysit|installed (skills|plugin)|phase-preflight|persona-council/);
+  expect(brief).toContain("The board, its boxes and `progress.md` are the overseer's");
 });
 
 test.each(["cloud-worker.md", "principles.md"])("%s points at nothing the machine may lack", (name) => {

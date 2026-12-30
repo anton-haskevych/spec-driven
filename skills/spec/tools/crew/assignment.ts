@@ -41,6 +41,10 @@ export function assignmentOf({ runs, workers }: Pick<Crews, "runs" | "workers">,
     ended: endedWorkers({ ok: true, value: workers.filter((each) => each.project === project) }, { spec, phase: target }, cwd) };
 }
 
+// The launch this session works for now.
+export const workerOfSession = (workers: readonly Worker[], project: string, session: string): Worker | undefined =>
+  workers.find((worker) => worker.project === project && occupies(worker) && isSession(worker, session));
+
 // What a crew sent this session for, when it asks for something else or its launch was closed. It is no direct owner then.
 // One that gave its phase back is.
 export function sentElsewhere(workers: readonly Worker[], session: string, { name, hint }: { name?: string; hint?: string }): Worker | undefined {

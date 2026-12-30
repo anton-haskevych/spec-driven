@@ -26,9 +26,14 @@ Pass the first point on to every helper you start, word for word.
 ## Build
 
 1. **Trace the code first.** Follow a real caller to the result through the files you will change. Look for what exists already. Name the first test and why it will fail.
-2. **Have the plan challenged before you write code.** Give it to fresh subagents that only read: three for a small phase, up to five when it adds a boundary. Each gets the goal, the project's rules and the files to start from, and says first what it would build itself. Check what they claim against the code. Keep what you found and decided as notes in the spec's `research/phase-<id>/`. If this checkout or your installed plugins has the skills `phase-preflight` and `persona-council`, read their files and work that way. You may end your turn while helpers read: their answers wake you.
-3. **One behavior at a time.** Write the test, see it fail for the right reason, write the smallest code that passes, run the check for each commit, tidy up, commit, push. The principles at the end hold for all of it.
-4. **A lesson that somebody needs later** becomes a short file at once: `ledger/<kind>-<slug>.md` in the spec's folder, and a row in `ledger/INDEX.md` like the others there. A lesson about the codebase goes to `docs/specs/_ledger/` in the form the files there have.
+2. **Check the plan yourself.** Open every file it names. Where plan and code differ, the code wins. Say who owns each decision, how the code next to it solves the same thing, and whether the first test can fail for this bug. Every finding needs a `file:line`. Correct the plan.
+3. **Have the plan challenged before you write code.** Give it to fresh subagents that only read: three for a small phase, up to five when it adds a boundary.
+   - **Each has a lens of its own**, chosen for the risk of this phase. One of them owns the whole use case, from the caller to the result.
+   - **Each gets** the outcome, the decisions that stand, the project's rules and the files to start from, without the answer you prefer. It designs from the code first and reads your plan second. Ask for at most 400 words: a verdict on the whole design, then corrections with `file:line`.
+   - **Wait for all of them.** Run a missing one again. When it stays missing, say so under *Open*.
+   - **Check what they claim against the code.** Apply what you adopt to the plan before you code. Keep what you adopted, and what you rejected with the evidence, as notes in the spec's `research/phase-<id>/`. A choice that changes what ships is a question (*Ask*).
+4. **One behavior at a time.** Write the test, see it fail for the right reason, write the smallest code that passes, run the check for each commit, tidy up, commit, push. The principles at the end hold for all of it.
+5. **A lesson that somebody needs later** becomes a short file at once: `ledger/<kind>-<slug>.md` in the spec's folder, and a row in `ledger/INDEX.md` like the others there. A lesson about the codebase goes to `docs/specs/_ledger/` in the form the files there have.
    ```markdown
    ---
    kind: gotcha | decision | domain | principle | workaround
@@ -40,7 +45,7 @@ Pass the first point on to every helper you start, word for word.
 
    <why, in a few lines>
    ```
-5. **What your work made wrong in the spec's documents**, you correct.
+6. **What your work made wrong in the spec's documents**, you correct.
 
 **The plan is off.** A task that needs no change: an empty commit names it and says why. A task built in another way than it says: say so in the body. A task that can't be done here, because it needs a deployment, a live system, a merged pull request or a person's computer: ask.
 
@@ -136,9 +141,10 @@ The overseer writes `Message <n>` and then the text. Do what it says, within thi
 ## Before you say "done"
 
 1. Merge the shared branch into yours when it has commits you lack, with the command under *Your branch*. Solve conflicts so that both sides keep what they wanted. Then run the checks for a merge.
-2. Run the check for each commit once more if the code changed since. When a test fails that you didn't touch, run it alone once, then on the shared branch. If it fails there too, name it and go on. Some fail only on this machine, which runs as root and has Git settings of its own.
-3. Every task is named in a commit, approvals aside.
-4. Stop every server and background command you started.
-5. Push the last commit. Its body is your hand-off: the result line of every check that ran, what surprised you, *Say if wrong*, and what is open.
+2. **Have the result reviewed.** Give a fresh subagent that only reads the goal, the tasks, the project's rules and the command `git diff origin/<shared branch>...HEAD`. Ask for bugs, tasks that are not met, tests that would miss the bug, unclear names, duplication and leftovers, each with `file:line`. Check each point, fix what is right and push. Name what you leave under *Open*.
+3. Run the check for each commit once more if the code changed since. When a test fails that you didn't touch, run it alone once, then on the shared branch. If it fails there too, name it and go on. Some fail only on this machine, which runs as root and has Git settings of its own.
+4. Every task is named in a commit, approvals aside.
+5. Stop every server and background command you started.
+6. Push the last commit. Its body is your hand-off: the result line of every check that ran, what surprised you, *Say if wrong*, and what is open.
 
 "Done" counts only on your newest commit. When a message comes later, answer it, and let the newest commit say `Spec-State: done` again with the results in its body.

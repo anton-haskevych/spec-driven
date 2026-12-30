@@ -30,7 +30,7 @@ import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { existingPlanRefusal } from "../context/existing-plan";
-import type { Workflow, WorkflowEntry } from "../context/overview";
+import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
@@ -77,6 +77,8 @@ export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   env?: Env;
   now?: () => Date;
   worker?: Assignment;
+  // Of a PR's babysitter that a crew sent.
+  sentWithHold?: boolean;
 }
 
 export function systemContextDeps(): ContextDeps {
@@ -151,7 +153,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
     return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan,
-      prs: plans.prs(found.spec.name), onWorkflow: deps.onWorkflow }, request.hint));
+      prs: plans.prs(found.spec.name), sentWithHold: deps.sentWithHold, onWorkflow: deps.onWorkflow }, request.hint));
   }
   const heldHere = await deps.readHeld(projectDir);
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;
@@ -177,7 +179,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
   if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
-  let job: Workflow["job"] | undefined;
+  let job: PhaseWorkflow["job"] | undefined;
   const input: Omit<PackInput, "playbooks"> = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
     ...(deps.worker && { sentFor: deps.worker.sentFor, answerTo: deps.worker.answerTo }),
     onJob: startup?.stopped ? undefined : (chosen) => { job = chosen; } };

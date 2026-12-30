@@ -79,8 +79,8 @@ If `feature` is empty after extraction, resolve it as in the no-spec rule above.
 | `list` | Read [list.md](list.md) and follow it. The feature name is optional — when omitted, list open specs and cards; when present, treat it as a filter. |
 | `card` | Read [card.md](card.md) to capture a card or act on an explicit request to change one. |
 | `idea` | Follow the same [card.md](card.md) procedure. |
-| `babysit` | Read [babysit.md](babysit.md) and follow it. `rest` is `<spec> <group> [hold]`: carries that PR group's PR to merged, or with `hold` to green and held for review. Launched by execute's PR gate (`launch babysit`); the user doesn't type it. |
-| `oversee-crew` | Read [oversee-crew.md](oversee-crew.md) and follow it. Turns this session into an overseer that keeps background workers busy and writes no code: on the board's ready work, or with `<spec>` on that spec alone (several such overseers can run at once, one per spec). |
+| `babysit` | Follow the procedure in the answer above, from [babysit.md](babysit.md). If the answer has neither a procedure nor a stop, read that file. `rest` is `<spec> <group> [hold]`: carries that PR group's PR to merged, or with `hold` to green and held for review. Launched by execute's PR gate (`launch babysit`); the user doesn't type it. |
+| `oversee-crew` | Run the briefing that the answer above names and follow the procedure it brings, from [oversee-crew.md](oversee-crew.md). Turns this session into an overseer that keeps background workers busy and writes no code: on the board's ready work, or with `<spec>` on that spec alone (several such overseers can run at once, one per spec). |
 
 `resume`, `execute`, `review`, `update`, `handoff`, `status`, and `babysit` each start by running *Preconditions* (below). `prep`, `create`, `list`, `card`, `idea` and `oversee-crew` carry their own checks.
 
