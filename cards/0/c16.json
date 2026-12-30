@@ -1,10 +1,15 @@
 {
   "id": "c16",
   "title": "Codex gets the 2.97.33 release",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [],
   "note": "Claude runs 2.97.33, Codex is on 2.97.32. Three things block it: the trust helper pins the old Codex hooks (needs Anton's yes to change), its housekeeping fails with an unknown error, and it refuses an unsigned commit at the tip of main. Details: docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md",
-  "createdAt": "2026-12-22T17:42:05-08:00"
+  "createdAt": "2026-12-22T17:42:05-08:00",
+  "closed": {
+    "at": "2026-12-30T02:16:37-08:00",
+    "by": "anton-haskevych",
+    "why": "Codex's plugin cache holds 2.137.0 and its hook files match Claude's copy, checked 2026-12-30"
+  }
 }
