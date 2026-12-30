@@ -33,6 +33,8 @@ function coupled() {
     if (argv[1] === "push" && argv.includes(file + ":refs/heads/feat/x")) {
       if (argv.includes("--no-verify") || !argv.includes("--atomic") || !argv.includes("--force-with-lease=refs/heads/feat/x:" + base)) throw Error("unprotected");
       branch.pushes++;
+      // Git LFS asks the remote once for each ref, so a revision of 20 phases spends this long in the hook.
+      if ((options?.timeoutMs ?? Infinity) < 12_000) return { code: 124, stderr: "timed out", stdout: "" };
       const result = other(argv, options);
       if (!result.code) branch.tip = file;
       return { code: 1, stderr: "lost reply", stdout: "" };
