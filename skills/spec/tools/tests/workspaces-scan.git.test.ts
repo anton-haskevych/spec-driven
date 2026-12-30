@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { commitsNowhereElse } from "../workspaces/changes";
+import { commitsNowhereElse } from "../workspaces/history";
 import { basesThatHold, editedFiles } from "../workspaces/folders";
 import { loadWorkspaces } from "../workspaces/list";
 import { valueOf } from "./hub-fixture";
@@ -65,10 +65,14 @@ describe("scanWorkspaces (real git)", () => {
   });
 
   test("counts commits only this computer has, whatever a round knew of the rest", async () => {
-    const head = work.git("rev-parse", "HEAD");
-    expect(await commitsNowhereElse(isolatedAsyncRunner, editing, [])).toBe(1);
-    expect(await commitsNowhereElse(isolatedAsyncRunner, editing, ["c".repeat(40)])).toBe(1);
-    expect(await commitsNowhereElse(isolatedAsyncRunner, editing, [head])).toBe(0);
+    const head = work.git("rev-parse", "HEAD"), before = work.git("rev-parse", "HEAD~1");
+    // One branch on top of the other has the commits of both.
+    const next = work.git("commit-tree", "-p", head, "-m", "next", "HEAD^{tree}");
+    const counts = async (...known: string[]) => Object.fromEntries(await commitsNowhereElse(isolatedAsyncRunner, editing, [head, before, next], known) ?? []);
+    expect(await counts()).toEqual({ [head]: 1, [before]: 0, [next]: 2 });
+    expect(await counts("c".repeat(40))).toEqual({ [head]: 1, [before]: 0, [next]: 2 });
+    expect(await counts(head)).toEqual({ [head]: 0, [before]: 0, [next]: 1 });
+    expect(await commitsNowhereElse(isolatedAsyncRunner, editing, ["no-such-branch"], [])).toBeUndefined();
   });
 
   test("workspace reads have an output deadline and an expired status cannot hide edits", async () => {

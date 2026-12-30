@@ -4,7 +4,7 @@ import { startReads } from "../workspaces/shared-look";
 import { fakeHistory } from "./fake-history";
 import { knownFolders } from "../workspaces/folder-store";
 import { gitAt } from "../core/git";
-import type { AsyncRunner } from "../core/run";
+import type { AsyncRunner, RunResult } from "../core/run";
 import type { SessionDoc } from "../sessions/session-doc";
 import type { Workspace } from "../workspaces/list";
 import { hubFolder, valueOf } from "./hub-fixture";
@@ -18,18 +18,19 @@ afterEach(() => { process.env.SPEC_HUB = shared; home[Symbol.dispose](); });
 
 // A clone whose folders are only what these say. `asked` holds each command as "folder command".
 function clone(names: readonly string[], origin = true) {
-  const folders = new Map(names.map((name) => [`/w/${name}`, { head: `${name}-1`, base: "main-1", commits: "", edits: "", ahead: 1 }]));
+  const folders = new Map(names.map((name) => [`/w/${name}`, { head: `${name}-1`, base: "main-1", commits: "", edits: "" }]));
   // Everybody began at the first main, and nobody has a later one.
   const history = fakeHistory(new Map<string, readonly string[]>([["main-1", []], ["main-2", ["main-1"]], ...names.map((name) => [`${name}-1`, ["main-1"]] as [string, string[]])]));
   const asked: string[] = [], slow = new Set<string>();
+  let unpushed: RunResult | undefined;
   const asyncRunner: AsyncRunner = { async run(argv, options) {
     const folder = folders.get(options?.cwd ?? "")!;
-    const command = argv.find((each) => ["merge-base", "diff", "status", "rev-list"].includes(each))!;
+    const command = argv.find((each) => ["merge-base", "diff", "status"].includes(each))!;
+    if (argv.includes("--remotes")) { asked.push("unpushed"); return unpushed ?? { code: 0, stdout: argv.includes("pushed-elsewhere") ? "" : [...folders.values()].filter(({ head }) => head !== "main-1").map(({ head }) => `${head} main-1\n`).join(""), stderr: "" }; }
     if (argv.includes("--parents")) { asked.push("history"); return history.answer(argv)!; }
     asked.push(`${options?.cwd?.slice(3)} ${command}`);
     if (slow.has(asked.at(-1)!)) return { code: 124, stdout: "", stderr: "timed out after 1 ms" };
-    const known = argv.includes("pushed-elsewhere") ? 0 : folder.ahead;
-    const stdout = { "merge-base": folder.base, diff: folder.commits, status: folder.edits, "rev-list": String(known) }[command]!;
+    const stdout = { "merge-base": folder.base, diff: folder.commits, status: folder.edits }[command]!;
     return { code: 0, stdout, stderr: "" };
   } };
   const git = gitAt("/w/main", stubRunner([
@@ -39,7 +40,7 @@ function clone(names: readonly string[], origin = true) {
   ]));
   let now = 1_000_000_000;
   return {
-    git, asyncRunner, folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
+    git, asyncRunner, folders, asked, slow, failToCount() { unpushed = { code: 128, stdout: "", stderr: "fatal" }; }, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
     async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; saves?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
@@ -122,7 +123,7 @@ test("a folder with reported work is counted without reading it again for that",
   at.folders.get("/w/a")!.edits = " M x.ts\0?? y/\0";
   const docs = [doc("a")];
   await at.look({ docs });
-  expect(await at.look({ docs })).toMatchObject({ asked: ["a rev-list"], sessionDocs: [{ ahead: 1, edited: 2 }] });
+  expect(await at.look({ docs })).toMatchObject({ asked: ["unpushed"], sessionDocs: [{ ahead: 1, edited: 2 }] });
   at.later(2);
   at.folders.get("/w/a")!.edits = " M x.ts\0";
   expect((await at.look({ docs, own: "/w/a" })).sessionDocs).toMatchObject([{ edited: 1 }]);
@@ -134,9 +135,9 @@ test("a document written after its folder was read keeps its own count while the
   at.later(0.5);
   const docs = [doc("a", { lastWriteAt: new Date(at.now() - 10_000).toISOString() })];
   const busy = [{ cwd: "/w/a", busy: true, at: 0 }];
-  expect(await at.look({ docs, sessions: busy })).toMatchObject({ asked: ["a rev-list"], sessionDocs: [{ ahead: 1, edited: 5 }] });
+  expect(await at.look({ docs, sessions: busy })).toMatchObject({ asked: ["unpushed"], sessionDocs: [{ ahead: 1, edited: 5 }] });
   // No session here says so, so the document is all that shows somebody worked there.
-  expect(await at.look({ docs })).toMatchObject({ asked: ["a rev-list", "a status"], sessionDocs: [{ ahead: 1, edited: 0 }] });
+  expect(await at.look({ docs })).toMatchObject({ asked: ["a status", "unpushed"], sessionDocs: [{ ahead: 1, edited: 0 }] });
 });
 
 test("a session's folder is counted as it is now, also when main has all its commits", async () => {
@@ -149,6 +150,11 @@ test("a session's folder is counted as it is now, also when main has all its com
   expect(others).toEqual(docs.slice(1));
   // Another clone pushed it, or the push got no answer: a round saw the commit.
   expect((await at.look({ docs, tips: ["pushed-elsewhere"] })).sessionDocs[0]).toMatchObject({ ahead: 0 });
+  // However many folders reported work, it is one question. Without an answer nobody is told that all is safe.
+  const both = [doc("a"), doc("b")];
+  expect(await at.look({ docs: both })).toMatchObject({ asked: ["unpushed"], sessionDocs: [{ ahead: 1 }, { ahead: 1 }] });
+  at.failToCount();
+  expect((await at.look({ docs: both })).sessionDocs.map(({ ahead }) => ahead)).toEqual([undefined, undefined]);
 });
 
 test("a look whose turn ended before it finished cannot overwrite a newer head, forget edits or recreate a removed folder", async () => {

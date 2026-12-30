@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { askOriginOnce } from "../../core/ask-origin-once";
 import { backgroundEnv } from "../../core/background-env";
 import { coordinateCrews, type CoordinatorPorts } from "../../crew/coordinate-crews";
 import { keepsTurn, leavesTurn, takeTurn } from "../../crew/coordinator-turn";
@@ -86,7 +87,7 @@ export async function tickOnce(id: string, by: string): Promise<"looked" | "unre
   const root = folderOf(id, by);
   // It was paused or changed hands meanwhile.
   if (root === undefined) return "looked";
-  const deps = actingFor(by, executionDeps());
+  const own = executionDeps(), deps = actingFor(by, { ...own, runner: askOriginOnce(own.runner) });
   return withCrews(root, deps, "every clone", async (crews) => {
     const result = await crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps) });
     return result.kind === "scheduled" ? "looked" : "unread";
