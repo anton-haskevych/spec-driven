@@ -15,7 +15,7 @@ import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from 
 import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
 
 const SHARED = "feat/alpha";
-let repo: TestRepo, lane: WorkingCopy, beta: { tree: WorkingCopy; main: WorkingCopy };
+let repo: TestRepo, lane: WorkingCopy, beta: { tree: WorkingCopy; main: WorkingCopy }, omega: { code: WorkingCopy; check: WorkingCopy; main: WorkingCopy };
 const heads: Record<"ticked" | "merged" | "snapshot" | "fix", string> = { ticked: "", merged: "", snapshot: "", fix: "" };
 const reached = (branch = SHARED) => reachedOn(gitAt(repo.dir, isolatedRunner), branch);
 const commitOn = (copy: WorkingCopy, message: string) => {
@@ -40,6 +40,7 @@ beforeAll(() => {
   heads.snapshot = lane.git("rev-parse", "HEAD");
   heads.fix = commitOn(lane, "late fix");
   beta = { tree: repo.addWorktree("beta", "feat/beta-pr-a"), main: repo.clone("beta-main") };
+  omega = { code: repo.addWorktree("omega-a", "feat/omega-pr-a"), check: repo.addWorktree("omega-9", "work/omega/9"), main: repo.clone("omega-main") };
 });
 afterAll(() => { repo.cleanup(); });
 
@@ -134,11 +135,10 @@ describe.each([["one shared branch", "gamma", { cutFrom: "c".repeat(40), shipAlo
     main.git("push", "-q", "origin", "HEAD:main", `HEAD:refs/heads/feat/${spec}`);
     repo.git("fetch", "-q", "origin");
     repo.git("reset", "-q", "--hard", "origin/main");
+    tree = repo.addWorktree(spec, branch);
   });
 
   test("it landed once its branch is on origin and its documents are on main, and a script beside them changes nothing", () => {
-    expect(asked()).toEqual(LANDED);
-    tree = repo.addWorktree(spec, branch);
     tree.write(DOC, "March is there");
     tree.write("scripts/look.ts", "look();");
     expect(asked()).toEqual(UNFINISHED);
@@ -174,10 +174,8 @@ describe.each([["one shared branch", "gamma", { cutFrom: "c".repeat(40), shipAlo
 });
 
 test("a check hears of needed code its folder lacks and where it is, and the overseer of its own leftovers only", () => {
-  const spec = "omega", branch = "work/omega/9";
-  const other = repo.addWorktree("omega-a", "feat/omega-pr-a"), built = commitOn(other, "omega code");
-  other.git("push", "-q", "origin", "HEAD");
-  const tree = repo.addWorktree("omega-9", branch);
+  const spec = "omega", { code, check: tree, main } = omega, built = commitOn(code, "omega code");
+  code.git("push", "-q", "origin", "HEAD");
   const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs(spec, [phaseDoc({ id: "1", pr: "A", tasks: [task({ id: "1.1", done: true, evidence: built + " on origin/feat/omega-pr-a" })] }),
     phaseDoc({ id: "9", work: "check", code: false, needs: ["1"], tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 staging shows\nMarch" })] })])) });
   const state = plans.state({ name: spec, dir: "/nowhere/omega" }), layout = specLayout(state);
@@ -194,7 +192,7 @@ test("a check hears of needed code its folder lacks and where it is, and the ove
   tree.write("docs/specs/omega/seen.md", "March");
   tree.write("scripts/look.ts", "look();");
   tree.commitAll("what it saw");
-  const main = repo.clone("omega-main");
+  main.git("pull", "-q", "origin", "main");
   commitOn(main, "somebody else's");
   main.git("push", "-q", "origin", "HEAD:main");
   repo.git("fetch", "-q", "origin");

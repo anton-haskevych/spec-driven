@@ -17,12 +17,13 @@ import { phaseDoc, task } from "./record-factories";
 const SESSION = "ab12cd34-0000-4000-8000-000000000000";
 const NOTE = { by: SESSION, at: "2026-12-23T10:00:00Z", note: "Go on with four" };
 const git = selectedAppleGit() ?? Bun.which("git")!;
-let repo: TestRepo, tree: WorkingCopy, bin: string;
+let repo: TestRepo, tree: WorkingCopy, own: WorkingCopy, bin: string;
 
 beforeAll(() => {
   repo = joinedRepo("spec-finish-", [phaseDoc({ id: "2", file: "phases/phase-2.md", handoff: NOTE, tasks: [task({ id: "2.3", text: "three", done: true, evidence: "x" }), task({ id: "2.4", text: "four" })] }),
     phaseDoc({ id: "9", file: "phases/phase-9.md", work: "check", code: false, needs: ["2"], tasks: [task({ id: "9.1", text: "look" })] })], { status: "draft", layout: RECORD_LAYOUT });
   tree = repo.addWorktree("alpha", "feat/alpha");
+  own = repo.addWorktree("alpha-work-9", "work/alpha/9");
   bin = join(repo.root, "bin");
   mkdirSync(join(repo.root, "home"), { recursive: true });
   mkdirSync(bin);
@@ -105,7 +106,7 @@ test("the next one's work in the folder is nobody else's to judge, and a crew's 
 }, 60_000);
 
 test("a finished check brings its documents to main and its branch to origin, and its script stays on that branch", async () => {
-  const session = "9a12cd34-0000-4000-8000-000000000000", own = repo.addWorktree("alpha-work-9", "work/alpha/9");
+  const session = "9a12cd34-0000-4000-8000-000000000000";
   rmSync(join(repo.root, "kill"), { force: true });
   const say = (...command: string[]) => typeIn(own, session, ...command).said;
   expect(say("claim", "take", "alpha", "9")).toContain("claim: took alpha phase 9");
