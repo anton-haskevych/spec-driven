@@ -1,5 +1,39 @@
 {
   "group": "default",
   "branch": "feat/local-first-commands",
-  "state": "not-opened"
+  "state": "open",
+  "number": 217,
+  "headRefOid": "dd311e8789f9d74a78d30f55a98fe75d99fc6363",
+  "delivery": {
+    "number": 217,
+    "base": "main",
+    "head": "dd311e8789f9d74a78d30f55a98fe75d99fc6363",
+    "phases": [
+      {
+        "id": "7a",
+        "tasks": [
+          "7a.1",
+          "7a.2",
+          "7a.3",
+          "7a.4"
+        ],
+        "commits": [
+          "8c73b8b86ee63238cfea455b7f340629edc3e749",
+          "6f826c99c60bad4e851a57a350022595ba67df2c",
+          "1b2cf061b034751a60e7cc116eb8db9f6b80026c"
+        ]
+      },
+      {
+        "id": "7aa",
+        "tasks": [
+          "7aa.1",
+          "7aa.2",
+          "7aa.3"
+        ],
+        "commits": [
+          "e8c1c8c17830d07a83b10d49588fe90910206111"
+        ]
+      }
+    ]
+  }
 }
