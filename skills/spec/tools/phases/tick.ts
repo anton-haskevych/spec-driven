@@ -52,12 +52,12 @@ export function planTick(spec: SpecFolder, request: TickRequest): Tick {
   return { plan: { kind: "ok", edits }, phaseId: phase.id, item: location.text, phaseComplete };
 }
 
-// A task phase's items and any Gate: item are ticked with evidence: an approval box can't be ticked by a prefix match.
-export function checkEvidence(phase: Pick<PhaseState, "id" | "code">, item: string, evidence: string | undefined): string | undefined {
+// The items of work without code and any Gate: item are ticked with evidence: an approval box can't be ticked by a prefix match.
+export function checkEvidence(phase: Pick<PhaseState, "id" | "code" | "work">, item: string, evidence: string | undefined): string | undefined {
   const gate = isGateItem(item);
   if (phase.code && !gate) return undefined;
   if (evidence === undefined && gate) return `"${item}" records an approval; tick it with --evidence "<who approved, when>"`;
-  if (evidence === undefined) return `Phase ${phase.id} is a task phase; tick it with --evidence <link, date or file>`;
+  if (evidence === undefined) return `Phase ${phase.id} ${phase.work ? `is ${phase.work} work` : "has no code"}; tick it with --evidence <link, date or file>`;
   if (!hasEvidence(evidence)) return `"${evidence}" is not evidence; give a link, a date (YYYY-MM-DD) or a file path`;
   return undefined;
 }

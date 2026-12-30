@@ -23,7 +23,7 @@ type TickBase = Omit<TickIntent, "evidence">;
 
 const SHA = /^([0-9a-f]{7})[0-9a-f]{33}\b/;
 
-// A code task is done by the commit in this folder, which leaves before the tick does. A task phase's item or a Gate: item
+// A code task is done by the commit in this folder, which leaves before the tick does. An item of work without code or a Gate: item
 // carries the evidence it was given instead.
 export async function recordTick(world: RecordWorld, spec: string, joined: JoinedPlan, request: TickRequest): Promise<PhaseOutcome> {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
@@ -36,7 +36,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   if (task.done) return doneAlready(task, base, request.commit);
   if (approvalTask(task)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {
-    const problem = checkEvidence({ id: phase.id, code: phase.code }, task.text, request.evidence);
+    const problem = checkEvidence(phase, task.text, request.evidence);
     if (problem !== undefined || request.evidence === undefined) return { kind: "invalid", reason: problem ?? `${task.id} needs --evidence` };
     return send(world, { ...base, evidence: request.evidence }, "");
   }

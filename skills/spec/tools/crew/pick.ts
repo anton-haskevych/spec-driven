@@ -8,13 +8,14 @@ import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
+import { whyNoWorker, type StartedBy } from "../ready/who-runs";
 import type { Placing } from "./rules/cloud-places";
 import type { CrewTerms } from "./scope";
 
 export interface Pick {
   spec: string;
   phase: string;
-  // Every task is done. Only its commits still have to reach the shared branch.
+  // Every task is done. Only its work still has to arrive: on the shared branch, or a setup's documents on main.
   mergeBack?: true;
 }
 
@@ -23,13 +24,15 @@ export interface AwaitedWork extends Pick {
   reason: string;
 }
 
-export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
+export type PassedOver = { kind: "lane"; key: string } | { kind: "no worker"; by: StartedBy } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
 
 export interface PickInputs {
   gap?: import("../plan/previous-delivery").DeliveryGap;
   ready: readonly ReadyRow[];
   nodes?: ReadonlyMap<string, SpecNode>;
   continuations?: readonly Pick[];
+  // Somebody named the phase that is asked about.
+  isNamed?: boolean;
   accept?: (work: Pick) => boolean;
   // Told why a candidate is passed over. "accept" gives its own reasons.
   passedOver?: (work: Pick, why: PassedOver) => void;
@@ -49,8 +52,11 @@ export function groupKey(spec: string, group: string | undefined, layout: SpecLa
 }
 
 export function workKey(work: Pick, states: ReadonlyMap<string, SpecState>, layouts: ReadonlyMap<string, SpecLayout>, gap?: PickInputs["gap"]): string {
+  if (hasOwnPlace(work, layouts)) return `${work.spec}#work/${work.phase}`;
   return groupKey(work.spec, phaseOf(states, work)?.edges.pr, layouts.get(work.spec), gap?.spec === work.spec && gap.verifiedLayout);
 }
+
+const hasOwnPlace = ({ spec, phase }: Pick, layouts: PickInputs["layouts"]): boolean => layouts.get(spec)?.ownPlaces.has(phase) === true;
 
 // As many as there are slots, or for as long as there is room.
 export function firstPicks(queue: Iterator<Pick, void>, slots: number | (() => boolean)): Pick[] {
@@ -84,6 +90,8 @@ export function placedPicks({ accept = () => true, ...input }: PickInputs, place
   return {
     next() {
       for (const work of left) {
+        // It would wait for a place here that it never takes.
+        if (judge.hasNoWorker(work)) { left.delete(work); continue; }
         if (!judge.isLaneFree(work) || !places.fits(work)) continue;
         left.delete(work);
         if (judge.mayStart(work)) return { done: false, value: work };
@@ -99,6 +107,7 @@ function startJudge(input: PickInputs) {
   const taken = new Set(busy);
   const reserved = [...input.board?.active ?? []];
   const considered = new Set<string>();
+  const goesOn = new Set(input.continuations?.map(rowKey));
   const overlapsOf = input.nodes && overlapsAmong(input.nodes);
   const laneOf = (work: Pick) => workKey(work, states, layouts, input.gap);
   const isLaneFree = (work: Pick) => {
@@ -108,6 +117,11 @@ function startJudge(input: PickInputs) {
     others.delete(work.spec);
     return !others.size || !overlapsOf?.(work.spec, others).length;
   };
+  const startedBy = (work: Pick) => input.isNamed || goesOn.has(rowKey(work)) ? "named" : "itself";
+  function hasNoWorker(work: Pick): boolean {
+    const phase = phaseOf(states, work);
+    return phase !== undefined && whyNoWorker(work.spec, phase, { place: "here", by: startedBy(work) }) !== undefined;
+  }
   function mayStart(work: Pick): boolean {
     const key = laneOf(work);
     if (considered.has(rowKey(work))) return false;
@@ -118,7 +132,7 @@ function startJudge(input: PickInputs) {
     considered.add(rowKey(work));
     // Two finished phases that share files would otherwise wait for each other.
     const waitsFor = work.mergeBack ? undefined : openLaneAhead(work, input);
-    const why: PassedOver | undefined = phaseOf(states, work)?.code === false ? { kind: "task phase" }
+    const why: PassedOver | undefined = hasNoWorker(work) ? { kind: "no worker", by: startedBy(work) }
       : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
         : waitsFor && { kind: "merge-back", of: waitsFor };
     if (why) {
@@ -130,7 +144,7 @@ function startJudge(input: PickInputs) {
     if (input.board) reserved.push({ ...work, cwd: checkout(work, input) });
     return true;
   }
-  return { mayStart, isLaneFree };
+  return { mayStart, isLaneFree, hasNoWorker };
 }
 
 function checkout(work: Pick, { board, ready }: PickInputs) {
@@ -145,6 +159,8 @@ function independent(work: Pick, other: Pick & { cwd?: string | undefined }, inp
   const path = checkout(work, input);
   if (path && other.cwd && (path === other.cwd || path.endsWith("/" + other.cwd) || other.cwd.endsWith("/" + path))) return false;
   const phase = phaseOf(input.states, work), peer = phaseOf(input.states, other);
+  if (work.spec === other.spec && (hasOwnPlace(work, input.layouts) || hasOwnPlace(other, input.layouts)))
+    return !!phase && !!peer && phase !== peer && !shareFiles(phase, peer);
   const layout = input.layouts.get(work.spec);
   const branch = phase?.edges.pr && layout?.groups.get(phase.edges.pr)?.branch;
   const second = peer?.edges.pr && input.layouts.get(other.spec)?.groups.get(peer.edges.pr)?.branch;

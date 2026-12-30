@@ -1,13 +1,13 @@
 import { statSync } from "node:fs";
 import { rowKey } from "../../core/row-key";
 import { workedOn, type ClosedWork } from "../../crew/closed-work";
-import { OFF_CLOUD } from "../../crew/cloud-brief";
 import type { CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps } from "../../crew/deps";
 import type { Pick as Work } from "../../crew/pick";
 import { doubtAboutCloud } from "../../crew/rules/cloud-arrivals";
 import type { CloudDestination } from "../../crew/rules/cloud-destination";
 import { cloudLimit, refillDestination, refillText } from "../../crew/rules/refill";
+import { whyNoWorker } from "../../ready/who-runs";
 import { APP_NAMES } from "../../runtime/identity";
 import { stayAfter, type Placing, type Stay } from "../../crew/rules/cloud-places";
 import { cloudKey, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
@@ -61,7 +61,9 @@ export function whyHere({ states, handoffs }: Pick<TickWorld, "states" | "handof
   const isMergeBack = new Set(closed.mergeBacks.map(rowKey));
   return (work) => {
     if (work.mergeBack || isMergeBack.has(rowKey(work))) return { why: "it only has to be merged back" };
-    if (states.get(work.spec)?.phases.find(({ id }) => id === work.phase)?.cloud === false) return { why: OFF_CLOUD };
+    const phase = states.get(work.spec)?.phases.find(({ id }) => id === work.phase);
+    const refusal = phase && whyNoWorker(work.spec, phase, { place: "cloud", by: "itself" });
+    if (refusal) return { why: refusal.why };
     const rows = workers.filter((worker) => workedOn(worker, work));
     return stayAfter(rows) ?? (handoffs?.has(rowKey(work)) && !rows.length ? { why: "it was begun here" } : undefined);
   };

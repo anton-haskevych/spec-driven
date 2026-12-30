@@ -110,7 +110,7 @@ async function giveBackHeld(world: ClaimWorld, had: ClaimRow, reason: string, de
 }
 
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {
-  const view = { activity: world.activity, currentPath: world.currentPath, baseState: world.context.baseStates.get(spec), ownState: world.ownState, layout: world.layout };
+  const view = { activity: world.activity, currentPath: world.currentPath, currentBranch: world.branch, baseState: world.context.baseStates.get(spec), ownState: world.ownState, layout: world.layout };
   const missing = takeRefusal(spec, phase, { ...view, activity: new Map() });
   if (missing) return `claim refused: ${missing}`;
   const busy = takeOver ? undefined : takeRefusal(spec, phase, view);

@@ -18,7 +18,7 @@ export function unsavedNotice(unsaved: readonly string[]): string | undefined {
   if (!paths.length) return;
   const more = paths.length > SHOWN ? ", …" : "";
   return "Unsaved edits from an earlier worker: " + files(paths.length) + " (" + paths.slice(0, SHOWN).map(plain).join(", ") + more
-    + "). Read them before you change anything. Keep, finish or revert them on purpose. Commit or revert them before merge-back, which needs a clean folder.";
+    + "). Read them before you change anything. Keep, finish or revert them on purpose. Commit or revert them before you merge or hand off, which needs a clean folder.";
 }
 
 export function unseenInCloud(cwd: string, runner: Runner): string | undefined {

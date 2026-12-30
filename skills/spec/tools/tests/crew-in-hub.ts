@@ -40,7 +40,8 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
   const { root, lane, processes, jobs, deps, board, later, tree } = world;
   const { run } = deps.runner;
   mkdirSync(join(root, ".git"), { recursive: true });
-  const answers: Record<string, string> = { "git config user.name": "anton", "git --no-optional-locks worktree list --porcelain": `worktree ${root}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n` };
+  const LIST = "git --no-optional-locks worktree list --porcelain", MAIN_FOLDER = `worktree ${root}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n`;
+  const answers: Record<string, string> = { "git config user.name": "anton", [LIST]: MAIN_FOLDER };
   deps.runner.run = (argv, given) => {
     const known = argv[0] === "ps" ? PS_SELF : answers[argv.join(" ")];
     return known === undefined ? run(argv, given) : { stdout: known, stderr: "", code: 0 };
@@ -61,6 +62,8 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
   const runs = () => crews.store.read().runs;
   return {
     ...world, crews, hub, extra, runs,
+    // Git lists the folder of phase 1 beside the main one, until cleanup takes it.
+    crewFolder: (is: "here" | "gone" = "here") => { answers[LIST] = MAIN_FOLDER + (is === "here" ? `\nworktree ${lane}\nHEAD ${world.git.head}\nbranch refs/heads/work/alpha/1\n` : ""); },
     common: join(root, ".git"),
     workers: () => crews.store.read().workers,
     heard: () => heardIn(valueOf(notesOf(crews.hub, runs()[0]!.id)).told),

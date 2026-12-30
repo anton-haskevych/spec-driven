@@ -27,8 +27,9 @@ import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
 import { claimPlaces, otherWorker } from "./claim-places";
 import { fakeHosts, type Session } from "./fake-hosts";
-import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
+import { editsIn, folderOf, isForCrews, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { fillingChoices } from "./filling-choices";
+import { outsideChanges, RESTART_RULES, type RestartRules } from "./outside-changes";
 import { processes, type Luck, type Process } from "./processes";
 import { wrongToSend } from "./wrong-to-send";
 
@@ -41,7 +42,7 @@ export interface Start { runs: readonly CrewRun[]; workers?: readonly Worker[] }
 
 // One computer with two crews: real rules and actions, everything around them made up. `violations` holds what was seen
 // going wrong at the moment it happened.
-export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimRow[]) => CrewStore = crewsInMemory, start: Start = { runs: newRuns() }) {
+export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimRow[]) => CrewStore = crewsInMemory, start: Start = { runs: newRuns() }, rules: RestartRules = RESTART_RULES) {
   const plan = newPlan();
   let claims: readonly ClaimRow[] = [];
   const store = crewsOf(start, () => claims);
@@ -54,9 +55,12 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   // The rows of those that a person asked for.
   const named = new Set<string>();
   let made = 0;
+  const outside = outsideChanges({ store, now: () => now, rules, violations, named });
 
-  const hosts = fakeHosts({ now: () => now, cloud: () => cloud, runs: () => store.read().runs, kill: jobs.kill, reached: (moment) => reached.add(moment), accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent)) });
+  const hosts = fakeHosts({ now: () => now, cloud: () => cloud, runs: () => store.read().runs, kill: jobs.kill, reached: (moment) => reached.add(moment),
+    accepted: ({ by }, sent) => violations.push(...wrongToSend({ store, hosts, plan, now }, by, sent), ...outside.wrongToStart(sent)) });
   const phaseOf = (title: string) => plan.find((phase) => titleOf(phase) === title);
+  const kindOf = ({ title }: Worker) => { const work = phaseOf(title)?.work; return work && { work }; };
   const runOf = (spec: string) => store.read().runs.find((run) => run.spec === spec)!;
 
   // As crew/worker-ports.ts picks and joins them.
@@ -85,14 +89,15 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
           return { ok: false, reason: "origin has not cleared the launch" };
         return { ok: true, value: undefined };
       },
-      async measure({ title }) {
-        await self.outside(`measure ${title}`);
-        return { doneTasks: phaseOf(title)?.done ? ["1"] : [] };
+      async measure(worker) {
+        await self.outside(`measure ${worker.title}`);
+        const phase = phaseOf(worker.title);
+        return (phase && outside.foundAtEnd(phase, worker)) ?? { doneTasks: phase?.done ? ["1"] : [] };
       },
       known: ({ session, title }) => ({ id: session ?? "", title }),
       async place(worker) {
         if (worker.cloud) return inCloud.place(worker);
-        return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
+        return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee", ...kindOf(worker) } } } : { ok: false, reason: "its folder can't be made" };
       },
       instructionsFor: () => ({ ok: true, value: { ids: [], lines: [] } }),
       request: async (worker) => worker.cloud ? inCloud.request(worker, []) : { ok: true, value: { title: worker.title, cwd: worker.cwd ?? "", prompt: worker.title } },
@@ -147,11 +152,11 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec;
     // As in deliveryNotices, the last task can land before its worker hands back the phase.
-    const finished = !!spec && plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done)
+    const finished = !!spec && plan.filter((phase) => phase.spec === spec && isForCrews(phase)).every(({ done }) => done)
       && !crews.claims.some(claim => claim.spec === spec)
       && !crews.workers.some(worker => worker.spec === spec && worker.kind === "execute" && occupies(worker));
     const works = finished ? [{ spec, kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
-      : wanted(plan, crews, run).filter(work => !stoodDown(work) && !movesToCloud(work)?.isHeld)
+      : wanted(plan, crews, run).filter(work => !stoodDown(work) && !movesToCloud(work)?.isHeld && !outside.isStopped(crews.workers, phaseOf(titleOf({ spec: work.spec, id: work.phase }))!))
         .map(({ spec, phase: target }) => ({ spec, kind: "execute" as const, target, title: titleOf({ spec, id: target }), ...(movesToCloud({ spec, phase: target }) && { cloud: true as const }) }));
     // Time passes between reading the board and the first start.
     await self.outside("look at the folders");
@@ -221,7 +226,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   }
 
   return {
-    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, workOf, take, tick, ...asks, named, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
+    plan, store, origin, cloud, jobs, hosts, violations, reached, runOf, workOf, take, tick, ...asks, named, outside, message, takeClaim, claimFor: pushClaim, takeAway, giveClaimBack,
     now: () => now,
     pass(ms: number) {
       now += ms;

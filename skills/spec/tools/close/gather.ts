@@ -37,7 +37,9 @@ function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: Scop
   const { branch, defaultBranch } = scope;
   const onOrigin = place === "main" ? [] : origin.tipsOf(branch);
   const specBranch = place === "lane" ? laneSpecBranch(plan.layout, branch) : undefined;
-  const pr = place === "main" ? undefined : prFact(git, origin, specBranch ?? branch, { defaultBranch, plan });
+  // A setup or check phase has a branch that no PR carries.
+  const isOwnPlace = [...plan.layout.ownPlaces.values()].some((own) => own.branch === branch);
+  const pr = place === "main" || isOwnPlace ? undefined : prFact(git, origin, specBranch ?? branch, { defaultBranch, plan });
   const shared = specBranch === undefined ? [] : origin.tipsOf(specBranch);
   const lane = place === "lane" ? laneFact(git, branch, plan.lane, onOrigin.length > 0, shared.at(-1)) : undefined;
   const phases = phasesOnBranch(plan.layout, branch), isDone = scope.isPlaced && phases.length > 0 && phases.every(phaseFinished);

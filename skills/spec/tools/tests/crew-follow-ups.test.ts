@@ -11,7 +11,7 @@ test("a successful crew tick names open setup and a question after delivery", as
   try {
     const docs: Record<string, unknown> = joinedDocs("alpha", [
       phaseDoc({ title: "Export", tasks: [task({ done: true })] }),
-      phaseDoc({ id: "2", work: "setup", code: false, title: "Turn it on" }),
+      phaseDoc({ id: "2", work: "setup", code: false, title: "Turn it on", needsDeployed: ["1"] }),
       phaseDoc({ id: "3", work: "ask", code: false, title: "Tell Jane" }),
     ], { layout: 4 });
     docs[prDocPath("alpha", "default")] = prDoc({ group: "default", branch: "feat/alpha", number: 7, state: "merged" });

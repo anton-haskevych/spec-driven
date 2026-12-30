@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { launchCommand } from "../commands/launch";
+import { afterEach, describe, expect, test } from "bun:test";
+import { launchCommand, systemLaunchDeps } from "../commands/launch";
+import type { CrewDeps } from "../crew/deps";
+import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import type { Placement } from "../trees/place";
 import type { StartOutcome, StartLookup, StartRequest, WorkerHost } from "../runtime/worker-host";
 import { noCodex } from "./crew-fake-deps";
@@ -173,5 +175,61 @@ describe("launchCommand of a Codex session", () => {
     expect(places).toEqual([]);
     expect((await run({ kind: "not-started", reason: "no daemon" })).said).toBe("launch: no daemon");
     expect(places).toEqual(["given up"]);
+  });
+});
+
+describe("launchCommand of somebody who leads a crew", () => {
+  let crew: CrewInHub | undefined;
+  afterEach(() => { crew?.cleanup(); crew = undefined; });
+  const PLAN = "# Alpha\n\n- [ ] Phase 1 — Accounts → `phases/phase-1.md`\n- [ ] Phase 2 — Answer → `phases/phase-2.md`\n";
+  const LED_BACK = "launch: nothing opened. alpha 1 belongs to your crew. Next: crew launch execute alpha 1";
+  const OPENED = "run this in a new terminal: cd";
+
+  // As `spec.ts launch` is wired. A plan in files, because launch reads the real one.
+  async function crewWithPlan(options?: Parameters<typeof crewInHub>[0], meta = "status: active") {
+    const f = crew = await crewInHub(options);
+    f.tree.spec("alpha", { "CLAUDE.md": `---\n${meta}\n---\n`, "progress.md": PLAN,
+      "phases/phase-1.md": "---\nwork: setup\ncode: false\n---\n- [ ] Create the account\n", "phases/phase-2.md": "---\nwork: ask\ncode: false\n---\n- [ ] Ask Jane\n" });
+    let folders = 0;
+    const { place } = f.deps;
+    f.deps.place = async (...asked) => { folders++; return place!(...asked); };
+    const by = (deps: CrewDeps) => (phase = "1") => launchCommand(f.root, ["execute", "alpha", phase], systemLaunchDeps(f.root, { crews: f.crews, deps }));
+    return { ...f, asLeader: by(f.deps), asStranger: by(f.session("stranger", "/elsewhere").deps), folders: () => folders };
+  }
+
+  test.each([["of this spec", { spec: "alpha" }], ["of the whole board", {}]] as const)("its overseer is led back to a crew %s, and nothing is made", async (_, options) => {
+    const f = await crewWithPlan(options);
+    expect(await f.asLeader()).toBe(LED_BACK);
+    expect([f.folders(), f.workers()]).toEqual([0, []]);
+  });
+
+  test("everybody else opens a tab as before", async () => {
+    const f = await crewWithPlan();
+    expect(await f.asStranger()).toContain(OPENED);
+  });
+
+  test("an overseer opens what no crew runs, such as an ask", async () => {
+    const f = await crewWithPlan();
+    expect(await f.asLeader("2")).toContain(OPENED);
+  });
+
+  test("a spec that its crew would refuse, because it is somebody else's, still opens", async () => {
+    const f = await crewWithPlan({ spec: "alpha" }, "status: active\nowner: jane");
+    expect(await f.asLeader()).toContain(OPENED);
+  });
+
+  test("a paused crew says how it goes on, and one that ended is in nobody's way", async () => {
+    const f = await crewWithPlan();
+    f.change({ state: "paused" });
+    expect(await f.asLeader()).toBe("launch: nothing opened. alpha 1 belongs to your crew, and this crew is paused. When the user wants it to go on: crew resume --spec alpha");
+    f.change({ state: "finished" });
+    expect(await f.asLeader()).toContain(OPENED);
+  });
+
+  test("while nobody new may start, its overseer hears why at once and nothing opens", async () => {
+    const f = await crewWithPlan();
+    f.crews.heldUp = "workers of the older version still run";
+    expect(await f.asLeader()).toBe("launch: workers of the older version still run");
+    expect(f.folders()).toBe(0);
   });
 });

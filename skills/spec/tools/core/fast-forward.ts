@@ -1,5 +1,6 @@
 import { gitFailureReason, type Git } from "./git";
 import type { Result } from "./result";
+import type { RunResult } from "./run";
 
 export interface Distance {
   ahead: number;
@@ -30,13 +31,22 @@ export function fastForward(git: Git, target: string): FastForward {
 // moving, and ignored files are overwritten without a word.
 function arrive(git: Git, target: string): FastForward {
   const merged = git.run(["merge", "-q", "--ff-only", "--no-autostash", "--no-squash", "--no-overwrite-ignore", target]);
-  if (merged.code !== 0) {
-    const output = `${merged.stdout}\n${merged.stderr}`;
-    const inTheWay = output.split("\n").filter((line) => line.startsWith("\t")).map((line) => line.trim());
-    return { ok: false, reason: `git merge failed: ${gitFailureReason(output) || `exit ${merged.code}`}`, inTheWay };
-  }
+  if (merged.code !== 0) return refused("git merge", merged);
   const head = git.out(["rev-parse", "HEAD"]);
   return head.ok && head.value === target ? { ok: true } : { ok: false, reason: "git merge did not arrive at the new commit", inTheWay: [] };
+}
+
+// For a branch without commits of its own, whose `target` isn't ahead of it. A commit, never a branch name: Git would make
+// that one the upstream.
+export function restartAt(git: Git, branch: string, target: string): FastForward {
+  const moved = git.run(["checkout", "-q", "--no-overwrite-ignore", "-B", branch, target, "--"]);
+  return moved.code === 0 ? { ok: true } : refused("git checkout", moved);
+}
+
+function refused(command: string, { code, stdout, stderr }: RunResult): FastForward {
+  const output = `${stdout}\n${stderr}`;
+  const inTheWay = output.split("\n").filter((line) => line.startsWith("\t")).map((line) => line.trim());
+  return { ok: false, reason: `${command} failed: ${gitFailureReason(output) || `exit ${code}`}`, inTheWay };
 }
 
 // Read without touching the index. A path whose staged version is neither HEAD's nor absent holds work of its own.

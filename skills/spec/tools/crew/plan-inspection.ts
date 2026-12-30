@@ -91,7 +91,7 @@ function codeOf({ reader }: Inspection, view: PlanView, spec: string, waiting: r
   return short([reader, openPhases(view, spec).filter(({ id }) => ids.has(id)).map((phase) => [phase.id, ...inputsOf(view, spec, phase)])]);
 }
 
-// No worker picks a release check, and it already waits for what it checks.
+// A release check starts only when somebody names it, and it already waits for what it checks.
 const isPickable = ({ code, edges }: PhaseState) => code || !waitsForRelease(edges);
 
 function openPhases({ states }: PlanView, spec: string): PhaseState[] {

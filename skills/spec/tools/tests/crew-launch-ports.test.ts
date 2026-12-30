@@ -35,7 +35,7 @@ function starting({ origin, kind = "execute", target = "1", told = {}, ...world 
   const added: Placement = { kind: "added", path: tree, branch: "feat/tags", how: "created", setup: { copied: [] }, bootstrap: "fresh-tree" };
   const row: Worker = { id: "w1", project: "crm", run: "r1", host: "claude", kind, spec: "tags", target, title: `tags ${kind} ${target}`, madeAt: CREW_NOW.getTime(), state: "starting" };
   const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
-  const asked = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => undefined });
+  const asked = workerPorts({ deps, store, folderOf: () => "/crm", foundInPlan: () => undefined });
   store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...row, sender: asked.me }] } }));
   const ports = launchPorts({ deps, store, briefs, placeTree: async () => ({ ok: true, value: added }),
     toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });

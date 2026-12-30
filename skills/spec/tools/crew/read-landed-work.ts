@@ -1,3 +1,4 @@
+import type { HeldClaim } from "../claims/rules";
 import { originTip } from "../core/local-commits";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
@@ -9,10 +10,13 @@ import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import type { PlanSource } from "../plan/read-plans";
 import type { Unread } from "../runtime/liveness";
+import { knownDefaultBranch } from "../mainline/default-branch";
+import { loadSettings } from "../playbook/settings";
 import type { SpecLayout } from "../pr/groups";
 import { hasLanded, unlandedPhases, type LandedWork, type OnBranch, type PhaseCommits, type ReachedCommits, type UnlandedPhase } from "./landed-work";
 import { askedTips, type OriginTips } from "./origin-branches";
 import { lastEnded } from "./closed-work";
+import { ownPlaceLanded, ownPlacesHere } from "./own-place-landed";
 import type { Pick } from "./pick";
 import { occupies, type Worker } from "./rules/crews";
 
@@ -22,6 +26,8 @@ export interface LandedWorld {
   layouts: ReadonlyMap<string, SpecLayout>;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
   plans?: PlanSource;
+  // Who has a phase now. What a session saved may still be on its way then.
+  claims?: readonly HeldClaim[];
   // Where to look for origin's branches. Without it origin is asked, as a start needs it.
   origin?: OriginTips;
 }
@@ -45,9 +51,12 @@ function containment(git: Git, tip: string, commit: string): number {
   return git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).code;
 }
 
+const originOf = (git: Git, given?: OriginTips): OriginTips => given ?? askedTips(git);
+
 // Origin is asked only once a commit has to be found, so old plans without recorded commits cost nothing.
 // `released`: heads of merged PRs. A lane that goes on after a squash still has that history.
-export function reachedOn(git: Git, branch: string, released: readonly string[] = [], origin = askedTips(git)): ReachedCommits {
+export function reachedOn(git: Git, branch: string, released: readonly string[] = [], given?: OriginTips): ReachedCommits {
+  const origin = originOf(git, given);
   let shared: ReturnType<typeof sharedBranch> | undefined;
   const known = new Map<string, OnBranch>();
   const gone = (sha: string) => ({ unread: "commit " + sha + " is not in this clone" });
@@ -115,7 +124,8 @@ export function phaseCommits(world: LandedWorld, work: Pick, closed: PhaseCommit
     recorded: tasks.filter(task => !waiting || waiting.has(task.id)).flatMap(task => recordedCommit([task]) ?? []), ...(closed && { closed }) };
 }
 
-function releasedHeads(world: LandedWorld, spec: string): string[] {
+// What was merged of this spec. Origin deletes the branches then.
+export function releasedHeads(world: LandedWorld, spec: string): string[] {
   const phases = (world.plans?.published ?? world.plans)?.joined(spec)?.phases ?? [];
   return [...new Set(phases.flatMap(phase => phase.merges ?? []).map(({ head }) => head))];
 }
@@ -129,6 +139,8 @@ export function destinationOf(world: LandedWorld, { spec, phase }: Pick): string
 const unread = (reason: string): LandedWork => ({ kind: "unknown", reason });
 
 export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits["closed"], root: string, runner: Runner): LandedWork {
+  const own = ownWork(world, root, runner)(work);
+  if (own) return own;
   if (world.gap?.spec === work.spec && world.gap.phases.has(work.phase)) return unread("the next shared branch is unverified");
   const commits = phaseCommits(world, work, closed);
   if (!commits) return unread("the board does not show this phase");
@@ -137,15 +149,33 @@ export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits
   return branch ? hasLanded(commits, reachedOn(gitAt(root, runner), branch, releasedHeads(world, work.spec), world.origin)) : unread("its PR group has no branch");
 }
 
-// These specs and the ones their phases need. Only a lane can be done before its work is shared.
+// For finished setup and checks. Undefined: another rule says whether it landed.
+function ownWork(world: LandedWorld, root: string, runner: Runner): (work: Pick) => LandedWork | undefined {
+  const git = gitAt(root, runner), placeHere = ownPlacesHere(git), asked = originOf(git, world.origin);
+  const tips = new Map<string, ReturnType<OriginTips["tip"]>>();
+  const tip = (branch: string) => tips.get(branch) ?? tips.set(branch, asked.tip(branch)).get(branch)!;
+  return ({ spec, phase }) => {
+    const place = world.layouts.get(spec)?.ownPlaces.get(phase), state = world.states.get(spec)?.phases.find(({ id }) => id === phase);
+    if (!place || !state?.done || state.pendingPush) return undefined;
+    return ownPlaceLanded(git, { spec, phase, place, main: knownDefaultBranch(git), origin: { tips: asked.tips, tip }, mergedShared: releasedHeads(world, spec),
+      publishesDocs: loadSettings(root, runner).docs === "main", claims: world.claims ?? [] }, placeHere);
+  };
+}
+
+// These specs and the ones their phases need. Only a lane, a setup and a check can be done before their work is shared.
 export function unlandedWork(world: LandedWorld, specs: Iterable<string>, history: LaunchHistory, root: string, runner: Runner): UnlandedPhase[] {
   const wanted = new Set(specs);
   for (const spec of [...wanted]) {
     for (const { edges } of world.states.get(spec)?.phases ?? [])
       for (const ref of edges.needs) wanted.add(parseRef(ref).target);
   }
-  const git = gitAt(root, runner);
-  return [...wanted].flatMap(spec => {
+  const git = gitAt(root, runner), ownLanded = ownWork(world, root, runner);
+  const isAtWork = (spec: string, id: string) => history.workers.some(w => w.kind === "execute" && w.spec === spec && w.target === id && occupies(w));
+  const ownOf = (spec: string) => [...world.layouts.get(spec)?.ownPlaces.keys() ?? []].flatMap(phase => {
+    const landed = isAtWork(spec, phase) ? undefined : ownLanded({ spec, phase });
+    return landed && landed.kind !== "landed" ? [{ spec, phase, landed }] : [];
+  });
+  const shippedOf = (spec: string): UnlandedPhase[] => {
     const layout = world.layouts.get(spec);
     if (world.gap?.spec === spec) {
       const gap = world.gap;
@@ -154,11 +184,12 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
     }
     if (!layout?.finalPr) return [];
     const phases = layout.finalPr.phases.flatMap(({ id }) => {
-      if (history.workers.some(w => w.kind === "execute" && w.spec === spec && w.target === id && occupies(w))) return [];
+      if (isAtWork(spec, id)) return [];
       const work = { spec, phase: id };
       const commits = phaseCommits(world, work, lastLaunch(history, work));
       return commits?.done && !commits.shipped ? [commits] : [];
     });
     return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head, releasedHeads(world, spec), world.origin)) : [];
-  });
+  };
+  return [...wanted].flatMap(spec => [...shippedOf(spec), ...ownOf(spec)]);
 }

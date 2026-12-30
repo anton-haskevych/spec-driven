@@ -4,7 +4,7 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/process-owner";
 import type { CrewStore } from "./actions/worker-row";
-import { ownCommits } from "./finished-work";
+import { ownCommits, type foundInPlan } from "./finished-work";
 import type { WorkerHost } from "../runtime/worker-host";
 import type { LookAfterPorts } from "./actions/look-after";
 import type { CrewObservation } from "./deps";
@@ -21,8 +21,8 @@ export interface WorkerWorld {
   store: Pick<CrewStore, "read"> & Partial<Pick<CrewStore, "change">>;
   // The main folder of the clone this worker belongs to. None when it is gone.
   folderOf(worker: Worker): string | undefined;
-  // Which tasks of its phase are done, read in its own folder, or in the main one when that is gone.
-  doneTasks(worker: Worker, folder: string): string[] | undefined;
+  // What the plan says of its phase, read in its own folder, or in the main one when that is gone.
+  foundInPlan(worker: Worker, folder: string): ReturnType<typeof foundInPlan>;
   // What cloud workers pushed. Without it nobody can tell anything about them.
   sight?: CloudSight;
 }
@@ -56,16 +56,16 @@ export function workerPorts(world: WorkerWorld): WorkerPorts {
 }
 
 export async function measure(world: WorkerWorld, worker: Worker): Promise<Closing> {
-  const { deps, folderOf, doneTasks } = world;
+  const { deps, folderOf, foundInPlan } = world;
   const { kind, enteredAt, claimedAt, launch } = worker;
   const folder = folderOf(worker);
   const seen = await look(world, worker);
   const endHead = endOf(worker, folder, deps.runner);
   const own = folder === undefined ? undefined : ownCommits(gitAt(folder, deps.runner), launch?.head, endHead);
   const board = worker.cwd !== undefined && existsSync(worker.cwd) ? worker.cwd : folder;
-  const done = board === undefined ? undefined : doneTasks(worker, board);
+  const found = board === undefined ? undefined : foundInPlan(worker, board);
   const toldToStop = kind === "execute" && seen.followedUp && enteredAt === undefined && claimedAt === undefined;
-  return { ...(endHead && { endHead }), ...(own !== undefined && { ownCommits: own }), ...(done && { doneTasks: done }), ...(toldToStop && { stoodDown: true as const }) };
+  return { ...(endHead && { endHead }), ...(own !== undefined && { ownCommits: own }), ...found, ...(toldToStop && { stoodDown: true as const }) };
 }
 
 // Where its commits end. The branch outlives the folder and can hold commits that were never pushed.

@@ -2,7 +2,7 @@ import { isOverdue, isoDay } from "../core/schedule";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { blockers, neighborhood } from "../graph/neighborhood";
 import { isFinished, type SpecNode } from "../graph/nodes";
-import { phaseWork } from "../plan/phase-stage";
+import { phaseWork, worksApart } from "../core/work-kind";
 import { stagesOf } from "../plan/work-left";
 import { displayLanes, remainingFollowUps } from "./no-code";
 import { readySet } from "../ready/ready-set";
@@ -154,16 +154,16 @@ function phaseLanes(node: SpecNode, state: SpecState, placement: Placement, orig
   const lanes: SpecLanes = { ready: ready.filter(landed).map((phase) => phaseRow(node, state, phase, placement, origin)), blocked: [] };
   for (const { phase, reasons } of waiting.filter(({ phase }) => landed(phase))) {
     const inWorkspace = readyIn.get(phase.id);
-    if (inWorkspace) lanes.ready.push(readyInRow(phaseRow(node, state, phase, placement), inWorkspace, placement.inputs));
+    if (inWorkspace) lanes.ready.push(readyInRow(phaseRow(node, state, phase, placement), inWorkspace, placement.inputs, phase));
     else lanes.blocked.push({ spec: name, phase: phase.id, ...(origin ? { target: { workspace: origin.workspace } } : {}), ...ownerField(node.meta), reasons });
   }
   return lanes;
 }
 
-// Ready only where its needs are ticked: that worktree is the target, busy or not.
-function readyInRow(row: ReadyRow, readyIn: NonNullable<ReadyRow["readyIn"]>, inputs: BoardView): ReadyRow {
-  const { treeBusy: _groupTree, ...rest } = row;
-  const { target, busy } = workspaceTarget(readyIn.workspace, inputs);
+// Ready only where its needs are ticked: that worktree is the target, busy or not. Setup and checks never work there.
+function readyInRow(row: ReadyRow, readyIn: NonNullable<ReadyRow["readyIn"]>, inputs: BoardView, phase: PhaseState): ReadyRow {
+  if (worksApart(phase)) return { ...row, readyIn, safe: false };
+  const { treeBusy: _groupTree, ...rest } = row, { target, busy } = workspaceTarget(readyIn.workspace, inputs);
   return { ...rest, target, readyIn, safe: false, ...(busy ? { treeBusy: busy } : {}) };
 }
 

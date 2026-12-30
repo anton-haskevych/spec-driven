@@ -1,4 +1,5 @@
-import { phaseStage, phaseWork } from "../plan/phase-stage";
+import { phaseWork } from "../core/work-kind";
+import { phaseStage } from "../plan/phase-stage";
 import { completePlan } from "../plan/state-source";
 import { selectCards } from "../portfolio/cards";
 import { cardAttention, type CardAttention, type CoveredPhase } from "../cards/attention";

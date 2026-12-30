@@ -14,6 +14,8 @@ Choose exactly one kind per phase by its result. Every task inherits it. Separat
 | `check` | One observation that decides what to build next |
 | `ask` | Someone answers a question or receives a message |
 
+The kind also decides who does it. A crew runs `code`, `setup` and `check` by itself in the background. Setup and checks run on this computer only, and one that waits for a merge or deployment starts when the overseer names it. `design` needs a conversation and `ask` a person, so no crew worker gets them. Without a kind a phase with `code: false` starts nowhere. `cloud: false` keeps code here.
+
 Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. Approvals belong only in design or setup. A kind alone never grants approval.
 
 ### When an analysis is the result

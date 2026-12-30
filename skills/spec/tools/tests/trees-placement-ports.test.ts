@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { rowKey } from "../core/row-key";
-import { specLayout } from "../pr/groups";
+import { specLayout, type SpecLayout } from "../pr/groups";
 import { placeTree, type Occupants, type PlacementDeps, type PlaceWorld } from "../trees/place";
 import { heldClaim, phaseEdges, phaseState, liveSession } from "./factories";
 
@@ -14,10 +14,12 @@ const world: PlaceWorld = {
 };
 
 // A new tree, or one that is busy, never looks at its published branch.
-const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "keepFolder"> = {
+const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "followBase" | "keepFolder"> = {
   keepFolder: () => { throw new Error("must not keep"); },
   fetchPublished: async () => { throw new Error("must not fetch"); },
   bringForward: () => { throw new Error("must not move"); },
+  // Code never asks.
+  followBase: () => { throw new Error("must not follow a base"); },
 };
 
 test("placement awaits one world and uses only the injected dirty check", async () => {
@@ -91,6 +93,27 @@ test("in spec-branch mode a lane's new tree is cut from feat/<spec>, a ship-alon
   expect(cut).toEqual(["feat/one-pr-a from feat/one", "feat/one-pr-d from main"]);
 });
 
+test("a code phase with no pr: beside setup work keeps the spec's branch, cut from the default branch", async () => {
+  const state = { spec: { name: "one", dir: "/missing" }, hasProgress: true, phases: [
+    phaseState({ id: "1", edges: phaseEdges({ pr: "A" }) }), phaseState({ id: "2" }), phaseState({ id: "3", code: false, work: "setup" }),
+  ] };
+  const cut: string[] = [];
+  const placedIn = async (layout?: SpecLayout) => placeTree({ spec: "one", phase: "2" }, {
+    ...unasked,
+    loadWorld: async () => ({ ok: true, value: { ...world, worktrees: [], views: [state], ...(layout && { layout }) } }),
+    addTree: async (name, base) => {
+      cut.push(`${name.branch} in ${name.folder} from ${base}`);
+      return { ok: false, reason: "fixture" };
+    },
+    hasUncommittedChanges: () => false,
+  });
+  await placedIn();
+  await placedIn(specLayout(state));
+  await placedIn(specLayout(state, { cutFrom: "abc", shipAlone: [] }));
+  await placedIn(specLayout(state, { cutFrom: "a".repeat(40), shipAlone: [], isolated: true }));
+  expect(new Set(cut)).toEqual(new Set(["feat/one in one from main"]));
+});
+
 test("the final PR's babysitter gets a tree on feat/<spec>, cut or taken over even when asked for an existing one", async () => {
   const state = { spec: { name: "one", dir: "/missing" }, hasProgress: true, phases: [phaseState({ id: "1", edges: phaseEdges({ pr: "A" }) }), phaseState({ id: "2", edges: phaseEdges({ pr: "D" }) })] };
   const layout = specLayout(state, { cutFrom: "abc", shipAlone: ["D"] });
@@ -160,6 +183,7 @@ describe("an existing folder never moves under somebody's work", () => {
       hasUncommittedChanges: () => dirty,
       keepFolder: () => removed,
       fetchPublished: async () => ({ ok: true, value: "newer" }),
+      followBase: unasked.followBase,
       bringForward: (_folder, _published, stay) => ({ kind: "unknown", why: stay() ?? "moved" }),
     });
     if (!result.ok || result.value.kind === "added") throw new Error("not placed");

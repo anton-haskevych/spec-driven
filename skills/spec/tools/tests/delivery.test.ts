@@ -36,3 +36,10 @@ test("a PR nobody could look up is no moment to open one", () => {
   expect(held).toHaveLength(2);
   for (const line of held) expect(line).toEndWith("held · PR lookup unavailable");
 });
+
+test.each([false, true])("a setup or check phase never holds a PR, whether it is finished and still here: %p", (done) => {
+  const own = { ...state, phases: [...phases, phaseState({ id: "8", code: false, work: "setup", done }), phaseState({ id: "9", code: false, work: "check", done, edges: phaseEdges({ declared: true, pr: "A" }) })] };
+  const world = { states: new Map([["alpha", own]]), layouts: new Map([["alpha", specLayout(own, { cutFrom: "c0ffee", shipAlone: ["F"] })]]) };
+  const unlanded = done ? ["8", "9"].map((phase): UnlandedPhase => ({ spec: "alpha", phase, landed: { kind: "unfinished", missing: "finish" } })) : [];
+  expect(notices({ ...world, unlanded, assigned: done ? [] : [{ kind: "execute", target: "9" }] })).toEqual([...done ? ["8", "9"].map((id) => expect.stringContaining(`Waiting to finish: alpha ${id} · its documents are not on main`)) : [], ALONE, FINAL]);
+});

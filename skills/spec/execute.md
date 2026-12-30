@@ -24,11 +24,11 @@ Take the supplied pack, including when it reports a stop. Choosing work grants n
 
 [Start the phase](references/start-phase.md) first: check, `trees place <spec> <phase>`, `join <spec>`, startup checks, `claim take <spec> <phase>`. A phase with no code then follows [Work without code](#work-without-code).
 
-Read [principles.md](principles.md) once. These rules govern every code change you produce. The **working plan** below is your list of units for this chunk. Keep it in the conversation and its amendments in the notes of §2 and §3.
+Read [principles.md](principles.md) once. The **working plan** below is your list of units for this chunk. Keep it in the conversation and its amendments in the notes of §2 and §3.
 
 ## 2. Recon the phase seam — before any decomposition
 
-Invoke `spec-driven:explore-waves` with args `phase-exec lens for <spec> phase <N> <chunk>` ([Explore Waves](../explore-waves/SKILL.md)). Hand it the phase entry with its open tasks and what Stage B found. It only reads and runs no tests, and returns its synthesis to you. Turn that into three parts.
+Invoke `spec-driven:explore-waves` with args `phase-exec lens for <spec> phase <N> <chunk>` ([Explore Waves](../explore-waves/SKILL.md)). Hand it the phase entry with its open tasks and what Stage B found. It only reads, runs no tests and returns its synthesis. Turn that into three parts.
 
 1. **The seam** — trace a real caller to the result through the files and functions this chunk will touch (`file:line` throughout). Separate required behavior and binding decisions from inherited design choices. On a replan, identify which assumptions changed.
 2. **Reuse opportunities** — look for existing mechanisms and tests to extend before adding new ones (principles.md → *Extract on the second use*).
@@ -85,7 +85,7 @@ For each behavior change. A pure refactor uses the existing green checks. Pure s
 
 ## 7. Capture durable learnings as you go
 
-A non-obvious gotcha, a domain fact, a decision you had to make or a workaround becomes a [ledger entry](references/ledger.md) immediately, with the narrowest correct `applies-to:` scope. A lesson about the codebase goes to the [project ledger](references/ledger.md#write-path), so the next spec sees it too. Skip what was only tedious. The ledger is no session log.
+A non-obvious gotcha, a domain fact, a decision you had to make or a workaround becomes a [ledger entry](references/ledger.md) immediately, with the narrowest correct `applies-to:` scope. A lesson about the codebase goes to the [project ledger](references/ledger.md#write-path), so the next spec sees it too. The ledger is no session log.
 
 ## 8. Know when to stop — the stopping rule
 
@@ -93,9 +93,9 @@ At the **next clean boundary** (between units, tests green, everything committed
 
 - **Three chunks** have completed in this session.
 - **The context budget hook said so**: a line starting `spec-driven context:`. At 500K finish the unit you're on. Past 700K start no new unit, and if the current one is more than a few steps from green, put what's left in the hand-off note.
-- **The conversation has been compacted**: a summary of earlier turns is present, or details are no longer in view. Working on from a summary is how drift starts.
+- **The conversation has been compacted**: a summary of earlier turns is present, or details are no longer in view.
 - **The next chunk belongs to a different phase** than the Stage B context you loaded. It gets a fresh session.
-- **A crew worker parked the phase** (*Crew worker*). Commit what's green and hand off now; the next session of this phase starts from the answer.
+- **A crew worker parked the phase** (*Crew worker*). Commit what's green and hand off now.
 
 A project's `CLAUDE.md` may set a different chunk count. Then run `/spec handoff` ([handoff.md](handoff.md)). It puts durable items into the ledger and pending state into the phase's hand-off note, commits and gives the phase back.
 

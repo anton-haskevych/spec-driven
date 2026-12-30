@@ -31,7 +31,7 @@ test("a clone waits for the worker its host still shows, and moves with the lock
     ] });
     const hub = home.open();
     const store = crewStore(hub);
-    const move = () => moveCrews(movePorts(hub, { deps, store, folderOf: () => root, doneTasks: () => ["2.1"] }, { machineFolder: join(root, "home") }), common, "own clone");
+    const move = () => moveCrews(movePorts(hub, { deps, store, folderOf: () => root, foundInPlan: () => ({ doneTasks: ["2.1"] }) }, { machineFolder: join(root, "home") }), common, "own clone");
 
     expect(valueOf(await move()).heldUp).toStartWith("1 worker of the older version still runs here: phase 1 of tags.");
     expect(store.read().workers).toEqual([]);

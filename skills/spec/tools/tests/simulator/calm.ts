@@ -3,7 +3,7 @@ import type { Computer } from "./computer";
 import { act, apply } from "./events";
 import { wrongNow } from "./checks";
 import { names } from "./fake-hosts";
-import { editsIn, hasPersonsEdits, isPersons } from "./plan";
+import { editsIn, hasPersonsEdits, isForCrews, isPersons } from "./plan";
 
 // The trouble is over: everything answers, and both crews have an overseer who ticks. Now everything that got stuck has to
 // come loose without anybody's help.
@@ -46,7 +46,7 @@ export async function calmDown(computer: Computer, { eachRound = async () => {},
   return problems.length ? problems : finishEverything(computer, round, 5 + rounds);
 }
 
-// Every worker does its job from now on. Then every code phase gets done.
+// Every worker does its job from now on. Then every phase that crews run gets done.
 async function finishEverything(computer: Computer, round: () => Promise<void>, most: number): Promise<string[]> {
   const { hosts, plan, runOf } = computer;
   for (const phase of plan) Object.assign(phase, { asked: false, edits: 0 });
@@ -60,6 +60,6 @@ async function finishEverything(computer: Computer, round: () => Promise<void>, 
     for (const session of hosts.sessions.filter(hosts.alive)) act(computer, session, "finishes");
     await round();
   }
-  const open = plan.filter(({ done, work = "code" }) => !done && work === "code").map(({ spec, id }) => `${spec} ${id} is never finished`);
+  const open = plan.filter((phase) => !phase.done && isForCrews(phase)).map(({ spec, id }) => `${spec} ${id} is never finished`);
   return [...wrongNow(computer), ...open, ...["alpha", "beta"].filter((spec) => !open.length && runOf(spec).state !== "finished").map((spec) => `the PR of ${spec} never gets a babysitter`)];
 }

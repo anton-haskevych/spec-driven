@@ -4,7 +4,7 @@ import type { Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { livenessOf, type Liveness } from "../runtime/liveness";
 import { closedWork, type ClosedWork } from "./closed-work";
-import { worldOf } from "./ended-work";
+import { worldOf } from "./world-of-worker";
 import { describeHold, executePicks, type Hold } from "./holds";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import type { AwaitedWork, Pick } from "./pick";

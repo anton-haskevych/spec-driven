@@ -1,4 +1,4 @@
-import { phaseWork } from "../plan/phase-stage";
+import { phaseWork } from "../core/work-kind";
 import { readyLabel } from "../plan/work-left";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
@@ -26,9 +26,11 @@ export function renderPrGroups(state: SpecState): string {
     groups.set(key, [...(groups.get(key) ?? []), label(phase)]);
   }
   const prLines = [...groups.entries()].map(([pr, ids]) => `PR ${pr}: phases ${ids.join(", ")}`);
-  const tasks = state.phases.filter((phase) => !phase.code).map(label);
-  return [...prLines, ...(tasks.length > 0 ? [`Task phases (no PR): ${tasks.join(", ")}`] : [])].join("\n");
+  const others = state.phases.filter((phase) => !phase.code).map((phase) => `${label(phase)} (${kindOf(phase)})`);
+  return [...prLines, ...(others.length > 0 ? [`Without code (no PR): ${others.join(", ")}`] : [])].join("\n");
 }
+
+const kindOf = (phase: PhaseState) => phaseWork(phase) ?? "no kind";
 
 export function renderBuildOrder(order: BuildOrder, layout: SpecLayout, suggestions: readonly ShipAloneSuggestion[]): string {
   const waiting = new Set(order.waiting.map((wait) => wait.phase.id));
@@ -37,7 +39,7 @@ export function renderBuildOrder(order: BuildOrder, layout: SpecLayout, suggesti
 }
 
 function orderLine(order: BuildOrder, waiting: ReadonlySet<string>): string {
-  const shown = (phase: PhaseState) => `${phase.id}${phase.code ? "" : " (task)"}${waiting.has(phase.id) ? " (waiting)" : ""}`;
+  const shown = (phase: PhaseState) => `${phase.id}${phase.code ? "" : ` (${kindOf(phase)})`}${waiting.has(phase.id) ? " (waiting)" : ""}`;
   const batches = order.batches.map((batch) => (batch.length === 1 ? shown(batch[0] as PhaseState) : `[${batch.map(shown).join(" · ")}]`));
   return `Order: ${batches.length > 0 ? batches.join(" → ") : "nothing open"}`;
 }

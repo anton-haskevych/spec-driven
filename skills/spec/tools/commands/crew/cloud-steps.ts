@@ -23,7 +23,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { cloudKey, type Worker } from "../../crew/rules/crews";
 import { previousDelivery } from "../../plan/previous-delivery";
 import { readPlansAt, publishedPlansNow, type PlanSource } from "../../plan/read-plans";
-import { laneSpecBranch } from "../../pr/groups";
+import { assignedPlace } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
 import { phaseBranchOf } from "./in-its-name";
 
@@ -47,11 +47,11 @@ const refuse = (reason: string) => ({ ok: false, reason } as const);
 function cloudLane(root: string, deps: CrewDeps, { spec, target, branch }: Briefed, plans: PlanSource): Result<string | undefined> {
   const layout = layoutIn(plans, root, spec);
   if (!layout || plans.record.kind !== "read" || !plans.record.live) return refuse("cannot read the current branch layout for " + spec);
-  const group = [...layout.groups.values()].find(g => g.phases.some(p => p.id === target));
-  if (!group || (branch && branch !== group.branch)) return refuse("the lane for " + spec + " " + target + " changed");
+  const place = assignedPlace(layout, target);
+  if (!place || (branch && branch !== place.branch)) return refuse("the lane for " + spec + " " + target + " changed");
   const { gap } = previousDelivery(gitAt(root, deps.runner), plans, spec);
   if (gap?.phases.has(target)) return refuse("the next shared branch is unverified");
-  return { ok: true, value: laneSpecBranch(layout, group.branch) };
+  return { ok: true, value: place.base.kind === "spec-branch" ? place.base.branch : undefined };
 }
 
 function dispatchProblem({ crews, deps, root }: Pick<Launching, "crews" | "deps" | "root">, worker: Worker, plans: PlanSource, selected?: StartFacts) {

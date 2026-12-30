@@ -165,7 +165,7 @@ describe("renderBuildOrder", () => {
   test("prints order, longest chain, lanes, suggestions, unlaned phases, same files and waits", () => {
     expect(render({ cutFrom: "abc", shipAlone: ["D"] })).toBe(
       [
-        "Order: [2 · 3a · 5 (task) · 9 (waiting)] → 4 → 6 → 11",
+        "Order: [2 · 3a · 5 (no kind) · 9 (waiting)] → 4 → 6 → 11",
         "Longest: 2 → 4 → 6 → 11 (4 phases)",
         "Lanes: A 2,4 · D 3a (ships alone) · P 6 · J 9",
         "No lane: 11 (give them a pr: group before spec-branch mode)",
@@ -218,7 +218,8 @@ test("a same-file wait can close a loop even when the batch diagram reordered th
 
 test.each([
   [phase("1", { needs: ["outside#5"] }), "outside#5"],
-  [phase("1", {}, { code: false }), "assign"],
+  [phase("1", {}, { code: false }), "its kind is missing"],
+  [phase("1", {}, { code: false, work: "ask" }), "which a person answers"],
   [phase("1", {}, { pendingPush: true }), "publication"],
 ])("a condition has a remedy without claiming progress %#", (item, remedy) => {
   const state = spec([item]);

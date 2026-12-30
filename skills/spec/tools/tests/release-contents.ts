@@ -3,11 +3,11 @@ import { prClaimId } from "../claims/pr-claim";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
-import { phaseDocPath, prDocPath, questionDocPath } from "../plan/kinds";
+import { phaseDocPath, prDocPath, questionDocPath, specDocPath } from "../plan/kinds";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
 import { ghPrViewJson } from "./pr-factories";
-import { questionDoc } from "./record-factories";
+import { phaseDoc, questionDoc, task } from "./record-factories";
 import { type ReleaseSpec, SESSION, type Lanes } from "./release-repo";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { routeGh, sequencedRunner } from "./stub-runner";
@@ -31,6 +31,16 @@ export function contentsBeforeMerge(getRepo: () => TestRepo,
     expect(alpha.delivers()).toEqual(["src/two-of-five/1.1.ts", "src/two-of-five/2.1.ts", "src/two-of-five/after-the-last-task.ts"]);
     expect(ids(alpha.check())).toEqual({ ships: ["1", "2"], leftOut: ["3", "4", "5"] });
     expect(alpha.check()).toMatchObject({ phases: [{ id: "1", tasks: ["1.1"], commits: [first] }, { id: "2" }] });
+
+    // A check beside them that left a script on its own branch, and an open setup phase.
+    const beside = [phaseDoc({ id: "8", work: "setup", code: false }), phaseDoc({ id: "9", work: "check", code: false, tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 seen" })] })];
+    await alpha.write([...beside.map((doc) => ({ op: "create" as const, path: phaseDocPath("two-of-five", doc.id), doc: { ...doc } })), { op: "update", path: specDocPath("two-of-five"), patch: { phases: ["1", "2", "3", "4", "5", "8", "9"] } }]);
+    const own = getRepo().addWorktree("two-of-five-9", "work/two-of-five/9");
+    own.git("reset", "-q", "--hard", "origin/feat/two-of-five");
+    alpha.commit(own, "scripts/look.ts");
+    own.git("push", "-q", "origin", "HEAD");
+    expect(ids(alpha.check())).toEqual({ ships: ["1", "2"], leftOut: ["3", "4", "5"] });
+    expect(alpha.delivers()).not.toContain("scripts/look.ts");
 
     await alpha.build("B", "3.1");
     alpha.lane("B").git("push", "-q", "origin", "HEAD");

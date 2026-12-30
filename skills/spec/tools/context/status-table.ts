@@ -1,6 +1,7 @@
+import { phaseWork } from "../core/work-kind";
 import { firstSentence } from "../core/phase-entry";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { phaseStage, phaseWork } from "../plan/phase-stage";
+import { phaseStage } from "../plan/phase-stage";
 import { workLabel, workLeft, type Stages } from "../plan/work-left";
 import { truncate } from "./text";
 

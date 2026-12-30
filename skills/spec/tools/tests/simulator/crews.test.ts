@@ -21,7 +21,7 @@ test("the hub's tables hold the same", async () => {
   }, 12, { shortest: false });
 }, LONG_SEARCH_MS);
 
-test("crews deliver code through interruptions while design, setup, checks and asks remain", async () => {
+test("crews finish code, setup and checks through interruptions while design and asks remain", async () => {
   await holdsInEveryOrder(events, async (steps: readonly Event[]) => {
     const world = computer();
     for (const phase of world.plan) phase.work = "code";

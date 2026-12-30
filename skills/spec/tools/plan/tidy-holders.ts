@@ -32,10 +32,10 @@ export async function tidyHolders(git: Git, runner: AsyncRunner, main: string,
 }
 
 function fetchedBranches(git: Git, spec: string): Result<{ name: string; head: string }[]> {
-  const pattern = `refs/remotes/origin/feat/${spec}*`;
-  const fetched = networkGit(git).run(["fetch", "-q", "--prune", "origin", `+refs/heads/feat/${spec}*:${pattern}`], NETWORK);
+  const patterns = [`feat/${spec}*`, `work/${spec}/*`], tracked = patterns.map(pattern => "refs/remotes/origin/" + pattern);
+  const fetched = networkGit(git).run(["fetch", "-q", "--prune", "origin", ...patterns.map((pattern, at) => `+refs/heads/${pattern}:${tracked[at]}`)], NETWORK);
   if (fetched.code !== 0) return { ok: false, reason: `can't fetch the spec's branches: ${gitFailureReason(fetched.stderr)}` };
-  const listed = git.out(["for-each-ref", "--format=%(objectname) %(refname:short)", pattern]);
+  const listed = git.out(["for-each-ref", "--format=%(objectname) %(refname:short)", ...tracked]);
   if (!listed.ok) return listed;
   const branches = listed.value.split("\n").filter(Boolean).map(line => {
     const [head, branch] = line.split(" ");

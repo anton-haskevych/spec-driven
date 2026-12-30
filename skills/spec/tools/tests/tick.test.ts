@@ -90,7 +90,7 @@ describe("phase tick (code phase)", () => {
   });
 });
 
-describe("phase tick (task phase)", () => {
+describe("phase tick (work without code)", () => {
   function ballroom() {
     tree = createTree("spec-tick-task-");
     return tree.spec("ballroom", {
@@ -102,7 +102,7 @@ describe("phase tick (task phase)", () => {
   test("refuses without --evidence and writes nothing", () => {
     const spec = ballroom();
     expect(phaseCommand(tree.root, ["tick", "ballroom", "1", "#1"], phaseDeps())).toBe(
-      "phase tick: Phase 1 is a task phase; tick it with --evidence <link, date or file>",
+      "phase tick: Phase 1 has no code; tick it with --evidence <link, date or file>",
     );
     expect(read(spec.dir, "phases/phase-1-record.md")).toContain("- [ ] record the interview");
   });

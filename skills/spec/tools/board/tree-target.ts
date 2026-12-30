@@ -1,12 +1,12 @@
 import type { SpecState } from "../core/spec-state";
-import { describeHolder, findTree, treeHolder, type TreeHolder } from "../trees/find";
+import { describeHolder, findTree, treeHolder, treeOnBranch, type TreeHolder } from "../trees/find";
 import { sameSession } from "../runtime/identity";
 import { sessionLabel } from "../sessions/label";
 import { ownerOf } from "../workspaces/owner";
 import { runtimeHolderName } from "./runtime-flight";
 import type { BoardView, ObservedBoard } from "./observed";
-import { prTreeName } from "../plan/docs/pr-doc";
-import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
+import { specLayout } from "../pr/groups";
+import { placeOf } from "../pr/phase-place";
 import type { PhaseActivity } from "./activity";
 import type { BoardInputs } from "./inputs";
 import type { Target } from "./model";
@@ -19,13 +19,14 @@ export interface TreeTarget {
 
 const NO_SESSIONS = { ok: false, reason: "--local" } as const;
 
-// Every phase of one PR group runs in the group's one tree, never a tree per phase.
+// Every phase of one PR group runs in the group's one tree. Setup and check phases have one each.
 export function treeTarget(state: SpecState, phaseId: string, inputs: BoardView, activity: ReadonlyMap<string, PhaseActivity>): TreeTarget {
   const spec = state.spec.name;
-  const prGroup = state.phases.find((phase) => phase.id === phaseId)?.edges.pr;
-  const name = prTreeName(spec, prGroup ?? DEFAULT_PR_GROUP);
-  const phases = state.phases.filter((phase) => phase.edges.pr === prGroup).map((phase) => phase.id);
-  const tree = findTree(name, { spec, phases }, { worktrees: inputs.workspaces, claims: inputs.claims, activity, defaultBranch: inputs.base.branch });
+  const phase = state.phases.find(({ id }) => id === phaseId);
+  if (!phase) return { target: { newWorktree: spec } };
+  const place = placeOf(state, specLayout(state, inputs.nodes.get(spec)?.specBranch), phase), { name } = place;
+  const tree = place.isOwn ? treeOnBranch(name, inputs.workspaces)
+    : findTree(name, { spec, phases: place.phases }, { worktrees: inputs.workspaces, claims: inputs.claims, activity, defaultBranch: inputs.base.branch });
   return tree ? workspaceTarget(tree.path, inputs) : { target: { newWorktree: name.folder } };
 }
 

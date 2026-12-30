@@ -7,6 +7,7 @@ The [common crew rules and commands](../../oversee-crew.md) hold here. The secti
 - `Launched: background <id> · <title>` → done.
 - `… held · <reason>`, `… is busy, …`, `… has a worker already` → nothing was sent. The line names what is in the way and what clears it.
 - `… every slot is taken …`, `… has its <n> workers already` → nobody repeats a targeted launch. Try again after each wake. When only this crew's own limit is in the way, raise it by one with `crew start --workers <n>`, launch, and set it back.
+- `… held · its kind is missing …` → read the phase and set its kind with the printed command. `… it is an ask …`, `… it is design work …` → no worker does it, and neither do you. Tell the user as the line says.
 - `… is <owner>'s; this crew is <name>'s …` → leave it. When it names a branch and tree with unmerged work, say so once in *Needs you*.
 - `… overlaps <spec> on <files>. Inspect the edits …` → look at the actual edits. Compatible in separate folders: launch with a `--note` that says how to keep both. Otherwise let one wait. A shared path alone needs no message.
 - `… nobody knows yet whether … started …` → don't launch it again. The next tick finds out.
@@ -19,9 +20,12 @@ The [common crew rules and commands](../../oversee-crew.md) hold here. The secti
 | Line | Do |
 |---|---|
 | `Ready again: <title> · …` | Nothing |
+| `<spec> <phase> finished · <what it saw or did> …` | Report it in one line. When a check found something wrong, correct the plan. Files that `stay on work/…` don't ship: add a code phase for those worth keeping |
+| `Release check: …`, `… is ready after its release · …` | [Release checks](one-spec-release.md#release-checks) |
 | `<spec> <phase> waits for a slot …` | Nothing. The crew keeps its place in line |
 | `Needs you: … was resumed after it ended, and its place was taken …` | *Needs you*: that session has to be closed |
-| `Waiting for merge-back: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only merges back |
+| `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line |
+| `Waiting for merge-back: <spec> <phase> · …`, `Waiting to finish: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only brings the finished work home |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Told <title> what changed …`, `<title> still follows the older instructions: …` | Nothing. The ticks go on trying. The same reason for several ticks: look into it, and check that worker's result yourself |
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |

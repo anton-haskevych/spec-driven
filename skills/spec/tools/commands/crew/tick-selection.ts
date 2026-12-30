@@ -4,7 +4,6 @@ import { workspaceProblem } from "../../crew/workspace-overlap";
 import { startApproval } from "../../crew/start-approval";
 import { loadSettings } from "../../playbook/settings";
 import { uncommitted } from "../../workspaces/changes";
-import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
 import type { Worker } from "../../crew/rules/crews";
@@ -16,6 +15,7 @@ import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
+import { whyNoWorker } from "../../ready/who-runs";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick as Work } from "../../crew/pick";
@@ -23,10 +23,11 @@ import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
-import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
+import { boardSpecOffered, directCommand, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
 import type { Placing } from "../../crew/rules/cloud-places";
 import type { UnsentChange } from "../../record/unsent";
+import { noProgress } from "./no-progress";
 import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -69,13 +70,16 @@ interface Selection {
 export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, places, observedPlans, unsent, target, exceptional, placed, closed, noted, lastWords }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
-  const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
   const wanted = (w: Work) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
   const offered = new Map(closed.again.map(work => [rowKey(work), work]));
   for (const [key, work] of merging) offered.set(key, work);
   const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
   const eligible = eligibleWorld(world, run, closed, retries, exceptional);
+  const isTaken = (work: Work) => offered.has(rowKey(work)) || !eligible.available(work, true) || holds.some(({ target: { kind, spec, id } }) => kind === "execute" && spec === work.spec && id === work.phase)
+    || world.claims.some(({ claim }) => claim.spec === work.spec && claim.phase === work.phase);
+  const followUps = target ? [] : [...world.states.keys()].filter(spec => inScope(spec, scope) && eligible.isOpen(spec))
+    .flatMap(spec => releaseFollowUps(world, spec, { isTaken: phase => isTaken({ spec, phase }), direct: directCommand(run.spec) }));
   const unfinished = (work: Work) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, unsent, observedPlans);
@@ -98,7 +102,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
     const last = closed.last(work);
     if (!noted && closed.stopped(work)) {
-      reasons.push(noProgress(work, last && lastWords?.(last)));
+      reasons.push(noProgress(world, work, last, last && lastWords?.(last)));
       return false;
     }
     const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
@@ -109,7 +113,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const passedOver = (work: Work, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
+  const passedOver = (work: Work, dropped: PassedOver) => { why(work, describePassedOver(work, dropped, holds, world, run.spec)); };
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
     && (!world.nodes || canContinue(world, relaunch) || eligible.ready.some(row => row.spec === relaunch.spec
@@ -122,7 +126,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const joined = () => new Set([...new Set(eligible.ready.map(row => row.spec))].filter(spec => world.plans?.joined(spec)));
   const board = "overseen" in scope && { active, joined: joined(), handoffs: world.handoffs };
   const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited, ...(board && { board }),
-    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
+    continuations: relaunches, accept: available, ...(target && { passedOver, isNamed: true }), unanswered: run.unanswered, slots, me: runner };
   const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
   const selection = queue ? firstPicks(queue, places ? places.hasRoom : slots) : [];
   if (target && !selection.length && !reasons.length) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
@@ -137,12 +141,6 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
   return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], fallback: queue };
-}
-
-function noProgress({ spec, phase }: Work, words?: string): string {
-  const said = words?.trim().replace(/\s+/g, " ");
-  return "No progress: " + spec + " execute " + phase + " · " + TRIES + " tries ended with no new commit or task. Not trying again."
-    + (said ? ' Last words: "' + said + '".' : "") + " Next: crew launch execute " + spec + " " + phase + ' --note "<what to change>"';
 }
 
 function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own: (path: string) => boolean, placed?: string) {
@@ -209,13 +207,13 @@ function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, ret
     return true;
   };
   const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
-  return { ...world, available, ready, questions };
+  return { ...world, available, isOpen: open, ready, questions };
 }
 
 function canContinue(world: TickWorld, work: Work) {
   const state = world.states.get(work.spec);
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
   if (world.ready.some(row => row.spec === work.spec && row.next === "review")) return false;
-  return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))
+  return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && !whyNoWorker(work.spec, p, { place: "here", by: "named" })))
     && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
 }

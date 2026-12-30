@@ -1,9 +1,10 @@
+import { phaseWork } from "../core/work-kind";
 import { hasBoardBanner } from "../plan/banner";
 import { optionalSpec } from "../core/spec-folders";
 import type { WorkKind } from "../core/work-kind";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
-import { phaseStage, phaseWork } from "../plan/phase-stage";
+import { phaseStage } from "../plan/phase-stage";
 import type { PlanSource } from "../plan/read-plans";
 import { coveredPhases, type CoveredPhase } from "./attention";
 

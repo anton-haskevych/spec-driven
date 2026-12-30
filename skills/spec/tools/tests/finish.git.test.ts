@@ -17,11 +17,13 @@ import { phaseDoc, task } from "./record-factories";
 const SESSION = "ab12cd34-0000-4000-8000-000000000000";
 const NOTE = { by: SESSION, at: "2026-12-23T10:00:00Z", note: "Go on with four" };
 const git = selectedAppleGit() ?? Bun.which("git")!;
-let repo: TestRepo, tree: WorkingCopy, bin: string;
+let repo: TestRepo, tree: WorkingCopy, own: WorkingCopy, bin: string;
 
 beforeAll(() => {
-  repo = joinedRepo("spec-finish-", [phaseDoc({ id: "2", file: "phases/phase-2.md", handoff: NOTE, tasks: [task({ id: "2.3", text: "three", done: true, evidence: "x" }), task({ id: "2.4", text: "four" })] })], { status: "draft", layout: RECORD_LAYOUT });
+  repo = joinedRepo("spec-finish-", [phaseDoc({ id: "2", file: "phases/phase-2.md", handoff: NOTE, tasks: [task({ id: "2.3", text: "three", done: true, evidence: "x" }), task({ id: "2.4", text: "four" })] }),
+    phaseDoc({ id: "9", file: "phases/phase-9.md", work: "check", code: false, needs: ["2"], tasks: [task({ id: "9.1", text: "look" })] })], { status: "draft", layout: RECORD_LAYOUT });
   tree = repo.addWorktree("alpha", "feat/alpha");
+  own = repo.addWorktree("alpha-work-9", "work/alpha/9");
   bin = join(repo.root, "bin");
   mkdirSync(join(repo.root, "home"), { recursive: true });
   mkdirSync(bin);
@@ -36,8 +38,9 @@ ${git} "$@"; kill -9 $PPID`);
 // The cleanup it starts in the background may still write.
 afterAll(() => rmSync(repo.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
-const typeAs = (session: string, ...command: string[]) => {
-  const { stdout, stderr, signalCode } = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), ...command], { cwd: tree.dir, env: {
+const typeAs = (session: string, ...command: string[]) => typeIn(tree, session, ...command);
+const typeIn = (folder: WorkingCopy, session: string, ...command: string[]) => {
+  const { stdout, stderr, signalCode } = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), ...command], { cwd: folder.dir, env: {
     PATH: `${bin}:${process.env.PATH}`, HOME: join(repo.root, "home"), SPEC_HUB: join(repo.root, "hub"), CLAUDE_CODE_SESSION_ID: session, TMPDIR: process.env.TMPDIR,
     GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com", GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
   return { said: stdout.toString() + stderr.toString(), isKilled: signalCode !== undefined };
@@ -100,4 +103,22 @@ test("the next one's work in the folder is nobody else's to judge, and a crew's 
   const { said } = typeAs(next, "finish", "alpha");
   expect(said).toContain("Open: there is uncommitted code on feat/alpha (src/b.ts) — commit it");
   expect(said.trimEnd()).toEndWith("Close: not yet");
+}, 60_000);
+
+test("a finished check brings its documents to main and its branch to origin, and its script stays on that branch", async () => {
+  const session = "9a12cd34-0000-4000-8000-000000000000";
+  rmSync(join(repo.root, "kill"), { force: true });
+  const say = (...command: string[]) => typeIn(own, session, ...command).said;
+  expect(say("claim", "take", "alpha", "9")).toContain("claim: took alpha phase 9");
+  own.write("docs/specs/alpha/research/seen.md", "March is there\n");
+  own.write("scripts/look.ts", "look();\n");
+  own.commitAll("what it saw");
+  expect(say("phase", "tick", "alpha", "9", "9.1", "--evidence", "2026-12-29 staging shows March")).toContain("9.1");
+  const said = say("finish", "alpha");
+  expect(said).not.toContain("Open:");
+  expect(said).toContain("Close: safe");
+  expect(said).toContain("Phase 9 is done, and this session's work is ");
+  expect(onOrigin("show", "main:docs/specs/alpha/research/seen.md")).toBe("March is there");
+  expect(onOrigin("ls-tree", "-r", "--name-only", "main")).not.toContain("scripts/look.ts");
+  expect(onOrigin("show", "work/alpha/9:scripts/look.ts")).toBe("look();");
 }, 60_000);

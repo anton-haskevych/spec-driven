@@ -9,8 +9,9 @@ import { atWorkNow, type AtWork } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork } from "../../crew/closed-work";
 import { completionProblem, finishedLine } from "../../crew/completion";
+import { hasWorkForCrew } from "../../crew/work-left";
 import type { CrewDeps } from "../../crew/deps";
-import type { LaunchWorld } from "../../crew/launch-ports";
+import { toldAbout, type LaunchWorld } from "../../crew/launch-ports";
 import type { Pick as Work } from "../../crew/pick";
 import { inspectionLine, recordInspection, uninspected } from "../../crew/plan-inspection";
 import { workersOfRun, type ProjectCrews } from "../../crew/project-crews";
@@ -35,7 +36,7 @@ import { initialPicks, type MovePick } from "./cloud-moves";
 import { renewLimit } from "./known-limit";
 import { checkPreviousDelivery, deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
-import { wordsOfStopped } from "./last-words";
+import { stoppedAtTheEnd, wordsOfStopped } from "./no-progress";
 import { sendBeforeStart } from "./send-before-start";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
@@ -191,16 +192,16 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
-  function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {
+  function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded, closed }: AtWork): boolean {
     const { spec } = run;
     const isOut = (rows: Pick<Crews, "workers">) => workersOfRun(rows, run).some(occupies);
     if (spec === undefined || releaseIn(world, spec) || isOut(crews.store.read()) || questions.some(({ answer }) => answer === undefined)) return false;
-    if (pendingDocumentWork(crews.hub.db, crews.project, spec)) return false;
+    if (pendingDocumentWork(crews.hub.db, crews.project, spec) || hasWorkForCrew(spec, world, closed, background)) return false;
     const missing = completionProblem(spec, { ...world, unlanded }, root, deps);
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;
     const saved = crews.store.change((rows) => isOut(rows) ? { ok: false, reason: "a worker started meanwhile" } : changeRun(rows, run.id, (now) => finish(now, by, deps.now().getTime())));
-    if (saved.ok) report.done.push(finishedLine(spec, world.plans));
+    if (saved.ok) report.done.push(finishedLine(spec, world.plans), ...stoppedAtTheEnd(spec, world, closed));
     return saved.ok;
   }
 
@@ -218,7 +219,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   }
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
-    toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
+    toldTo: (worker) => toldAbout(pickOf(worker), notesFor(pickOf(worker))),
     async objection(worker, remember) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { specOfBranch, treeName } from "../trees/naming";
+import { sharedBranchSpec, specOfBranch, treeName, workTreeName } from "../trees/naming";
 
 describe("treeName", () => {
   test("a PR group names the branch and folder the way people already cut them", () => {
@@ -22,6 +22,12 @@ describe("specOfBranch", () => {
   test("reads it from a shared branch cut again after a release", () => {
     expect(specOfBranch("crew/spec-board-0123456789ab")).toBe("spec-board");
     expect(specOfBranch("crew/spec-board")).toBeUndefined();
+  });
+
+  test.each(["9", "9.10", "2b-pre", "1-pr-a"])("reads it from the own branch of phase %s, which is nobody's shared branch", (id) => {
+    const { branch } = workTreeName("spec-board", id);
+    expect([specOfBranch(branch), sharedBranchSpec(branch)]).toEqual(["spec-board", undefined]);
+    expect(sharedBranchSpec("feat/spec-board")).toBe("spec-board");
   });
 
   test("a branch outside feat/ names no spec", () => {

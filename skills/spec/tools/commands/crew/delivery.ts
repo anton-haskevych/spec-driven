@@ -42,6 +42,9 @@ export function deliveryNotices({ world, evidence, run, scope, assigned, unlande
     if (plan && (plans?.record.kind !== "read" || !plans.record.live)) continue;
     const release = plan?.spec.release;
     const docs = plans?.prs(spec);
+    // No PR waits for these, only what needs them. Nobody is sent for one that a person's session left.
+    for (const { phase, landed } of unlanded.filter((work) => work.spec === spec && layout.ownPlaces.has(work.phase)))
+      if (landed.kind === "unfinished") notices.push(`Waiting to finish: ${spec} ${phase} · ${unlandedReason(spec, landed)}`);
     for (const { group, branch, phases, final } of deliveryGroups(layout)) {
       // A requested release speaks for the shared branch and its lanes, also while the merge has taken the branch away.
       if (release && !shipsAloneIn(plan.spec.specBranch ?? release.sealed, group)) continue;

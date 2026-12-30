@@ -3,18 +3,23 @@ import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { rowKey } from "../../core/row-key";
 import { describeHold, executePicks, type Hold } from "../../crew/holds";
 import { workKey, type PassedOver, type Pick } from "../../crew/pick";
-import { boardSpecOffered, type CrewTerms } from "../../crew/scope";
+import { boardSpecOffered, directCommand, type CrewTerms } from "../../crew/scope";
 import { ownerOf } from "../../core/people";
 import { readySet } from "../../ready/ready-set";
+import { refusalText, whyNoWorker } from "../../ready/who-runs";
 import type { TickWorld } from "./tick-world";
 
-export function describePassedOver(why: PassedOver, holds: readonly Hold[], { states, layouts }: TickWorld): string {
+export function describePassedOver({ spec, phase: id }: Pick, why: PassedOver, holds: readonly Hold[], { states, layouts }: TickWorld, crew: string | undefined): string {
   switch (why.kind) {
     case "lane": {
       const hold = holds.find(held => executePicks([held]).some(work => workKey(work, states, layouts) === why.key));
       return "its lane is taken by " + (hold ? describeHold(hold) : why.key);
     }
-    case "task phase": return "it is a task phase, which no worker runs";
+    case "no worker": {
+      const phase = states.get(spec)?.phases.find((each) => each.id === id);
+      const refusal = phase && whyNoWorker(spec, phase, { place: "here", by: why.by, direct: directCommand(crew) });
+      return refusal ? refusalText(refusal) : "its kind changed meanwhile";
+    }
     case "question": return UNANSWERED;
     case "merge-back": return "waits for " + why.of.spec + " " + why.of.phase + ": " + why.of.reason;
   }

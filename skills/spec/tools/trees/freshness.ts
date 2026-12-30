@@ -1,6 +1,7 @@
 import { counted } from "../core/counted";
-import { fastForward, distanceFrom } from "../core/fast-forward";
+import { distanceFrom, fastForward, restartAt } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";
+import { originTip } from "../core/local-commits";
 import { previewPaths } from "../core/preview-paths";
 import type { Runner } from "../core/run";
 import type { Pin } from "../publish/snapshot";
@@ -9,7 +10,7 @@ import type { Pin } from "../publish/snapshot";
 export type Freshness =
   | { kind: "current" }
   | { kind: "moved"; commits: number }
-  | { kind: "behind"; commits: number; why: string; merge?: true }
+  | { kind: "behind"; commits: number; why: string; merge?: true; base?: string }
   | { kind: "unknown"; why: string };
 
 export interface OpenFolder {
@@ -18,22 +19,58 @@ export interface OpenFolder {
   branch?: string;
 }
 
+export interface PinnedBranch {
+  branch: string;
+  tip: Pin;
+}
+
 // `stay` names what keeps a folder where it is. It is asked right before the move, never before the fetch.
-export function bringForward({ path, branch }: OpenFolder, published: Pin, stay: () => string | undefined, runner: Runner): Freshness {
-  if (branch === undefined) return { kind: "unknown", why: "this folder is on no branch" };
-  if (!published.ok) return published.absent ? { kind: "current" } : unread(branch, published.reason);
+export function bringForward(folder: OpenFolder, published: Pin, stay: () => string | undefined, runner: Runner): Freshness {
+  if (folder.branch === undefined) return ON_NO_BRANCH;
+  if (!published.ok) return published.absent ? { kind: "current" } : unread(folder.branch, published.reason);
+  return advance({ ...folder, branch: folder.branch }, published.value, stay, runner);
+}
+
+// A folder with nothing of its own goes to the newest commit of its base, also when that isn't ahead of it: a shared branch
+// is squashed when it merges. What was published stays, because others may have it.
+export function followBase(folder: OpenFolder, base: PinnedBranch, published: Pin, stay: () => string | undefined, runner: Runner): Freshness {
+  if (folder.branch === undefined) return ON_NO_BRANCH;
+  if (!base.tip.ok) return unread(base.branch, base.tip.reason);
+  const { branch } = folder, isUnpublished = !published.ok && published.absent === true;
+  const freshness = advance({ ...folder, branch }, base.tip.value, stay, runner, (git) => isUnpublished && hasNoOwnCommit(git, branch));
+  return freshness.kind === "behind" ? { ...freshness, base: base.branch } : freshness;
+}
+
+const ON_NO_BRANCH: Freshness = { kind: "unknown", why: "this folder is on no branch" };
+
+function advance({ path, branch }: Required<OpenFolder>, target: string, stay: () => string | undefined, runner: Runner, mayRestart: (git: Git) => boolean = () => false): Freshness {
   const git = gitAt(path, runner);
   const open = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (!open.ok || open.value !== branch) return { kind: "unknown", why: "this folder changed its branch meanwhile" };
-  const standing = standingOf(git, "HEAD", published.value);
-  if (standing.kind !== "behind" || standing.merge) return standing;
-  const { commits } = standing;
+  const standing = standingOf(git, "HEAD", target);
+  if (standing.kind !== "behind") return standing;
+  const { commits, merge } = standing;
+  if (merge && !mayRestart(git)) return standing;
+  const left = (why: string): Freshness => ({ kind: "behind", commits, why });
   const keep = stay();
-  if (keep) return { ...standing, why: keep };
-  const moved = fastForward(git, published.value);
+  if (keep) return left(keep);
+  const moved = merge ? restartAt(git, branch, target) : fastForward(git, target);
   if (moved.ok) return { kind: "moved", commits };
-  return { ...standing, why: moved.inTheWay.length > 0 ? `files here are in the way (${previewPaths(moved.inTheWay)})` : moved.reason };
+  return left(moved.inTheWay.length > 0 ? `files here are in the way (${previewPaths(moved.inTheWay)})` : moved.reason);
 }
+
+// All that ever happened to the branch is that it was cut and moved along. Its own log says so also when the branch it was
+// cut from is gone. No log, or anything else in it, counts as work. So does a branch that origin had once: the commits may
+// be somebody's, and nowhere else by now.
+function hasNoOwnCommit(git: Git, branch: string): boolean {
+  if (originTip(git, branch).ok) return false;
+  const log = git.run(["reflog", "show", "--format=%gs", `refs/heads/${branch}`, "--"]);
+  const entries = log.stdout.split("\n").slice(0, -1);
+  return log.code === 0 && entries.length > 0 && entries.every((entry) => CUT_OR_MOVED.test(entry));
+}
+
+// Placing names whole commits. A branch name or HEAD there is somebody's own doing, or a branch taken over from origin.
+const CUT_OR_MOVED = /^branch: (Created from|Reset to) [0-9a-f]{40,64}$|^merge [0-9a-f]{40,64}: Fast-forward$/;
 
 export function standingOf(git: Git, commit: string, published: string): Exclude<Freshness, { kind: "moved" }> {
   const distance = distanceFrom(git, commit, published);
@@ -53,7 +90,7 @@ export const NOT_CHECKED = "Not checked for newer commits:";
 export function freshnessLine(freshness: Freshness | undefined, branch: string): string | undefined {
   if (freshness?.kind === "unknown") return `${NOT_CHECKED} ${freshness.why}.`;
   if (freshness?.kind !== "behind") return undefined;
-  const { commits, why, merge } = freshness;
-  const next = merge ? `Merge origin/${branch} here before you change anything.` : "The folder was left alone.";
-  return `${NOT_UP_TO_DATE} ${counted(commits, "commit")} on origin/${branch} ${commits === 1 ? "is" : "are"} missing here, because ${why}. ${next}`;
+  const { commits, why, merge, base = branch } = freshness;
+  const next = merge ? `Merge origin/${base} here before you change anything.` : "The folder was left alone.";
+  return `${NOT_UP_TO_DATE} ${counted(commits, "commit")} on origin/${base} ${commits === 1 ? "is" : "are"} missing here, because ${why}. ${next}`;
 }

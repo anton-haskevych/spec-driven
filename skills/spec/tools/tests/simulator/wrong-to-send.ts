@@ -2,7 +2,7 @@ import type { CrewStore } from "../../crew/actions/worker-row";
 import type { CrewRun } from "../../crew/rules/crews";
 import { isClosed } from "./checks";
 import type { FakeHosts, Sent } from "./fake-hosts";
-import { titleOf, type Phase } from "./plan";
+import { isForCrews, titleOf, type Phase } from "./plan";
 
 export const isOverseers = (title: string) => title.includes(" oversee-crew ");
 
@@ -31,7 +31,7 @@ export function wrongToSend({ store, hosts, plan, now }: World, by: string, { ti
   return [
     ...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),
     ...(run.state !== "running" ? [`${title} was started in a crew that is ${run.state}`] : []),
-    ...(phase?.work && phase.work !== "code" ? [`${title} launched ${phase.work} work`] : []),
+    ...(phase && !isForCrews(phase) ? [`${title} launched ${phase.work} work`] : []),
     ...(phase?.done && !wakes ? [`${title} was started again after it was done`] : []),
     ...(phase?.asked && !wakes ? [`${title} was started with a question open`] : []),
     ...(phase && phase.needs.some((need) => !plan.find(({ spec, id }) => spec === phase.spec && id === need)?.done) ? [`${title} was started before what it needs`] : []),

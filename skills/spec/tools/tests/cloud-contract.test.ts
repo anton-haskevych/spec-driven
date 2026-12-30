@@ -90,7 +90,7 @@ function pendingLaunch(host: "claude" | "codex") {
     return { stdout: bytes(ok ? events : ""), stderr: bytes(ok ? "" : "Error: remote thread already has an active turn"),
       exited: Promise.resolve(ok ? 0 : 1), interrupt() {}, disconnect() {} };
   });
-  const ports = workerPorts({ deps, store, sight: cloud.sight, folderOf: () => undefined, doneTasks: () => [] });
+  const ports = workerPorts({ deps, store, sight: cloud.sight, folderOf: () => undefined, foundInPlan: () => ({ doneTasks: [] }) });
   async function carry() {
     cloud.round();
     const job = await jobs.start(by, async self => {

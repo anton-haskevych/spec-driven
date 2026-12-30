@@ -4,9 +4,9 @@ import { eligiblePicks, firstPicks, groupKey, workKey, type PickInputs } from ".
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { needLines } from "../crew/tick-step";
 import { needOf } from "../crew/rules/worker-need";
-import type { SpecState } from "../core/spec-state";
+import type { PhaseState, SpecState } from "../core/spec-state";
 import { readyRow } from "./board-factories";
-import { phaseState } from "./factories";
+import { phaseEdges, phaseState } from "./factories";
 
 const running = { liveness: { kind: "running" } } as const;
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
@@ -36,7 +36,7 @@ describe("picks for free slots", () => {
     expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
   });
 
-  test("skips prep rows, busy trees, worktree-only rows, task phases, specs with a worker and unanswered questions", () => {
+  test("skips prep rows, busy trees, worktree-only rows, phases without a kind, specs with a worker and unanswered questions", () => {
     const ready = [
       readyRow({ spec: "p", next: "prep" }),
       readyRow({ spec: "busy", phase: "1", treeBusy: "after busy 0 (s)" }),
@@ -95,6 +95,40 @@ describe("lanes in spec-branch mode", () => {
   test("a row needing a phase whose lane worker hasn't closed out waits; once it has, it goes", () => {
     expect(pick(on, ["checkout#A"], [{ spec: "checkout", phase: "1" }])).toEqual(["4"]);
     expect(pick(on, [], [])).toContain("3");
+  });
+});
+
+describe.each([["one shared branch", { cutFrom: "c0ffee", shipAlone: [] }], ["a branch per group", undefined]])("a setup phase in progress, with %s", (_, specBranch) => {
+  const edges = (extra: Partial<PhaseState["edges"]> = {}) => phaseEdges({ declared: true, ...extra });
+  const phases = [
+    phaseState({ id: "1", edges: edges({ pr: "A" }) }), phaseState({ id: "2", edges: edges({ pr: "A", sameFilesAs: ["7"] }) }),
+    phaseState({ id: "7", code: false, work: "setup", edges: edges({ pr: "A" }) }), phaseState({ id: "9", code: false, work: "check", edges: edges() }),
+  ];
+  const state = { spec: { name: "alpha", dir: "/a" }, phases, hasProgress: true };
+  const states = new Map([["alpha", state]]), layouts = new Map([["alpha", specLayout(state, specBranch)]]);
+  const offer = (phase: string, holder: string, cwd = "/" + holder) => {
+    const passed: string[] = [], work = { spec: "alpha", phase: holder };
+    const picked = pickRows({ ready: [readyRow({ phase, target: { workspace: "/" + phase } })], states, layouts, busy: new Set([workKey(work, states, layouts)]),
+      board: { active: [{ ...work, cwd }], joined: new Set(["alpha"]) }, passedOver: (_, { kind }) => passed.push(kind), awaited: [], unanswered: [], me: "anton", slots: 5 });
+    return [...picked.map((row) => row.phase), ...passed];
+  };
+
+  test("it holds nobody of its spec, except in its folder or on its files", () => {
+    expect(offer("1", "7")).toEqual(["1"]);
+    expect(offer("2", "7")).toEqual(["lane"]);
+    expect(offer("1", "7", "/1")).toEqual(["lane"]);
+  });
+
+  test("a check runs beside it, and beside code of its spec, and nobody takes the same phase twice", () => {
+    expect(offer("9", "7")).toEqual(["9"]);
+    expect(offer("7", "1")).toEqual(["7"]);
+    expect(offer("7", "2")).toEqual(["lane"]);
+    expect(offer("7", "7", "/elsewhere")).toEqual(["lane"]);
+  });
+
+  test("its key is no PR group's, so a crew of this spec fills the lanes beside it", () => {
+    expect(workKey({ spec: "alpha", phase: "7" }, states, layouts)).toBe("alpha#work/7");
+    expect(pickRows({ ready: [readyRow({ phase: "1" })], states, layouts, busy: new Set(["alpha#work/7"]), awaited: [], unanswered: [], me: "anton", slots: 5 })).toHaveLength(1);
   });
 });
 

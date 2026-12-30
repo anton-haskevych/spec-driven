@@ -8,14 +8,17 @@ import { readSpecFields, standingShip } from "../graph/spec-fields";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
 import { readPlansAt, type PlanSource } from "../plan/read-plans";
 import { loadSettings } from "../playbook/settings";
-import { laneSpecBranch } from "../pr/groups";
+import { laneSpecBranch, specLayout } from "../pr/groups";
 import { layoutIn } from "../pr/load-layout";
+import { workTreeName } from "../trees/naming";
 import { renderPlacement } from "../trees/render-placement";
 import { uncommitted } from "../workspaces/changes";
 import { renderBrief, type BriefRequest } from "./brief";
 import type { CrewDeps } from "./deps";
 import { traitsOf } from "./host-traits";
 import { recreatedNotice, unsavedNotice } from "./left-work";
+import { neededCodeNotes, neededWork } from "./needed-code";
+import type { LandedWorld } from "./read-landed-work";
 import type { Worker } from "./rules/crews";
 import { phaseProgress } from "./worker-progress";
 
@@ -61,6 +64,8 @@ export interface Assignment {
   hold: boolean;
   // Every task is done and only its commits are missing on the shared branch.
   mergeBack?: true;
+  // Somebody was on it before this one.
+  begunBefore?: boolean;
   notes: readonly string[];
   // What the person said that counts for this work.
   instructions: readonly string[];
@@ -68,17 +73,29 @@ export interface Assignment {
 
 // In a file too, because Claude reads its brief from one.
 export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: Work, { tree, branch, notes }: PlacedWorker, assignment: Assignment): { text: string; file: string } {
-  const { overseer, hold, mergeBack, instructions } = assignment;
+  const { overseer, hold, mergeBack, begunBefore, instructions } = assignment;
   const plans = existsSync(tree) ? readPlansAt(tree, deps, deps.now()) : undefined;
   const ship: BriefRequest["ship"] = hold ? { mode: "hold-for-review", from: "spec" } : plans && shipOf(tree, spec, plans);
   const layout = kind === "execute" && plans ? layoutIn(plans, tree, spec) : undefined;
-  const specBranch = layout && laneSpecBranch(layout, branch);
-  const text = renderBrief({ overseer, spec, target: kind === "execute" ? { phase: target } : { group: target }, tree, ...(ship && { ship }), ...(specBranch && { specBranch }),
-    ...(mergeBack && { mergeBack }), notes: [...assignment.notes, ...notes], instructions });
+  const specBranch = layout && laneSpecBranch(layout, branch), ownBranch = kind === "execute" && branch === workTreeName(spec, target).branch ? branch : undefined;
+  const needed = ownBranch && plans ? neededCodeNotes(gitAt(tree, deps.runner), planWorld(plans, tree, spec, target), { spec, phase: target }) : [];
+  const text = renderBrief({ overseer, spec, target: kind === "execute" ? { phase: target } : { group: target }, tree, ...(ship && { ship }), ...(specBranch && { specBranch }), ...(ownBranch && { ownBranch }),
+    ...(mergeBack && { mergeBack }), ...(begunBefore && { begunBefore }), notes: [...assignment.notes, ...notes, ...needed], instructions });
   mkdirSync(folder, { recursive: true });
   const file = join(folder, `${spec}#${kind === "execute" ? target : prClaimId(target)}.md`);
   writeFileSync(file, text);
   return { text, file };
+}
+
+// The plans of this spec and of those its phase waits for, as this folder shows them.
+function planWorld(plans: PlanSource, tree: string, spec: string, phase: string): LandedWorld {
+  const stateOf = (name: string) => findSpecs(tree, name).slice(0, 1).map((folder) => [name, plans.state(folder)] as const);
+  const own = stateOf(spec), state = own[0]?.[1], target = state?.phases.find(({ id }) => id === phase);
+  const others = new Set(state && target ? neededWork(state, target).map((need) => need.spec) : []);
+  others.delete(spec);
+  const states = new Map([...own, ...[...others].flatMap(stateOf)]);
+  return { plans, states, layouts: new Map([...states].map(([name, state]) => [name, specLayout(state, plans.joined(name)?.spec.specBranch)])),
+    phaseTasks: (name, id) => plans.joined(name)?.phases.find((each) => each.id === id)?.tasks };
 }
 
 function shipOf(tree: string, spec: string, plans: PlanSource): BriefRequest["ship"] {

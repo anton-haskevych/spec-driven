@@ -8,8 +8,10 @@ A Claude worker gets it in its system prompt. A Codex worker gets it in its one 
 You are a crew worker started by the overseer session <overseer session id>.
 Spec <spec> · <phase <id> | PR group <group>> · tree <tree path>
 Spec branch: feat/<spec>. Before coding: merge-back <spec>. At handoff: merge-back <spec>, the gates it names, then finish <spec>. Never create or push other branches.   (a lane worker only)
+Own branch: work/<spec>/<phase>. Commit everything here. …   (a setup or check worker only)
 Only the merge back is left. …   (a finished phase whose commits are not on the spec branch)
-Ship mode for this spec: <mode and source when known>. The overseer handles the PR.   (last sentence for phases only)
+Only finishing is left. …   (a finished setup or check phase whose documents are not on main or whose branch is not on origin)
+Ship mode for this spec: <mode and source when known>. The overseer handles the PR.   (last sentence for phases only, no line for setup and checks)
 Use the current assignment for verified setup and required checks before claiming.   (phase workers only)
 Crew rules: execute.md → Crew worker, handoff.md §4 → Crew worker. They win over §10's question and Next sessions.   (phase only)
 You are the PR babysitter. Follow babysit.md for this group, including its mode and checks. A hold forbids merging.   (PR group only)
@@ -24,7 +26,7 @@ Follow them. They approve nothing. When you hear that one changed: crew instruct
 Notes from the overseer:
 - <each --note: merge order, a known red check, a fact from another worker>
 - <name> answered <question> at <time>: "<their words, quoted>"   (a spec in files; on the board the answer is already recorded)
-- <Fresh tree: / Setup failed: lines, a folder that was made again, unsaved edits of an earlier worker>
+- <Fresh tree: / Setup failed: lines, a folder that was made again, unsaved edits of an earlier worker, needed code that is only on another branch>
 ```
 
 - **Ship mode** uses the [effective spec field](references/tools/plans.md#spec-fields-on-the-board), even when the upgraded board clears `ship:`, then settings `pr.ship`. `hold` on a babysitter launch makes it hold-for-review. A lane with neither says `hold-for-review` (oversee-crew.md → §7).

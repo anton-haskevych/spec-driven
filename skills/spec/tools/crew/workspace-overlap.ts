@@ -1,8 +1,8 @@
 import type { BoardInputs } from "../board/inputs";
 import type { ReadyRow } from "../board/model";
-import type { SpecState } from "../core/spec-state";
+import type { PhaseState, SpecState } from "../core/spec-state";
 import { inFlightOverlaps } from "../graph/overlap";
-import type { SpecLayout } from "../pr/groups";
+import { phasesOnBranch, type SpecLayout } from "../pr/groups";
 import { shareFiles } from "../ready/ready-set";
 import type { IncompleteFolder } from "../workspaces/scan";
 
@@ -32,14 +32,19 @@ export function waitsForFolder(world: Observed & { ready: readonly ReadyRow[] })
 function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, specs }: IncompleteFolder) {
   const target = world.states.get(spec)?.phases.find(p => p.id === phase);
   if (!target || !world.nodes || !world.plans?.isJoined(spec)) return "cannot verify phase activity";
+  const { branch } = workspace, neighbors = neighborsOn(world.layouts.get(spec), phase, branch);
+  if (neighbors?.some(p => p.id === phase || shareFiles(target, p))) return "shared checkout or files";
   const owners = new Set<string>();
-  for (const { claim } of world.claims) if (claim.workspace === workspace.path) owners.add(claim.spec);
-  if (owners.has(spec) || specs.includes(spec)) return "possible work on " + spec;
-  let identified = false;
+  for (const { claim } of world.claims) if (claim.workspace === workspace.path && !(neighbors && claim.spec === spec && claim.phase !== phase)) owners.add(claim.spec);
+  // Documents that a neighbor changes are about its own phases.
+  const documented = neighbors ? specs.filter(name => name !== spec) : specs;
+  if (owners.has(spec) || documented.includes(spec)) return "possible work on " + spec;
+  let identified = neighbors !== undefined;
   for (const [other, layout] of world.layouts) {
-    if (layout.finalPr?.head === workspace.branch) owners.add(other);
+    if (other === spec && neighbors) continue;
+    if (layout.finalPr?.head === branch || ownPhaseOn(layout, branch)) owners.add(other);
     for (const group of layout.groups.values()) {
-      if (group.branch !== workspace.branch) continue;
+      if (group.branch !== branch) continue;
       identified = true;
       if (other !== spec) owners.add(other);
       else if (group.phases.some(p => p.id === phase || shareFiles(target, p))) return "shared checkout or files";
@@ -47,8 +52,21 @@ function possibleOverlap(world: Observed, { spec, phase }: Work, { workspace, sp
   }
   if (owners.has(spec)) return "shared delivery branch";
   if (!identified && !owners.size) return "unknown workspace owner";
-  for (const name of specs) owners.add(name);
+  for (const name of documented) owners.add(name);
   if ([...owners].some(name => !world.nodes?.has(name))) return "unknown workspace owner";
   const overlap = inFlightOverlaps(world.nodes, spec, owners)[0];
   if (overlap) return `shares ${overlap.shared.join(", ")} with ${overlap.other}`;
+}
+
+// The phases of its spec on this branch, when one side has a place of its own. Then only a shared file can bring them together.
+function neighborsOn(layout: SpecLayout | undefined, phase: string, branch: string | undefined): PhaseState[] | undefined {
+  if (!layout || branch === undefined) return undefined;
+  const own = ownPhaseOn(layout, branch);
+  if (own) return [own];
+  const shipped = layout.ownPlaces.has(phase) ? phasesOnBranch(layout, branch) : [];
+  return shipped.length > 0 ? shipped : undefined;
+}
+
+function ownPhaseOn({ ownPlaces }: SpecLayout, branch: string | undefined): PhaseState | undefined {
+  return [...ownPlaces.values()].find((own) => own.branch === branch)?.phase;
 }

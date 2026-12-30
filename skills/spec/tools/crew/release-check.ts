@@ -1,4 +1,4 @@
-import { ownerOf } from "../core/people";
+import { phaseWork } from "../core/work-kind";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { uncoveredTasks } from "../plan/delivery-history";
 import { waitsForRelease } from "../plan/docs/release-checks";
@@ -9,6 +9,7 @@ import type { SpecNode } from "../graph/nodes";
 import type { SpecLayout } from "../pr/groups";
 import { readySet } from "../ready/ready-set";
 import { describeLoop, releaseLoops } from "../ready/release-graph";
+import { refusalText, whyNoWorker } from "../ready/who-runs";
 import type { Hold } from "./holds";
 
 export interface ReleaseWorld {
@@ -44,19 +45,19 @@ export function releaseLoopLines(world: ReleaseWorld, spec: string, holds: reado
   });
 }
 
-// Release checks no worker runs: who records the result, and a merge that can't be credited.
-export function releaseFollowUps(world: ReleaseWorld, spec: string, runner: string | undefined): string[] {
+// Work that a release made possible and that somebody has to name, and a merge that can't be credited. `isTaken`: somebody
+// is on the phase, or it goes on by itself.
+export function releaseFollowUps(world: ReleaseWorld, spec: string, { isTaken, direct }: { isTaken(phase: string): boolean; direct: string }): string[] {
   const state = world.states.get(spec);
-  const node = world.nodes?.get(spec);
-  if (!state || !node || !world.nodes) return [];
-  const owner = ownerOf(node.meta) ?? runner ?? "the release owner";
-  const ready = readySet(state, world.nodes).ready.filter((phase) => !phase.code && waitsForRelease(phase.edges));
-  return [...ready.map((phase) => readyLine(spec, phase, owner, world)), ...new Set(mergeWaits(state, world.nodes).flatMap((wait) => mergeWaitLine(spec, wait, world)))];
+  if (!state || !world.nodes) return [];
+  const ready = readySet(state, world.nodes).ready.filter((phase) => !phase.code && waitsForRelease(phase.edges) && !isTaken(phase.id));
+  return [...ready.map((phase) => readyLine(spec, phase, direct)), ...new Set(mergeWaits(state, world.nodes).flatMap((wait) => mergeWaitLine(spec, wait, world)))];
 }
 
-function readyLine(spec: string, phase: PhaseState, owner: string, { plans }: ReleaseWorld): string {
-  const task = plans?.joined(spec)?.phases.find(({ id }) => id === phase.id)?.tasks.find(({ done }) => !done);
-  return `Release check: ${spec} ${phase.id} can be verified now · ${owner} records it${task ? ` · ${task.id} ${task.text}` : ""} · phase tick ${spec} ${phase.id} ${task?.id ?? "<task>"} --evidence "<what the release showed, when>"`;
+function readyLine(spec: string, phase: PhaseState, direct: string): string {
+  const refusal = whyNoWorker(spec, phase, { place: "here", by: "named", direct });
+  if (refusal) return `${spec} ${phase.id} is ready after its release · ${refusalText(refusal)}`;
+  return `Release check: ${spec} ${phase.id} can ${phaseWork(phase) === "check" ? "be verified" : "start"} now. Next: crew launch execute ${spec} ${phase.id}`;
 }
 
 // An open PR is an ordinary wait and says nothing. Once it merged, waiting alone may never end.

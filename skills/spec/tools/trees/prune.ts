@@ -25,9 +25,10 @@ import { fullCommit } from "../core/commit";
 import { NETWORK } from "../core/remote-push";
 import { pinDefault } from "../publish/snapshot";
 import { laneTreeFacts } from "./lane-facts";
+import { ownTreeFacts } from "./own-tree-facts";
 import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
-import { finishedWork, laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
+import { finishedOwnBranches, finishedWork, laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
 
 export type PruneDeps = PlaceDeps;
@@ -80,7 +81,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: 
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
   const prs = await listed;
-  const tips = new Map<string, string | undefined>();
+  const tipOf = originTips(git);
   const published = (lane: LaneInfo) => {
     if (lane.mergedPr !== undefined) {
       // After a squash, each lane inherits the final PR number. Verify its
@@ -88,16 +89,28 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, scope?: 
       const head = prs.ok && [...prs.value.values()].flat().find(p => p.number === lane.mergedPr)?.head;
       return head && fullCommit(head) ? head : undefined;
     }
-    if (!lane.specBranch) return;
-    if (!tips.has(lane.specBranch)) {
-      const tip = pinDefault(git, lane.specBranch, NETWORK);
-      tips.set(lane.specBranch, tip.ok ? tip.value : undefined);
-    }
-    return tips.get(lane.specBranch);
+    return lane.specBranch ? tipOf(lane.specBranch) : undefined;
   };
-  const withLanes = facts.map(tree => withLaneFacts(git, tree, lanes, published));
-  const candidates = pruneCandidates(withLanes, prs.ok ? prs.value : undefined, branch);
+  const mergedHeadsOf = (shared?: string) => prs.ok && shared !== undefined ? (prs.value.get(shared) ?? []).map(({ head }) => head).filter(fullCommit) : [];
+  const ownBranches = finishedOwnBranches(layouts);
+  const withEvidence = facts.map(tree => {
+    const { branch, head } = tree.worktree, own = branch === undefined || !tree.placed || tree.busy ? undefined : ownBranches.get(branch);
+    return own && branch ? { ...tree, own: ownTreeFacts(git, { branch, head }, { ...own, main: base.sha, mergedShared: mergedHeadsOf(own.shared), tipOf }) } : withLaneFacts(git, tree, lanes, published);
+  });
+  const candidates = pruneCandidates(withEvidence, prs.ok ? prs.value : undefined, branch);
   return { ok: true, value: { candidates, strays: strayFolders(worktrees.value), ...(prs.ok ? {} : { prsUnchecked: prs.reason }), ...(sessions.ok ? {} : { sessionsUnread: sessions.reason }) } };
+}
+
+// As origin has them now, each asked once.
+function originTips(git: Git): (branch: string) => string | undefined {
+  const tips = new Map<string, string | undefined>();
+  return (branch) => {
+    if (!tips.has(branch)) {
+      const tip = pinDefault(git, branch, NETWORK);
+      tips.set(branch, tip.ok ? tip.value : undefined);
+    }
+    return tips.get(branch);
+  };
 }
 
 async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: string, projectDir: string, around: { sessions: Result<LiveSession[]>; deps: PruneDeps }): Promise<TreeFacts[]> {

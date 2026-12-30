@@ -1,7 +1,7 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
 import { names, type Session } from "./fake-hosts";
-import { hasPersonsEdits, titleOf, type Phase } from "./plan";
+import { hasPersonsEdits, isForCrews, placeNameOf, titleOf, type Phase } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
 // can't vouch for itself.
@@ -46,7 +46,7 @@ export function prerequisitesSettled(phase: Phase, plan: readonly Phase[], crews
 }
 
 // After a tick that nobody disturbed: a crew that runs, with work it could start and a free slot, has started it.
-export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
+export function idle({ store, plan, hosts, outside }: Computer, crew: string): string[] {
   const crews = store.read();
   const run = crews.runs.find(({ id }) => id === crew)!;
   const placed = live(crews);
@@ -64,11 +64,11 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
   };
   // The crew has just tried it in the cloud. The next tick starts it here.
   const wasRefused = (phase: Phase) => { const last = crews.workers.findLast(({ spec, target }) => spec === phase.spec && target === phase.id); return last?.state === "withdrawn" && last.cloud?.filled; };
-  const lost = plan.filter((phase) => phase.spec === run.spec && (phase.work ?? "code") === "code" && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase)
+  const lost = plan.filter((phase) => phase.spec === run.spec && isForCrews(phase) && !phase.done && !phase.asked && !isTheirs(phase) && !wasRefused(phase) && !outside.mayRest(phase)
     && prerequisitesSettled(phase, plan, crews)
     && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
-    && !folders.includes(`/trees/${phase.spec}-${phase.group}`)
-    && !placed.some((worker) => worker.spec === phase.spec && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target)?.group === phase.group)
+    && !folders.includes(`/trees/${phase.spec}-${placeNameOf(phase)}`)
+    && !placed.some((worker) => worker.spec === phase.spec && plan.some((other) => other.spec === worker.spec && other.id === worker.target && placeNameOf(other) === placeNameOf(phase)))
     && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session) && !isClosed(crews, session)));
   return lost.length ? [`${crew} stays idle with ${free} free slots, and could start ${lost.map(titleOf).join(", ")}`] : [];
 }

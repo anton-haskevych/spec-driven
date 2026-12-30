@@ -44,6 +44,20 @@ test("phases that stay here don't use up the draw of those that can go, and the 
   expect(stayLine(chosen({ here: 0, cloud: 2 }).waiting, { ...run, workers: 0 })).toEndWith("To build them here: crew start --spec alpha --workers 1");
 });
 
+test("a check takes the place here, or waits for one, however much room the cloud has", () => {
+  const at = phases.findIndex(({ id }) => id === "4"), code = phases[at]!;
+  phases[at] = phaseState({ id: "4", code: false, work: "check" });
+  try {
+    expect(chosen({ here: 4, cloud: 2 }).places).toContain("alpha 4 here");
+    expect(chosen({ here: 0, cloud: 2 })).toMatchObject({ places: ["alpha 5 cloud"], waiting: expect.arrayContaining([{ work: { spec: "alpha", phase: "4" }, why: "the cloud takes no check phase yet" }]) });
+    // Nobody here would take these either, so nobody is asked for a worker.
+    for (const idle of [phaseState({ id: "4", code: false, work: "ask" }), phaseState({ id: "4", code: false }), phaseState({ id: "4", code: false, work: "check", edges: phaseEdges({ declared: true, needsMerged: ["9"] }) })]) {
+      phases[at] = idle;
+      expect(chosen({ here: 0, cloud: 2 }).waiting.map(({ work }) => work.phase)).not.toContain("4");
+    }
+  } finally { phases[at] = code; }
+});
+
 const HOUR = 3_600_000;
 
 async function withNumber(cloudWorkers: number, usedPercent: number) {

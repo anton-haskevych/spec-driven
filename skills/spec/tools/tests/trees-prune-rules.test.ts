@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { specLayout } from "../pr/groups";
-import { finishedWork, laneBranches, pruneCandidates, type LaneTreeFacts, type TreeFacts } from "../trees/prune-rules";
+import { finishedWork, laneBranches, pruneCandidates, type LaneTreeFacts, type OwnTreeFacts, type TreeFacts } from "../trees/prune-rules";
 import type { Workspace } from "../workspaces/list";
 import { phaseEdges, phaseState } from "./factories";
 
@@ -71,6 +71,14 @@ describe("pruneCandidates, lane trees of spec-branch mode", () => {
   });
 });
 
+test("a finished setup or check folder goes once its tip is on origin and its documents are on main", () => {
+  const own = (extra: Partial<OwnTreeFacts> = {}, around: Partial<TreeFacts> = {}) => pruneCandidates([facts("/t/x-work-7", "h1", "work/x/7", { own: { isOnOrigin: true, hasUnpublishedDocs: false, ...extra }, ...around })], new Map(), "main");
+  expect(own()).toEqual([{ head: "h1", path: "/t/x-work-7", branch: "work/x/7", evidence: "finished, its documents in origin/main" }]);
+  // Nothing was ever committed there.
+  expect(own({}, { inBase: true, carriesWork: false })).toHaveLength(1);
+  expect([own({ isOnOrigin: false }), own({ hasUnpublishedDocs: true }), own({}, { busy: "after x 7" }), own({}, { placed: false })]).toEqual([[], [], [], []]);
+});
+
 describe("laneBranches", () => {
   const phase = (id: string, pr: string, done = false): PhaseState => phaseState({ id, done, edges: phaseEdges({ declared: true, pr }) });
   const state = (phases: PhaseState[]): SpecState => ({ spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases });
@@ -106,4 +114,11 @@ test("a branch is finished with its published group, a shared one only once its 
   expect([open("feat/x-pr-c"), open("me/notes"), open("crew/y-" + "a".repeat(12))]).toEqual([{ isKnown: false }, { isKnown: false }, { isKnown: false }]);
   const done = new Map([["x", layoutOf([phase("1", "A", true)], cut)]]);
   expect([finishedWork(done, () => doc("open"))(current), finishedWork(done, () => doc("merged"))(current)]).toEqual([{ isKnown: true }, { isKnown: true, spec: "x" }]);
+});
+
+test.each([["one shared branch", { cutFrom: "c0ffee1", shipAlone: [] }], ["none", undefined]])("a setup or check branch is finished with its phase alone, with %s", (_, specBranch) => {
+  const apart = (id: string, extra: Partial<PhaseState>): PhaseState => phaseState({ id, code: false, work: "check", ...extra });
+  const phases = [phaseState({ id: "1", edges: phaseEdges({ declared: true, pr: "A" }) }), apart("7", { done: true }), apart("8", {}), apart("9.10", { done: true, pendingPush: true })];
+  const isFinished = finishedWork(new Map([["x", specLayout({ spec: { name: "x", dir: "/specs/x" }, hasProgress: true, phases }, specBranch)]]), () => undefined);
+  expect(["7", "8", "9.10", "10"].map((id) => isFinished("work/x/" + id))).toEqual([{ isKnown: true, spec: "x" }, { isKnown: true }, { isKnown: true }, { isKnown: false }]);
 });

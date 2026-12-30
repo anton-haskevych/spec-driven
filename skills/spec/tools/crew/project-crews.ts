@@ -58,4 +58,10 @@ export function crewOn({ runs }: Pick<Crews, "runs">, { commonDir }: Pick<CrewRu
   return here.find(({ state }) => state !== "finished") ?? here.at(-1);
 }
 
+// Whose work this spec is: its own crew's, also when nobody said so, else the whole board's.
+export function crewFor(rows: Pick<Crews, "runs">, clone: Pick<CrewRun, "commonDir">, spec: string): CrewRun | undefined {
+  const own = crewOn(rows, clone, spec);
+  return own && own.state !== "finished" ? own : crewOn(rows, clone, undefined);
+}
+
 export const workersOfRun = ({ workers }: Pick<Crews, "workers">, { id }: Pick<CrewRun, "id">): Worker[] => workers.filter(({ run }) => run === id);

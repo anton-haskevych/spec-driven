@@ -1,4 +1,5 @@
 import { prClaimId } from "../../claims/pr-claim";
+import type { WorkKind } from "../../core/work-kind";
 import type { ClaimRow } from "../../claims/claim-row";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { HostKey, SendAttempt } from "../../runtime/worker-host";
@@ -47,8 +48,10 @@ export type WorkerState =
   // It never started.
   | "withdrawn";
 
-// What a worker was given when it was sent. No rule looks inside.
+// What a worker was given when it was sent.
 export interface LaunchFacts {
+  // The kind its phase had then. None: a babysitter, or an older version sent it.
+  work?: WorkKind;
   head?: string;
   // A digest of the phase's tasks as they stood.
   progress?: string;
@@ -69,6 +72,10 @@ export interface Closing {
   endHead?: string;
   ownCommits?: number;
   doneTasks?: readonly string[];
+  // Those that the board says were finished after its launch. None for a plan in files, which has no times.
+  doneSinceLaunch?: readonly string[];
+  // It asked something about its phase. What it could do then waits for a person.
+  asked?: true;
   // Somebody told it to stop before it claimed its phase. That was a person's choice, so nothing starts it again by itself.
   stoodDown?: true;
   declined?: { home: string };
@@ -164,6 +171,10 @@ export const takesSlot = ({ kind, cloud }: Pick<Worker, "kind"> & { cloud?: unkn
 export function sameWork(a: Work, b: Work): boolean {
   return a.project === b.project && a.kind === b.kind && a.spec === b.spec && a.target === b.target;
 }
+
+// Whoever was on it can have changed something that is written down nowhere. One that was withdrawn or stopped before its claim never began.
+export const wasBegunBefore = ({ workers }: Pick<Crews, "workers">, worker: Work & Pick<Worker, "id">): boolean =>
+  workers.some((other) => other.id !== worker.id && sameWork(other, worker) && (other.state === "released" || (other.state === "ended" && !other.closing?.stoodDown)));
 
 export function nameOf({ kind, spec, target }: Work): string {
   return kind === "execute" ? `phase ${target} of ${spec}` : `PR group ${target} of ${spec}`;

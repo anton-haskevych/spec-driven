@@ -1,7 +1,8 @@
+import { phaseWork } from "../core/work-kind";
 import type { PhaseState } from "../core/spec-state";
 import type { PrDoc } from "./docs/pr-doc";
 import { remainingLabel, workOrder } from "./work-left";
-import { phaseStage, phaseWork } from "./phase-stage";
+import { phaseStage } from "./phase-stage";
 import { phaseComplete, type JoinedPlan } from "./state-source";
 
 export function openFollowUp(phase: PhaseState, ids: readonly string[] | undefined): boolean {

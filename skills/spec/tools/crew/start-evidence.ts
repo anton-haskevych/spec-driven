@@ -2,6 +2,7 @@ import type { SpecState } from "../core/spec-state";
 import { ownerOf } from "../core/people";
 import type { SpecNode } from "../graph/nodes";
 import type { PlanSource } from "../plan/read-plans";
+import { phaseWork } from "../core/work-kind";
 import { requirements } from "../ready/refs";
 import { phaseProgress } from "./worker-progress";
 
@@ -28,7 +29,7 @@ export function startFacts(world: World, { spec, phase }: { spec: string; phase:
     });
   });
   const progress = plans && phaseProgress(plans, spec, phase);
-  return { owner: ownerOf(node.meta), base: node.specBranch, edges: target.edges, progress, producers };
+  return { owner: ownerOf(node.meta), base: node.specBranch, work: phaseWork(target), edges: target.edges, progress, producers };
 }
 
 export type StartFacts = NonNullable<ReturnType<typeof startFacts>>;
