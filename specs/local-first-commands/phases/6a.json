@@ -24,5 +24,20 @@
       "text": "Answer list, plan show and a plan preview in under a second in CRM too, measured on a copy of its hub: after phase 6 they took 1.9 s, 1.5 s and 1.6 s. Find where the time goes first [D2]",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-29T22:27:34-08:00",
+    "by": "2f6202da-2875-4096-b7bd-af1f5a98442f",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-29\n**Active phase:** 6a — written by phase 6's worker, for task 6a.1\n\n## Where things stand\n\n- Times and method: `research/phase-6/2026-12-29-times-in-crm.md`. Nothing was changed for 6a.1 yet.\n- Only `plan show one-rule-per-field` was profiled (1.55 s, one run, `bun --cpu-prof`). Self time:\n  - `spawnSync` 345 ms: 17 Git calls one after the other, 313 ms in a second run.\n  - SQLite `all` 315 ms: `confirmedIn` (`record/confirmed.ts`) selects every document of the project and filters afterwards.\n  - The rest is mostly reading and parsing documents. Visible in the list: `questions/read.ts:9` 90 ms, `JSON.parse` 80 ms, `isArchivedPr` and `archiveNames` in `plan/pr-sync.ts` about 90 ms in total, `dueDay` in `phase-doc.ts` 32 ms.\n- `list` and the preview were timed, not profiled.\n- System time is far above user time (6 s against 1.1 s, over several cores). Nobody looked at why.\n\n## Pick up from here\n\n- Copy the hub with `sqlite3 ~/.spec-driven/hub.sqlite \".backup <folder>/hub.sqlite\"`, set `SPEC_HUB=<folder>` and run this checkout's `spec.ts` in the CRM folder. It pushes nothing there.\n- Guesses, not tried: select only the documents an answer needs, and ask Git fewer times.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "2f6202da-2875-4096-b7bd-af1f5a98442f"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
