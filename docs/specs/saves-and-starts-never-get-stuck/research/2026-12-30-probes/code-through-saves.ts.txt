@@ -1,0 +1,52 @@
+// Random histories as in no-notes-hard-cases, plus code edits on both sides. A shadow history has the same code commits and
+// merges but no saves. The code must merge the same way in both. argv: seed, ms, variant spec|merged|first
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"; import { join } from "node:path"; import { tmpdir } from "node:os";
+const variant = process.argv[4] ?? "spec"; let seed = Number(process.argv[2]); const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >> 8) % n; };
+const env = { ...process.env, GIT_AUTHOR_NAME: "p", GIT_AUTHOR_EMAIL: "p@e", GIT_COMMITTER_NAME: "p", GIT_COMMITTER_EMAIL: "p@e", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const raw = (d: string, a: string[], input?: string, x = {}) => { const r = Bun.spawnSync(["git", ...a], { cwd: d, env: { ...env, ...x }, stdin: input === undefined ? "ignore" : Buffer.from(input), stderr: "pipe" }); return { code: r.exitCode, out: r.stdout.toString().replace(/\n$/, ""), err: r.stderr.toString() }; };
+const git = (d: string, ...a: string[]) => { const r = raw(d, a); if (r.code) throw Error("git " + a.slice(0, 3).join(" ") + ": " + r.err.slice(0, 80)); return r.out; };
+const treeWith = (d: string, base: string, from: string, paths: string[]) => { const i = { GIT_INDEX_FILE: join(git(d, "rev-parse", "--absolute-git-dir"), "pi") }; raw(d, ["read-tree", base], undefined, i); if (paths.length) raw(d, ["update-index", "--index-info"], paths.map(p => { const l = git(d, "ls-tree", from, "--", p); return l ? l.replace(/^(\d+) blob (\w+)\t/, "$1 $2\t") : `0 ${"0".repeat(40)}\t${p}`; }).join("\n") + "\n", i); return raw(d, ["write-tree"], undefined, i).out; };
+const docs = (d: string, a: string, b: string) => git(d, "diff", "--name-only", "--no-renames", a, b, "--", "docs").split("\n").filter(Boolean);
+const mt = (d: string, a: string, b: string) => { const r = raw(d, ["merge-tree", "--write-tree", "--name-only", "--no-messages", a, b]); if (r.code > 1) throw Error(r.err); const [tree, ...bad] = r.out.split("\n"); return { tree: tree!, bad: bad.filter(Boolean) }; };
+const c = { runs: 0, saves: 0, multi: 0, baseConflicts: 0, docConflicts: 0, bad: 0 }, seen: Record<string, number> = {};
+const settle = (t: string, both: boolean) => t.replace(/<<<<<<<[^\n]*\n([\s\S]*?)(?:\|\|\|\|\|\|\|[\s\S]*?)?=======\n([\s\S]*?)>>>>>>>[^\n]*\n/g, (_, a: string, b: string) => both ? `both ${a.trim()} + ${b.trim()}\n`.slice(-60) : a);
+let stale = ""; const own2 = () => 0; const plan = ["none","edit","revert"].flatMap(A => ["none","edit","revert"].flatMap(P => ["other line","same line"].map(D => [A, P, D]))); const until = Date.now() + Number(process.argv[3]);
+while (c.runs < plan.length) {
+  c.runs++; const root = mkdtempSync(join(tmpdir(), "ch-")), d = join(root, "w"), p = join(root, "p"), s = join(root, "s"), log: string[] = [];
+  try {
+    git(root, "init", "-q", "--bare", "-b", "main", "o.git"); git(root, "clone", "-q", "o.git", "w"); mkdirSync(join(d, "docs"));
+    const rows = (t: string) => Array.from({ length: 13 }, (_, i) => i % 4 ? "-" : `${t} ${i}`).join("\n") + "\n";
+    writeFileSync(join(d, "docs/a"), rows("doc")); writeFileSync(join(d, "code"), rows("c")); git(d, "add", "-A"); git(d, "commit", "-qm", "base"); git(d, "push", "-q", "origin", "HEAD:main"); git(root, "clone", "-q", "o.git", "p"); git(root, "clone", "-q", "o.git", "s"); git(d, "switch", "-qc", "feat");
+    // shadow: smain and sfeat, code only
+    git(s, "branch", "sfeat"); git(s, "branch", "smain"); const shadow = new Map([[git(d, "rev-parse", "HEAD"), git(s, "rev-parse", "HEAD")]]);
+    const code = (dir: string) => readFileSync(join(dir, "code"), "utf8"); let v = 0;
+    const setRow = (f: string, i: number, t: string) => { const l = readFileSync(f, "utf8").split("\n"); l[i] = t; writeFileSync(f, l.join("\n")); };
+    const mirror = (branch: string, text: string) => { git(s, "switch", "-q", branch); writeFileSync(join(s, "code"), text); git(s, "commit", "-qam", "code", "--allow-empty"); };
+    const word = (i: number) => rnd(3) ? `c${++v}` : rnd(2) ? `c ${i}` : (git(d, "show", "origin/main:code").split("\n")[i] ?? "c");
+    const agent = () => { v++; if (rnd(3)) setRow(join(d, "docs/a"), 4 * rnd(4), `mine ${v}`); if (rnd(2)) { const i = 4 * rnd(4); setRow(join(d, "code"), i, word(i)); } git(d, "commit", "-qam", "a", "--allow-empty"); mirror("sfeat", code(d)); log.push("commit"); };
+    const peer = () => { v++; git(p, "pull", "-q", "origin", "main"); if (rnd(2)) setRow(join(p, "docs/a"), 4 * rnd(4), `peer ${v}`); if (rnd(3)) { const i = 4 * rnd(4); setRow(join(p, "code"), i, rnd(3) ? `p${v}` : `c ${i}`); } git(p, "commit", "-qam", "p", "--allow-empty"); git(p, "push", "-q", "origin", "HEAD:main"); mirror("smain", code(p)); shadow.set(git(p, "rev-parse", "HEAD"), git(s, "rev-parse", "smain")); log.push("peer"); };
+    const mergeMain = (fresh = false) => { git(d, "fetch", "-q", "origin"); const tips = git(d, "log", "-4", "--first-parent", "--format=%H", "origin/main").split("\n").filter(t => shadow.has(t)); const m0 = stale ? stale : fresh ? tips[0]! : tips[rnd(tips.length)]!, sm = shadow.get(m0)!; if (raw(d, ["merge-base", "--is-ancestor", m0, "HEAD"]).code === 0) return;
+      const r = mt(d, "HEAD", m0), w = mt(s, "sfeat", sm); if (r.bad.includes("code") !== w.bad.includes("code")) throw Error(r.bad.includes("code") ? "false code conflict" : "missed code conflict");
+      if (!w.bad.length && git(d, "show", r.tree + ":code") !== git(s, "show", w.tree + ":code")) throw Error("code merged differently");
+      raw(d, ["merge", "-q", "--no-edit", m0]); if (r.bad.length) { for (const f of r.bad) writeFileSync(join(d, f), settle(readFileSync(join(d, f), "utf8"), f !== "code")); git(d, "commit", "-qam", "merged"); }
+      const t = code(d); git(s, "switch", "-q", "sfeat"); raw(s, ["merge", "-q", "--no-commit", "--no-ff", sm]); writeFileSync(join(s, "code"), t); git(s, "add", "-A"); raw(s, ["commit", "-qm", "merged", "--allow-empty"]); log.push("merge " + r.bad.join()); };
+    const save = (): void => { c.saves++; for (let n = 0; n < 4; n++) {
+      git(d, "fetch", "-q", "origin", "main"); const head = git(d, "rev-parse", "HEAD"), main = git(d, "rev-parse", "origin/main"), bases = git(d, "merge-base", "--all", head, main).split("\n"); if (bases.length > 1) c.multi++;
+      const paths = docs(d, bases[0]!, head); if (!docs(d, main, head).some(x => paths.includes(x))) return;
+      let from = bases[0]!, parents = bases; if (variant === "first") parents = [bases[0]!];
+      if (variant === "merged") { for (const b of bases.slice(1)) { const m = mt(d, git(d, "commit-tree", (from + "^{tree}"), "-p", bases[0]!, "-m", "b"), b); if (m.bad.some(x => !x.startsWith("docs/"))) { c.baseConflicts++; parents = [bases[0]!]; from = bases[0]!; break; } from = git(d, "commit-tree", m.tree, "-p", bases[0]!, "-m", "b"); } }
+      const x = git(d, "commit-tree", treeWith(d, from, head, paths), ...parents.flatMap(b => ["-p", b]), "-m", "documents"), m = mt(d, main, head), rec = git(d, "commit-tree", head + "^{tree}", "-p", head, "-p", x, "-m", "record"); git(d, "update-ref", "refs/heads/feat", rec, head);
+      let tree = m.tree; if (m.bad.some(b => b.startsWith("docs/"))) { c.docConflicts++; const f = join(root, "blob"); writeFileSync(f, settle(git(d, "show", m.tree + ":docs/a") + "\n", true)); const id = git(d, "hash-object", "-w", f); const i = { GIT_INDEX_FILE: join(root, "ix") }; raw(d, ["read-tree", m.tree], undefined, i); raw(d, ["update-index", "--cacheinfo", `100644,${id},docs/a`], undefined, i); tree = raw(d, ["write-tree"], undefined, i).out; }
+      const px = m.bad.some(b => b.startsWith("docs/")) ? git(d, "commit-tree", treeWith(d, x, tree, paths), "-p", x, "-m", "both") : x;
+      const pub = git(d, "commit-tree", treeWith(d, main, tree, paths), "-p", main, "-p", px, "-m", "publish"); if (raw(d, ["push", "-q", "origin", `${rec}:refs/heads/feat`, `${pub}:refs/heads/main`]).code) continue; shadow.set(pub, shadow.get(main)!); git(d, "fetch", "-q", "origin"); log.push("save" + bases.length + (px === x ? "" : "!")); return; } throw Error("never saved"); };
+    const [A, P, D] = plan[c.runs - 1]!; log.push(JSON.stringify([A, P, D]));
+    const commitP = (row: number, doc?: string, cd?: string) => { git(p, "pull", "-q", "origin", "main"); if (doc) setRow(join(p, "docs/a"), row, doc); if (cd) setRow(join(p, "code"), 0, cd); git(p, "commit", "-qam", "p", "--allow-empty"); git(p, "push", "-q", "origin", "HEAD:main"); mirror("smain", code(p)); shadow.set(git(p, "rev-parse", "HEAD"), git(s, "rev-parse", "smain")); };
+    const commitA = (row: number, doc?: string, cd?: string) => { if (doc) setRow(join(d, "docs/a"), row, doc); if (cd) setRow(join(d, "code"), 0, cd); git(d, "commit", "-qam", "a", "--allow-empty"); mirror("sfeat", code(d)); };
+    commitP(4, "peer one", "p one"); git(d, "fetch", "-q", "origin"); const old = git(d, "rev-parse", "origin/main"); commitA(0, "mine one"); save(); stale = old; mergeMain(); stale = "";
+    commitA(D === "same line" ? 4 : 8, "mine two", A === "none" ? undefined : A === "revert" ? "c 0" : "a two"); save(); const x2 = own2(); commitP(12, "peer two", P === "none" ? undefined : P === "revert" ? "c 0" : "p two"); commitA(8, "mine three"); save(); void x2;
+    mergeMain(true); save();
+    const before = git(d, "rev-parse", "origin/main"); save(); if (git(d, "rev-parse", "origin/main") !== before) throw Error("second save sent again");
+    const own = mt(d, "HEAD", "origin/main"); const w = mt(s, "sfeat", shadow.get(git(d, "rev-parse", "origin/main"))!); if (own.bad.includes("code") !== w.bad.includes("code")) throw Error("final: false or missed code conflict"); if (!w.bad.length && git(d, "show", own.tree + ":code") !== git(s, "show", w.tree + ":code")) throw Error("final: code merged differently"); if (own.bad.some(b => b.startsWith("docs/"))) throw Error("final: branch conflicts with its own documents");
+  } catch (e) { c.bad++; const k = (e as Error).message.slice(0, 90); seen[k] = (seen[k] ?? 0) + 1; console.log("BAD", variant, k, "|", log.join(" · ")); } finally { rmSync(root, { recursive: true, force: true }); }
+}
+console.log(variant, process.argv[2], JSON.stringify({ ...c, seen }));

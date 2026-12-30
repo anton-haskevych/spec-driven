@@ -17,9 +17,9 @@ code: true
 
 ## Implementation guidance
 
-`publishDocs` has two callers: `lane-delivery.ts` for a worker's `merge-back --push`, and `deliver-lane.ts` when the overseer lands a lane or a cloud worker's branch. Both move to the save of phase 5, and `publishDocs` goes.
+`publishDocs` has two callers: `lane-delivery.ts` for a worker's `merge-back --push`, and `deliver-lane.ts` when the overseer lands a lane or a cloud worker's branch. Both move to the save of phase 5, and `publishDocs` goes. Look for new callers first: `setup-and-check-workers` plans `publishDocsThenPush` around it. If that is on main, it moves too ([technical §10](../technical.md#10-neighbor)).
 
-Keep the order of a lane: its commits land on the shared branch first, its documents follow. A lane that didn't land sends no documents. The record in the branch comes before that, so there is no extra push after main any more. Lanes push without the project's hooks, as today.
+Keep the order of a lane: its commits land on the shared branch first, its documents follow. A lane that didn't land sends no documents. The record in the branch comes before that, so there is no extra push after main any more: `prepareSave`, land, then `sendSave` with documents only. Lanes push without the project's hooks, as today.
 
 ## Deliverables
 
