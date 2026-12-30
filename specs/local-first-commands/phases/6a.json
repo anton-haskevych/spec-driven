@@ -18,6 +18,11 @@
       "id": "7.2",
       "text": "Save new plans and session documents in the hub first [D2] [D5]",
       "done": false
+    },
+    {
+      "id": "6a.1",
+      "text": "Answer list, plan show and a plan preview in under a second in CRM too, measured on a copy of its hub: after phase 6 they took 1.9 s, 1.5 s and 1.6 s. Find where the time goes first [D2]",
+      "done": false
     }
   ]
 }
