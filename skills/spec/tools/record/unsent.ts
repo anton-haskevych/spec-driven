@@ -71,7 +71,7 @@ export interface Saving {
   // Its arguments with what only the plan could settle, such as the number of a new phase. Asked after it ran.
   settledArgs?: () => unknown;
   // What its author saw, when that was earlier than now.
-  madeOn?: Pick<MadeOn, "docs">;
+  madeOn?: MadeOn;
 }
 
 export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;

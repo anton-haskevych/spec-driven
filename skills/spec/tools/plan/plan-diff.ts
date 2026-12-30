@@ -117,12 +117,13 @@ function rewordedTasks(before: PhaseShape | undefined, { id: phase, tasks }: Pha
 }
 
 function newNeeds(before: PhaseShape | undefined, phase: PhaseShape): PlanChange[] {
-  const waits = ({ needs, needsMerged = [], needsDeployed = [], sameFilesAs = [], why = {} }: PhaseShape) =>
-    ({ needs, "needs-merged": needsMerged, "needs-deployed": needsDeployed, "same-files-as": sameFilesAs, why });
-  const comparable = (row: PhaseShape) => JSON.stringify({ ...waits(row), why: Object.entries(row.why ?? {}).sort() });
-  if (!before || comparable(before) === comparable(phase)) return [];
-  const { why, ...edges } = waits(phase);
-  const parts = Object.entries(edges).flatMap(([kind, ids]) => ids.length ? [kind + " " + ids.join(", ")] : []);
-  for (const [ref, reason] of Object.entries(why)) parts.push("why " + ref + " " + reason);
-  return [{ phases: [phase.id], text: "phase " + phase.id + (parts.length ? " now " + parts.join(" · ") : " needs nothing now") }];
+  if (!before) return [];
+  const [had, has] = [before, phase].map((each) => waitWords(each).join(" · "));
+  return had === has ? [] : [{ phases: [phase.id], text: `phase ${phase.id} ${has ? `now ${has}` : "needs nothing now"}` }];
+}
+
+// What a phase waits for and why, one entry for each kind of wait and each reason.
+export function waitWords({ needs, needsMerged = [], needsDeployed = [], sameFilesAs = [], why = {} }: PhaseShape): string[] {
+  const edges = { needs, "needs-merged": needsMerged, "needs-deployed": needsDeployed, "same-files-as": sameFilesAs };
+  return [...Object.entries(edges).flatMap(([kind, ids]) => ids.length ? [`${kind} ${ids.join(", ")}`] : []), ...Object.entries(why).sort().map(([ref, reason]) => `why ${ref} ${reason}`)];
 }

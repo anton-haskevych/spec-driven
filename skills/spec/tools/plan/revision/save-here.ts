@@ -66,10 +66,10 @@ function landedAt(history: RecordHistory, { revision: { spec, also, request }, b
   return { ok: true };
 }
 
-async function save(world: RecordWorld, { revision, affected }: Approved, seenOn: string, see: (seen: RevisionSeen) => void) {
+async function save(world: RecordWorld, { revision, base, affected }: Approved, seenOn: string, see: (seen: RevisionSeen) => void) {
   const change = signedChange(world, "revise", { ...revision, steps: revision.steps.map(unconditional) });
   const docs = Object.fromEntries((Array.isArray(affected) ? affected : []).flatMap(row => isPlainObject(row) && row.before ? [[phaseDocPath(String(row.spec), String(row.phase)), row.before]] : []));
-  const outcome = world.changes!.saveOnce(change.change, savedRevisionPlan(revision, see), planning, { settles: change.settles, marker: revision.request, madeOn: { docs } }, seenOn);
+  const outcome = world.changes!.saveOnce(change.change, savedRevisionPlan(revision, see), planning, { settles: change.settles, marker: revision.request, madeOn: { tip: base, docs } }, seenOn);
   if (outcome.kind === "saved") await outcome.send?.();
   return outcome;
 }

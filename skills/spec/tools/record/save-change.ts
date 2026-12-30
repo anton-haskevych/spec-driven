@@ -85,7 +85,7 @@ function save<Early>({ hub, project, commonDir, planners, validate }: Place, sav
     const send = takeSending(db, project, now);
     const id = (db.query<{ seq: number }, []>("SELECT seq FROM sqlite_sequence WHERE name = 'unsent'").get()?.seq ?? 0) + 1;
     return { ok: true, value: { kind: "saved", id, view: viewWith(visible, written.changes), ...(send && { send }), ...(others && { others }) }, events,
-      unsent: [{ project, commonDir, kind: stored.command, args: stored.args, madeOn: { tip: confirmed.tip.sha, docs: { ...docsAt(visible, written.changes), ...saved.madeOn?.docs } }, actor: authorOf(saved), marker, ...(needsWriter !== undefined && { needsWriter }) }] };
+      unsent: [{ project, commonDir, kind: stored.command, args: stored.args, madeOn: { tip: saved.madeOn?.tip ?? confirmed.tip.sha, docs: { ...docsAt(visible, written.changes), ...saved.madeOn?.docs } }, actor: authorOf(saved), marker, ...(needsWriter !== undefined && { needsWriter }) }] };
   });
   if (result.ok && result.value.kind === "saved") projectChanged();
   return result.ok ? result.value : refused ?? { kind: "refused", reason: result.reason };

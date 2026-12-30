@@ -52,7 +52,7 @@ test("a session hears once what others changed, with their name, and never its o
   expect(await on.hears("me")).toBeUndefined();
   on.write("other", { [phaseDocPath("tags", "7")]: tags({ tasks: [task({ id: "7.1", text: "Import CSV with quotes" })] }) });
   on.round();
-  const line = 'spec-driven news: anton changed phase 7 of tags: 7.1 reworded, "Import CSV with quotes".';
+  const line = 'spec-driven news: anton changed phase 7 of tags: 7.1 reworded, "Import CSV with quotes". Reread it and decide whether it changes your work.';
   expect(await on.hears("me", true)).toBe(line);
   expect(await on.hears("me"), "the hook died before it saved that").toBe(line);
   expect(await on.hears("me")).toBeUndefined();

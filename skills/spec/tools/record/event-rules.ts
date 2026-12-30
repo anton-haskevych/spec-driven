@@ -1,3 +1,4 @@
+import { parseJson } from "../core/json";
 import type { NewEvent } from "../hub/event-kinds";
 
 // One change of the record, as its commit says it.
@@ -9,11 +10,27 @@ export interface RecordCommit {
   // Of a change that was saved on a computer first.
   marker?: string;
   imported?: string[];
+  told?: Told[];
 }
 
-export const withMarker = (message: string, marker: string) => `${message}
+// What a commit says to one session. Only who sends a change knows what its author had seen, and only the commit reaches the
+// computers of both.
+export interface Told { to: string; spec: string; phase?: string; text: string }
 
-Spec-Change: ${marker}`;
+export const TOLD_TRAILER = "Spec-Told";
+
+export const withMarker = (message: string, marker: string, told: readonly Told[] = []) =>
+  [`${message}\n\nSpec-Change: ${marker}`, ...told.map((each) => `${TOLD_TRAILER}: ${JSON.stringify(each)}`)].join("\n");
+
+// Undefined: nobody can read it, and then nobody is told.
+export function readTold(line: string): Told | undefined {
+  const { to, spec, phase, text, ...more } = (parseJson(line) ?? {}) as Record<string, unknown>;
+  if (typeof to !== "string" || typeof spec !== "string" || typeof text !== "string" || (phase !== undefined && typeof phase !== "string") || Object.keys(more).length) return undefined;
+  return { to, spec, ...(phase !== undefined && { phase }), text };
+}
+
+export const toldEvents = (project: string, { person, told = [] }: RecordCommit): NewEvent[] =>
+  told.map(({ to, ...about }) => ({ ...about, project, person, kind: "change-replaced", toSession: to }));
 
 export const UPKEEP_SUBJECT = "record: moved file plans to the board";
 

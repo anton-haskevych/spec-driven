@@ -185,3 +185,12 @@ test("a competing close tells the author where their refused tick was kept", asy
   expect(world.told.lines).toContainEqual(expect.stringMatching(/^Your tick on alpha 1\.1 is not on the board: .*record status/));
   expect(world.wrongAtTheEnd()).toEqual([]);
 });
+
+test("a session hears whose words its own replaced when it had not seen them, and what they were", async () => {
+  using world = await started();
+  world.changes("taras", "alpha", "1", "rewords");
+  world.saves(ME, "1", "rewords", "1");
+  await calm(world);
+  expect(world.told.lines).toContain("Your change to task 1.1 in phase 1 of alpha replaced taras's. Theirs was: \"words 1\"");
+  expect(world.wrongAtTheEnd()).toEqual([]);
+});

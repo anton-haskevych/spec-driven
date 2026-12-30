@@ -13,7 +13,7 @@ import { planning } from "../plan/intents";
 import { stampOps } from "../sessions/stamp";
 import { sendGroup } from "../sync/send";
 import { valueOf } from "./hub-fixture";
-import type { RecordCommit } from "../record/event-rules";
+import { readTold, type RecordCommit } from "../record/event-rules";
 import type { RecordReadPort } from "../record/read";
 import type { RecordPort } from "../record/ref";
 import { viewOfTexts, type RecordView } from "../record/view";
@@ -63,8 +63,8 @@ export function historyOf(record: FakeRecord): RecordHistory {
     const { parent, files, message } = record.commits.get(sha)!, before = record.filesAt(parent);
     const paths = [...new Set([...before.keys(), ...files.keys()])].filter((path) => before.get(path) !== files.get(path));
     const marker = /^Spec-Change: (\S+)$/m.exec(message)?.[1];
-    const bySession = paths.flatMap(sessionOfPath)[0];
-    return { person: /^Person: (.+)$/m.exec(message)?.[1] ?? "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
+    const bySession = paths.flatMap(sessionOfPath)[0], told = [...message.matchAll(/^Spec-Told: (.+)$/gm)].flatMap(([, line]) => readTold(line!) ?? []);
+    return { ...(told.length && { told }), person: /^Person: (.+)$/m.exec(message)?.[1] ?? "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
   };
   return {
     contains: (tip, commit) => chain(tip).includes(commit),
@@ -79,8 +79,8 @@ export function historyOf(record: FakeRecord): RecordHistory {
     },
     versions: (path, from, tip) => ({ ok: true, value: !chain(tip).includes(from) ? "replaced" : [from, ...chain(tip).slice(0, chain(tip).indexOf(from)).reverse()]
       .flatMap((sha, index) => {
-        const text = record.filesAt(sha).get(path), { marker } = commitAt(sha);
-        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
+        const text = record.filesAt(sha).get(path), { marker, person, bySession } = commitAt(sha);
+        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && { person, ...(marker && { marker }), ...(bySession && { bySession }) }) }];
       }) }),
   };
 }

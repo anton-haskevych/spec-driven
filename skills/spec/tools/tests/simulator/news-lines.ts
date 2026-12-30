@@ -8,6 +8,8 @@ export type Said =
   | { facts: readonly string[]; by?: { names: string | undefined; about: readonly string[] } }
   | { lost: string; to?: string }
   | { notKept: true }
+  // `theirs`: what the session's own change took the place of.
+  | { replaced: string; theirs: string; who: string }
   // It isn't so, or nobody here knows such a line.
   | { wrong: string };
 
@@ -49,5 +51,6 @@ const LINES: readonly (readonly [RegExp, Read])[] = [
   }],
   [/^(?:(\w+) took|Nobody holds) phase (\w+) of alpha/, ([to, phase]) => ({ lost: phase!, ...(to && { to }) })],
   [/^Your tick on .* is not on the board: .*record status/, () => ({ notKept: true })],
+  [/^Your change to task (\S+) in phase (\w+) of alpha replaced (\w+)'s\. Theirs was: "(.+)"$/, ([task, phase, who, theirs]) => ({ replaced: `words alpha ${phase} ${task}`, theirs: theirs!, who: who! })],
   [/^Your .* was not kept/, () => ({ notKept: true })],
 ];

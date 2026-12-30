@@ -3,7 +3,7 @@ import { read, type Hub } from "../hub/open";
 import { storeWrite } from "../record/confirm-write";
 import { confirmedIn, type RecordHistory } from "../record/confirmed";
 import { ALL_OF_IT_IS_HERE } from "../sessions/dropped-changes";
-import { withMarker } from "../record/event-rules";
+import { withMarker, type Told } from "../record/event-rules";
 import { kindOf } from "../record/change-kinds";
 import { changeWords } from "../record/change-words";
 import { nextGroup, type Group, type GroupPorts } from "../record/next-group";
@@ -13,6 +13,7 @@ import type { RecordView } from "../record/view";
 import { withBoardLayout } from "../record/write";
 import { crewId } from "../runtime/identity";
 import { noteStands } from "./note-stands";
+import { whoIsTold } from "./who-is-told";
 
 export interface SendPorts extends Omit<GroupPorts, "tooEarly"> {
   hub: Hub;
@@ -73,7 +74,7 @@ async function sendOnce(ports: SendPorts, stuck: ReadonlyMap<string, string>, ow
   const silent = group.wait.find(({ behind }) => behind === "remote"), early = group.wait.find(({ behind }) => behind === "older changes" || behind === "publication");
   if (!group.send.length) return silent ? { kind: "problem", reason: silent.reason } : early ? { kind: "blocked", reason: early.reason } : { kind: "nothing" };
   const began = now();
-  const tip = commitAll(record, board, group);
+  const tip = commitAll(record, board, group, whoIsTold(group.send, sha, history));
   if (!tip.ok) return stillQueued(ports, group, tip.reason);
   if (!owns()) return { kind: "nothing" };
   const pushed = record.push(tip.value, board.tip);
@@ -92,11 +93,11 @@ function stillQueued({ hub }: SendPorts, { send }: Group, reason: string, denied
   return { kind: "problem", reason: noted.ok ? reason : noted.reason };
 }
 
-function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }: Group) {
+function commitAll({ commit }: SendPorts["record"], board: RecordView, { send }: Group, told: readonly Told[][]) {
   let base: Tip = board.tip;
   let last: ReturnType<RecordPort["commit"]> = { ok: false, reason: "nothing to send" };
   for (const [index, { change, changes, message }] of send.entries()) {
-    last = commit(base, index === 0 ? withBoardLayout(changes, board) : changes, withMarker(message, change.marker));
+    last = commit(base, index === 0 ? withBoardLayout(changes, board) : changes, withMarker(message, change.marker, told[index]));
     if (!last.ok) return last;
     base = { kind: "at", sha: last.value };
   }

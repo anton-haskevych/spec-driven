@@ -1,5 +1,5 @@
 import { hasCommit } from "../core/local-commits";
-import { IMPORT_TRAILERS } from "./event-rules";
+import { IMPORT_TRAILERS, readTold, TOLD_TRAILER } from "./event-rules";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
 import { bringCommit } from "../core/bring-commit";
 import type { Git } from "../core/git";
@@ -23,42 +23,45 @@ export function gitHistory(git: Git, blobs: Blobs): RecordHistory {
 }
 
 const MARKER = "%(trailers:key=Spec-Change,valueonly,separator=%x2C)";
+const TOLD = `%(trailers:key=${TOLD_TRAILER},valueonly,separator=%x1d)`;
 
 function versionsOf(git: Git, blobs: Blobs, path: string, { from, tip }: { from: string; tip: string }): Result<DocumentVersion[] | "replaced"> {
   if (!bringCommit(git, tip)) return { ok: false, reason: "the board's newest version can't be read" };
   // A tip brings everything before it, so what is missing here is not before it.
   const passes = hasCommit(git, from) ? git.run(["merge-base", "--is-ancestor", from, tip]) : { code: 1, stderr: "" };
   if (passes.code !== 0) return passes.code === 1 ? { ok: true, value: "replaced" } : { ok: false, reason: `the board's history can't be read: ${passes.stderr.trim()}` };
-  const log = git.out(["log", "--reverse", "--first-parent", "--no-renames", "--raw", "--no-abbrev", `--format=%x1e%H%x1f${MARKER}`, `${from}..${tip}`, "--", path]), first = blobs.blobIdsByPath(from);
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--raw", "--full-diff", "--no-abbrev", `--format=%x1e%H%x1f${MARKER}%x1f%an`, `${from}..${tip}`, "--", path]), first = blobs.blobIdsByPath(from);
   if (!log.ok) return log;
   if (!first.ok) return first;
   const after = log.value.split("\x1e").slice(1).map((entry) => {
     const [head = "", ...rest] = entry.split("\n");
-    const [commit, marker] = head.split("\x1f");
-    const [, , , blob = "", kind] = rest.find((line) => line.startsWith(":"))?.split(/\s/) ?? [];
-    return { commit, ...(marker && { marker }), blob: kind === "D" ? undefined : blob };
+    const [commit, marker, person] = head.split("\x1f"), rows = rest.filter((line) => line.startsWith(":")).map((line) => line.split("\t"));
+    const [, , , blob = "", kind] = rows.find(([, name]) => name === path)?.[0]?.split(" ") ?? [];
+    // Its author's session is in the same commit.
+    const bySession = rows.flatMap(([, name = ""]) => sessionOfPath(name))[0];
+    return { commit, person, ...(marker && { marker }), ...(bySession && { bySession }), blob: kind === "D" ? undefined : blob };
   });
-  const all: { commit?: string; marker?: string; blob: string | undefined }[] = [{ commit: from, blob: first.value.get(path) }, ...after];
+  const all: (Omit<DocumentVersion, "text"> & { blob: string | undefined })[] = [{ commit: from, blob: first.value.get(path) }, ...after];
   const texts = blobs.readBlobs([...new Set(all.flatMap(({ blob }) => blob ?? []))]);
   if (!texts.ok) return texts;
   return { ok: true, value: all.map(({ blob, ...marked }) => blob === undefined ? marked : { ...marked, text: texts.value.get(blob) ?? "" }) };
 }
 
 function commitsBetween(git: Git, from: string | undefined, tip: string): Result<RecordCommit[]> {
-  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "-z", "--format=%x1e%an%x1f%s%x1f" + MARKER + "%x1f" + IMPORT_TRAILERS, from === undefined ? tip : `${from}..${tip}`, "--"]);
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "-z", "--format=%x1e%an%x1f%s%x1f" + MARKER + "%x1f" + IMPORT_TRAILERS + "%x1f" + TOLD, from === undefined ? tip : `${from}..${tip}`, "--"]);
   if (!log.ok) return log;
   return {
     ok: true,
     value: log.value.split("\x1e").slice(1).map((entry) => {
       const [head = "", ...rows] = entry.split("\0");
       const paths = rows.map(row => row.replace(/^\n/, "")).filter(Boolean);
-      const [person = "", subject = "", marker = "", trailers = ""] = head.split("\x1f");
+      const [person = "", subject = "", marker = "", trailers = "", said = ""] = head.split("\x1f");
       const imported = trailers.split(",").flatMap(line => {
         const id = /^(c[1-9]\d*) [a-f0-9]{40}$/.exec(line)?.[1];
         return id && paths.includes(cardDocPath(id)) && paths.includes(sourceDocPath(id, "a")) ? [id] : [];
       });
-      const bySession = paths.flatMap(sessionOfPath)[0];
-      return { person, subject, paths, ...(imported.length && { imported }), ...(bySession && { bySession }), ...(marker && { marker }) };
+      const bySession = paths.flatMap(sessionOfPath)[0], told = said.split("\x1d").flatMap((line) => readTold(line) ?? []);
+      return { person, subject, paths, ...(told.length && { told }), ...(imported.length && { imported }), ...(bySession && { bySession }), ...(marker && { marker }) };
     }),
   };
 }

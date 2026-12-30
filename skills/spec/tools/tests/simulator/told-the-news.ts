@@ -35,7 +35,7 @@ export const MOMENTS = ["died before it printed", "died before it saved", "a cha
 export type Moment = (typeof MOMENTS)[number];
 
 export function toldTheNews(origin: SharedOrigin, reached: Set<Moment>) {
-  const minds = new Map<string, Mind>(), wrong: string[] = [], lines: string[] = [], known = new Map<string, Facts>();
+  const minds = new Map<string, Mind>(), wrong: string[] = [], lines: string[] = [], known = new Map<string, Facts>(), first = origin.record.tip!;
   // Sessions whose claim went since they took it, and everybody who ever had one.
   const lost = new Set<string>(), holders = new Set<string>();
   origin.replaced = origin.freed = ({ claim }) => void lost.add(claim.sessionId);
@@ -127,6 +127,11 @@ export function toldTheNews(origin: SharedOrigin, reached: Set<Moment>) {
         else if ("notKept" in said) {
           reached.add("an own change was not kept");
           mind.notKept++;
+        } else if ("replaced" in said) {
+          const { replaced: fact, theirs, who } = said, all = commits(first, at) ?? [];
+          const own = all.findLastIndex((commit) => commit.session === session && commit.before.get(fact) === theirs && commit.after.get(fact) !== theirs);
+          const made = all.slice(0, Math.max(own, 0)).findLast((commit) => commit.after.get(fact) === theirs && commit.before.get(fact) !== theirs);
+          if (made?.person !== who) say("heard that it replaced something, and it didn't");
         } else if ("lost" in said) {
           if (said.to && !holders.has(said.to)) say("heard of somebody who never had it");
           if (mind.holds !== said.lost) return;
