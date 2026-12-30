@@ -11,7 +11,21 @@
     {
       "id": "6.9",
       "text": "Give each kind of saved change one row with everything the sender, the news and the starts ask about it",
-      "done": false
+      "done": true,
+      "evidence": "c2907965e98c8d11e13fcb32f16088ec951cf115 on origin/feat/local-first-commands-pr-j",
+      "doneAt": "2026-12-30T04:13:01.135Z",
+      "doneBy": "7e7e1bb3-23cf-4f91-9502-9fcaab3bbb68",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "7e7e1bb3-23cf-4f91-9502-9fcaab3bbb68"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-j"
     }
   ]
 }
