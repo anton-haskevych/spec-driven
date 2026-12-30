@@ -17,7 +17,7 @@ export interface StartedReads {
   known: Known;
   // Absent: it saves nothing, so it takes nobody's turn.
   turns?: FolderTurns;
-  // The folder that somebody wants to see as it is now.
+  // The folder of whoever wants to see something.
   own?: string;
   finished: Promise<ReadonlyMap<string, Result<FilesRead>>>;
 }
@@ -30,16 +30,18 @@ interface Clone {
 
 interface ReadsRequest extends Clone {
   now: number;
-  // The folder that is read whatever is remembered of it.
+  // The folder of whoever wants to see something. A crew has none.
   own?: string;
+  // It is read whatever is remembered of it, and not only when its commit is new.
+  readsOwn?: boolean;
   saves: boolean;
 }
 
 // Nothing else a board needs decides about the own folder, so Git can read it while the board is put together. Somebody waits
 // for every board, so folders whose turn has come are left to the process behind it (board/catch-up.ts).
-export function startReads({ git, asyncRunner, trees, own, now, saves }: ReadsRequest): StartedReads {
+export function startReads({ git, asyncRunner, trees, own, readsOwn, now, saves }: ReadsRequest): StartedReads {
   const known = knownFolders(git), turns = saves ? folderTurns(git, now) : undefined;
-  const mine = toCheck(trees, known).filter(({ files, path }) => files && path === own).map(({ path }) => path);
+  const mine = toCheck(trees, known).filter(({ files, path }) => readsOwn && files && path === own).map(({ path }) => path);
   const finished = Promise.all(mine.map(async (path) => [path, await editedFiles(asyncRunner, { path })] as const)).then((read) => new Map(read));
   // A board that can't be put together never asks for them.
   finished.catch(() => undefined);
@@ -81,7 +83,7 @@ export async function lookTogether({ git, asyncRunner, trees, main, now, activit
   const changed = changedSince(toCheck(trees, known).filter(({ path }) => !finished.has(path)), now, activity);
   // A new commit in the own folder. Whoever reads it too, this one shows it.
   const mustRead = changed.filter((path) => path === own);
-  // Whoever shows its own folder leaves what changed elsewhere to the process behind it, when there is one.
+  // Whoever only shows something leaves what changed elsewhere to the process behind it, when there is one.
   const due = turns && own !== undefined ? changed.filter((path) => path === own || !known.has(path)) : changed;
   let read: ReadonlySet<string> = new Set(due);
   let followsMain = trees.some(({ path, head }) => known.get(path)?.head === head && known.get(path)?.main !== main);

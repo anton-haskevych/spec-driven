@@ -78,12 +78,13 @@ test("whoever waits for an answer reads no folder whose turn has come. The look 
 
 test("a board that is only shown reads its own folder. The process behind it reads what changed elsewhere, and a crew after that nothing", async () => {
   using at = manyFolders(30);
-  const show = async () => { valueOf(await loadBoardInputs(at.root, { local: false, readNow: "own", onlyShows: true }, at.deps, at.deps.now())); };
+  const show = (readNow: "own" | "nothing") => at.during(async () => { valueOf(await loadBoardInputs(at.root, { local: false, readNow, onlyShows: true }, at.deps, at.deps.now())); });
   await look(at.crew());
   at.later(20);
   at.commit("/w/3");
   at.folders.get("/w/3")!.commits = "docs/specs/beta/design.md\0";
-  expect((await at.during(show)).statuses).toEqual([at.root]);
+  expect((await show("own")).statuses).toEqual([at.root]);
+  expect((await show("nothing")).statuses).toEqual([]);
   expect((await at.during(() => catchUpOnFolders(at.root, at.deps, at.deps.now))).statuses).toEqual(["/w/3"]);
   expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/3")).toMatchObject({ committed: ["beta"], files: { busy: false } });
   at.later(1);

@@ -46,7 +46,7 @@ function clone(names: readonly string[], origin = true) {
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
       const { main = "main-1", own, saves = true, ...request } = rest;
       const about = { git, asyncRunner, trees };
-      const found = valueOf(await lookAtFolders({ ...about, now: new Date(now), baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], started: startReads({ ...about, now, saves, ...(own !== undefined && { own }) }), ...request }));
+      const found = valueOf(await lookAtFolders({ ...about, now: new Date(now), baseSha: main, forceLive: new Set(), thisHost: "laptop", sessions: [], docs: [], tips: [], started: startReads({ ...about, now, saves, ...(own !== undefined && { own, readsOwn: true }) }), ...request }));
       return { ...found, specs: Object.fromEntries(found.scans.map(({ workspace, specs }) => [workspace.path.slice(3), specs])), asked: [...asked].sort() };
     },
   };

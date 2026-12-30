@@ -20,9 +20,8 @@ export interface SeenSession {
   at: number;
 }
 
-// `nothing`: a look that others take as often as they like. `own`: the folder the command runs in as it is
-// now, because whoever just edited something there wants to see it. What changed elsewhere shows once the process behind the
-// command read it (catch-up.ts). `all`: the check before work starts. What was remembered could hide a finished task
+// `nothing`: a look that others take as often as they like. `own`: also the folder the command runs in, because whoever just
+// edited something there wants to see it. `all`: the check before work starts. What was remembered could hide a finished task
 // or somebody at work.
 export type ReadNow = "nothing" | "own" | "all";
 
