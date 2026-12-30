@@ -4,7 +4,7 @@ import { contextPack } from "../commands/context";
 import type { RemotePayload } from "../claims/remote-payload";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { legacyClaudeRef } from "../sessions/own";
-import { savedMessage, type SavedCopy } from "../sessions/saved-copy";
+import type { SavedCopy } from "../sessions/saved-copy";
 import { sessionDocPath, type SessionActor, type SessionDoc } from "../sessions/session-doc";
 import { joinedCheckout } from "./command-deps";
 import { contextDeps } from "./context-fixture";
@@ -31,18 +31,16 @@ async function pickup({ remote, session = registered, saved, actor }: {
     const { seams, record } = joinedCheckout(tree, [phaseDoc({ handoff })]);
     seedRecord(record, { [sessionDocPath(session.ref)]: session });
     const runner = stubRunner([
-      [["git", "fetch"], {}],
       // A project has its plans on the board only with an origin.
       [["git", "remote", "get-url", "origin"], { stdout: "/origin" }],
-      [["git", "log", "-1", "--format=%B"], { stdout: saved && savedMessage({ spec, phase }, saved) }],
     ]);
     return await contextPack(tree.root, { mode: "execute", name: spec, hint: phase }, contextDeps({
       runner, seams, env: { CLAUDE_CODE_SESSION_ID: id }, now,
-      origin: {
-        claims: async () => ({ ok: true, value: remote ? [{ ...remote, status: "remote" }] : [] }),
-        copies: async () => ({ ok: true, value: saved ? [{ phase, sha: "a".repeat(40) }] : [] }),
-        branch: async () => ({ ok: false, absent: true, reason: "no branch" }),
-      },
+      origin: () => ({
+        claims: remote ? [{ ...remote, status: "remote" }] : [], isFresh: true,
+        copies: () => ({ found: { ok: true, value: saved ? [{ ...saved, phase, sha: "a".repeat(40) }] : [] }, missing: [] }),
+        branch: () => ({ ok: false, absent: true, reason: "no branch" }),
+      }),
     }));
   } finally { tree.cleanup(); }
 }

@@ -7,6 +7,7 @@ import { ask, answer, questionsOf, NOBODY_ASKS } from "../crew/run-notes";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { CLOUD, inCloud as setup } from "./cloud-in-hub";
 import { OWN } from "./crew-tick-fast";
+import { bookkeeping } from "../hub/change";
 import { valueOf } from "./hub-fixture";
 
 let crew: CrewInHub | undefined;
@@ -240,4 +241,31 @@ test("an instruction never hides an answer that got lost", async () => {
   noted(f, "No weekends");
   expect(await f.tick("--no-launch")).toContain("alpha execute 1 still follows the older instructions: not sent. The answer to its question got lost");
   expect(f.told.filter((text) => text.includes("No weekends"))).toEqual([]);
+});
+
+// A round that asked origin and got no answer.
+const failedRound = (f: CrewInHub) => valueOf(bookkeeping.markTried(f.crews.hub, f.crews.project, f.now(), "Could not resolve host"));
+
+test("while origin is away, the worker's last known commit still counts and nobody says that it is lost", async () => {
+  const f = await inCloud();
+  f.later(3);
+  failedRound(f);
+  const said = await f.tick("--no-launch");
+  expect(said).not.toContain("could not be read");
+  expect(f.row().state).toBe("started");
+});
+
+test("one whose time is up during an outage stays until origin was asked again, so its last push comes home", async () => {
+  const f = await inCloud();
+  await f.giveUp();
+  f.later(6);
+  failedRound(f);
+  expect(await f.tick("--no-launch")).toContain("origin has not answered since its time was up");
+  expect(f.row().state).toBe("started");
+  f.origin.log += "\x1ec2\x1fLast\x1fSaved in time\x1f";
+  f.origin.tip = "c2";
+  f.round();
+  valueOf(f.crews.store.change(all => ({ ok: true, value: { ...all, workers: all.workers.map(w => ({ ...w, cloud: { ...w.cloud!, carried: "c2" } })) } })));
+  await f.tick("--no-launch");
+  expect([f.row().state, f.row().cloud?.lastWords?.text]).toEqual(["ended", expect.stringContaining("Saved in time")]);
 });

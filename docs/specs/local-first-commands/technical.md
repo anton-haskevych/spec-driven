@@ -25,14 +25,12 @@ Built in phase 3. `loadSpecsAround` and `loadEverySpec` (`mainline/load-specs.ts
 
 ## No waiting for GitHub
 
-`dispatch.ts` calls `bringUpToDate` before board commands. After new PR data that also runs `settle`, which can write. Commands that look or save start this in the background and answer.
+Each command says what it `needs`: `none`, `hub` or `fresh` ([why](ledger/decision-showing-and-starting-ask-different-questions.md)). `hub` answers from what was heard last, and `sync/look-soon.ts` starts a look behind it, at most once a minute. `fresh` waits: claims, launches, crew starts, merges, releases and pushes. Whatever passes `after` or `every: 0` keeps waiting too. PRs are settled onto the board by a process that the round starts.
 
-Say what each command needs in one place: replace the `board` predicate in `dispatch.ts` with `none`, `hub` or `fresh`. `fresh` is for claims, launches, crew starts, merges, releases and pushes. Ticks, notes, questions, owner and card edits save in the hub, so they are `hub`. Don't derive it from `onlyLooks`: that answers who may write, and it leaves `context` out. `context` refreshes on its own path (`commands/context.ts`, `context/pick-up.ts`), which changes too.
+`context` reads claims, branches and saved copies from the hub (`context/on-origin.ts`), and says what is still on its way ([why](ledger/decision-origins-list-is-not-its-commits.md)). Claims of ended sessions are noted as closings, and the sender gives them back. "Stopped here" needs claims under three minutes old, else it says "last worked here".
 
-Hooks already do this: `sync/look-soon.ts` starts a look at most once a minute. Whatever passes `after` or `every: 0` (crew starts, launches) keeps waiting, because it asks for certainty.
-
-- `observedBranches` in `sync/cloud-tips.ts` accepts only observations as new as the last attempt, so one failed round hides all cloud workers. Drop that condition and answer with the time of the last good round, from the same query as `pushedBranch`, which already does. Silence is already measured to that time.
-- Session start wakes the sender when something is unsent. Claude's `SessionStart` hook matches `resume` and `compact` only. Changing `codex-hooks/hooks.json` holds the Codex release until Anton approves the hook (`gotcha-changed-codex-hooks-stop-the-codex-install`), so use its existing events.
+- A failed round no longer hides cloud workers: `cloudReader` asks `pushedBranch` for each. One whose time is up isn't handed over by a branch read before that. Silence at Codex counts to the last look that got an answer, and a crew's look remembers how far that was (`cloudReadAt`).
+- Session start and prompts start a look for the project of the session's spec, or of its folder, and the look wakes the sender. Claude's hook also matches `startup`. Changing `codex-hooks/hooks.json` holds the Codex release until Anton approves the hook (`gotcha-changed-codex-hooks-stop-the-codex-install`), so use its existing events.
 
 ## Starts
 

@@ -5,7 +5,7 @@ import type { Result } from "../core/result";
 import { phaseFolders } from "../sessions/phase-folders";
 import { leftOutNames } from "../sessions/saved-edits-rules";
 import { sameHost } from "../sessions/session-doc";
-import { readCopies, type CopyRef, type FoundCopy } from "../sync/read-copies";
+import type { FoundCopy } from "../sync/read-copies";
 import { fromHub } from "../workspaces/clone-hub";
 import { folderId } from "../workspaces/folder-id";
 import { canonicalPath } from "../workspaces/list";
@@ -20,8 +20,7 @@ export interface CopiesHere {
 }
 
 // Not the one with what is in this very folder, and none that was restored or turned down here already.
-export function copiesFor(git: Git, phases: readonly string[], listed: Result<CopyRef[]>, host: string): CopiesHere {
-  const read = listed.ok ? readCopies(git, listed.value.filter(({ phase }) => phases.includes(phase))) : listed;
+export function copiesFor(git: Git, read: Result<FoundCopy[]>, host: string): CopiesHere {
   if (!read.ok) return { copies: [], activity: [], problem: `Whether somebody left unsaved edits was not checked: ${read.reason}.` };
   if (!read.value.length) return { copies: [], activity: [] };
   const top = git.out(["rev-parse", "--show-toplevel"]), here = top.ok ? canonicalPath(top.value) : "", made = folderId(here), found = fromHub(git, phaseFolders), rows = found?.ok ? found.value.filter((row) => row.folder === here) : [];
@@ -41,3 +40,6 @@ export function copyLine(spec: string, copy: FoundCopy, me: string | undefined, 
     ...(leftOut.length ? [`Not in it: ${leftOutNames(leftOut)}.`] : []),
     `Ask once whether to restore it, before the first edit: \`edits restore ${spec} ${phase}\`, or \`edits discard ${spec} ${phase}\` when nobody wants it.`].join(" ");
 }
+
+export const notHereLine = (spec: string, phase: string): string =>
+  `Somebody left unsaved work on phase ${phase}, and it is still on its way to this computer. Once you have the phase, \`edits restore ${spec} ${phase}\` gets it.`;

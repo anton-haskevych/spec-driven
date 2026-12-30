@@ -29,6 +29,8 @@ export interface LastLook {
   awaited: AwaitedPulls;
   // The commit of each cloud worker that was brought home, or found to be in the way, by the worker's row.
   tips: Facts;
+  // When origin had last been asked about its cloud workers that say nothing when they need somebody.
+  cloudReadAt?: number;
   // It found no slot when so many were free.
   slotsFree?: number;
   // Nobody knew what came of a start.
@@ -108,13 +110,13 @@ export function lookText({ specs, excluded, producers, ...look }: LastLook): str
 export function lookIn(text: string | undefined): LastLook | undefined {
   const saved = text === undefined ? undefined : parseJson(text);
   if (!isRecord(saved) || typeof saved.at !== "number") return undefined;
-  const { at, slotsFree, unanswered, cloudHeld } = saved;
+  const { at, cloudReadAt, slotsFree, unanswered, cloudHeld } = saved;
   const names = (value: unknown) => new Set(Array.isArray(value) ? value.filter((each) => typeof each === "string") : []);
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
     needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), tips: facts(saved.tips), awaited: awaitedIn(saved.awaited),
-    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }), ...(cloudHeld === true && { cloudHeld }) };
+    ...(typeof cloudReadAt === "number" && { cloudReadAt }), ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }), ...(cloudHeld === true && { cloudHeld }) };
 }
 
 function awaitedIn(saved: unknown): AwaitedPulls {

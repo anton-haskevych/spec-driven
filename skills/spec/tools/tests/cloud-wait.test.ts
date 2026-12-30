@@ -30,10 +30,11 @@ async function waiting(row: Partial<Worker>, tip?: string) {
   const { run: git } = f.deps.runner;
   f.deps.runner.run = (argv, options) => argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" }
     : argv[1] === "log" ? { code: 0, stdout: "\x1ec1\x1fStart\x1f\x1fSpec-Session: cse_01", stderr: "" } : git(argv, options);
+  let skipped = 0;
   const origin = fakeOrigin(), began = f.now(), later: { at: number; tip: string }[] = [];
   origin.watched.add(BRANCH);
   origin.cloud.set(BRANCH, tip ?? "c0");
-  const ports = originPorts(origin, () => began + 1 + f.clock.now());
+  const ports = originPorts(origin, () => began + 1 + skipped + f.clock.now());
   f.waiting.upkeep = () => ({ ok: true, value: { ...upkeepOn(hub, project, { ...ports, async remote(known) {
     for (const push of later) if (push.at <= f.clock.now()) origin.cloud.set(BRANCH, push.tip);
     return ports.remote(known);
@@ -41,7 +42,7 @@ async function waiting(row: Partial<Worker>, tip?: string) {
   // The launch looked at origin before.
   const upkeep = f.waiting.upkeep("", f.deps.runner, f.deps.asyncRunner);
   await valueOf(upkeep).refresh({ every: 0 });
-  return { ...f, origin, withoutBoard, pushes: (at: number, pushed: string) => void later.push({ at, tip: pushed }) };
+  return { ...f, later: (minutes = 10) => { skipped += minutes * MINUTE; f.later(minutes); }, origin, withoutBoard, pushes: (at: number, pushed: string) => void later.push({ at, tip: pushed }) };
 }
 
 test("a push to its branch ends the wait within a round, and the commit that was brought home doesn't", async () => {

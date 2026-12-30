@@ -7,6 +7,12 @@ export const RETRY_MS = 60_000;
 // GitHub counts these calls, Git's are free. A command that only looks has less need of them than a crew that waits.
 export const PULLS_EVERY_MS = 30_000;
 
+// The branches and copies of others. Nobody waits for those, and a round of an older version doesn't read them.
+const LEFT_EVERY_MS = 60_000;
+
+export const leftDue = ({ left, problem }: { left: number; problem?: unknown }, now: number, every: number): boolean =>
+  problem === undefined && now - left >= Math.max(every, LEFT_EVERY_MS);
+
 export interface Due {
   now: number;
   every: number;

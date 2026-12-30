@@ -65,7 +65,7 @@ export function manyFolders(count: number) {
     return answer(argv, cwd) ?? stub.run(argv, options);
   } };
   const deps = crewDepsOn(runner, { asyncRunner, claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
-    upkeep: () => ({ ok: true, value: { hub, project: PROJECT, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "not asked" }), current: async () => {}, refresh: async () => { saw(hub, main(tip), now); return true; } } }) });
+    upkeep: () => ({ ok: true, value: { hub, project: PROJECT, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "not asked" }), settle: async () => {}, current: async () => {}, refresh: async () => { saw(hub, main(tip), now); return true; } } }) });
   seed(hub, root, count, now);
 
   return {

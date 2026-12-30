@@ -87,6 +87,9 @@ async function finish({ unpushed = 0, edited = "" } = {}) {
     [log, { stdout: `\0${HEAD}\0${TIP}\0work\0` }],
     // Nothing in the folder's commits that main lacks.
     [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { stdout: "m" }],
+    // Its specs come from the folder.
+    [["git", "cat-file", "-e", "m^{commit}"], { code: 1 }],
+    [["git", "rev-parse", "--show-prefix"], { code: 1 }],
     [["git", "merge-base", "HEAD", "m"], { stdout: "m" }],
     [["git", "log", "-1", "--format=%H", "--grep=^docs(spec): snapshot", "HEAD"], {}],
     [["git", "diff", "--name-status", "--no-renames", "-z", "m", "HEAD"], {}],

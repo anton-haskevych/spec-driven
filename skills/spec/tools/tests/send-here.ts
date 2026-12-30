@@ -9,7 +9,7 @@ import { senderPorts, workPorts } from "../sync/sender-ports";
 import type { Runner } from "../core/run";
 import { cannedGh } from "./stub-runner";
 
-const runnersOf = (runner: Runner) => ({ runner, asyncRunner: cannedGh({ run: async (argv, options) => runner.run(argv, options) }, [[["gh"], { stdout: "[]" }]]) });
+export const runnersOf = (runner: Runner) => ({ runner, asyncRunner: cannedGh({ run: async (argv, options) => runner.run(argv, options) }, [[["gh"], { stdout: "[]" }]]) });
 
 // The look at the remote that every command begins with.
 export const lookHere = (dir: string, runner: Runner) => bringUpToDate(dir, runnersOf(runner), { every: 0 });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { pushClaim } from "./claims-in-hub";
 import { contextPack } from "../commands/context";
-import { systemOriginReads } from "../context/pick-up";
+import { systemOriginReads } from "../context/on-origin";
 import type { ContextRequest } from "../context/request";
 import { claim as claimOf } from "./factories";
 import { phaseCommand } from "../commands/phase";
@@ -16,15 +16,16 @@ import { isFinished, loadNodes } from "../graph/nodes";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
 import { readLocalPlans, specStatesAt } from "../plan/read-plans";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { phaseDocPath, prDocPath, specDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { roundFor } from "./after-round";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { seeOthersWork } from "./others-work";
 import { localProgressOr } from "../commands/local-progress";
-import { phaseDoc, specDoc, task } from "./record-factories";
+import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
 
 const NOW = new Date("2026-11-11T20:00:00Z");
 const STUB = "> On the board since 2026-11-11. This list is frozen; the board is the source.\n";
@@ -66,6 +67,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
       [specDocPath("alpha")]: specDoc({ name: "alpha", phases: ["1", "2"] }),
       [phaseDocPath("alpha", "1")]: phaseDoc({ id: "1", file: "phases/phase-1.md", tasks: [task({ id: "1.1", text: "first", done: true })] }),
       [phaseDocPath("alpha", "2")]: phaseDoc({ id: "2", file: "phases/phase-2.md", needs: ["1"], tasks: [task({ id: "2.1", text: "second" })] }),
+      [prDocPath("alpha", "default")]: prDoc({ group: "default", branch: "feat/alpha" }),
       [specDocPath("gamma")]: specDoc({ name: "gamma", phases: ["1"] }),
       [phaseDocPath("gamma", "1")]: phaseDoc({ id: "1", file: "phases/phase-1.md", tasks: [task({ id: "1.1", text: "only", done: true })] }),
     };
@@ -78,8 +80,8 @@ describe("one-spec readers of a joined spec (real git)", () => {
 
   describe("continuing a phase that Taras worked on from another machine", () => {
     const branch = "feat/alpha";
-    const origin = systemOriginReads(isolatedRunner, { run: async (argv, options) => isolatedRunner.run(argv, options) });
-    const pack = (request: Partial<ContextRequest> = {}) => contextPack(repo.dir, { mode: "execute", name: "alpha", ...request }, contextDeps({ runner: isolatedRunner, now: () => NOW, origin }));
+    const origin = systemOriginReads(isolatedRunner);
+    const pack = async (request: Partial<ContextRequest> = {}) => (await seeOthersWork(repo.dir, isolatedRunner, NOW.getTime()), contextPack(repo.dir, { mode: "execute", name: "alpha", ...request }, contextDeps({ runner: isolatedRunner, now: () => NOW, origin })));
     const newer = "# Phase 2\n\n**Goal:** two, as Taras left it.\n\n## Deliverables\n";
     let taras: ReturnType<TestRepo["clone"]>;
 
@@ -147,20 +149,15 @@ describe("one-spec readers of a joined spec (real git)", () => {
       } finally { write("Taras", "2026-11-11T14:00:00Z", "record: note alpha 2", {}); }
     });
 
-    test("an unreadable claim or an unreachable origin leaves the pack whole and says so", async () => {
+    test("while origin can't be read the pack keeps what was seen last, and says of nobody that they stopped", async () => {
+      expect(await pack()).toContain("two, as Taras left it.");
       taras.git("push", "-q", "origin", "HEAD:refs/spec-claims/alpha/2");
       try {
         const text = await pack();
         expect(text).toContain("Picked: Phase 2");
-        expect(text).toContain("Claims of other machines were not checked:");
+        expect(text).toContain("two, as Taras left it.");
+        expect(text).not.toContain("stopped here");
       } finally { deleteClaims(); }
-      repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
-      try {
-        const text = await pack();
-        expect(text).toContain("Picked: Phase 2");
-        expect(text).toContain("Claims of other machines were not checked:");
-        expect(text).toContain(`Newer ones on origin/${branch} could not be read`);
-      } finally { repo.git("remote", "set-url", "origin", repo.origin); }
     });
 
     const deleteClaims = () => { repo.git("push", "-q", "origin", "--delete", "refs/spec-claims/alpha/2"); };
@@ -173,7 +170,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(pack).toContain("Phase 2");
     expect(pack).toContain("- [ ] 2.1 second");
     expect(pack).not.toContain("frozen two");
-    expect(pack.split("\n")[1]).toBe("Board: live · plan v1");
+    expect(pack.split("\n")[1]).toBe("Board: plan v1");
     expect(runner.recordListings).toBe(0);
   });
 

@@ -13,5 +13,5 @@ name: `readPlansNow`, `originPlans`, `publishedPlansNow`, `.fetchTip()` and `fro
 - A new module that commands read or save with becomes a door only when its waiting variant has a name the rule knows.
 - A new function that waits and stands in a door needs its name in `lint/one-way-out.ts`.
 - A constant or a local helper in a module that pushes marks every importer. Move it out, as `OLDER_PLUGIN` and `readHolder` were.
-- Phase 4 replaces `board` in `dispatch.ts`. Then `refreshFirst` in `lint/exceptions.json` goes or changes with it.
+- Since phase 4 `waitFirst` in `lint/exceptions.json` names the commands and actions that need `fresh`.
 - Phase 7 still has to list who gets a full `systemRunner`, and to move `defaultBranch` out of `core/run.ts`: it can ask `gh`.

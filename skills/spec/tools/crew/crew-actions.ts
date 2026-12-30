@@ -1,3 +1,5 @@
+import type { BoardNeed } from "../core/board-need";
+
 // Every `crew` command, as data. Whoever has to know something about one of them asks here.
 
 interface ActionFacts {
@@ -7,32 +9,33 @@ interface ActionFacts {
   startsWork?: true;
   // It works while this clone's crews are still in the files of an older version.
   worksBeforeTheMove?: true;
-  // It shows nothing of the board and decides nothing by it, or reads the remote by itself.
-  needsNoBoard?: true;
+  needs: BoardNeed;
 }
 
 export const CREW_ACTIONS = {
-  board: { changes: false, worksBeforeTheMove: true },
-  overseer: { changes: false },
+  board: { changes: false, needs: "hub", worksBeforeTheMove: true },
+  overseer: { changes: false, needs: "hub" },
   // A worker that asks about its own work is noted as having heard it. That needs no overseer.
-  instructions: { changes: false, needsNoBoard: true },
-  check: { changes: false },
-  wait: { changes: false, worksBeforeTheMove: true, needsNoBoard: true },
-  note: { changes: true, needsNoBoard: true },
-  rotate: { changes: true, needsNoBoard: true },
-  start: { changes: true, startsWork: true },
-  resume: { changes: true, startsWork: true },
-  tick: { changes: true, startsWork: true },
-  launch: { changes: true, startsWork: true },
-  continue: { changes: true },
-  release: { changes: true },
-  message: { changes: true },
-  direct: { changes: true },
-  pause: { changes: true },
-  handoff: { changes: true },
-  ask: { changes: true },
-  answer: { changes: true },
-  "give-up": { changes: true },
+  instructions: { changes: false, needs: "none" },
+  check: { changes: false, needs: "hub" },
+  // It looks by itself for as long as it waits.
+  wait: { changes: false, needs: "none", worksBeforeTheMove: true },
+  note: { changes: true, needs: "none" },
+  rotate: { changes: true, needs: "none" },
+  start: { changes: true, needs: "fresh", startsWork: true },
+  resume: { changes: true, needs: "fresh", startsWork: true },
+  tick: { changes: true, needs: "fresh", startsWork: true },
+  launch: { changes: true, needs: "fresh", startsWork: true },
+  continue: { changes: true, needs: "fresh" },
+  release: { changes: true, needs: "fresh" },
+  message: { changes: true, needs: "hub" },
+  // The command it passes on says what that one needs.
+  direct: { changes: true, needs: "none" },
+  pause: { changes: true, needs: "none" },
+  handoff: { changes: true, needs: "none" },
+  ask: { changes: true, needs: "hub" },
+  answer: { changes: true, needs: "hub" },
+  "give-up": { changes: true, needs: "hub" },
 } as const satisfies Record<string, ActionFacts>;
 
 export type CrewAction = keyof typeof CREW_ACTIONS;

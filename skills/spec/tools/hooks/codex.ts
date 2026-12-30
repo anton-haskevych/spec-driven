@@ -12,7 +12,7 @@ import { fileTail } from "../sessions/usage";
 import { LONG_TURN_MS, noteTurnEnd } from "../sync/turn-ended";
 import { moveLine, sessionBudgetMemory } from "./context-budget";
 import { contextOutput } from "./context-output";
-import { newsAtHook, printAndMark } from "./hub-news";
+import { momentOf, newsAtHook, printAndMark } from "./hub-news";
 import { CODEX_WORDS, crewsHere } from "./overseer-lines";
 import { patchPaths, type PatchPaths } from "./codex-patch";
 import { clearHookState, ensurePrivateDir, hookDir } from "./codex-state";
@@ -78,8 +78,9 @@ function unsavedNotice(trees: readonly TreeCheck[]): string {
 // With each step, each prompt and when the thread is opened again.
 const TELLING = new Set(["PostToolUse", "UserPromptSubmit", "SessionStart"]);
 
-function newsFor({ session_id: id, hook_event_name: event }: HookInput) {
-  return typeof id === "string" && typeof event === "string" && TELLING.has(event) ? newsAtHook(crewId({ source: LOCAL_CODEX, id }), { isReopened: event === "SessionStart", isPrompt: event === "UserPromptSubmit" }) : undefined;
+function newsFor(input: HookInput) {
+  const { session_id: id, hook_event_name: event, cwd } = input;
+  return typeof id === "string" && typeof event === "string" && TELLING.has(event) ? newsAtHook(crewId({ source: LOCAL_CODEX, id }), { ...momentOf(input), cwd: typeof cwd === "string" && isAbsolute(cwd) ? cwd : undefined }) : undefined;
 }
 
 // What a chat that runs a crew, or ran one, has to hear. Every step of every thread asks, so the rest is loaded only for those.

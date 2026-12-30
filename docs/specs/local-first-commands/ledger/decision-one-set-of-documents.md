@@ -16,4 +16,3 @@ Don't call `loadNodes` for a new command.
 - **A file that main lacks counts only when Git doesn't track it.** A tracked one was removed on main while this checkout is behind.
 - **No table for links.** Searching the text takes about 30 ms for 560 specs.
 - **`list` still grows with the number of specs:** about 0.4 s of CPU for 560. Several thousand would need more.
-- `context` and `list` still wait for the refresh in `dispatch.ts` first. That is phase 4.

@@ -1,4 +1,5 @@
-import type { BoardInputs } from "../../board/inputs";
+import { isBaseGoodToShow, type BoardInputs } from "../../board/inputs";
+import { isGoodToShow } from "../../record/read";
 import { boardMe, loadBoardInputs } from "../../board/load";
 import type { SpecNode } from "../../graph/nodes";
 import { renderPreview } from "./render-preview";
@@ -60,7 +61,7 @@ export async function recommendCrew(root: string, spec: string, crews: ProjectCr
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<Recommendation>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec], readNow: "nothing" }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec], readNow: "nothing", onlyShows: true }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
@@ -94,8 +95,8 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
 }
 
 function unpublished(root: string, spec: string, { plans, base }: BoardInputs): string | undefined {
-  if (plans.record.kind === "read" && !plans.record.live) return "published board unavailable";
-  return planWriteProblem(root, plans, spec) ?? (base.fetch === "local" || !base.fetch.ok ? "published base unavailable" : undefined);
+  if (plans.record.kind === "read" && !isGoodToShow(plans.record)) return "published board unavailable";
+  return planWriteProblem(root, plans, spec) ?? (!isBaseGoodToShow(base) ? "published base unavailable" : undefined);
 }
 
 function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: Reads): CrewRun {
