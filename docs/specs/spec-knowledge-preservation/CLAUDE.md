@@ -10,6 +10,7 @@ related:
   - workflow-context: Keep irrelevant instructions out of the working context.
   - work-kinds: Preserve the difference between a decision, an implementation and a check.
   - faster-execute-context: Extend existing phase selection and recovery.
+  - local-first-commands: Save board changes here first. The coverage check travels with them.
   - cloud-workers: Deliver the same material facts to workers without local plugin access.
   - session-identity-and-handoffs: Preserve ownership and live handoffs when a plan changes.
 ---

@@ -5,6 +5,7 @@ One row per lesson with its applicability. Use the existing spec ledger format a
 ## Gotchas
 
 ## Principles
+- `docs/specs/_ledger/principle-a-saved-change-that-says-more-is-a-new-kind.md` — [general] — A saved change that says more is a new kind
 
 ## Domain
 
