@@ -35,7 +35,21 @@
     {
       "id": "6.2",
       "text": "Save a revision in the hub and return, apply it once also after a repeated command or a lost answer [D2]",
-      "done": false
+      "done": true,
+      "evidence": "7f19e0df06e8f9e6366e6bdf2237aa2c8a681bea on origin/feat/local-first-commands-pr-f",
+      "doneAt": "2026-12-30T05:51:15.136Z",
+      "doneBy": "4f8cd1b3-dc66-40e2-a2cc-45f83eacb236",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4f8cd1b3-dc66-40e2-a2cc-45f83eacb236"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-f"
     },
     {
       "id": "6.3",
