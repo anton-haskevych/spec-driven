@@ -87,7 +87,21 @@
     {
       "id": "1.6",
       "text": "Its folder goes with the ordinary cleanup once the phase is done, its documents are on main and its branch tip is on origin",
-      "done": false
+      "done": true,
+      "evidence": "797c4edf498bef7f55b0b4518a1993275b32964d on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T10:59:47.562Z",
+      "doneBy": "cloud-d8d9dbb1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-d8d9dbb1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     }
   ],
   "handoff": {
