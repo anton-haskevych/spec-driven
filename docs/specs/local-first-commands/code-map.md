@@ -26,7 +26,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/plan/revision/saved-revision.ts` | A saved revision becomes a plan change again | 6 |
 | `skills/spec/tools/plan/revision/save-here.ts` | Saves an approved revision once | 6 |
 | `skills/spec/tools/plan/ops/placed.ts` | The number and file a new phase keeps | 6 |
-| `skills/spec/tools/plan/replaced-rules.ts` | What a change replaced that its author had not seen (to build) | 6 |
+| `skills/spec/tools/plan/replaced-rules.ts` | What a change replaced that its author had not seen | 6 |
+| `skills/spec/tools/sync/who-is-told.ts` | Which sessions the commit of a change tells about it | 6 |
 
 ## Existing files touched
 
