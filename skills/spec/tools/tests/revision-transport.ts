@@ -70,11 +70,9 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
   expect(repo.git("rev-parse", "HEAD")).toBe(local);
   expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(main);
   const pushes = network().filter(argv => argv[1] === "push");
-  const publications = pushes.filter(args => args.includes("--atomic"));
-  const leases = publications.map(args => args.find(arg => arg.startsWith("--force-with-lease=" + RECORD_REF + ":")));
+  const leases = pushes.map(args => args.find(arg => arg.startsWith("--force-with-lease=" + RECORD_REF + ":")));
   expect(leases).toEqual([initial, advanced].map(tip => "--force-with-lease=" + RECORD_REF + ":" + tip));
-  expect(pushes.filter(args => !args.includes("--atomic")).map(args => args.slice(args.indexOf("origin") + 1)))
-    .toEqual([[expect.stringMatching(/^:refs\/spec-claims\//)]]);
+  expect(pushes.flatMap(args => args.filter(arg => arg.includes(":refs/")))).toEqual(pushes.map(() => expect.stringMatching(new RegExp("^[a-f0-9]{40}:" + RECORD_REF + "$"))));
   expect(network().some(argv => argv[1] === "clone")).toBeFalse();
   expect(calls.filter(argv => argv[1] === "fetch").map(argv => argv.at(-1))).toEqual([initial, advanced!]);
 }

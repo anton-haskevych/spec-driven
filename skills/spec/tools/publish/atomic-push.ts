@@ -23,25 +23,20 @@ function staleSpecLease(result: RunResult, refs: readonly string[], specRef: str
 interface Update { ref: string; sha: string; expected: string }
 
 export function pushTogether(git: Git, updates: readonly Update[], board: string,
-  { hooks, uncertain, claims = [] }: { hooks: boolean; uncertain: string; claims?: readonly string[] }): PushOutcome {
+  { hooks, uncertain }: { hooks: boolean; uncertain: string }): PushOutcome {
   const refs = updates.map(({ sha, ref }) => sha + ":" + ref);
   const leases = updates.map(({ ref, expected }) => "--force-with-lease=" + ref + ":" + expected);
   const result = git.run(["push", "--porcelain", "--atomic", ...NOTHING_ELSE, ...(hooks ? [] : ["--no-verify"]), ...leases, "origin", ...refs],
     { ...NETWORK, ...(hooks && PUSH_WITH_HOOKS), env: { ...NETWORK.env, LC_ALL: "C" } });
-  return atomicPush(result, refs, board, uncertain, claims);
+  return atomicPush(result, refs, board, uncertain);
 }
 
-function atomicPush(result: RunResult, refs: readonly string[], board: string, uncertain: string, claims: readonly string[]): PushOutcome {
+function atomicPush(result: RunResult, refs: readonly string[], board: string, uncertain: string): PushOutcome {
   if (staleSpecLease(result, refs, board)) return { kind: "refused" };
-  const outcomes = refs.map(pair => {
-    const ref = pair.slice(pair.indexOf(":") + 1);
-    return { ref, outcome: reply(result, ref) };
-  });
-  if (outcomes.some(({ ref, outcome }) => claims.includes(ref) && outcome.kind === "conflict"))
-    return { kind: "failed", reason: "Work assigned during publication" };
-  for (const { outcome } of outcomes) {
+  const outcomes = refs.map(pair => reply(result, pair.slice(pair.indexOf(":") + 1)));
+  for (const outcome of outcomes) {
     if (outcome.kind === "denied") return { kind: "failed", reason: outcome.reason };
   }
-  return outcomes.length && outcomes.every(({ outcome }) => outcome.kind === "confirmed")
+  return outcomes.length && outcomes.every(({ kind }) => kind === "confirmed")
     ? { kind: "pushed" } : { kind: "offline", reason: uncertain };
 }

@@ -15,6 +15,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
 import { stampedBy } from "../sessions/facts";
+import { isPlainObject } from "../record/document";
 import { recordPortsOf } from "../sync/write-ports";
 import type { RecordPort } from "../record/ref";
 import { writeRecord, type StoreWrite } from "../record/write";
@@ -24,7 +25,9 @@ import { planReadiness } from "./crew/proposed-readiness";
 import { observePlans } from "./crew/observe-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
+import { readAssignments } from "../plan/revision/assignments";
 import { saveRevision } from "../plan/revision/save";
+import { whoWorksThere } from "./who-works-there";
 import { revisionOptions } from "../plan/revision-scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
@@ -46,11 +49,12 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
     try {
-      if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
+      if (apply) return await applyRevision(projectDir, spec, draft.value, deps, also);
       const observed = await observePlans(projectDir, deps, [spec, ...also]);
       const { after, preview, nodes } = prepareRevision(projectDir, spec, draft.value, deps, also, observed.plans);
       const readiness = await planReadiness(projectDir, spec, observed, after, nodes);
-      return JSON.stringify({ ...preview, readiness });
+      const { rows, warnings } = readAssignments(gitAt(projectDir, deps.runner));
+      return JSON.stringify({ ...preview, assignments: rows.filter(row => row.spec === spec || also.includes(row.spec)), warnings, readiness });
     }
     catch (error) { return apply ? "plan: " + String(error) + ". Preserve the preview and check publication." : refused(String(error)); }
   }
@@ -64,6 +68,12 @@ export async function planCommand(projectDir: string, args: readonly string[], d
   const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
   if (!draft.ok) return refused(draft.reason);
   return applyDraft(projectDir, folder, draft.value, deps);
+}
+
+// Who works there is read after the save, also when a retry only finds that it arrived.
+async function applyRevision(projectDir: string, spec: string, preview: unknown, deps: JoinDeps, also: string[]): Promise<string> {
+  const { confirmed, line } = await saveRevision(projectDir, spec, preview, deps, also);
+  return confirmed && isPlainObject(preview) ? [...whoWorksThere(gitAt(projectDir, deps.runner), preview, deps.env), line].join("\n") : line;
 }
 
 async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown, deps: JoinDeps): Promise<string> {

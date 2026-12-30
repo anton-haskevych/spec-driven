@@ -1,5 +1,5 @@
 import { gitAt } from "../core/git";
-import { forgetClaims, holdInHub } from "./claims-in-hub";
+import { forgetClaims } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { directWork } from "../commands/crew/direct-crew";
@@ -14,7 +14,6 @@ import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import { joinDeps, phaseDeps } from "./command-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, OWN } from "./crew-tick-fast";
-import { claim } from "./factories";
 import { docOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { revisionFixture } from "./revision-fixture";
@@ -84,7 +83,7 @@ test("the current overseer moves a deployed check out of the release it blocks, 
 });
 
 test("an approval never moves apart from its work, its wait or the people waiting for it", async () => {
-  const { started, revise, record, runner } = crew();
+  const { started, revise, record } = crew();
   started();
   expect(await revise([MOVE])).toContain("phase 12 waited for it");
   expect(await revise([{ moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } }, RETARGET])).toContain("11.3, 11.4 must move with it");
@@ -94,8 +93,6 @@ test("an approval never moves apart from its work, its wait or the people waitin
   seedRecord(record, { [questionDocPath("alpha", "q2")]: questionDoc({ id: "q2", about: "alpha#11", answer: { text: "ok", by: "A", at: "now" } }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", answer: { text: "Yes", by: "Anton", at: "now" } }) });
   expect(await revise([MOVE, RETARGET])).toContain("answered approval");
-  holdInHub(gitAt(tree.root, runner), claim({ phase: "11" }));
-  expect(await revise([{ changeTask: { phase: "11", action: "add", texts: ["More"] } }])).toContain("assigned");
   expect((docOf(record, specDocPath("alpha")) as { planVersion: number }).planVersion).toBe(1);
 });
 

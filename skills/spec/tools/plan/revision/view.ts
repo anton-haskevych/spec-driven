@@ -74,7 +74,7 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, nodes: No
   const state = plans.state(folder);
   const stored = !plan ? fileHistory(diskReader(folder.dir)) : undefined;
   const { waiting } = readySet(state, nodes);
-  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "hub", claims);
+  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), claims);
   const ahead = plan && treeAheadLine(plan, diskReader(folder.dir), true);
   if (ahead) warnings.push(ahead);
   const targets = (ref: string) => parseRef(ref).target === name;
@@ -123,11 +123,9 @@ function render(view: ReturnType<typeof planView>) {
 }
 
 function assignmentLabels(rows: Assignment[]): string[] {
-  return rows.flatMap(({ holder, display }) => {
-    if (!display || display.kind === "claim") return [holder];
-    const { ref, person } = display;
-    if (!ref) return [holder];
-    const match = rows.find(({ display: claim }) => claim?.kind === "claim" && claim.local && claim.ref
+  return rows.flatMap(({ holder, kind, ref, person }) => {
+    if (kind === "claim" || !ref) return [holder];
+    const match = rows.find(claim => claim.kind === "claim" && claim.local && claim.ref
       && sameSession(ref, claim.ref) && (!person || person === claim.person));
     return match ? [] : [holder];
   });

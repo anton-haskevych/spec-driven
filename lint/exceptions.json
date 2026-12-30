@@ -2,7 +2,6 @@
   "counts": {
     "claims/origin-claims.ts": {"remote": 2, "why": "claims are taken and read on origin"},
     "claims/remote.ts": {"remote": 1, "why": "claims are taken and read on origin"},
-    "claims/revision-claim.ts": {"remote": 1, "why": "locks of a plan change, gone with phase 5a"},
     "commands/crew/background-ticks.ts": {"process": 2, "why": "starts the crew's coordinator"},
     "commands/crew/cloud-ports.ts": {"remote": 1, "why": "a cloud start checks the published plan"},
     "commands/crew/cloud-steps.ts": {"remote": 3, "why": "a cloud start checks the published plan"},
