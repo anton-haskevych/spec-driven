@@ -2,8 +2,8 @@
   "group": "B",
   "branch": "feat/spec-knowledge-preservation-pr-b",
   "number": 216,
-  "state": "green",
-  "headRefOid": "f1cddab99681c9a10c73b2245ed2412ac762055b",
+  "state": "open",
+  "headRefOid": "4d9b91a841ac20ff5264e840c2ae008baefcd8a5",
   "delivery": {
     "number": 216,
     "base": "main",
