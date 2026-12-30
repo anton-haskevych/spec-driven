@@ -10,21 +10,9 @@
   "pr": "C",
   "work": "code",
   "code": true,
-  "tasks": [
-    {
-      "id": "3.1",
-      "text": "Have the integration architect read every phase and what it links to, instead of only the first open one.",
-      "done": false
-    },
-    {
-      "id": "3.2",
-      "text": "Ask it whether someone who never saw the conversation could do each phase and make its decisions, and report what is missing as an ordinary finding.",
-      "done": false
-    },
-    {
-      "id": "3.3",
-      "text": "Try the prompt once on the fictional catalog: the copy without the cost's scope gets a finding, the clean copy gets none.",
-      "done": false
-    }
-  ]
+  "tasks": [],
+  "retired": {
+    "reason": "Small prompt change. Ships with phase 2 in PR #216, as Anton asked",
+    "replacedBy": "2"
+  }
 }

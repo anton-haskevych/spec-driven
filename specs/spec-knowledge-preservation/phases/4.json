@@ -13,24 +13,12 @@
   "pr": "D",
   "work": "code",
   "code": true,
-  "tasks": [
-    {
-      "id": "4.1",
-      "text": "Say in the guide for plan changes that the reasons, limits and inputs go along when work moves, splits, merges or changes direction, and that what no longer holds is taken out.",
-      "done": false
-    },
-    {
-      "id": "4.2",
-      "text": "Say that a changed decision stands in the phase with its reason and what it replaced, also when no task changes.",
-      "done": false
-    },
-    {
-      "id": "4.3",
-      "text": "Ask handoff's existing question, what you know that a fresh agent won't, after every plan change too.",
-      "done": false
-    }
-  ],
+  "tasks": [],
   "why": {
     "2": "Uses the opening paragraph that phase 2 defines"
+  },
+  "retired": {
+    "reason": "Small prompt change. Ships with phase 2 in PR #216, as Anton asked",
+    "replacedBy": "2"
   }
 }

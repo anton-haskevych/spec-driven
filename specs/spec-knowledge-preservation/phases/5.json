@@ -15,16 +15,5 @@
   "pr": "E",
   "work": "code",
   "code": true,
-  "tasks": [
-    {
-      "id": "5.1",
-      "text": "Keep the opening paragraph of a phase and its links whole wherever a long phase is cut for a worker: execute, resume, and local and cloud briefs.",
-      "done": false
-    },
-    {
-      "id": "5.4",
-      "text": "Test one overlong phase on each of these paths.",
-      "done": false
-    }
-  ]
+  "tasks": []
 }

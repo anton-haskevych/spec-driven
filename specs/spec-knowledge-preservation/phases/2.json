@@ -125,6 +125,36 @@
         "host": "Antons-Laptop.local"
       },
       "doneIn": "spec-knowledge-preservation-pr-b"
+    },
+    {
+      "id": "3.1",
+      "text": "Have the integration architect read every phase and what it links to, instead of only the first open one.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Ask it whether someone who never saw the conversation could do each phase and make its decisions, and report what is missing as an ordinary finding.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Try the prompt once on the fictional catalog: the copy without the cost's scope gets a finding, the clean copy gets none.",
+      "done": false
+    },
+    {
+      "id": "4.1",
+      "text": "Say in the guide for plan changes that the reasons, limits and inputs go along when work moves, splits, merges or changes direction, and that what no longer holds is taken out.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Say that a changed decision stands in the phase with its reason and what it replaced, also when no task changes.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Ask handoff's existing question, what you know that a fresh agent won't, after every plan change too.",
+      "done": false
     }
   ]
 }
