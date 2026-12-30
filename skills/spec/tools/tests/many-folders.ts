@@ -5,7 +5,10 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
 import type { Hub } from "../hub/open";
 import { blobVersion, serializeDoc } from "../record/document";
+import { gitAt } from "../core/git";
 import { storeStep } from "../record/confirmed";
+import type { LookDoes } from "../sync/look-soon";
+import { readWaitingFolders } from "../workspaces/shared-look";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeHistory } from "./fake-history";
 import { putClaim } from "./claims-in-hub";
@@ -64,12 +67,17 @@ export function manyFolders(count: number) {
     if (isStatus && slow.has(cwd)) return { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
     return answer(argv, cwd) ?? stub.run(argv, options);
   } };
-  const deps = crewDepsOn(runner, { asyncRunner, claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
+  const looks: { dir: string; does?: LookDoes }[] = [];
+  const deps = crewDepsOn(runner, { asyncRunner, startLook: (dir, does) => void looks.push({ dir, ...(does && { does }) }), claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
     upkeep: () => ({ ok: true, value: { hub, project: PROJECT, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "not asked" }), settle: async () => {}, current: async () => {}, refresh: async () => { saw(hub, main(tip), now); return true; } } }) });
   seed(hub, root, count, now);
 
   return {
     root, hub, deps, folders, slow, held, asked,
+    // The looks that were started behind a command.
+    looks,
+    // As the process does it that a command starts for folders.
+    async lookBehind() { for (const _ of looks.splice(0)) await readWaitingFolders(gitAt(root, runner), asyncRunner, () => now); },
     now: () => now,
     later(seconds: number) { now += seconds * 1000; },
     mainMoves() { tip++; history.parents.set(main(tip), [main(tip - 1)]); },

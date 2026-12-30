@@ -31,17 +31,13 @@ interface ReadsRequest extends Clone {
   // The folder that is read whatever is remembered of it.
   own?: string;
   saves: boolean;
-  // Somebody waits for this look, so the folders whose turn has come are left to the look behind it (readWaitingFolders).
-  turnsLater?: boolean;
 }
 
-// Whose turn it is depends on nothing else a board needs, so Git can read those folders while the board is put together.
-// A board that can't be put together keeps its turns until they end by themselves.
-export function startReads({ git, asyncRunner, trees, own, now, saves, turnsLater }: ReadsRequest): StartedReads {
+// Nothing else a board needs decides about the own folder, so Git can read it while the board is put together. Somebody waits
+// for every board, so folders whose turn has come are left to the process behind it (readWaitingFolders).
+export function startReads({ git, asyncRunner, trees, own, now, saves }: ReadsRequest): StartedReads {
   const known = knownFolders(git), turns = saves ? folderTurns(git, now) : undefined;
-  const folders = toCheck(trees, known).filter(({ files }) => files);
-  const waiting = turns && !turnsLater ? waitingLongest(folders.filter(({ path }) => path !== own), now) : [];
-  const mine = [...folders.flatMap(({ path }) => path === own ? [path] : []), ...waiting.length && turns?.takePeriod() ? turns.take(waiting) : []];
+  const mine = toCheck(trees, known).filter(({ files, path }) => files && path === own).map(({ path }) => path);
   const finished = Promise.all(mine.map(async (path) => [path, await editedFiles(asyncRunner, { path })] as const)).then((read) => new Map(read));
   // A board that can't be put together never asks for them.
   finished.catch(() => undefined);

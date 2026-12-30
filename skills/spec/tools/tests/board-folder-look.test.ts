@@ -81,17 +81,6 @@ test("a commit, work that stopped and main moving are each looked at in the one 
   expect((await at.look({ main: "main-2" })).asked).toEqual([]);
 });
 
-test("an edit by hand shows once its folder is the one that waited longest", async () => {
-  const at = clone(FOUR);
-  await at.look();
-  at.folders.get("/w/c")!.edits = " M docs/specs/auth/design.md\0";
-  at.later(2);
-  expect((await at.look()).asked).toEqual(["a status", "main status"]);
-  expect((await at.look()).asked).toEqual([]);
-  at.later(0.3);
-  expect(await at.look()).toMatchObject({ specs: { c: ["auth"] }, asked: ["b status", "c status"] });
-});
-
 test("one slow folder is unknown, never clean, and the others are answered and remembered", async () => {
   const at = clone(FOUR);
   at.folders.get("/w/c")!.commits = "docs/specs/auth/design.md\0";
@@ -116,7 +105,7 @@ test("a look that saves nothing answers from what others found and takes nobody'
   await at.look();
   at.later(2);
   expect(await at.look({ saves: false, main: "main-2" })).toMatchObject({ specs: { b: ["auth"] }, asked: ["history"] });
-  expect((await at.look()).asked).toEqual(["a status", "main status"]);
+  expect((await at.look({ main: "main-2" })).asked).toEqual(["history"]);
 });
 
 test("an edit in the folder the command runs in shows at once", async () => {
@@ -128,7 +117,7 @@ test("an edit in the folder the command runs in shows at once", async () => {
 
 const doc = (tree: string, rest: Partial<SessionDoc> = {}) => sessionDoc({ host: "laptop", tree, ahead: 3, edited: 5, lastWriteAt: new Date(0).toISOString(), ...rest });
 
-test("a folder with reported work is counted without reading it again until its turn comes", async () => {
+test("a folder with reported work is counted without reading it again for that", async () => {
   const at = clone(["main", "a"]);
   at.folders.get("/w/a")!.edits = " M x.ts\0?? y/\0";
   const docs = [doc("a")];
@@ -136,7 +125,7 @@ test("a folder with reported work is counted without reading it again until its 
   expect(await at.look({ docs })).toMatchObject({ asked: ["a rev-list"], sessionDocs: [{ ahead: 1, edited: 2 }] });
   at.later(2);
   at.folders.get("/w/a")!.edits = " M x.ts\0";
-  expect((await at.look({ docs })).sessionDocs).toMatchObject([{ edited: 1 }]);
+  expect((await at.look({ docs, own: "/w/a" })).sessionDocs).toMatchObject([{ edited: 1 }]);
 });
 
 test("a document written after its folder was read keeps its own count while the session is at work", async () => {

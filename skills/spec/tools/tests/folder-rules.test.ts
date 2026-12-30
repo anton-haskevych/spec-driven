@@ -24,5 +24,5 @@ test("one that couldn't be read is left alone for a minute", () => {
 
 test("the others take turns, whoever waited longest first, and a failed try counts as one", () => {
   const folders = [read("a", minutes(3), true), read("b", minutes(9), true), read("quiet", minutes(12)), { ...read("broken", minutes(30)), unreadAt: minutes(2) }, read("fresh", minutes(0.5)), { path: "new" }];
-  expect(waitingLongest(folders, NOW)).toEqual(["quiet", "b"]);
+  expect(waitingLongest(folders, NOW, 2)).toEqual(["quiet", "b"]);
 });

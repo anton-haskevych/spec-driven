@@ -9,6 +9,7 @@ import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { loadPageModel } from "../page/load";
+import { readFoldersBehind } from "../sync/bring-up-to-date";
 import type { PageModel } from "../page/model";
 import { ensurePageServer, mainCheckoutOf, pagePort, pluginVersion, type Health, type ProcessDeps } from "../page/process";
 import { servePage } from "../page/serve";
@@ -52,7 +53,11 @@ export async function pageCommand(projectDir: string, args: readonly string[], d
   const parsed = parsePageArgs(args);
   if (typeof parsed === "string") return parsed;
   const load = () => loadPageModel(projectDir, displayRunners(projectDir, deps), deps.now(), ownSession(deps.env));
-  if (parsed.serve) return (deps.serve ?? servePage)(projectDir, parsed.port ?? 0, deps.version, load, parsed.launch);
+  if (parsed.serve) return (deps.serve ?? servePage)(projectDir, parsed.port ?? 0, deps.version, async () => {
+    const loaded = await load();
+    readFoldersBehind(projectDir, deps, deps.now().getTime());
+    return loaded;
+  }, parsed.launch);
   if (parsed.json) {
     const loaded = await load();
     return loaded.ok ? pageJson(loaded.value, parsed.card) : JSON.stringify({ page: null, error: loaded.reason });

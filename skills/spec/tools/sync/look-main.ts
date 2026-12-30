@@ -15,14 +15,14 @@ import { readWaitingFolders } from "../workspaces/shared-look";
 
 // One look at the remote for sessions that are at work and commands that don't wait (look-soon.ts). Main's documents belong to
 // it: what a spec needs from others is in its CLAUDE.md. With `--settle` it only puts what GitHub decided onto the board,
-// and with `--bring` it only fetches what others left.
+// with `--bring` it only fetches what others left, and with `--folders` it only reads folders.
 const [mainDir, does, finish, ...more] = Bun.argv.slice(2);
 const upkeep = mainDir ? openUpkeep(mainDir, systemRunner, systemAsyncRunner) : undefined;
 if (mainDir && upkeep?.ok) {
   if (does === "--settle") await upkeep.value.settle();
   else if (does === "--bring") await bring(mainDir, upkeep.value, [finish, ...more].filter((name) => name !== undefined));
   else {
-    await look(mainDir, upkeep.value);
+    if (does !== "--folders") await look(mainDir, upkeep.value);
     // Last, so it doesn't slow down the command that started this.
     await readWaitingFolders(gitAt(mainDir, systemRunner), systemAsyncRunner, Date.now);
   }
