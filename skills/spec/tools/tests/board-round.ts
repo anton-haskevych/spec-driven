@@ -4,6 +4,8 @@ import { loadBoardInputs, loadRuntimeBoardInputs, type BoardRunners } from "../b
 import { buildBoard } from "../board/lanes";
 import { renderBoard } from "../board/render";
 import { bringUpToDate } from "../sync/bring-up-to-date";
+import { openUpkeep } from "../sync/keep-current";
+import { valueOf } from "./hub-fixture";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
@@ -47,9 +49,14 @@ async function mergedPrRounds(repo: TestRepo) {
   ]);
   // A write is stamped with the real time.
   let now = Date.now();
-  const round = (asyncRunner = github, rest: { writes?: false } = {}) => {
+  const round = async (asyncRunner = github, rest: { writes?: false } = {}) => {
     now += 61_000;
-    return bringUpToDate(repo.dir, { runner: isolatedRunner, asyncRunner }, { now: () => now, pulls: 0, ...rest });
+    const isNew = await bringUpToDate(repo.dir, { runner: isolatedRunner, asyncRunner }, { now: () => now, pulls: 0, ...rest });
+    // The process that a round starts.
+    const upkeep = valueOf(openUpkeep(repo.dir, isolatedRunner, asyncRunner, () => now));
+    if (rest.writes !== false) await upkeep.settle();
+    upkeep.close();
+    return isNew;
   };
   return { round, github, time: () => now };
 }
@@ -66,7 +73,7 @@ export async function checkJoinedBoardReads(repo: TestRepo) {
   expect(await round(github, { writes: false })).toBeTrue();
   const observed = await observe(repo.dir, new Date(time() + 4_000));
   expect(observed.base).toMatchObject({ fetch: { ok: true }, readAt: new Date(time()).toISOString() });
-  expect(renderBoard(buildBoard(observed, new Date(time() + 4_000)))).toContain("· read 4s ago");
+  expect(renderBoard(buildBoard(observed, new Date(time() + 4_000))).split("\n")[0], "its age is told only after a look that failed").not.toContain("ago");
   expect(observed.prDocs.get("alpha")).toEqual([expected]);
   expect(observed.prLinks.get("alpha")).toEqual([50]);
   expect(observed.plans.prs("alpha")?.[0]?.state).toBe("not-opened");

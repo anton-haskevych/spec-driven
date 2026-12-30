@@ -22,6 +22,7 @@ import { forgetOldListeners } from "../sessions/listeners";
 import { loadWorkspaces } from "../workspaces/list";
 import { readRemote } from "./fetch";
 import { followMain, type Clone } from "./main-folder";
+import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
 import { PULLS_EVERY_MS, roundDue } from "./rules";
 import { sendWhatIsLeft } from "./start-sender";
@@ -67,6 +68,8 @@ export interface Upkeep {
   project: string;
   // Runs a round when one is due and nobody else is at it. Never fails. False: the hub is older than what was needed.
   refresh(need: Need): Promise<boolean>;
+  // Puts what GitHub decided onto the board. It compares all of it each time, so one that was missed comes with the next.
+  settle(): Promise<void>;
   // For a session that waits: also moves this clone's main folder along. A command that only looks changes no files.
   current(need: Need): Promise<void>;
   freshness(): Result<Freshness>;
@@ -78,9 +81,11 @@ export interface Upkeep {
 export interface UpkeepPorts extends RoundPorts {
   follow(hub: Hub, main: { name: string; tip: string }): Promise<void>;
   pause(ms: number): Promise<void>;
-  // Puts what GitHub decided about the board's PRs onto the board. After the round and without its lease, because it takes as
-  // long as the remote does.
+  // Puts what GitHub decided about the board's PRs onto the board. Without the lease of a round, because it takes as long as
+  // the remote does.
   settle(hub: Hub, at: number): Promise<void | string>;
+  // Starts a process that does it. Whoever found the news goes on.
+  settleSoon(): void;
   // Starts whoever sends what this computer still has to send, unless somebody does already.
   sendWhatIsLeft(hub: Hub): void;
 }
@@ -128,6 +133,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
       await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
       return settlePublished(hub, project, clone, port, main.value, at, now);
     },
+    settleSoon: () => void startLook(cwd, { settle: true }),
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
@@ -152,16 +158,19 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const before = freshness();
     const newEnough = await rounds(need);
     const now = freshness();
-    if (need.writes !== false && before.ok && now.ok && !now.value.problem && !now.value.pullsProblem && now.value.pulls > before.value.pulls) {
-      const at = now.value.pulls;
-      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
-      change(hub, db => {
-        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
-        return { ok: true, value: undefined, events: "bookkeeping" };
-      });
-    }
+    if (need.writes !== false && before.ok && now.ok && isSettleable(now.value) && now.value.pulls > before.value.pulls) ports.settleSoon();
     if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
+  }
+  async function settle(): Promise<void> {
+    const seen = freshness();
+    if (!seen.ok || !isSettleable(seen.value)) return;
+    const at = seen.value.pulls;
+    const reason = await ports.settle(hub, at).catch(() => "release observation failed");
+    change(hub, db => {
+      db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
+      return { ok: true, value: undefined, events: "bookkeeping" };
+    });
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();
@@ -178,7 +187,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     }
   }
   return {
-    hub, project, freshness, refresh,
+    hub, project, freshness, refresh, settle,
     news() {
       const newest = newestEvent(hub, project);
       return newest.ok ? newest.value : 0;
@@ -194,6 +203,9 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     close: () => hub.close(),
   };
 }
+
+// Never by old answers.
+const isSettleable = ({ problem, pullsProblem, pulls }: Freshness) => !problem && !pullsProblem && pulls > 0;
 
 // False: somebody else is at it.
 async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts, pullsEvery: number): Promise<boolean> {
@@ -221,7 +233,7 @@ interface Row {
   releaseProblem: string | null;
 }
 
-function freshnessOf(hub: Hub, project: string): Result<Freshness> {
+export function freshnessOf(hub: Hub, project: string): Result<Freshness> {
   const found = read(hub, (db) => db.query<Row, [string]>(`SELECT tried_at AS tried, problem, problem_since AS since, record_at AS record,
     claims_at AS claims, prs_at AS pulls, prs_problem AS pullsProblem, release_problem AS releaseProblem FROM synced WHERE project = ?`).get(project));
   if (!found.ok) return found;

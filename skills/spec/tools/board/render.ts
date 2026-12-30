@@ -48,7 +48,7 @@ function header(board: Board, now: Date): string {
   const sha = board.base.sha.slice(0, SHORT_SHA);
   const read = readAt && `read ${agoInSeconds(new Date(readAt), now)} ago`;
   const freshness =
-    mode === "fetched" ? `origin/${branch} ${sha} · ${read ?? `fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
+    mode === "fetched" ? `origin/${branch} ${sha}${read ? "" : ` · fetched ${clock(now)}`}` : `${STALE_BASE[mode]}, origin/${branch} as of ${sha} ${stamp(new Date(date))}${read ? ` · ${read}` : ""}`;
   const { focus, inFlight, ready, noCode, blocked, needsYou } = board.lanes;
   const inCloud = inFlight.filter(({ cloud }) => cloud).length;
   const counts = `${focus.length > 0 ? `${focus.length} focus · ` : ""}${inFlight.length - inCloud} in flight · ${inCloud ? `${inCloud} in the cloud · ` : ""}${ready.length} ready · ${noCode.length ? noCode.length + " no code · " : ""}${blocked.length} blocked · ${needsYou.length} ${needsYou.length === 1 ? "needs" : "need"} you`;

@@ -88,11 +88,10 @@ describe("board and list commands (real git)", () => {
     expect(output).not.toContain("READY");
   });
 
-  test("list with no arguments prints the whole board and when it was read; a filter keeps the table", async () => {
+  test("list with no arguments prints the whole board; a filter keeps the table", async () => {
     await roundFor(repo.dir, NOW);
     const board = await listCommand(repo.dir, [], deps);
     expect(board).toStartWith("```\nspec board · work · origin/main ");
-    expect(board).toContain("· read <1s ago");
     expect(board).toContain("NEEDS YOU");
     expect(board).not.toContain("unavailable");
     expect(await listCommand(repo.dir, ["p1"], deps)).toContain("## Open specs (1)");

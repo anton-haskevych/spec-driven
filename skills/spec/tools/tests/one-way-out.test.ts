@@ -4,12 +4,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import exceptions from "../../../../lint/exceptions.json";
 import { ADAPTERS, wayOf } from "../../../../lint/one-way-out";
+import { CREW_ACTIONS } from "../crew/crew-actions";
 import { COMMANDS } from "../dispatch";
 import type { Exceptions } from "./lint-config";
 import { shipped, shippedAt, tools } from "./module-graph";
 import { runtimeImports } from "./real-git/scan";
 
-const { counts, commands, refreshFirst }: Exceptions = exceptions;
+const { counts, commands, waitFirst }: Exceptions = exceptions;
 
 // The modules a command reads and saves in the hub with. They load code that goes out, for whoever asks origin on purpose, and
 // the lint rule catches those calls by name. So a path through one of them says nothing.
@@ -64,9 +65,13 @@ test("a new command is seen through its helpers, and one that keeps to the hub i
   expect(command("plan/read-plans.ts", "sync/shared.ts", "sync/write-ports.ts", "board/load.ts", "core/local-git.ts", "core/run.ts")).toBeUndefined();
 });
 
-test("the commands that ask GitHub before they answer are the listed ones", () => {
-  expect(Object.entries(COMMANDS).filter(([, { board }]) => board).map(([name]) => name).sort(),
-    'A command with `board` waits for GitHub first. "refreshFirst" in lint/exceptions.json names them').toEqual(refreshFirst);
+// Every first word that an action can have, and the flags that decide.
+const WORDS = [...Object.keys(CREW_ACTIONS), "take", "list", "open", "merge", "hold", "status", "log", "rerun", "show", "apply", "revise", "tick", "--push", "--json"];
+
+test("the commands that wait for GitHub before they answer are the listed ones", () => {
+  const waits = Object.entries(COMMANDS).flatMap(([name, { needs }]) => typeof needs === "string" ? (needs === "fresh" ? [name] : [])
+    : [...new Set(WORDS)].filter((word) => needs([word], {}) === "fresh").map((word) => `${name} ${word}`));
+  expect(waits.sort(), 'Whoever only shows or saves needs "hub". "waitFirst" in lint/exceptions.json names the others').toEqual(waitFirst);
 });
 
 test("every exception names a file that is there and says why", () => {

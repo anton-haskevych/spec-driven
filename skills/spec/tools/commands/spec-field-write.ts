@@ -33,7 +33,7 @@ export async function writeJoinedField(projectDir: string, intent: FieldIntent, 
   const joined = plans.joined(intent.spec);
   if (!joined) return undefined;
   if (intent.expected !== undefined) {
-    if (plans.record.kind !== "read" || !plans.record.live || plans.pending || !currentSpecLayout(joined.spec.layout))
+    if (plans.record.kind !== "read" || plans.pending || !currentSpecLayout(joined.spec.layout))
       return { kind: "refused", reason: "verify the current board layout and reconcile pending changes first", notes: [] };
     if ((joined.spec[intent.key] ?? null) !== intent.expected)
       return { kind: "refused", reason: `${intent.spec} ${intent.key} changed since it was read; read it again`, notes: [] };

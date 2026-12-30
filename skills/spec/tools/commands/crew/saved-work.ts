@@ -1,4 +1,5 @@
-import type { BoardInputs } from "../../board/inputs";
+import { isBaseGoodToShow, type BoardInputs } from "../../board/inputs";
+import { isGoodToShow } from "../../record/read";
 import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
 import { ownSessionId } from "../../sessions/own";
@@ -13,7 +14,7 @@ interface CrewWork {
 export async function savedWork(root: string, deps: Pick<CrewDeps, "observeBoard" | "runner" | "asyncRunner" | "claudeHome" | "env" | "now">, work: CrewWork): Promise<string[]> {
   try {
     const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
-      { local: false, readNow: "nothing", ownSessionId: ownSessionId(deps.env), names: work.spec ? [work.spec] : undefined }, deps, deps.now()));
+      { local: false, readNow: "nothing", onlyShows: true, ownSessionId: ownSessionId(deps.env), names: work.spec ? [work.spec] : undefined }, deps, deps.now()));
     return observed.ok ? workLines(observed.value, work) : ["Board unavailable · " + observed.reason];
   } catch (error) { return ["Board unavailable · " + String(error)]; }
 }
@@ -25,8 +26,8 @@ function workLines(board: BoardInputs, { spec, specs }: CrewWork) {
     ...Array.from(board.states, ([name, state]) => state.inFlight?.length || board.plans.joined(name)?.questions?.length ? name : undefined),
   ]);
   const lines = ["Board " + board.base.branch + " " + board.base.sha];
-  if (board.base.fetch === "local" || !board.base.fetch.ok || board.plans.pending ||
-    (board.plans.record.kind === "read" && !board.plans.record.live)) lines.push("Check freshness and pending writes before acting.");
+  if (!isBaseGoodToShow(board.base) || board.plans.pending ||
+    (board.plans.record.kind === "read" && !isGoodToShow(board.plans.record))) lines.push("Check freshness and pending writes before acting.");
   for (const name of names) {
     if (!name) continue;
     const state = board.states.get(name);

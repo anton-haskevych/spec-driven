@@ -6,6 +6,7 @@ import { supportsSpecLayout } from "../record/layout";
 import { loadSettings } from "../playbook/settings";
 import { docsOf, type AnySpec } from "../core/spec-docs";
 import type { PlanSource } from "./read-plans";
+import { isGoodToShow } from "../record/read";
 
 export function planProblem(plans: PlanSource, specs: readonly AnySpec[]): string | undefined {
   const { record } = plans;
@@ -29,7 +30,7 @@ export function planProblem(plans: PlanSource, specs: readonly AnySpec[]): strin
 export function planWarnings(projectDir: string, { record, pending }: PlanSource, runner?: Runner): string[] {
   const warnings: string[] = [];
   if (record.kind === "none" && loadSettings(projectDir, runner).board.record) warnings.push("No board snapshot available. Board coverage unknown. Showing file-backed data only.");
-  if (record.kind === "read" && !record.live) warnings.push(`Board: cached${record.offline ? " (origin unreachable)" : ""}.`);
+  if (record.kind === "read" && !isGoodToShow(record)) warnings.push(`Board: cached${record.offline ? " (origin unreachable)" : ""}.`);
   if (pending) warnings.push(`Board: ${pending} change(s) not sent yet.`);
   return warnings;
 }
