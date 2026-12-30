@@ -4,9 +4,6 @@
   "outcome": "Opening or checking one spec answers in under a second and stays that fast when there are thousands. Low risk.",
   "file": "phases/phase-3-one-spec-one-read.md",
   "needs": [],
-  "sameFilesAs": [
-    "5a"
-  ],
   "pr": "C",
   "work": "code",
   "code": true,
