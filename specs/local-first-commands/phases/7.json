@@ -94,5 +94,18 @@
     "2": "The Git types and the list of exceptions",
     "6": "Plan changes that no longer push",
     "6a": "plan and session no longer push, so they can get the local Git"
-  }
+  },
+  "merges": [
+    {
+      "number": 214,
+      "head": "530f33e6997a6a5d08d27c4eb295bff651aa91fe",
+      "mergedSha": "a92b69bd3fc2f892a2c46cca2c844b0506b57d8e",
+      "tasks": [
+        "7.1",
+        "7.3",
+        "7.4",
+        "7.5"
+      ]
+    }
+  ]
 }
