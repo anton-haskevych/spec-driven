@@ -1,5 +1,31 @@
 {
   "group": "F",
   "branch": "feat/local-first-commands-pr-f",
-  "state": "not-opened"
+  "state": "open",
+  "number": 211,
+  "headRefOid": "fda3fa73683cf453fe99d54da7fe350297c82c92",
+  "delivery": {
+    "number": 211,
+    "base": "main",
+    "head": "fda3fa73683cf453fe99d54da7fe350297c82c92",
+    "phases": [
+      {
+        "id": "6",
+        "tasks": [
+          "6.1",
+          "6.2",
+          "6.3",
+          "6.6",
+          "6.7",
+          "6.10"
+        ],
+        "commits": [
+          "7f19e0df06e8f9e6366e6bdf2237aa2c8a681bea",
+          "048dc23cd0ce828f0300b01751577aa775b00b8e",
+          "3be1fbbf599e98e2649a5ef0181517e205fba6b4",
+          "5214ef228e94d6ca963fa089da9126cbb56aad3c"
+        ]
+      }
+    ]
+  }
 }
