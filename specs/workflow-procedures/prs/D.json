@@ -1,8 +1,8 @@
 {
   "group": "D",
   "branch": "feat/workflow-procedures-pr-d",
-  "state": "open",
   "number": 197,
+  "state": "merged",
   "headRefOid": "da38c30066237c0a7ce8d5ef8178ee6d728c111c",
   "delivery": {
     "number": 197,
@@ -23,5 +23,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-29",
+  "mergedSha": "0768f947848526ca2330a2659ff60134f84905a1",
+  "method": "squash"
 }
