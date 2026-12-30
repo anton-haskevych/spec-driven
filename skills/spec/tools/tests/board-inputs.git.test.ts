@@ -59,7 +59,7 @@ describe("loadBoardInputs (real git)", () => {
     const claim = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(claimed.dir), claimedAt: "t" };
     holdInHub(gitAt(repo.dir, isolatedRunner), claim);
     try {
-      const inputs = await loadBoardInputs(repo.dir, { local: true }, runners);
+      const inputs = await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, runners);
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.claims).toEqual([{ claim, status: "unknown" }]);
       expect(inputs.value.workspaces.map((workspace) => workspace.path)).toContain(realpathSync(claimed.dir));
@@ -76,10 +76,10 @@ describe("loadBoardInputs (real git)", () => {
     pushClaim(desktop, { claim: mine, holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" });
     pushClaim(desktop, { claim: theirs, holder: { user: "Taras", host: "desktop" } }, { kind: "absent" });
     try {
-      const inputs = await loadAfterRound(repo.dir, { local: false }, { ...runners, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]) });
+      const inputs = await loadAfterRound(repo.dir, { local: false, readNow: "own" }, { ...runners, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]) });
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.claims.filter((held) => held.status === "remote")).toEqual([{ claim: theirs, status: "remote", holder: { user: "Taras", host: "desktop" } }]);
-      const local = await loadBoardInputs(repo.dir, { local: true }, runners);
+      const local = await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, runners);
       expect(local.ok && local.value.claims.map((held) => held.status)).toEqual(["unknown"]);
     } finally {
       forgetClaims(gitAt(repo.dir, isolatedRunner));
@@ -90,7 +90,7 @@ describe("loadBoardInputs (real git)", () => {
   test("worktreePaths lists every worktree, including a clean one the workspace scan leaves out", async () => {
     const clean = repo.addWorktree("clean", "feat/clean");
     try {
-      const inputs = await loadBoardInputs(repo.dir, { local: true }, runners);
+      const inputs = await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, runners);
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.worktreePaths.toSorted()).toEqual([realpathSync(repo.dir), realpathSync(worktree), realpathSync(clean.dir)].toSorted());
       expect(inputs.value.workspaces.map((workspace) => workspace.path)).not.toContain(realpathSync(clean.dir));
@@ -100,8 +100,8 @@ describe("loadBoardInputs (real git)", () => {
   });
 
   test("reads the same base from the main checkout and from a worktree with local edits", async () => {
-    const fromMain = await loadBoardInputs(repo.dir, { local: true }, runners);
-    const fromWorktree = await loadBoardInputs(worktree, { local: true }, runners);
+    const fromMain = await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, runners);
+    const fromWorktree = await loadBoardInputs(worktree, { local: true, readNow: "own" }, runners);
     if (!fromMain.ok || !fromWorktree.ok) throw new Error(JSON.stringify([fromMain, fromWorktree]));
 
     expect(fromMain.value.repo).toBe("work");
@@ -126,7 +126,7 @@ describe("loadBoard with worktrees (real git)", () => {
   const phaseFile = (needs: string, ticked: boolean) => `---\nneeds: [${needs}]\n---\n## Deliverables\n- [${ticked ? "x" : " "}] item\n`;
   const progress = (ticks: boolean[]) => ticks.map((done, index) => `- [${done ? "x" : " "}] Phase ${index + 1} — P${index + 1} → \`phases/phase-${index + 1}.md\`\n`).join("");
   const render = async (dir: string) => {
-    const board = await loadBoard(dir, { local: true }, runners, NOW);
+    const board = await loadBoard(dir, { local: true, readNow: "own" }, runners, NOW);
     if (!board.ok) throw new Error(board.reason);
     return renderBoard(board.value);
   };
@@ -177,7 +177,7 @@ describe("loadBoard with worktrees (real git)", () => {
     ]);
     const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
     try {
-      const board = await loadBoard(repo.dir, { local: false }, { runner, asyncRunner, claudeHome: claude.root }, NOW);
+      const board = await loadBoard(repo.dir, { local: false, readNow: "own" }, { runner, asyncRunner, claudeHome: claude.root }, NOW);
       if (!board.ok) throw new Error(board.reason);
       expect(renderBoard(board.value)).toMatch(/alpha · 2 +alpha-2 +idle 3h +#881 ✗ 1 +fix CI/);
       expect(board.value.lanes.needsYou[0]).toEqual({ kind: "fix", spec: "alpha", phase: "2", pr: 881, failing: 1 });
@@ -187,19 +187,19 @@ describe("loadBoard with worktrees (real git)", () => {
   });
 
   test("the board knows me by the configured git name, offline too", async () => {
-    const board = await loadBoard(repo.dir, { local: true }, runners, NOW);
+    const board = await loadBoard(repo.dir, { local: true, readNow: "own" }, runners, NOW);
     expect(board.ok && board.value.me).toBe("spec-tests");
   });
 
   test("with no configured git name the board has no me, not a name guessed from the OS account", async () => {
-    const board = await loadBoard(repo.dir, { local: true }, { ...runners, runner: anonymousRunner }, NOW);
+    const board = await loadBoard(repo.dir, { local: true, readNow: "own" }, { ...runners, runner: anonymousRunner }, NOW);
     if (!board.ok) throw new Error(board.reason);
     expect(board.value).not.toHaveProperty("me");
   });
 
   test("gh and session failures leave ? and unknown cells and say why in the footer", async () => {
     const asyncRunner = cannedGh(isolatedAsyncRunner, [[["gh"], { code: 1, stderr: "gh: not logged in" }]]);
-    const board = await loadBoard(repo.dir, { local: false }, { runner: isolatedRunner, asyncRunner, claudeHome: "/no/claude/home" }, NOW);
+    const board = await loadBoard(repo.dir, { local: false, readNow: "own" }, { runner: isolatedRunner, asyncRunner, claudeHome: "/no/claude/home" }, NOW);
     if (!board.ok) throw new Error(board.reason);
     const output = renderBoard(board.value);
     expect(output).toMatch(/alpha · 2 +alpha-2 +unknown +\? +ticked on branch, not merged/);
@@ -234,7 +234,7 @@ describe("session documents in the board's inputs (real git)", () => {
       const deps = (id: string, at: string) => ({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => new Date(at) });
       await sessionCommand(repo.dir, ["register", "review", "alpha"], deps("fresh", NOW.toISOString()));
       await sessionCommand(repo.dir, ["register", "review", "alpha"], deps("old", new Date(NOW.getTime() - 8 * 24 * 60 * 60_000).toISOString()));
-      const inputs = await loadBoardInputs(repo.dir, { local: true }, runners, NOW);
+      const inputs = await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, runners, NOW);
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.sessionDocs.map((doc) => [doc.ref.id, doc.mode, doc.spec])).toEqual([["fresh", "review", "alpha"]]);
       expect(inputs.value.thisHost).not.toBe("");

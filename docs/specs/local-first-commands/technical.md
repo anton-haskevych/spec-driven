@@ -8,12 +8,12 @@ Today `board/folder-look.ts` has two paths. A full look reads a few folders per 
 
 - **Looking** uses the remembered facts for named, crew and `--local` looks as well. Without session data (`--local`, or no app can be asked) `changedSince` takes every folder for changed. A look that only shows takes just its turns then.
 - **Folders take turns across processes.** The remembered path reads changed folders and at most two waiting ones per look (`turnsNow` in `workspaces/folder-rules.ts`). Two crews that look at once pick the same ones. Take the turn in the hub before reading, with `takeLease` and `processGone`, so a turn whose process died is free again. No shared search is needed on top: the only look that asks for facts newer than a moment is `secondLook`, and that is the start check below.
-- **Overlapping looks both count.** Today a look that began later makes the earlier one's whole write void (`isHeld` in `rememberFolders`, `hub/change.ts`), so with six crews nearly nothing is remembered. The rows are already ordered one by one by `checked_at`. Keep the lease only for removing folders that are gone.
+- **Overlapping looks both count.** Today a look that began later makes the earlier one's whole write void (`isHeld` in `rememberFolders`, `hub/change.ts`), so with six crews nearly nothing is remembered. The rows are already ordered one by one by `checked_at`. No look needs a lease of its own: it removes only rows it saw and that Git no longer lists. The first two waiting folders are read once in 15 s for the whole clone, or six crews would still read six times as many.
 - **One slow folder can't fail the look.** The remembered path answers `ok: false` for the whole look when one folder times out (`timeout && !scope` in `workspaces/scan.ts`). That is what #191 fixed for named looks. Keep the others' answer and mark that folder unknown.
 - **A new commit on main costs the same with any number of folders.** `mergeBaseOf` asks Git again for every folder whenever main moved. Ask once which remembered merge bases can have changed: only those of branches that contain one of main's new commits.
 - **Starting or claiming work** keeps its fresh check, for the spec and those that share files with it, as `scanNames` in `board/load.ts` does today. One status per folder covers all of them. `specPaths` in `workspaces/folders.ts` uses `:(top,glob)*/docs/specs/<name>/**`, which walks the repository. Build the paths from `specRoots(path)` instead, as `editedSpecs` does. Nested roots must keep working, also when a nested folder was deleted.
 - **A folder that can't be read stays unknown,** never clean. Today that state is in no table, so `folders` needs a column for it (`hub/schema.ts`, `hub/change.ts`). Store when the read failed and let it count only while that is newer than `checked_at`, because an older version reads the folder and doesn't clear the column. Merged folders are not read by a full look, so their absence is no proof either.
-- **History questions go together.** `gitAncestry` asks once per PR. `git rev-list <heads> --not <main>` answered 68 heads in 0.17 s instead of 7.9 s, with the same result. A missing commit fails the whole call, so filter those first.
+- **History questions go together.** `mergeBaseOf` asked once per folder (`gitAncestry`, which this plan named first, runs at most once per board). `git rev-list <heads> --not <main>` answered 68 heads in 0.17 s instead of 7.9 s, with the same result. A missing commit fails the whole call, so filter those first.
 
 ## One spec, one read
 
@@ -36,22 +36,20 @@ Hooks already do this: `sync/look-soon.ts` starts a look at most once a minute. 
 
 ## Starts
 
-**Unsent changes hold every start today, not only cloud ones.** `unpublishedPlan` (`crew/worker-progress.ts`) is asked four times on the way: when a crew picks (`publishedWork` in `commands/crew/tick-selection.ts`), in the second look, and in `verifyStart` when the lane is published and again when the worker's branch is cut. Local claims use `verifyStart` too (`commands/take-claim.ts`). After phase 6 every plan change would hold its own spec for a while. Anton cut exactly that block.
+Built in phase 5. The [council note](research/phase-5/2026-12-29-cloud-starts-send-first-council-plan.md) has the reasons.
 
-- Send first, then read the board, pick and verify. `selectWork` works on a board that was read before, so the sending is a step of its own (`commands/crew/send-before-start.ts`), called before the read in `crew-board.ts` and before `firstLook` in `launch-worker.ts`. `sendFirst` in `plan/send-first.ts` waits for named changes. It matches `args.spec` only, while the hold uses `affectsSpec` (`close/board.ts`), which also counts cards. Use one predicate for both, from the kind's row.
-- **What was sent is what this start depends on.** Later questions in the same start ask only about that. A change saved meanwhile goes out as news. The comparison with the picked facts still sees a change to this very phase.
-- `verifyStart` stays a check without network.
-- The readiness in `plan show` and previews (`preview-crew.ts`) can't send. A change that can simply be sent doesn't count as a hold there.
-- A change that was denied keeps today's message. One that waits for a release stays exempt, as in `crew/publication.ts`.
+**Unsent changes.** `sendBeforeStart` (`commands/crew/send-before-start.ts`) runs before a crew with room, `crew launch` or a woken worker reads the board. It notes the changes there are for the spec and the specs it waits for (`affectsSpec`, cards too, all changes for the whole board's crew), waits for exactly those and answers with the ones that stayed. Up to 25 s (`LEAVE_MS`).
+
+- Only the first look judges, and only what stayed. When it passed, nothing older is left, so the second look, the publish, the cut and the worker's claim don't ask. Nothing about this is stored.
+- `verifyStart` stays a check without network. It compares published facts: this phase, its owner, branch and producers. A change of those that lands still stops the start, and the next tick tries again. Other phases are not in the facts.
+- `placeWorker` notes the published plan, because the claim compares with that.
+- The preview can't send. Only a change that is denied or waits for something on the board holds there (`stuckOn`).
 - Completion and release (`crew/completion.ts`, `crew/read-release-contents.ts`) keep the strict question.
-- Waiting takes up to 25 s when the sender just pushed (`LEAVE_MS`).
+- Documents that wait to be published still hold a start (`pendingDocumentWork` in `crew-launcher.ts` and `tick-crew.ts`), also when they are saved while the folder is made. Unchanged.
 
-**A phase whose file isn't on GitHub.** `briefFor` refuses when the start commit lacks the phase's file, after the claim and the lane are on origin. `phase add` can cause that today. Take the text from this computer or from main, else make the brief from the board and say that the guidance isn't written yet.
+**A phase whose file isn't on GitHub.** `phaseText` (`crew/phase-text.ts`) takes the first text somebody wrote: the start commit, the overseer's folder, origin's main. An untouched template doesn't count. Without any, the brief has the board's tasks and says that the guidance isn't written yet.
 
-**Main in the worker's branch.** Main is merged into the lane only with a shared branch or a merging producer (`sources` in `commands/crew/cloud-steps.ts`). Always include it, with two differences from the sources there are now:
-
-- `changedRefs` refuses the start when a source moved on origin between preparing and cutting. Six overseers land documents on main all the time. Main is merged and not pinned. The claim, the lane and the shared branch stay pinned.
-- A conflict with main refuses the start. Where the start doesn't need main's code, it goes on from the lane as today, and the brief tells the worker which files conflict. Where it does, the refusal stays as it is.
+**Main in the worker's branch.** `prepareCloudBranch` always merges it last and doesn't pin it. A conflict goes to the worker with the files named, unless the start needs main's code (`missingCode`, or a producer waited for as deployed). `origin/main` is shared by all worktrees, so its pin is tried twice.
 
 ## Plan changes through the hub
 

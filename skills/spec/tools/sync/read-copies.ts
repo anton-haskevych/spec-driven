@@ -1,4 +1,4 @@
-import { FETCH_COMMITS } from "../core/bring-commit";
+import { FETCH_COMMITS } from "../core/remote-git";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";

@@ -20,6 +20,8 @@ export interface StoredRuntimeClaimDeps {
   localSources?: readonly SourceRef[];
   // `known`: what the hub has, in place of asking.
   remote?: RemoteClaimReadDeps & { holder: Holder; known?: Result<readonly RemoteClaimDocument[]> };
+  // Whoever has them already.
+  worktrees?: readonly Workspace[];
   readBaseStates(projectDir: string): Promise<Result<ReadonlyMap<string, SpecState>>>;
   now(): string;
 }
@@ -37,7 +39,7 @@ export async function readStoredRuntimeClaims(projectDir: string, deps: StoredRu
   const git = gitAt(projectDir, deps.runner);
   const documents = claimDocumentsHere(git, deps.legacySource);
   if (!documents.ok) return documents;
-  const worktrees = loadWorkspaces(git);
+  const worktrees = deps.worktrees ? { ok: true as const, value: deps.worktrees } : loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
   const base = await deps.readBaseStates(projectDir);
   if (!base.ok) return base;

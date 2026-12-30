@@ -88,7 +88,7 @@ describe("trees place for a joined spec (real git)", () => {
     const now = new Date();
     const git = gitAt(repo.dir, isolatedRunner);
     const compare = async (queued: boolean) => {
-      const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
+      const board = unwrap(await loadBoardInputs(repo.dir, { local: true, readNow: "own" }, deps(), now));
       const scoped = unwrap(await loadClaimWorld(repo.dir, hub.open(), { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
       expect(scoped.context.baseStates.get("alpha")?.phases).toEqual(board.states.get("alpha")!.phases);
       for (const phase of ["1", "2", "3", "4"]) {

@@ -1,10 +1,10 @@
+import { readHolder } from "../claims/read-holder";
 import type { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { claimFromRecord, type Claim } from "../claims/claim";
 import { claimKey, claimsIn, putIfFree } from "../claims/claim-store";
-import { readHolder } from "../claims/remote";
 import { gitAt, stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";

@@ -9,7 +9,7 @@ import { fetchClaims, type ClaimRead } from "./remote";
 import { claimStatus, type ClaimContext, type HeldClaim } from "./rules";
 
 // An unreadable worktree list counts every claimed worktree as present: no claim reads gone by accident.
-function claimContext(worktrees: Result<Workspace[]>, claims: readonly Claim[]): Pick<ClaimContext, "worktrees"> {
+function claimContext(worktrees: Result<readonly Workspace[]>, claims: readonly Claim[]): Pick<ClaimContext, "worktrees"> {
   const paths = worktrees.ok ? worktrees.value.map((worktree) => worktree.path) : claims.map((claim) => claim.workspace);
   return { worktrees: new Set(paths) };
 }
@@ -17,7 +17,7 @@ function claimContext(worktrees: Result<Workspace[]>, claims: readonly Claim[]):
 interface Asked extends Pick<ClaimContext, "sessions" | "baseStates" | "evidence"> {
   // The session that asks.
   own: string | undefined;
-  worktrees?: Result<Workspace[]>;
+  worktrees?: Result<readonly Workspace[]>;
 }
 
 export function heldClaims(git: Git, { own, sessions, baseStates, worktrees, evidence }: Asked): HeldClaim[] {

@@ -1,10 +1,13 @@
 import type { RunOptions, RunResult } from "../core/run";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { commitsNowhereElse } from "../workspaces/changes";
-import { editedFiles } from "../workspaces/folders";
-import { scanWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
+import { basesThatHold, editedFiles } from "../workspaces/folders";
+import { loadWorkspaces } from "../workspaces/list";
+import { valueOf } from "./hub-fixture";
+import { scanListedWorkspaces, scanWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { asyncStubRunner, stubRunner } from "./stub-runner";
 
@@ -81,6 +84,49 @@ describe("scanWorkspaces (real git)", () => {
       expect(options?.boundOutput).toBeTrue();
     }
     expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("timed out") });
+  });
+});
+
+describe("what is remembered of history and the check before a start (real git)", () => {
+  let repo: TestRepo;
+  beforeAll(() => {
+    repo = repoWithOrigin("spec-history-");
+    repo.write("web/docs/specs/nested/CLAUDE.md", "# Nested\n");
+    repo.write("docs/specs/alpha/CLAUDE.md", "# Alpha\n");
+    repo.commitAll("specs");
+  });
+  afterAll(() => repo.cleanup());
+
+  test("main goes forward, takes in part of a branch, and goes back: only a branch with another merge base is asked again", async () => {
+    const start = repo.git("rev-parse", "HEAD");
+    const [apart, taken] = ["apart", "taken"].map((name) => {
+      const tree = repo.addWorktree(name, name);
+      for (const n of [1, 2]) { tree.write(`${name}.md`, `${n}`); tree.commitAll(`${name} ${n}`); }
+      return tree;
+    }) as [WorkingCopy, WorkingCopy];
+    repo.write("other.md", "x");
+    repo.commitAll("main alone");
+    const alone = repo.git("rev-parse", "HEAD");
+    repo.git("merge", "-q", "--no-ff", "-m", "half of taken", "taken~1");
+    const half = repo.git("rev-parse", "HEAD");
+    const trees = [apart, taken].map(({ dir, git }) => ({ path: realpathSync(dir), head: git("rev-parse", "HEAD"), detached: false, locked: false, prunable: false, isMain: false }));
+    const base = (head: string, main: string) => repo.git("merge-base", main, head);
+    for (const [was, now, expected] of [[start, alone, 2], [alone, half, 1], [start, half, 1], [half, alone, 1], [half, start, 1], [alone, start, 2]] as const) {
+      const known = new Map(trees.map(({ path, head }) => [path, { head, main: was, mergeBase: base(head, was), committed: [] }]));
+      const holding = await basesThatHold(isolatedAsyncRunner, trees, now, known);
+      expect(holding.size).toBe(expected);
+      for (const { path, head } of trees) if (holding.has(path)) expect(base(head, now)).toBe(base(head, was));
+    }
+  });
+
+  test("a start sees a nested spec whose whole folder was deleted, and one in a new folder", async () => {
+    const tree = repo.addWorktree("deleting", "deleting"), path = realpathSync(tree.dir);
+    rmSync(join(path, "web"), { recursive: true });
+    tree.write("docs/specs/alpha/new/note.md", "x");
+    const [listed] = valueOf(loadWorkspaces(gitAt(repo.dir, isolatedRunner))).filter((each) => each.path === path);
+    const scan = async (names: string[], roots: string[]) => valueOf(await scanListedWorkspaces(isolatedAsyncRunner, repo.git("rev-parse", "HEAD"), new Set(), [listed!], { names, known: new Map(), roots })).scans.map(({ specs }) => specs);
+    expect(await scan(["alpha", "nested"], ["web/docs/specs"])).toEqual([["alpha", "nested"]]);
+    expect(await scan(["alpha"], [])).toEqual([["alpha"]]);
   });
 });
 

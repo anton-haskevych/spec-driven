@@ -3,6 +3,10 @@ root = "skills"
 preload = ["./skills/spec/tools/tests/real-git/sweep-guard.ts", "./skills/spec/tools/tests/hub-home.ts"]
 pathIgnorePatterns = ["**/fixtures/**"]
 
+[lint]
+plugins = ["./lint/one-way-out.ts"]
+inlineConfig = false
+
 [lint.rules]
 "import/no-cycle" = "error"
 "import/no-restricted-paths" = ["error", {
@@ -69,3 +73,10 @@ excludeFiles = ["skills/spec/tools/tests/**"]
 "typescript/switch-exhaustiveness-check" = "error"
 "typescript/no-floating-promises" = "error"
 "typescript/no-misused-promises" = "error"
+
+# The rules decide from facts and may not touch Git or a process at all.
+[[lint.overrides]]
+files = ["skills/spec/tools/**/*.{ts,tsx,js}"]
+excludeFiles = ["skills/spec/tools/tests/**", "**/rules/**", "**/rules.ts", "**/*-rules.ts"]
+[lint.overrides.rules]
+"spec-driven/one-way-out" = "error"

@@ -24,6 +24,7 @@ import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { waitingLine } from "../../crew/tick-step";
 import { needsOf, quietNotices } from "./worker-needs";
 import { watchedOnTick } from "../../crew/watch-crew";
+import { waitsForFolder } from "../../crew/workspace-overlap";
 import { cloudSight } from "../../crew/cloud-sight";
 import { cloudStep } from "../../crew/cloud-standing";
 import { knownWorker } from "../../crew/worker-identity";
@@ -188,7 +189,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps)(factsOf(crews, run))) && { cloudHeld: true as const }) };
   const reviews = [...look.reviews].sort();
-  const retry = capacity || unanswered || crews.heldUp !== undefined;
+  const retry = capacity || unanswered || crews.heldUp !== undefined || waitsForFolder(world);
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, approvals, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...quiet.keys(), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
