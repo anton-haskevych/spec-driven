@@ -37,6 +37,16 @@
       "id": "7a.2",
       "text": "Show with a count that verify always runs that eight crews at once start no more Git processes than the work needs [D10] [D3]",
       "done": false
+    },
+    {
+      "id": "7a.3",
+      "text": "Make list, board ready and crew overseer cheap in the real CRM checkout too: list still takes about 3 s and 5 s of processor time, mostly git status of its own folder. Under a second alone, or say with numbers why not [D2] [D10]",
+      "done": false
+    },
+    {
+      "id": "7a.4",
+      "text": "Measure a waiting crew with workers and the coordinator again, before and after, per minute [D10]",
+      "done": false
     }
   ],
   "handoff": {
