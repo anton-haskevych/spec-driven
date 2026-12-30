@@ -66,6 +66,9 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 - **Cut on 2026-12-29** ("definitely cut them"): blocking a phase until its plan change is sent, refusing the second of two edits, a machine limit for background Git, printing the age of data on every answer, warning overseers about shared files, timing every command before and after each phase.
 - **The temporary locks during a plan change go.** Anton: "I don't think that this sort of clash ever happened." The decision that added them (`overseer-recovery/ledger/decision-revision-identity.md`) names a possible race and no case.
 
+- **Claims don't have to stay live** (2026-12-29, changes the list above). "Couldn't we just get around with eventual consistency? [...] even if we are talking about a 5-10-minute delay, it's fine." Phase 7aa. Cloud starts, pushes, PRs and merges stay live.
+- **Crew commands have to be fast with eight overseers at once** (2026-12-29): "I would love my crew commands and operations to be faster because it would speed up the whole process of me and Taras just doing whatever development we are up to." Phase 7a.
+
 **Decided by the agent, easy to change:**
 - The refusal to change a phase somebody works on goes too, because it is the same kind of block. The worker is told.
 - A saved plan change does not stop sessions on older plugin versions. See `technical.md`.
