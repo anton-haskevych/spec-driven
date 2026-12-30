@@ -1,6 +1,7 @@
 ---
 kind: gotcha
 applies-to: [phase 6]
+superseded-by: decision-a-revision-is-saved-as-steps
 created: 2026-12-29T20:12:32-08:00
 ---
 
