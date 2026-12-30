@@ -5,6 +5,7 @@ For a phase whose [work kind](phases.md#work-kinds) is no code. [Start the phase
 | Kind | Evidence to record before calling it done |
 |---|---|
 | Design | Link the draft and record the agreement the plan requires. A draft alone cannot satisfy an approval. |
+| Design, a requested analysis | Link the saved comparison with its evidence and recommendation. It needs an agreement only where the plan has a `Gate:` task. |
 | Setup | Verify the account, data, switch or manual release. Record what changed and when. |
 | Check | Look once, record the observation and say what to build next. |
 | Ask | Record the answer or confirmation the message reached its recipient. |

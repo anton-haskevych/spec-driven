@@ -19,4 +19,4 @@ Merge the three lookups in `src/reader.ts` so that a burst needs fewer queries. 
 ## Deliverables
 
 - [ ] Read regular hours, holidays and closures in one query with the same result for every branch
-- [ ] Run the inputs from phase 1 on the merged query and record the difference [D2]
+- [ ] Run the inputs from phase 1 on the merged query and record the difference

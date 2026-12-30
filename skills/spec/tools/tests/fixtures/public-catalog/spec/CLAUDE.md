@@ -11,8 +11,8 @@ scope: [improvement]
 
 ## Requested deliverables
 
-- [D1] Compare the current reader with a persistent one and recommend, with evidence, whether to switch. Nothing is built or deployed from it.
-- [D2] Merge the three hours lookups into one query, after the comparison.
+- Compare the current reader with a persistent one and recommend, with evidence, whether to switch. Nothing is built or deployed from it.
+- Merge the three hours lookups into one query, after the comparison.
 
 ## Files
 

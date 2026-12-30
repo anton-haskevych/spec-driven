@@ -19,4 +19,4 @@ Judge right hours and the slowest answers first, then database room, recovery af
 ## Deliverables
 
 - [ ] Save the inputs and results of both readers with today's and simulated merged traffic
-- [ ] Recommend whether to switch, with the evidence, the hosting estimate and what would change the answer [D1]
+- [ ] Recommend whether to switch, with the evidence, the hosting estimate and what would change the answer

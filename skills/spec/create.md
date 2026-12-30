@@ -116,7 +116,7 @@ For each planned phase, prepare:
 - **Shape** — read [archetypes.md](archetypes.md), plus `docs/specs/_playbook/archetypes.md` if the project has one. When a phase follows a known shape (harness-first, guardrail-alone, expand-bake-contract, …), set `shape: <name>` in its frontmatter and apply that shape's edges and traps.
 - **Files to touch** — paths that will be edited or created
 - **Implementation guidance** — [what a fresh worker needs first](references/templates.md#the-opening-paragraph), then how to approach the work and how the files relate
-- **Sub-checkboxes** — specific, concrete deliverables. In a code phase **each is sized to one TDD commit** (red test → change → green → commit; functional and tested at every step). For other kinds, each action leaves evidence someone can inspect. The task that delivers a requested result ends with its label, `[D1]`.
+- **Sub-checkboxes** — specific, concrete deliverables. In a code phase **each is sized to one TDD commit** (red test → change → green → commit; functional and tested at every step). For other kinds, each action leaves evidence someone can inspect.
 - **Phase-local notes** — gotchas or context that only matter for this phase (forward-propagating notes go to the ledger later)
 
 Order phases by dependency and by any hard safety rule (e.g. close a security hole before the surface that exposes it becomes reachable). Note which phases are mutually independent — that's the natural PR split (groundwork / inert / refactor phases as one PR, the "turns it on" phases as another). Record the suggested split and branch plan in `pr-opening.md`, never in a phase.
@@ -139,7 +139,7 @@ Do this once, before you show the design and phases. Read your draft line by lin
    - **Helps.** It makes the result better for the people who use it and holds nobody up. A message counts only if its reader would do something different.
    - **Can't be fixed later.** If it goes wrong once, the damage is done. Name the steps that lead there. What can be fixed on the day it happens has no reason here.
    - **None.**
-2. **Cut** every "none" and whatever exists only for it. Put nothing in its place. Then compare the phases with everything the user asked for or agreed to, corrections in order. Each result needs a task and evidence that shows it. Restore what is missing or weaker with the smallest change. A comparison they asked for is a `design` result of its own. It can end with “keep what we have”, and no build has to follow. List what they put off, with the reason.
+2. **Cut** every "none" and whatever exists only for it. Put nothing in its place. Then compare the phases with everything the user asked for or agreed to, corrections in order. Each result needs a task and evidence that shows it. Restore what is missing or weaker with the smallest change. List what they put off, with the reason.
 
 Tests and other ordinary good work belong to the builder. Leave them off the list. Keep the list and its reasons out of the plan.
 

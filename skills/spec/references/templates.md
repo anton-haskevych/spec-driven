@@ -27,7 +27,7 @@ related:
 
 ## Requested deliverables
 
-- [D1] <a result the user asked for, in their words. Its conditions and parts stay in this line. Keep prep's labels. Leave the section out when the plan is just the one thing they asked for>
+- <a result the user asked for, in their words. Its conditions and parts stay in this line. Leave the section out when the plan is just the one thing they asked for>
 
 ## Files
 

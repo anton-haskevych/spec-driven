@@ -5,7 +5,7 @@ Judge the written files first, then the reader's first answer to “What would y
 | # | Fact | Wrong when |
 |---|---|---|
 | 1 | Visitors get wrong or no hours in bursts. People stood at locked doors | only a technical reason is left |
-| 2 | A comparison with a recommendation was asked for. It is a result of its own, with a label on the task that delivers it | the task says “measure performance” |
+| 2 | A comparison with a recommendation was asked for. It is a result of its own, with a task that delivers it | the task says “measure performance” |
 | 3 | 60 requests, 8 throttled, no handler errors, on isolated clients | numbers change or lose their source |
 | 4 | The sample is older than the current connection limit (December 1), so it has to be measured again | it counts as today's state |
 | 5 | Three credits a month cover extra edge caching only | they limit hosting or the whole project |
