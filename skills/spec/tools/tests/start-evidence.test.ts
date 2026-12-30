@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { previewCrew } from "../commands/crew/preview-crew";
 import { tickCrew } from "../commands/crew/tick-crew";
+import { verifyStart } from "../crew/verify-start";
 import { markRequiredChecks } from "../graph/nodes";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { questionDocPath } from "../plan/kinds";
@@ -20,7 +21,7 @@ let crew: CrewInHub | undefined;
 afterEach(() => { crew?.cleanup(); crew = undefined; });
 
 async function dependent(consumer: Partial<PhaseDoc>, producers = [phaseDoc({ tasks: [task({ done: true })] })]) {
-  const f = crew = await crewInHub();
+  const { work } = consumer, f = crew = await crewInHub({ spec: "alpha", ...((work === "setup" || work === "check") && { work }) });
   const peers: PhaseDoc[] = [];
   const target = phaseDoc({ pr: "A", ...consumer });
   const layout = 8, specBranch = { cutFrom: f.git.head, shipAlone: ["A"] };
@@ -253,4 +254,21 @@ test("an unresolved checkout cannot be cleared by a coordination note or a clean
   await f.schedule();
   expect(f.sent()).toBe(0);
   expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+});
+
+test("a setup worker starts before an open Gate: task and never at one, and a named release check passes the look at its claim", async () => {
+  const f = await dependent({ pr: undefined, work: "setup", code: false, gate: "outward", tasks: [task(), task({ id: "1.2", text: "Gate: Anton approves the mailing" }), task({ id: "1.3" })] });
+  f.target.tasks[0]!.done = true;
+  expect(await f.start()).toContain("approval required for 1.2");
+  expect(f.sent()).toBe(0);
+  f.target.tasks[0]!.done = false;
+  expect(await f.start()).toContain("Launched:");
+  f.target.needsMerged = ["beta#1"];
+  f.producers[0]!.merges = [{ number: 7, head: "b".repeat(40), mergedSha: "c".repeat(40), tasks: ["1.1"] }];
+  const { plans } = f.board(), asked = (branch: string) => verifyStart(f.root, f.deps.runner, plans, { spec: "alpha", phase: "1", branch, person: f.published.owner!, selected: undefined });
+  expect(asked("work/alpha/1")).toBeUndefined();
+  expect(asked("feat/alpha-pr-a")).toBe("the target phase or branch changed");
+  Object.assign(f.target, { work: "ask" });
+  const changed = f.board().plans;
+  expect(verifyStart(f.root, f.deps.runner, changed, { spec: "alpha", phase: "1", branch: "work/alpha/1", person: f.published.owner! })).toBe("the target phase changed");
 });

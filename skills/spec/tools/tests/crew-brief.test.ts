@@ -40,6 +40,15 @@ describe("renderBrief", () => {
     ]);
   });
 
+  test("a setup or check worker hears of its own branch and of no PR, and one that only finishes hears of no merge-back", () => {
+    const given = { overseer: "4877", spec: "tags", target: { phase: "9" }, tree: "/t", ownBranch: "work/tags/9", notes: [], instructions: [] };
+    const brief = renderBrief(given), last = renderBrief({ ...given, mergeBack: true });
+    expect(brief).toContain("Own branch: work/tags/9. Commit everything here. At handoff finish tags sends its documents to main and the branch to origin. Other files stay on it and don't ship.");
+    expect(brief).not.toMatch(/Ship mode|Spec branch|Only finishing/);
+    expect(last).toContain("Only finishing is left. Every task of phase 9 is done");
+    expect(last).not.toMatch(/merge back|merge-back tags/);
+  });
+
   test("a lane with no ship mode set says the final PR holds for review; outside the mode there is no spec-branch line", () => {
     const lane = renderBrief({ overseer: "4877", spec: "checkout", target: { phase: "3" }, tree: "/t", specBranch: "feat/checkout", notes: [], instructions: [] });
     expect(lane).toContain("Ship mode for this spec: hold-for-review (nothing set: the final PR holds for review). The overseer handles the PR.");

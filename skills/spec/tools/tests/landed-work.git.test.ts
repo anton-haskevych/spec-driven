@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, renameSync } from "node:fs";
 import { heldClaim } from "./factories";
 import { gitAt } from "../core/git";
+import { finishedLine } from "../crew/finished-line";
+import { neededCodeNotes } from "../crew/needed-code";
 import { phaseLanded, reachedOn, unlandedWork } from "../crew/read-landed-work";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
@@ -114,7 +116,7 @@ describe.each([["one shared branch", "gamma", { cutFrom: "c".repeat(40), shipAlo
   const branch = `work/${spec}/9`, DOC = `docs/specs/${spec}/research/seen.md`;
   let tree: WorkingCopy, main: WorkingCopy;
   const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs(spec, [phaseDoc({ id: "1", pr: "A" }),
-    phaseDoc({ id: "9", work: "check", code: false, tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 seen" })] })], specBranch && { specBranch })) });
+    phaseDoc({ id: "9", work: "check", code: false, needs: ["1"], tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 seen" })] })], specBranch && { specBranch })) });
   const state = plans.state({ name: spec, dir: "/nowhere/" + spec }), layouts = new Map([[spec, specLayout(state, plans.joined(spec)?.spec.specBranch)]]);
   const asked = (claims = [] as ReturnType<typeof heldClaim>[]) => {
     const world = { plans, claims, states: new Map([[spec, state]]), layouts };
@@ -169,4 +171,33 @@ describe.each([["one shared branch", "gamma", { cutFrom: "c".repeat(40), shipAlo
     repo.git("branch", "-q", "-D", branch);
     expect(asked()).toEqual(LANDED);
   });
+});
+
+test("a check hears of needed code its folder lacks and where it is, and the overseer of its own leftovers only", () => {
+  const spec = "omega", branch = "work/omega/9";
+  const other = repo.addWorktree("omega-a", "feat/omega-pr-a"), built = commitOn(other, "omega code");
+  other.git("push", "-q", "origin", "HEAD");
+  const tree = repo.addWorktree("omega-9", branch);
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs(spec, [phaseDoc({ id: "1", pr: "A", tasks: [task({ id: "1.1", done: true, evidence: built + " on origin/feat/omega-pr-a" })] }),
+    phaseDoc({ id: "9", work: "check", code: false, needs: ["1"], tasks: [task({ id: "9.1", done: true, evidence: "2026-12-29 staging shows\nMarch" })] })])) });
+  const state = plans.state({ name: spec, dir: "/nowhere/omega" }), layout = specLayout(state);
+  const world = { plans, states: new Map([[spec, state]]), layouts: new Map([[spec, layout]]), phaseTasks: (_: string, id: string) => plans.joined(spec)?.phases.find((phase) => phase.id === id)?.tasks };
+  const git = gitAt(tree.dir, isolatedRunner), notes = () => neededCodeNotes(git, world, { spec, phase: "9" });
+  expect(notes()).toEqual([expect.stringMatching(/^The code of omega 1, which this phase needs, is not in this folder\. It is on feat\/omega-pr-a: look there/)]);
+  expect(neededCodeNotes(git, world, { spec, phase: "1" })).toEqual([]);
+
+  const line = () => finishedLine(gitAt(repo.dir, isolatedRunner), { spec, layout, place: layout.ownPlaces.get("9")!, tasks: world.phaseTasks(spec, "9")!, landed: { kind: "landed" }, head: tree.git("rev-parse", "HEAD") }, { main: "main", mergedShared: [] });
+  // The folder only moved forward to the other branch, and later main came in with a merge.
+  tree.git("merge", "-q", "--ff-only", "feat/omega-pr-a");
+  expect(notes()).toEqual([]);
+  expect(line()).toBe("omega 9 finished · 2026-12-29 staging shows March");
+  tree.write("docs/specs/omega/seen.md", "March");
+  tree.write("scripts/look.ts", "look();");
+  tree.commitAll("what it saw");
+  const main = repo.clone("omega-main");
+  commitOn(main, "somebody else's");
+  main.git("push", "-q", "origin", "HEAD:main");
+  repo.git("fetch", "-q", "origin");
+  tree.git("merge", "-q", "--no-ff", "--no-edit", "origin/main");
+  expect(line()).toBe("omega 9 finished · 2026-12-29 staging shows March · 1 file stays on work/omega/9 and doesn't ship: scripts/look.ts. Next: add a code phase to keep it");
 });

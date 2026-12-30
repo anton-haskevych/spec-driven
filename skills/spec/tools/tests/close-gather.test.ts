@@ -93,6 +93,13 @@ describe("gatherCloseFacts", () => {
     expect(verdictOf(scripted(branchRepo))).toEqual({ kind: "unopened", branch: "feat/x-pr-a", opensAfter: ["2"] });
   });
 
+  test("a setup or check branch is where its work stays, and nobody is asked where it goes", () => {
+    const layout = specLayout(state([grouped("1", "A"), phaseState({ id: "9", code: false, work: "check" })])), branch = "work/x/9";
+    const pushed = { tips: { [branch]: TRACKED } };
+    expect(verdictOf(scripted(branchRepo), pushed, { branch, plan: planOf({ layout }) })).toEqual({ kind: "branch", branch });
+    expect(closeVerdict(gatherCloseFacts({ git: gitAt("/repo", scripted(branchRepo)), origin: { ok: true, value: origin(pushed) } }, scope({ branch, plan: planOf({ layout }) }))).open).toEqual([]);
+  });
+
   test("a squash-merged PR whose remote branch is gone is main: its head says the commits landed", () => {
     expect(verdictOf(scripted(branchRepo), MERGED_PR)).toEqual({ kind: "main" });
   });

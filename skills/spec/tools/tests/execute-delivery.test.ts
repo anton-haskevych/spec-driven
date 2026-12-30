@@ -124,6 +124,8 @@ test("nobody who was sent for less can be chosen for the implementation", () => 
     expect(choice && "job" in choice ? choice.job.work : "none").not.toBe("code");
   }
   expect(chooseJob({ phase: { done: true, code: true }, ready: false })).toBeUndefined();
+  // Setup and checks have nothing to merge back, and that page's commands refuse their branch.
+  expect(chooseJob({ phase: { done: true, code: false }, ready: false, sentFor: { mergeBack: true } })).toEqual({ job: { assigned: true, work: "handoff" } });
 });
 
 test("the longest procedure and a pack of 10 KB fit into what Claude shows for a direct phase", () => {
