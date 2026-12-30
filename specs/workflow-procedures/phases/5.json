@@ -53,7 +53,21 @@
     {
       "id": "5.3",
       "text": "Resolve bare requests and automatic destinations with the correct inputs and delegates without repeating side effects.",
-      "done": false
+      "done": true,
+      "evidence": "0ca8cb68d7d3f49dfa55eeaa828ccedb065d7ba9 on origin/feat/workflow-procedures-pr-e",
+      "doneAt": "2026-12-30T04:01:01.642Z",
+      "doneBy": "cloud-44213ac6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-44213ac6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-e"
     },
     {
       "id": "5.4",
