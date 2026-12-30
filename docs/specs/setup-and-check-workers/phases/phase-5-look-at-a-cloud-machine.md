@@ -20,7 +20,7 @@ What each answer changes in phase 7:
 - **Public websites reachable?** Yes: checks go to the cloud by themselves. No: the text says so, and a check that needs a site says `cloud: false`.
 - **`gh` signed in?** No: the text sends the worker to Git only.
 - **Browser there?** No: the text says that a look at a page needs `cloud: false`.
-- **A `Spec-Evidence` line arrives as written?** No: phase 7 changes the example in the text.
+- **A commit with text and a `Spec-Evidence: <id>` note arrives as written?** No: the reader of phase 6 and the example of phase 7 change. Add a task to 6, or to 7 when 6 is done.
 
 Use no accounts and no secrets. The repository is public, so the note names none.
 
