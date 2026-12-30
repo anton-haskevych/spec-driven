@@ -4,19 +4,17 @@ import type { Lease, RemotePort } from "../claims/remote";
 
 export interface FakeRemote extends RemotePort {
   refs: Map<string, RemoteClaim>;
-  branches: Set<string>;
   offline: boolean;
 }
 
 const UNREACHABLE = { kind: "offline", reason: "origin unreachable" } as const;
 
 // An in-memory origin for claims with git's lease rules, held to remote-port-contract.ts.
-export function fakeRemote(initial: readonly RemoteClaim[] = [], branches: readonly string[] = ["main"]): FakeRemote {
+export function fakeRemote(initial: readonly RemoteClaim[] = []): FakeRemote {
   let pushes = 0;
   const key = (spec: string, phase: string) => `${spec}/${phase}`;
   const remote: FakeRemote = {
     refs: new Map(initial.map((claim) => [key(claim.claim.spec, claim.claim.phase), claim])),
-    branches: new Set(branches),
     offline: false,
     prepare: (payload) => ({ ok: true, value: { ...payload, sha: createHash("sha1").update(`${++pushes}`).digest("hex"), body: encodeRemotePayload(payload.claim, payload.holder) } }),
     push({ claim, holder, sha }, lease) {
@@ -34,7 +32,6 @@ export function fakeRemote(initial: readonly RemoteClaim[] = [], branches: reado
       return { kind: "pushed" };
     },
     fetch: () => (remote.offline ? { ok: false, reason: UNREACHABLE.reason } : { ok: true, value: [...remote.refs.values()] }),
-    hasBranch: (branch) => (remote.offline ? undefined : remote.branches.has(branch)),
   };
   return remote;
 }

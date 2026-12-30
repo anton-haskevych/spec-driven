@@ -15,8 +15,10 @@ export interface ClaimRow {
   branch?: string;
   takenAt: string;
   takenFrom?: string;
-  // The commit its ref on origin points to. Absent: this repository has no origin.
+  // The commit its ref on origin points to. Absent: this repository has no origin, or origin doesn't have it yet.
   sha?: string;
+  // Taken here, and origin doesn't have it yet (claims/unsent-claims.ts).
+  unsent?: true;
   // Its ref is being deleted. Its worker can't come back meanwhile.
   releasing?: true;
 }

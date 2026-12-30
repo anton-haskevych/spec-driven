@@ -1,3 +1,4 @@
+import { claimsOnTheirWay } from "../claims/on-this-computer";
 import { prClaimGroup } from "../claims/pr-claim";
 import { fetchClaims } from "../claims/remote";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
@@ -60,11 +61,13 @@ export function finalPrWorker(git: Git, spec: string): Result<boolean> {
   const isFinal = (group: string | undefined) => group?.toLowerCase() === DEFAULT_PR_GROUP;
   const claims = fetchClaims(git);
   if (!claims.ok) return { ok: false, reason: `can't read who works on the PR (${claims.reason})` };
+  const unsent = claimsOnTheirWay(git, spec);
+  if (!unsent.ok) return unsent;
   const common = gitCommonDir(git);
   if (!common.ok) return common;
   const workers = workersOf(common.value);
   if (!workers.ok) return workers;
-  return { ok: true, value: claims.value.some(({ claim }) => claim.spec === spec && isFinal(prClaimGroup(claim.phase)))
+  return { ok: true, value: [...claims.value.filter(({ claim }) => claim.spec === spec).map(({ claim }) => claim), ...unsent.value].some(({ phase }) => isFinal(prClaimGroup(phase)))
     || workers.value.some((worker) => occupies(worker) && worker.kind === "babysit" && worker.spec === spec && isFinal(worker.target)) };
 }
 

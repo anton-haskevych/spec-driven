@@ -26,6 +26,7 @@ const LONGEST_COMMAND_MS = 10 * 60_000;
 
 export function saveAttempt(hub: Hub, project: string, { claim, sha, body }: ReadClaim, pid: number, now: number): Result<void> {
   return change(hub, (db) => {
+    if (db.query("SELECT 1 FROM unsent_claims WHERE project = ? AND spec = ? AND phase = ?").get(project, claim.spec, claim.phase)) return { ok: false, reason: "a session on this computer has the phase" };
     // Tried twice within one second it can be the same commit, and then it is one attempt.
     db.run("INSERT OR REPLACE INTO claim_attempts (project, spec, phase, sha, session, body, wanted, sender, made_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
       [project, claim.spec, claim.phase, sha, claim.sessionId, body, processHolder(pid), now]);

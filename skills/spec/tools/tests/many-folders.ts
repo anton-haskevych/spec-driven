@@ -6,6 +6,8 @@ import { bookkeeping } from "../hub/change";
 import type { Hub } from "../hub/open";
 import { blobVersion, serializeDoc } from "../record/document";
 import { storeStep } from "../record/confirmed";
+import type { LookDoes } from "../sync/look-soon";
+import { catchUpOnFolders } from "../board/catch-up";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeHistory } from "./fake-history";
 import { putClaim } from "./claims-in-hub";
@@ -20,7 +22,7 @@ const SPEC_FILES = { "code-map.md": "| File | Why |\n|---|---|\n| `src/shared.ts
 
 // A clone with this many worktrees, each with a commit of its own, and 18 workers here and in the cloud. The board loader,
 // its rules and the hub are the real ones. Git is made up, and every question to it is counted.
-export function manyFolders(count: number) {
+export function manyFolders(count: number, specs: readonly string[] = ["alpha", "beta", "gamma"]) {
   const home = hubFolder(), tree = createTree("many-folders-"), root = realpathSync(tree.root);
   const before = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
@@ -64,12 +66,17 @@ export function manyFolders(count: number) {
     if (isStatus && slow.has(cwd)) return { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
     return answer(argv, cwd) ?? stub.run(argv, options);
   } };
-  const deps = crewDepsOn(runner, { asyncRunner, claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
+  const looks: { dir: string; does?: LookDoes }[] = [];
+  const deps = crewDepsOn(runner, { asyncRunner, startLook: (dir, does) => void looks.push({ dir, ...(does && { does }) }), claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
     upkeep: () => ({ ok: true, value: { hub, project: PROJECT, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "not asked" }), settle: async () => {}, current: async () => {}, refresh: async () => { saw(hub, main(tip), now); return true; } } }) });
-  seed(hub, root, count, now);
+  seed(hub, root, count, now, specs);
 
   return {
     root, hub, deps, folders, slow, held, asked,
+    // The looks that were started behind a command.
+    looks,
+    // As the process does it that a command starts for folders.
+    async lookBehind() { for (const _ of looks.splice(0)) await catchUpOnFolders(root, deps, deps.now); },
     now: () => now,
     later(seconds: number) { now += seconds * 1000; },
     mainMoves() { tip++; history.parents.set(main(tip), [main(tip - 1)]); },
@@ -102,14 +109,13 @@ function saw(hub: Hub, tip: string, at: number) {
   hub.db.run("PRAGMA query_only = ON");
 }
 
-function seed(hub: Hub, root: string, count: number, at: number) {
+function seed(hub: Hub, root: string, count: number, at: number, specs: readonly string[]) {
   valueOf(bookkeeping.rememberClone(hub, { commonDir: join(root, ".git"), mainDir: root, origin: "https://example.test/o/r.git" }));
   saw(hub, main(0), at);
-  const specs = ["alpha", "beta", "gamma"];
   const files = new Map(specs.flatMap((spec) => Object.entries(SPEC_FILES).filter(([file]) => spec !== "gamma" || file !== "code-map.md").map(([file, text]) => [`docs/specs/${spec}/${file}`, text] as const)));
   valueOf(bookkeeping.keepMainDocuments(hub, PROJECT, { was: null, tip: main(0), layout: 2, files }));
   const docs = Object.entries(Object.assign({}, ...specs.map((spec) => joinedDocs(spec, [1, 2, 3, 4, 5, 6].map((id) => phaseDoc({ id: `${id}` }))))) as Record<string, unknown>);
   valueOf(storeStep(hub, PROJECT, { from: undefined, tip: "record-1", events: [], landed: [], documents: { all: true, changes: docs.map(([path, doc]) => ({ path, text: serializeDoc(doc), version: blobVersion(serializeDoc(doc)) })) } }));
   // Half of them in the cloud, which is no folder here.
-  for (let n = 0; n < 18; n++) putClaim(hub, PROJECT, { spec: specs[n % 3]!, phase: `${Math.floor(n / 3) + 1}`, sessionId: `worker-${n}`, workspace: `/w/${n % count}`, claimedAt: new Date(at).toISOString() }, n % 2 ? { host: "cloud", sha: `${n}`.padStart(40, "c") } : { sha: `${n}`.padStart(40, "c") });
+  for (let n = 0; n < 18; n++) putClaim(hub, PROJECT, { spec: specs[n % specs.length]!, phase: `${Math.floor(n / specs.length) + 1}`, sessionId: `worker-${n}`, workspace: `/w/${n % count}`, claimedAt: new Date(at).toISOString() }, n % 2 ? { host: "cloud", sha: `${n}`.padStart(40, "c") } : { sha: `${n}`.padStart(40, "c") });
 }

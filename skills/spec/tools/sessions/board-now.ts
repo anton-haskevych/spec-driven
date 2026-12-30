@@ -48,7 +48,7 @@ function relationsOf(db: Database, project: string, spec: string) {
 }
 
 function holderOf(db: Database, project: string, spec: string, phase: string): Now["holder"] {
-  const row = db.query<{ session: string; machine: string; person: string; takenAt: string }, [string, string, string]>("SELECT session, machine, person, taken_at AS takenAt FROM claims WHERE project = ? AND spec = ? AND phase = ?").get(project, spec, phase);
+  const row = db.query<{ session: string; machine: string; person: string; takenAt: string }, [string, string, string]>("SELECT session, machine, person, taken_at AS takenAt FROM claims_now WHERE project = ? AND spec = ? AND phase = ?").get(project, spec, phase);
   return row ? { session: row.session, machine: row.machine, person: row.person, at: whenTaken(new Date(row.takenAt), new Date()) } : undefined;
 }
 

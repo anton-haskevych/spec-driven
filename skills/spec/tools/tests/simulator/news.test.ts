@@ -119,10 +119,12 @@ test("a session hears each time that its phase was taken, also before a hook of 
   await looks(world);
   expect(await hears(world)).toEqual(isTaken);
   await world.take(ME, "1", true);
+  await world.letRun();
   world.takesOver("taras", "1");
   await looks(world);
   expect(await hears(world), "it had the phase again for a moment").toEqual(isTaken);
   await world.take(ME, "1", true);
+  await world.letRun();
   world.takesOver("taras", "1");
   world.takesOver("taras", "1");
   await looks(world);

@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { claimOfRow, holderOfRow, type ClaimRow } from "../claims/claim-row";
 import { takeHere } from "../claims/claim-store";
 import { workerRow } from "../crew/actions/worker-row";
-import { crewStore, holdForRelease } from "../crew/crew-store";
+import { crewStore, holdForRelease, readCrews } from "../crew/crew-store";
 import type { Crews, CrewRun, Worker } from "../crew/rules/crews";
 import { ask, answer, notesOf, questionsOf, remember } from "../crew/run-notes";
-import { bookkeeping } from "../hub/change";
+import { bookkeeping, change } from "../hub/change";
 import { eventsAfter } from "../hub/events";
 import { hubFolder, valueOf } from "./hub-fixture";
 
@@ -36,6 +36,24 @@ test("every field of a crew and a worker comes back as it was saved, and one wit
   // The one that was made first comes first, whatever order they were saved in.
   expect(workers.map(({ id }) => id)).toEqual(["w2", "w1"]);
   expect(workers[1]).toStrictEqual(worker);
+});
+
+test("the rows are read again only after somebody changed the hub, whoever it was and also when it came to nothing", () => {
+  using home = hubFolder();
+  const { hub, store } = opened(home);
+  const branch = () => store.read().workers[0]!.branch, rows = store.read().workers;
+  expect(store.read().workers).toBe(rows);
+  home.raw((db) => db.run("UPDATE workers SET branch = 'by another process'"));
+  expect(branch()).toBe("by another process");
+  const save = (name: string) => store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((row) => ({ ...row, branch: name })) } }));
+  valueOf(save("by this one"));
+  expect(branch()).toBe("by this one");
+  const undone = change(hub, (db) => {
+    db.run("UPDATE workers SET branch = 'undone'");
+    return { ok: false, reason: readCrews(db, 0).workers[0]!.branch! };
+  });
+  expect(undone).toEqual({ ok: false, reason: "undone" });
+  expect(branch()).toBe("by this one");
 });
 
 test("a save touches only what changed, so what a newer plugin keeps in the same row stays", () => {

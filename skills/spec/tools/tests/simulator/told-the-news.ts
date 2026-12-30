@@ -39,6 +39,7 @@ export function toldTheNews(origin: SharedOrigin, reached: Set<Moment>) {
   // Sessions whose claim went since they took it, and everybody who ever had one.
   const lost = new Set<string>(), holders = new Set<string>();
   origin.replaced = origin.freed = ({ claim }) => void lost.add(claim.sessionId);
+  origin.arrived = ({ claim }) => void lost.delete(claim.sessionId);
 
   const facts = (sha: string) => known.get(sha) ?? known.set(sha, factsAt(origin.record.filesAt(sha))).get(sha)!;
   // Oldest first. Undefined: `to` is older than `from`.
@@ -96,8 +97,12 @@ export function toldTheNews(origin: SharedOrigin, reached: Set<Moment>) {
     takes(session: string, phase: Phase["phase"]) {
       const mind = minds.get(session)!;
       mind.phase = mind.holds = phase;
-      // "Already yours" is what this computer knows. Somebody can have it by now.
-      if (origin.holderOf({ spec: "alpha", phase })?.claim.sessionId === session) lost.delete(session);
+      // That is what this computer knows. Somebody can have it by now, and then it hears so.
+      const there = origin.holderOf({ spec: "alpha", phase })?.claim.sessionId;
+      if (there === session) lost.delete(session);
+      else if (there !== undefined) lost.add(session);
+      // Here they give it to each other before origin hears of either.
+      for (const [other, { holds }] of minds) if (other !== session && holds === phase) lost.add(other);
       holders.add("anton");
     },
     leaves(session: string, phase: string) {
@@ -105,7 +110,11 @@ export function toldTheNews(origin: SharedOrigin, reached: Set<Moment>) {
       if (mind.phase === phase) delete mind.phase;
       delete mind.holds;
     },
-    takenBy: (person: string) => void holders.add(person),
+    // Whoever has it here and didn't get it to origin yet is too late.
+    takenBy(person: string, phase: string) {
+      holders.add(person);
+      for (const [session, { holds }] of minds) if (holds === phase) lost.add(session);
+    },
     // From now on nobody can say who did what before.
     forgetsNames(since: NonNullable<Mind["nameless"]>["since"]) {
       for (const mind of minds.values()) [mind.mayRepeat, mind.nameless] = [true, { since }];

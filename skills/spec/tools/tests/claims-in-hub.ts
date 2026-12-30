@@ -30,7 +30,9 @@ export function forgetClaims(git: Git): void {
   try {
     hub.db.run("PRAGMA query_only = OFF");
     hub.db.run("DELETE FROM claims WHERE project = ?", [project]);
-    hub.db.run("DELETE FROM claim_attempts WHERE project = ?", [project]);
+    for (const table of ["claim_attempts", "unsent_claims", "closings"]) hub.db.run(`DELETE FROM ${table} WHERE project = ?`, [project]);
+    // A round that failed isn't tried again for a minute.
+    hub.db.run("UPDATE synced SET problem = NULL, problem_since = NULL, tried_at = NULL WHERE project = ?", [project]);
   } finally { hub.close(); }
 }
 

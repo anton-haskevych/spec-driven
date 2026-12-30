@@ -135,7 +135,7 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
       if (had?.holder.user === by) return void remote.remove("alpha", phase, had.sha);
       const claim = valueOf(remote.prepare({ claim: { spec: "alpha", phase, sessionId: by, workspace: `/${by}`, claimedAt: new Date(now()).toISOString() }, holder: { user: by, host: `${by}-mac` } }));
       remote.push(claim, had ? { kind: "at", sha: had.sha } : { kind: "absent" });
-      told.takenBy(by);
+      told.takenBy(by, phase);
     },
     changes(by: Other, spec: string, id: string, what: Change) {
       const path = phaseDocPath(spec, id), phase = docOf(origin.record, path) as PhaseDoc, words = `words ${changes + 1}`, isDone = phase.tasks.every(({ done }) => done);

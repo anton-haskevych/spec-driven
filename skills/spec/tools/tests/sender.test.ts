@@ -26,6 +26,7 @@ function sender(hub: Hub, answer: (at: number) => Sent, during: (at: number) => 
   const sentAt: number[] = [];
   return { sentAt, run: (turn: NonNullable<ReturnType<typeof save>>) => sendUntilNothingIsLeft({
     hub, project: PROJECT, pid: process.pid, now: () => now,
+    sendClaims: () => undefined,
     async send() { sentAt.push(now); return answer(now); },
     sendWork: async () => ({ kind: "nothing" }),
     giveBack: async () => ({ kind: "nothing" }),

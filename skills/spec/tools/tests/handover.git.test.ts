@@ -84,7 +84,7 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
 
   taras.git("checkout", "-q", "-b", BRANCH);
   expect(await taras.claim(start, "take", "alpha", "2")).toContain("claim: took alpha phase 2");
-  expect(taras.git("rev-parse", "--abbrev-ref", "@{u}"), "a bare git push goes there, not to main").toBe(`origin/${BRANCH}`);
+  expect(taras.git("config", `branch.${BRANCH}.merge`), "a bare git push goes there, not to main").toBe(`refs/heads/${BRANCH}`);
   const first = taras.commit("src/one.ts", "one\n");
   taras.write("src/two.ts", "half of two\n");
   taras.write(".env", "TOKEN=1\n");
@@ -112,7 +112,7 @@ test("Anton goes on where Taras stopped, and nothing that Taras did is lost or l
   expect(await anton.tick("2.4")).toContain("2.4 done");
   anton.endTurn(later);
   await anton.send();
-  expect(await anton.claim(later, "release", "alpha", "2")).toContain("claim: released alpha phase 2");
+  expect(await anton.claim(later, "release", "alpha", "2")).toContain("alpha phase 2 goes back by itself");
   await anton.send();
   expect(onOrigin(`refs/heads/${BRANCH}`)).toEqual([went]);
 
@@ -145,7 +145,10 @@ test("a folder that was deleted and made again gets its edits back, and a commit
   using _ = vera.home;
   vera.git("checkout", "-q", "-b", "feat/solo");
   vera.commit("src/deploy.ts", `const key = "${["AK", "IA", "Q3EGRZ7LMNOPWXYZ"].join("")}";\n`);
-  expect(await vera.claim(now, "take", "alpha", "3")).toMatch(/took alpha phase 3\nclaim: feat\/solo was not pushed: \w{7} has src\/deploy\.ts, which holds what looks like an AWS key\./);
+  expect(await vera.claim(now, "take", "alpha", "3")).toBe("claim: took alpha phase 3");
+  vera.endTurn(now);
+  await vera.send();
+  expect(await vera.hears()).toMatch(/has src\/deploy\.ts, which holds what looks like an AWS key/);
   expect(onOrigin("refs/heads/feat/solo")).toEqual([]);
   vera.git("reset", "-q", "--hard", "HEAD^");
 

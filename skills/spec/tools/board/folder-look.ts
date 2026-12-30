@@ -3,10 +3,11 @@ import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import { sameHost, type SessionDoc } from "../sessions/session-doc";
-import { commitsNowhereElse, hasRemote } from "../workspaces/changes";
+import { hasRemote } from "../workspaces/changes";
 import type { Activity } from "../workspaces/folder-rules";
 import { knownFolders, rememberFolders } from "../workspaces/folder-store";
 import { NOTHING_KNOWN, type FolderFacts } from "../workspaces/folders";
+import { commitsNowhereElse } from "../workspaces/history";
 import type { Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
 import { scanListedWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
@@ -64,7 +65,7 @@ export async function lookAtFolders(request: LookRequest): Promise<Result<Folder
   const live = names ? new Set(paths) : forceLive;
   const [scan, ahead] = await Promise.all([
     lookTogether({ git, asyncRunner, main: baseSha, trees, now: now.getTime(), activity, live, started }),
-    names ? new Map<string, number>() : commitsAhead(git, asyncRunner, reported.map(({ path }) => path), tips),
+    names ? new Map<string, number>() : commitsAhead(git, asyncRunner, trees.filter(({ path }) => reported.some((each) => each.path === path)), tips),
   ]);
   const { counts, folders } = scan, only = <T extends { specs: readonly string[] }>(each: T) => names?.length ? { ...each, specs: each.specs.filter((spec) => names.includes(spec)) } : each;
   const checks = scan.scans.flatMap(({ workspace }) => folders.get(workspace.path)?.files?.at ?? []);
@@ -109,11 +110,11 @@ function withReportedWork(docs: readonly SessionDoc[], thisHost: string, paths: 
 }
 
 // A push leaves no trace in the folder, so this is counted each time.
-async function commitsAhead(git: Git, runner: AsyncRunner, paths: readonly string[], tips: readonly string[]): Promise<Map<string, number>> {
-  const remote = paths.length ? hasRemote(git) : undefined;
+async function commitsAhead(git: Git, runner: AsyncRunner, trees: readonly Workspace[], tips: readonly string[]): Promise<Map<string, number>> {
+  const present = trees.filter(({ head, prunable }) => head && !prunable), remote = present.length ? hasRemote(git) : undefined;
   if (!remote?.ok || !remote.value) return new Map();
-  const counted = await Promise.all([...new Set(paths)].map(async (path) => [path, await commitsNowhereElse(runner, path, tips)] as const));
-  return new Map(counted.flatMap(([path, ahead]) => (ahead === undefined ? [] : [[path, ahead]])));
+  const counted = await commitsNowhereElse(runner, present[0]!.path, present.map(({ head }) => head), tips);
+  return new Map(present.flatMap(({ path, head }) => { const ahead = counted?.get(head); return ahead === undefined ? [] : [[path, ahead]]; }));
 }
 
 // A document's counts are from its session's last write, a folder's edits from when it was last read. The later one counts.

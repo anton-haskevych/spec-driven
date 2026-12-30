@@ -68,14 +68,31 @@ export function holdForRelease(hub: Hub, claim: ClaimRow, by: string, now: numbe
   });
 }
 
+type Rows = Pick<Crews, "runs" | "workers" | "rotations">;
+const lastRows = new WeakMap<Database, { version: string; rows: Rows }>();
+
+// A tick asks for them fifty times and a crew that waits every second, and a computer keeps every worker it ever had. SQLite
+// counts what others committed and what this connection changed, so rows of an older count are never used. In a change nothing
+// is remembered, because one that is undone keeps its count.
+function readRows(db: Database): Rows {
+  const { others, own, onlyReads } = db.query<{ others: number; own: number; onlyReads: number }, []>(
+    "SELECT data_version AS others, total_changes() AS own, query_only AS onlyReads FROM pragma_data_version, pragma_query_only").get()!;
+  const version = `${others} ${own}`, last = lastRows.get(db);
+  if (onlyReads && last?.version === version) return last.rows;
+  const rows = {
+    // The order says who was on a phase last.
+    workers: db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow),
+    runs: db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow),
+    rotations: db.query<Rotation, []>(`SELECT ${columns(ROTATION)} FROM rotations ORDER BY made_at, rowid`).all().map(asRow),
+  };
+  if (onlyReads) lastRows.set(db, { version, rows });
+  return rows;
+}
+
 export function readCrews(db: Database, now: number): Crews {
-  // The order says who was on a phase last.
-  const workers = db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow);
-  const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);
   const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
   const held = claimsIn(db).map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
-  const rotations = db.query<Rotation, []>(`SELECT ${columns(ROTATION)} FROM rotations ORDER BY made_at, rowid`).all().map(asRow);
-  return { runs, workers, claims: held, queue: readQueue(db), rotations };
+  return { ...readRows(db), claims: held, queue: readQueue(db) };
 }
 
 export function cloudProviders(db: Database, project: string) {

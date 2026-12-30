@@ -1,3 +1,5 @@
+import { claimOfRow } from "../claims/claim-row";
+import { claimsOnTheirWay } from "../claims/on-this-computer";
 import { originTip } from "../core/local-commits";
 import { fetchClaims } from "../claims/remote";
 import { headCommit, gitAt, gitCommonDir, type Git } from "../core/git";
@@ -184,11 +186,14 @@ function laneHistories({ git, layout, phases }: Source, head: string, without: r
 function readWriters(git: Git, spec: string, phases: readonly PhaseDoc[]): Result<ReleaseFacts["writers"]> {
   const remote = fetchClaims(git);
   if (!remote.ok) return { ok: false, reason: `can't read who holds a phase (${remote.reason})` };
+  const unsent = claimsOnTheirWay(git, spec);
+  if (!unsent.ok) return unsent;
   const common = gitCommonDir(git);
   if (!common.ok) return common;
   const workers = workersOf(common.value);
   if (!workers.ok) return workers;
-  const claimed = remote.value.filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${claim.sessionId}` }));
+  const claimed = [...remote.value.filter(({ claim }) => claim.spec === spec).map(({ claim }) => claim), ...unsent.value.map(claimOfRow)]
+    .map(({ phase, sessionId }) => ({ phase, session: `session ${sessionId}` }));
   const started = workers.value.filter((worker) => occupies(worker) && worker.kind === "execute" && worker.spec === spec).map(({ target }) => ({ phase: target, session: "a worker started here" }));
   const lanes = new Set(phases.map(({ id }) => id));
   const writers = new Map([...started, ...claimed].filter(({ phase }) => lanes.has(phase)).map((writer) => [writer.phase, writer]));

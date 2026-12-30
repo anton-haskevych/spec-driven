@@ -47,9 +47,8 @@ export const FETCH_TIMEOUT_MS = 10_000;
 
 // `local`: only what this clone has, and what is remembered of its folders. It asks no sessions and saves nothing.
 // `names`: only what these specs need. `readNow`: which folders are read whatever is remembered of them. `onlyShows`: nobody
-// starts work by it, so it takes the newest main that this clone has.
-// `turnsLater`: somebody waits, so folders whose turn has come are read behind it.
-export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow; onlyShows?: boolean; turnsLater?: boolean }
+// starts work by it, so it takes the newest main that this clone has, and other folders as the process behind it left them.
+export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow; onlyShows?: boolean }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
@@ -126,15 +125,15 @@ export async function loadRuntimeBoardInputs(
   return { ok: true, value: { ...project, ...observed.value, ...(shared && { cloudPushes: shared.cloudPushes, cloudProviders: shared.cloudProviders }) } };
 }
 
-async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow, onlyShows, turnsLater }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow, onlyShows }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const from: ReadFrom = local ? "clone" : asked ?? "hub";
   if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
   const git = gitAt(projectDir, runner), branch = knownDefaultBranch(git);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch yet (origin/HEAD is unset and nobody read origin)" };
   const trees = loadWorkspaces(git);
   if (!trees.ok) return trees;
-  const started = readNow === "all" ? readNow : startReads({ git, asyncRunner: localGitReaders({ runner, asyncRunner }).asyncRunner, now: now.getTime(), trees: trees.value, saves: from === "hub", turnsLater,
-    ...(readNow === "own" && { own: checkoutRoot(git, projectDir) }) });
+  const started = readNow === "all" ? readNow : startReads({ git, asyncRunner: localGitReaders({ runner, asyncRunner }).asyncRunner, now: now.getTime(), trees: trees.value, saves: from === "hub",
+    readsOwn: readNow === "own", ...((readNow === "own" || onlyShows) && { own: checkoutRoot(git, projectDir) }) });
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
   const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, onlyShows, names: names?.length ? names : undefined, ...(shared && { shared }) });

@@ -1,4 +1,5 @@
-import { attemptsOf, forgetAttempt, leaveAttempt, type Attempt } from "../claims/claim-attempts";
+import type { Claim } from "../claims/claim";
+import { attemptsOf, forgetAttempt, leaveAttempt } from "../claims/claim-attempts";
 import { storeTaken } from "../claims/claim-store";
 import { releaseOnRemote } from "../claims/release";
 import { remoteClaimOf, type RemotePort } from "../claims/remote";
@@ -11,7 +12,7 @@ export interface SettlePorts {
   project: string;
   remote: Pick<RemotePort, "fetch" | "remove">;
   // Whether a release lets this claim stay.
-  mayKeep(attempt: Attempt): Answer;
+  mayKeep(claim: Claim): Answer;
   now(): number;
 }
 
@@ -27,14 +28,14 @@ export function settleAttempts({ hub, project, remote, mayKeep, now }: SettlePor
   if (!newest.ok) return newest.reason;
   const began = now(), claims = remote.fetch();
   if (!claims.ok) return claims.reason;
-  const open = left.flatMap((attempt): string[] => {
-    const { claim, wanted, madeAt } = attempt, { spec, phase } = claim.claim;
+  const open = left.flatMap(({ claim, wanted, madeAt }): string[] => {
+    const { spec, phase } = claim.claim;
     if (remoteClaimOf(claims.value, spec, phase)?.sha !== claim.sha) {
       if (began - madeAt <= LATE_MS) return ["a claim can still arrive"];
       forgetAttempt(hub, project, claim.sha);
       return [];
     }
-    const answer = wanted ? mayKeep(attempt) : undefined;
+    const answer = wanted ? mayKeep(claim.claim) : undefined;
     if (answer === "yes") {
       storeTaken(hub, project, claim, newest.value);
       return [];

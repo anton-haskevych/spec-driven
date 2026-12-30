@@ -50,7 +50,7 @@ export function wrongAtTheEnd(world: TwoPeople): string[] {
   const { origin, saved, computers, told } = world, markers = origin.markers();
   const landed = saved.filter(({ marker }) => markers.includes(marker));
   const overtook = landed.filter((each, at) => landed.slice(0, at).some((earlier) => earlier.by === each.by && earlier.spec === each.spec && earlier.phase === each.phase && markers.indexOf(earlier.marker) > markers.indexOf(each.marker)));
-  return [...wrongNow(world), ...told.leftBehind(), ...overtook.map((each) => `${nameOf(world, each)} overtook an earlier one`), ...computers.flatMap((computer) => differentOn(world, computer))];
+  return [...wrongNow(world), ...told.leftBehind(), ...told.lostInSilence(), ...overtook.map((each) => `${nameOf(world, each)} overtook an earlier one`), ...computers.flatMap((computer) => differentOn(world, computer))];
 }
 
 function differentOn(world: TwoPeople, computer: PersonsComputer): string[] {

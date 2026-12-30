@@ -59,12 +59,30 @@ export function verifySessionProcesses(runner: Runner, procfs?: Procfs | null, p
 const invalidPid = { unread: "invalid session PID" };
 const validPid = (pid: number) => Number.isInteger(pid) && pid > 0 && pid <= 0x7fffffff;
 
+// `ps` takes 40 ms, and a tick asks about the same sessions a dozen times. What it said last about a pid that ran the session
+// in its file, by who was asked.
+const seenRunning = new WeakMap<Runner, Map<number, { procStart: string; at: number }>>();
+const REMEMBERED_MS = 60_000;
+
+// Whether a session runs for sure. Whoever ended or was replaced is never remembered, because somebody acts on that.
+function runningSessions(runner: Runner, probe: Probe | undefined, now: () => number) {
+  const seen = seenRunning.get(runner) ?? new Map<number, { procStart: string; at: number }>();
+  seenRunning.set(runner, seen);
+  return {
+    has({ pid, procStart }: ProcessSession): boolean {
+      const last = seen.get(pid), age = now() - (last?.at ?? 0);
+      return last?.procStart === procStart && age >= 0 && age < REMEMBERED_MS && probeProcess(pid, probe) === "alive";
+    },
+    saw: ({ pid, procStart }: ProcessSession) => void seen.set(pid, { procStart, at: now() }),
+  };
+}
+
 // Every session with what became of its process. "reused": the pid now belongs to another process.
-export function checkSessionProcesses(runner: Runner, procfs: Procfs | null = systemProcfs(), probe?: Probe) {
+export function checkSessionProcesses(runner: Runner, procfs: Procfs | null = systemProcfs(), probe?: Probe, now: () => number = Date.now) {
   return (sessions: readonly ProcessSession[]): Result<CheckedSession[]> => {
-    if (!sessions.length) return { ok: true, value: [] };
-    const pids = new Set(sessions.map(({ pid }) => pid).filter(validPid));
-    if (!pids.size) return { ok: true, value: sessions.map(session => ({ session, verdict: invalidPid })) };
+    const running = runningSessions(runner, probe, now);
+    const pids = new Set(sessions.filter((session) => !running.has(session)).map(({ pid }) => pid).filter(validPid));
+    if (!pids.size) return { ok: true, value: sessions.map(session => ({ session, verdict: validPid(session.pid) ? "live" : invalidPid })) };
     const { code, stderr, stdout } = runner.run(psArgs([...pids]), { env: { TZ: "UTC", LC_ALL: "C" }, timeoutMs: PS_TIMEOUT_MS });
     const noMatches = code === 1 && !stdout.trim();
     if (stderr.trim() || (code !== 0 && !noMatches)) return { ok: false, reason: `ps failed (exit ${code})` };
@@ -74,6 +92,7 @@ export function checkSessionProcesses(runner: Runner, procfs: Procfs | null = sy
     }
     const verdictOf = ({ pid, procStart }: ProcessSession): SessionVerdict => {
       if (!validPid(pid)) return invalidPid;
+      if (!pids.has(pid)) return "live";
       const start = listed.get(pid);
       const stat = procfs?.stat(pid);
       // ps omits stale PIDs even in successful batches, so a missing row needs its own proof.
@@ -81,7 +100,9 @@ export function checkSessionProcesses(runner: Runner, procfs: Procfs | null = sy
       const match = matchesProcess(pid, procStart, start, stat);
       return match === undefined ? { unread: `cannot verify start of PID ${pid}` } : match ? "live" : "reused";
     };
-    return { ok: true, value: sessions.map(session => ({ session, verdict: verdictOf(session) })) };
+    const checked = sessions.map((session) => ({ session, verdict: verdictOf(session) }));
+    for (const { session, verdict } of checked) if (verdict === "live" && pids.has(session.pid)) running.saw(session);
+    return { ok: true, value: checked };
   };
 }
 

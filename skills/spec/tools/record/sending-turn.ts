@@ -5,6 +5,7 @@ import { giveBack, handOn, holding, take, type Lease } from "../hub/lease";
 import type { Hub } from "../hub/open";
 import { isLeftToSend } from "./unsent";
 import { attemptsIn } from "../claims/claim-attempts";
+import { isClaimUnsent } from "../claims/unsent-claims";
 import { isClosing } from "../sessions/closings";
 import { isWorkAsked } from "../sessions/phase-folders";
 
@@ -29,9 +30,9 @@ export function takeSending(db: Database, project: string, now: number): Lease |
   return take(db, nameOf(project), "starting", now, STARTING_MS);
 }
 
-// Changes to send, claims whose push got no answer, work that is only in a folder, or what a closed session gives back.
+// Changes and claims to send, claims whose push got no answer, work that is only in a folder, or what a closed session gives back.
 export const isSomethingLeft = (db: Database, project: string, now: number): boolean =>
-  isLeftToSend(db, project) || isWorkAsked(db, project) || isClosing(db, project) || attemptsIn(db, project, now).some(({ isLeft }) => isLeft);
+  isLeftToSend(db, project) || isWorkAsked(db, project) || isClosing(db, project) || isClaimUnsent(db, project) || attemptsIn(db, project, now).some(({ isLeft }) => isLeft);
 
 // Every project with something left, for whoever stops the senders of older versions. Those end now, and nobody else may come.
 export function leftToSend(db: Database, now: number): { project: string; commonDirs: string[] }[] {

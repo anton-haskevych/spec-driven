@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { clock, stamp } from "../board/cells";
 import type { BoardNeed } from "../core/board-need";
-import { gitAt } from "../core/git";
+import { gitAt, gitCommonDir } from "../core/git";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import { inHub, read } from "../hub/open";
 import { projectHere } from "../workspaces/clone-hub";
 import { freshnessOf, type Freshness } from "./freshness";
 import { openUpkeep, type OpenUpkeep, type Need } from "./keep-current";
-import { lookDied, lookSoon, OLD_FOR_A_READER_MS, type StartLook } from "./look-soon";
+import { lookDied, lookSoon, readFoldersSoon, OLD_FOR_A_READER_MS, type StartLook } from "./look-soon";
 
 // What a command that has to be sure reads is at most this old when it begins.
 const EVERY_MS = 15_000;
@@ -35,6 +35,12 @@ export async function bringUpToDate(projectDir: string, { runner, asyncRunner, u
   } finally {
     upkeep.value.close();
   }
+}
+
+// For whoever looks at the folders without passing by a command, like the ticks nobody asked for.
+export function readFoldersBehind(projectDir: string, { runner, startLook }: { runner: Runner; startLook?: StartLook }, now: number): void {
+  const common = gitCommonDir(gitAt(projectDir, runner));
+  if (common.ok) inHub((hub) => ({ ok: true, value: void readFoldersSoon(hub, common.value, now, startLook) }));
 }
 
 type Before = Runners & { now?: () => Date; startLook?: StartLook };

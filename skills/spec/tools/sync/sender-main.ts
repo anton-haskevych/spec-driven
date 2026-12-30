@@ -3,6 +3,7 @@ import { giveBack } from "./give-back";
 import { openUpkeep } from "./keep-current";
 import { sendGroup } from "./send";
 import { sendUntilNothingIsLeft } from "./sender";
+import { sendClaims } from "./send-claims";
 import { sendWork } from "./send-work";
 import { claimPorts, giveBackPorts, senderPorts, workPorts } from "./sender-ports";
 import { processHolder } from "../core/pid-file";
@@ -21,4 +22,4 @@ const closings = upkeep.ok ? giveBackPorts(upkeep.value, commonDir, systemRunner
 const pause = (ms: number) => Bun.sleep(ms);
 const turn = given ?? (upkeep.ok ? await waitForTurn({ hub: upkeep.value.hub, project, holder: processHolder(process.pid), now: Date.now, pause }) : undefined);
 if (turn && ports && claims && work && closings && ports.project === project)
-  await sendUntilNothingIsLeft({ hub: ports.hub, project, pid: process.pid, send: goesOn => sendGroup(ports, goesOn), sendWork: (goesOn) => sendWork(work, goesOn), giveBack: (goesOn) => giveBack(closings, goesOn), settleClaims: () => settleAttempts(claims), now: Date.now, pause }, turn);
+  await sendUntilNothingIsLeft({ hub: ports.hub, project, pid: process.pid, sendClaims: (goesOn) => sendClaims(claims, goesOn), send: goesOn => sendGroup(ports, goesOn), sendWork: (goesOn) => sendWork(work, goesOn), giveBack: (goesOn) => giveBack(closings, goesOn), settleClaims: () => settleAttempts(claims), now: Date.now, pause }, turn);

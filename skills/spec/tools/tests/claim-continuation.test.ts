@@ -1,3 +1,4 @@
+import { sendClaims } from "../sync/send-claims";
 import { copiesHere } from "../sync/read-copies";
 import { expect, test } from "bun:test";
 import { claimsOf } from "../claims/claim-store";
@@ -69,7 +70,7 @@ function scenario(signs: Signs, local = false) {
   }));
   const held = { holder: local ? { ...holder, host: me.host } : holder, claim: claim({ sessionId: actor.ref.id, claimedAt: signs.taken ?? old, branch }), sha: "b".repeat(40) };
   putClaim(hub, project, held.claim, { ...held.holder, sha: held.sha });
-  const remote = fakeRemote([held], [branch]);
+  const remote = fakeRemote([held]);
   const writer = signs.otherNote ? { ref: legacyClaudeRef(session), host: me.host } : actor;
   const note = signs.otherNote ?? signs.note;
   const tasks = [task(), task({ id: "1.2", done: true, doneAt: signs.tick ?? old, doneBy: actor.ref.id, doneBySession: actor })];
@@ -94,7 +95,11 @@ function scenario(signs: Signs, local = false) {
       git: gitAt(dir, runner), hub, project, remote, claims: claims(), previous: local ? [held.claim] : [], activity: new Map(), currentPath: dir, holder: me, now,
       context: { baseStates, sessions: { ok: true, value: [] }, unlistedMayRun: local, worktrees: new Set() },
     }, { spec, phase, session, word }, deps),
-    owners: () => [claims()[0]?.session, remote.refs.get("alpha/1")?.claim.sessionId],
+    // As whoever sends does it.
+    owners() {
+      sendClaims({ hub, project, remote, mayKeep: () => "yes", now: Date.now }, () => true);
+      return [claims()[0]?.session, remote.refs.get("alpha/1")?.claim.sessionId];
+    },
   };
 }
 

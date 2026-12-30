@@ -18,9 +18,11 @@ import type { SenderStart } from "../../record/sending-turn";
 import { confirmedIn } from "../../record/confirmed";
 import { unsentIn, type SavedChange } from "../../record/unsent";
 import type { RecordView } from "../../record/view";
+import { newsOf } from "../../sessions/news";
 import { bringTickCommit } from "../../sync/tick-commit";
 import { upkeepOn, type UpkeepPorts } from "../../sync/keep-current";
 import { sendGroup } from "../../sync/send";
+import { sendClaims } from "../../sync/send-claims";
 import { sendWork } from "../../sync/send-work";
 import { sendUntilNothingIsLeft } from "../../sync/sender";
 import { sendPlanning } from "../../sync/sender-ports";
@@ -54,7 +56,8 @@ export interface Around {
 // processes and the time are made up.
 export function personsComputer({ origin, jobs, project, folder, now, wait }: Around, person: string, hub: Hub, sessions: readonly string[]) {
   const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main", ident: person });
-  const line = { offline: false, needsLook: false }, board = { ...origin.boardFor(line), commit: (...[base, changes, message]: Parameters<typeof origin.record.commit>) => origin.record.commit(base, changes, `${message}\nPerson: ${person}`) }, remote = origin.claimsFor(line), history = historyOf(origin.record);
+  // `losesSender`: the next process that should send never comes up.
+  const line = { offline: false, needsLook: false, losesSender: false }, board = { ...origin.boardFor(line), commit: (...[base, changes, message]: Parameters<typeof origin.record.commit>) => origin.record.commit(base, changes, `${message}\nPerson: ${person}`) }, remote = origin.claimsFor(line), history = historyOf(origin.record);
   const folders = foldersOf(origin, line, { hub, project, person, sessions });
   const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(origin.first) });
   const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
@@ -84,18 +87,24 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     },
   } satisfies UpkeepPorts);
 
-  const mayKeep: SettlePorts["mayKeep"] = ({ claim: { claim } }) => startHold(folder, deps(), { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes";
+  const mayKeep: SettlePorts["mayKeep"] = (claim) => startHold(folder, deps(), { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes";
 
   // As sync/sender-main.ts does it.
   function startSender({ turn }: SenderStart) {
     // Every sender here is of this version, and none leaves before everything is given back.
     if (!turn) return;
+    if (line.losesSender) {
+      line.losesSender = false;
+      line.needsLook = true;
+      return;
+    }
     line.needsLook = false;
     void run("sender", async (self) => {
       await wait(self, 100);
       const upkeep = upkeepOf(self);
       const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
       await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
+        sendClaims: (goesOn) => sendClaims({ hub, project, remote, now, mayKeep }, goesOn),
         send: goesOn => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history,
           bring: (change, view) => bringTickCommit(hub, project, change, (commit) => bring(commit, view)), bringOlder: async () => new Map(), refresh }, goesOn),
         sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
@@ -119,8 +128,9 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
   }
 
   const changes = (pause: (ms: number) => Promise<void> = async () => {}) => changesAt({ project, commonDir, on: (work) => work(hub), start: startSender, pause, isThere: () => false });
+  const boardHere = () => valueOf(readHub(hub, (db) => ({ readAt: now(), view: confirmedIn(db, project), unsent: unsentIn(db, project) })));
   function deps(self?: Process): ClaimDeps {
-    const read = { ...fakeRecordReadPort(origin.record), fetchTip: board.fetchTip, shared: () => undefined, unsent: () => [] };
+    const read = { ...fakeRecordReadPort(origin.record), fetchTip: board.fetchTip, shared: boardHere, unsent: () => [] };
     return { runner, asyncRunner: { run: async (argv) => runner.run(argv) }, claudeHome: "/none", env: {}, now: new Date(now()), host,
       seams: { startSender, recordPorts: () => ({ port: board, read, changes: changes(self && ((ms) => wait(self, ms))) }) } };
   }
@@ -145,6 +155,12 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
       folders.of(session).turnAt = now();
       for (const each of askToSend(hub, { session, host, now: now(), every: 0, isThere: () => true })) startSender(each);
     },
+    // What the session reads at its next step.
+    async news(session: string): Promise<string[]> {
+      const news = valueOf(await newsOf(hub, session, now(), host));
+      if (news) valueOf(news.heard());
+      return news?.text ? [news.text] : [];
+    },
     look: () => run("look", (self) => upkeepOf(self).refresh({ every: 15_000, patience: 5_000 })),
     take: (session: string, phase: Phase, takeOver: boolean, told: (line: string) => void) =>
       claimCommand(session, (self) => takeCommand(folder, claimWorld(session), { ...phase, session, ...(takeOver && { word: "take it over" as const }) }, deps(self)), told),
@@ -160,7 +176,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
     },
     // `plan revise --apply` of a plan that was looked at before. Answers with what the command prints.
     revise(session: string, preview: Record<string, unknown>, also: string[], request: string) {
-      const read = { ...fakeRecordReadPort(origin.record), shared: () => valueOf(readHub(hub, (db) => ({ readAt: now(), view: confirmedIn(db, project), unsent: unsentIn(db, project) }))) };
+      const read = { ...fakeRecordReadPort(origin.record), shared: boardHere };
       return saveRevisionHere(folder, preview, also, request, history, { runner, env: { CLAUDE_CODE_SESSION_ID: session }, now: () => new Date(now()), seams: { startSender, recordPorts: () => ({ port: board, read, changes: changes() }) } });
     },
     save(change: SavedChange) {

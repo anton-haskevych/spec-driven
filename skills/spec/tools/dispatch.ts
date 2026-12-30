@@ -119,7 +119,7 @@ export const COMMANDS: Record<string, Command> = {
     if (!hasCloseEvidence(dir, deps?.runner)) await bringUpToDate(dir, deps, { writes: false });
     return closeCheckReport(dir, args, deps?.runner, deps?.now(), deps?.env);
   } },
-  claim: { needs: ([action = ""]) => ["take", "release"].includes(action) ? "fresh" : "hub", usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment }) },
+  claim: { needs: "hub", usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment }) },
   edits: { needs: "none", usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
   crew: { needs: ([action]) => crewAction(action)?.facts.needs ?? "none", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { needs: "hub", usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { RunResult } from "../core/run";
+import type { Runner, RunResult } from "../core/run";
 import { loadLiveSessions, loadSessionProcesses } from "../sessions/live";
 import { checkSessionProcesses, psProcStarts, verifySessionProcesses } from "../sessions/proc-starts";
 import type { Procfs } from "../sessions/procfs";
@@ -92,4 +92,35 @@ test("Linux ticks need the running process's stat even when ps reports a calenda
   for (const procfs of [null, fs("1001 (claude) S"), fs(stat.replace("6610043 1 2", "oops 1 2"))]) {
     expect(check({ stdout: row }, gone, procfs)([linux]).ok).toBeFalse();
   }
+});
+
+test("a session that was seen running is not asked about again for a minute, and only that is remembered", () => {
+  const later = "Fri Oct  2 09:00:00 2026", next = liveSession({ pid: parked.pid, procStart: later });
+  let now = 0, running: Partial<RunResult> = { stdout: row };
+  const asked: string[] = [], dead = new Set<number>();
+  const runner: Runner = { run(argv) { asked.push(argv.at(-1)!); return { code: 0, stdout: "", stderr: "", ...running }; } };
+  const probe = (pid: number) => { if (dead.has(pid)) gone(); };
+  // As the callers do it: each makes a check of its own.
+  const verdicts = (...sessions: (typeof parked)[]) => {
+    const checked = checkSessionProcesses(runner, null, probe, () => now)(sessions);
+    return checked.ok ? checked.value.map(({ verdict }) => verdict) : checked.reason;
+  };
+  const asks = (work: () => unknown) => { const before = asked.length, said = work(); return [said, asked.slice(before)]; };
+  expect(asks(() => [verdicts(parked), verdicts(parked)])).toEqual([[["live"], ["live"]], ["1001"]]);
+  now = 60_000;
+  expect(asks(() => verdicts(parked))).toEqual([["live"], ["1001"]]);
+
+  // Only the new one is asked about. Without an answer for it nothing is known.
+  running = { stdout: `1002 ${procStart}\n` };
+  expect(asks(() => verdicts(parked, resumed))).toEqual([["live", "live"], ["1002"]]);
+  now = 119_999;
+  running = { code: 127 };
+  expect(asks(() => verdicts(parked, { ...resumed, pid: 1003 }))).toEqual(["ps failed (exit 127)", ["1003"]]);
+
+  // The number was given to another session.
+  running = { stdout: `1001 ${later}\n` };
+  expect(asks(() => [verdicts(next, parked), verdicts(next)])).toEqual([[["live", "reused"], ["live"]], ["1001"]]);
+  dead.add(1001);
+  running = { code: 1 };
+  expect(asks(() => [verdicts(next), verdicts(next)])).toEqual([[["gone"], ["gone"]], ["1001", "1001"]]);
 });

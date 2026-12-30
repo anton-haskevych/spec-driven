@@ -54,7 +54,7 @@ function closed({ head, ends = false }: { head?: string; ends?: boolean } = {}) 
     claims: () => valueOf(claimsOf(hub, project)).length,
     // The sender as a process has it, on a clock of its own.
     async sends(turn: Lease) {
-      await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now: () => now, pause: async (ms) => { now += ms; }, settleClaims: () => undefined,
+      await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now: () => now, pause: async (ms) => { now += ms; }, sendClaims: () => undefined, settleClaims: () => undefined,
         async send() {
           if (!line.board) return { kind: "problem", reason: "origin unreachable" };
           const { changes } = valueOf(change(hub, (db) => ({ ok: true, value: db.run("DELETE FROM unsent"), events: "bookkeeping" })));

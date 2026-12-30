@@ -1,4 +1,4 @@
-import { publishedRevision } from "./claim";
+import { publishedRevision } from "./published-revision";
 import type { Database } from "bun:sqlite";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
@@ -11,18 +11,24 @@ import { dropAttempt, isAttempt } from "./claim-attempts";
 import type { ClaimRow } from "./claim-row";
 import { encodeRemotePayload, type RemoteClaim, type RemotePayload } from "./remote-payload";
 
-// Who holds what, in every project of this computer. A row is what origin confirmed. Without an origin it is the claim.
+// Who holds what, in every project of this computer. A row of `claims` is what origin confirmed. Without an origin it is the
+// claim. `claims_now` adds what was taken here and is still on its way.
 
 interface Stored { project: string; spec: string; phase: string; session: string; person: string; machine: string; cwd: string; branch: string | null; takenAt: string; sha: string; body: string | null }
 
 const COLUMNS = "project, spec, phase, session, person, machine, cwd, branch, taken_at AS takenAt, remote_sha AS sha, body";
 
-export function claimsIn(db: Database, project?: string): ClaimRow[] {
-  return db.query<Stored, [string | null]>(`SELECT ${COLUMNS} FROM claims WHERE ?1 IS NULL OR project = ?1 ORDER BY spec, phase`).all(project ?? null)
+// Who has which phase, for everybody who doesn't mirror origin.
+export const claimsIn = (db: Database, project?: string): ClaimRow[] => rowsOf(db, "claims_now", `${COLUMNS}, unsent`, project);
+
+const confirmedClaimsIn = (db: Database, project: string): ClaimRow[] => rowsOf(db, "claims", `${COLUMNS}, 0 AS unsent`, project);
+
+function rowsOf(db: Database, table: "claims" | "claims_now", columns: string, project?: string): ClaimRow[] {
+  return db.query<Stored & { unsent: 0 | 1 }, [string | null]>(`SELECT ${columns} FROM ${table} WHERE ?1 IS NULL OR project = ?1 ORDER BY spec, phase`).all(project ?? null)
     .filter(row => !publishedRevision(row.session, row.cwd, { user: row.person, host: row.machine }))
-    .map(({ branch, sha, body, ...row }) => {
+    .map(({ branch, sha, body, unsent, ...row }) => {
       const { sessionName, takenFrom } = claimFromRecord(parseJson(body ?? "")) ?? {};
-      return { ...row, ...(branch !== null && { branch }), ...(sha && { sha }), ...(sessionName !== undefined && { sessionName }), ...(takenFrom !== undefined && { takenFrom }) };
+      return { ...row, ...(branch !== null && { branch }), ...(sha && { sha }), ...(unsent && { unsent: true as const }), ...(sessionName !== undefined && { sessionName }), ...(takenFrom !== undefined && { takenFrom }) };
     });
 }
 
@@ -43,19 +49,19 @@ export interface RemoteClaims {
 export function storeClaims(hub: Hub, project: string, { shas, read: claims }: RemoteClaims, since: number, lease: Lease): Result<void> {
   return change(hub, (db) => {
     if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
-    const known = new Map(claimsIn(db, project).map((row) => [claimKey(row), row]));
+    const known = new Map(confirmedClaimsIn(db, project).map((row) => [claimKey(row), row]));
     const events: NewEvent[] = [];
     for (const claim of claims) {
       const before = known.get(claimKey(claim.claim));
       if (before?.sha === claim.sha) keepBody(db, project, claim);
       if (before?.sha === claim.sha || changedSince(db, project, claim.claim, since) || isAttempt(db, project, claim.sha)) continue;
       put(db, project, claim);
-      events.push(taken(project, claim, before));
+      events.push(takenEvent(project, claim, before));
     }
     for (const [key, row] of known) {
       if (shas.has(key) || changedSince(db, project, row, since)) continue;
       drop(db, row);
-      events.push(released(row));
+      events.push(releasedEvent(row));
     }
     return { ok: true, value: undefined, events: events.length ? events : "bookkeeping" };
   });
@@ -66,14 +72,31 @@ export function storeClaims(hub: Hub, project: string, { shas, read: claims }: R
 // missing here.
 export function storeTaken(hub: Hub, project: string, claim: ReadClaim, since: number, isFound = false): Result<boolean> {
   return change(hub, (db) => {
-    const before = claimsIn(db, project).find((row) => claimKey(row) === claimKey(claim.claim));
+    const before = confirmedClaimIn(db, project, claim.claim);
     if (before?.sha === claim.sha) return { ok: true, value: true, events: "bookkeeping" };
     const isMine = dropAttempt(db, project, claim.sha) || isFound;
     if (!isMine || changedSince(db, project, claim.claim, since)) return { ok: true, value: false, events: "bookkeeping" };
     put(db, project, claim);
-    return { ok: true, value: true, events: [taken(project, claim, before)] };
+    return { ok: true, value: true, events: [takenEvent(project, claim, before)] };
   });
 }
+
+// The same in a change that settles more than the claim. Undefined: there is newer news about the phase, so what origin had is old.
+export function putConfirmed(db: Database, project: string, claim: ReadClaim, since: number): NewEvent | undefined {
+  if (changedSince(db, project, claim.claim, since)) return undefined;
+  const before = confirmedClaimIn(db, project, claim.claim);
+  put(db, project, claim);
+  return takenEvent(project, claim, before);
+}
+
+export function dropConfirmed(db: Database, project: string, at: { spec: string; phase: string }): void {
+  const row = confirmedClaimIn(db, project, at);
+  if (row) drop(db, row);
+}
+
+const confirmedClaimIn = (db: Database, project: string, at: { spec: string; phase: string }) => confirmedClaimsIn(db, project).find((row) => claimKey(row) === claimKey(at));
+
+export const confirmedClaim = (hub: Hub, project: string, at: { spec: string; phase: string }): Result<ClaimRow | undefined> => read(hub, (db) => confirmedClaimIn(db, project, at));
 
 // Without an origin the row alone decides. Answers with who has it.
 export function takeHere(hub: Hub, project: string, claim: ReadClaim, mayReplace: (row: ClaimRow) => boolean): Result<{ had?: ClaimRow; held: boolean }> {
@@ -81,7 +104,7 @@ export function takeHere(hub: Hub, project: string, claim: ReadClaim, mayReplace
     const had = claimsIn(db, project).find((row) => claimKey(row) === claimKey(claim.claim)), known = had && { had };
     if (had && !mayReplace(had)) return { ok: true, value: { ...known, held: true }, events: "bookkeeping" };
     put(db, project, claim);
-    return { ok: true, value: { ...known, held: false }, events: [taken(project, claim, had)] };
+    return { ok: true, value: { ...known, held: false }, events: [takenEvent(project, claim, had)] };
   });
 }
 
@@ -97,7 +120,7 @@ export function storeReleased(hub: Hub, claim: ClaimRow, since: number): Result<
   return change(hub, (db) => {
     if (changedSince(db, claim.project, claim, since)) return { ok: true, value: undefined, events: "bookkeeping" };
     drop(db, claim);
-    return { ok: true, value: undefined, events: [released(claim)] };
+    return { ok: true, value: undefined, events: [releasedEvent(claim)] };
   });
 }
 
@@ -126,13 +149,13 @@ function drop(db: Database, { project, spec, phase, sha }: ClaimRow): void {
   db.run("DELETE FROM claims WHERE project = ? AND spec = ? AND phase = ? AND remote_sha = ?", [project, spec, phase, sha ?? ""]);
 }
 
-function taken(project: string, { claim, holder }: RemoteClaim, before: ClaimRow | undefined): NewEvent {
+export function takenEvent(project: string, { claim, holder }: RemotePayload, before: ClaimRow | undefined): NewEvent {
   const from = before && before.person !== holder.user ? ` from ${before.person}` : "";
   return { project, kind: "claim-taken", spec: claim.spec, phase: claim.phase, person: holder.user, machine: holder.host, bySession: claim.sessionId,
     text: `${holder.user} took phase ${claim.phase} of ${claim.spec}${from} on ${holder.host}.` };
 }
 
-function released({ project, spec, phase, person, session, machine }: ClaimRow): NewEvent {
+export function releasedEvent({ project, spec, phase, person, session, machine }: ClaimRow): NewEvent {
   return { project, kind: "claim-released", spec, phase, machine, ...(person && { person }), ...(session && { bySession: session }),
     text: `Phase ${phase} of ${spec} is free.${person ? ` ${person} held it.` : ""}` };
 }

@@ -1,4 +1,5 @@
 import type { AsyncRunner } from "../core/run";
+import { ON_A_REMOTE } from "./changes";
 
 // Questions about the history of many folders that Git answers at once. One by one they take up to a third of a second each.
 
@@ -7,12 +8,26 @@ import type { AsyncRunner } from "../core/run";
 export async function headsThatMoved(runner: AsyncRunner, cwd: string, heads: readonly string[], { was, now }: { was: string; now: string }): Promise<ReadonlySet<string> | undefined> {
   const listed = await runner.run(["git", "rev-list", "--topo-order", "--parents", ...heads, `${was}...${now}`], { cwd });
   if (listed.code !== 0) return undefined;
-  const parents = new Map(listed.stdout.split("\n").filter(Boolean).reverse().map((line) => { const [commit = "", ...rest] = line.split(" "); return [commit, rest]; }));
+  const parents = parentsIn(listed.stdout);
   const [before, after] = [reachable(parents, was), reachable(parents, now)];
   const touched = new Set<string>();
   // Parents come first here.
   for (const [commit, from] of parents) if (before.has(commit) !== after.has(commit) || from.some((parent) => touched.has(parent))) touched.add(commit);
   return new Set(heads.filter((head) => touched.has(head)));
+}
+
+// What `rev-list --parents` printed, oldest first.
+function parentsIn(listed: string): ReadonlyMap<string, readonly string[]> {
+  return new Map(listed.split("\n").filter(Boolean).reverse().map((line) => { const [commit = "", ...parents] = line.split(" "); return [commit, parents]; }));
+}
+
+// How many commits each of these heads has that no remote is known to have. `known`: commits seen on the remote that no ref
+// here says so of. One that is missing here doesn't matter, a head that is does. Undefined: they couldn't be counted.
+export async function commitsNowhereElse(runner: AsyncRunner, cwd: string, heads: readonly string[], known: readonly string[]): Promise<ReadonlyMap<string, number> | undefined> {
+  const listed = await runner.run(["git", "rev-list", "--topo-order", "--parents", ...new Set(heads), "--ignore-missing", "--not", ...ON_A_REMOTE, ...known], { cwd });
+  if (listed.code !== 0) return undefined;
+  const parents = parentsIn(listed.stdout);
+  return new Map(heads.map((head) => [head, reachable(parents, head).size]));
 }
 
 function reachable(parents: ReadonlyMap<string, readonly string[]>, from: string): Set<string> {

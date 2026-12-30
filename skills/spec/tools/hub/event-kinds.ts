@@ -11,6 +11,8 @@ export const EVENT_KINDS = [
   "change-replaced",
   // What a session hears about its own unsaved work.
   "saved-edits",
+  // To one session: a release came before its claim, so the claim was taken back.
+  "claim-lost",
   "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

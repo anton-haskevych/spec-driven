@@ -1,7 +1,7 @@
 import { ghClient, prLookup } from "../../pr/gh";
 import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
-import { bringUpToDate } from "../../sync/bring-up-to-date";
+import { bringUpToDate, readFoldersBehind } from "../../sync/bring-up-to-date";
 import { ownSessionId } from "../../sessions/own";
 import type { ObserveBoard, TickBoards } from "./tick-world";
 import { selectionWorld } from "./tick-ports";
@@ -17,7 +17,11 @@ export function boardObserver(root: string, deps: CrewDeps): ObserveBoard {
     const current = await bringUpToDate(root, deps, { now, ...(refresh && { every: 0 }), ...(after !== undefined && { after, patience: PATIENCE_MS }) });
     if (refresh && !current) return { ok: false, reason: "cannot refresh the board after the release step" };
     if (after !== undefined && !current) return { ok: false, reason: "nobody could read the remote since it was picked" };
-    return loadBoardInputs(root, { local: false, names: spec ? [spec] : [], readNow, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
+    try {
+      return await loadBoardInputs(root, { local: false, names: spec ? [spec] : [], readNow, ownSessionId: ownSessionId(deps.env) }, deps, deps.now());
+    } finally {
+      if (readNow !== "all") readFoldersBehind(root, deps, now());
+    }
   };
   const pending = new Map<string, { after?: number; result: ReturnType<ObserveBoard> }>();
   return async (asked) => {

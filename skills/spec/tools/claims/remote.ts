@@ -1,7 +1,6 @@
 import type { Git } from "../core/git";
-import { networkGit } from "../core/remote-git";
 import type { Result } from "../core/result";
-import { leasePush, NETWORK } from "../core/remote-push";
+import { leasePush } from "../core/remote-push";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { claimFromRecord } from "./claim";
 import type { ReadClaim } from "./claim-store";
@@ -20,8 +19,6 @@ export interface RemotePort {
   push(claim: ReadClaim, lease: Lease): PushOutcome;
   remove(spec: string, phase: string, sha: string): PushOutcome;
   fetch(): ClaimRead;
-  // undefined: origin didn't answer.
-  hasBranch(branch: string): boolean | undefined;
 }
 
 // Undefined: this repository has no origin.
@@ -42,7 +39,6 @@ export function gitRemotePort(git: Git): RemotePort | undefined {
       return leasePush(git, ref, sha, `:${ref}`);
     },
     fetch: () => fetchClaims(git),
-    hasBranch: (branch) => branchOnOrigin(git, branch),
   };
 }
 
@@ -62,14 +58,6 @@ export function remoteClaims(listing: RemoteClaimListing): ClaimRead {
     claims.push({ claim, holder, sha });
   }
   return { ok: true, value: claims };
-}
-
-const LS_REMOTE_NO_MATCH = 2;
-
-function branchOnOrigin(git: Git, branch: string): boolean | undefined {
-  const listed = networkGit(git).run(["ls-remote", "--exit-code", "--heads", "origin", branch], NETWORK);
-  if (listed.code === 0) return true;
-  return listed.code === LS_REMOTE_NO_MATCH ? false : undefined;
 }
 
 export function remoteClaimOf(claims: readonly RemoteClaim[], spec: string, phase: string): RemoteClaim | undefined {

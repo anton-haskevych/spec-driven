@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { knownFolders } from "../../workspaces/folder-store";
 import { loadBoardInputs } from "../../board/load";
 import { gitAt } from "../../core/git";
-import { change } from "../../hub/change";
+import { bookkeeping } from "../../hub/change";
 import type { ObserveBoard } from "../../commands/crew/tick-world";
 import { readWaitingFolders } from "../../workspaces/shared-look";
 import { valueOf } from "../hub-fixture";
+import { catchUpOnFolders } from "../../board/catch-up";
 import { manyFolders } from "../many-folders";
 
 const look = (crew: ObserveBoard, spec?: string) => crew({ readNow: "nothing", ...(spec && { spec }) }).then(valueOf);
@@ -22,7 +23,8 @@ async function rounds(crews: number, count: number) {
     at.later(70);
     at.mainMoves();
     const asked = await at.during(async () => { for (const { crew, spec } of all) await look(crew, spec); });
-    statuses += asked.statuses.length;
+    expect(asked.statuses).toEqual([]);
+    statuses += (await at.during(at.lookBehind)).statuses.length;
     history += asked.history;
     other += asked.other;
   }
@@ -31,27 +33,32 @@ async function rounds(crews: number, count: number) {
 
 test("six crews search no more than one, and 300 worktrees make a look no more expensive than 3", async () => {
   const [one, six, small, large] = [await rounds(1, 30), await rounds(6, 30), await rounds(6, 3), await rounds(1, 300)];
-  // Each folder and the main one once. Then two folders each time their turn comes, and one question about main.
-  expect(one).toMatchObject({ first: 31, statuses: 10, history: 5 });
-  expect(six).toMatchObject({ first: 31, statuses: 10, history: 5 });
-  expect(small).toMatchObject({ first: 4, statuses: 10, history: 5 });
-  expect(large).toMatchObject({ first: 301, statuses: 10, history: 5 });
+  // Each folder and the main one once. Then one question about main each time, and eight folders behind them.
+  expect(one).toMatchObject({ first: 31, statuses: 40, history: 5 });
+  expect(six).toMatchObject({ first: 31, statuses: 40, history: 5 });
+  expect(small).toMatchObject({ first: 4, statuses: 20, history: 5 });
+  expect(large).toMatchObject({ first: 301, statuses: 40, history: 5 });
   expect(large.perLook).toBe(one.perLook);
   expect(six.perLook).toBeLessThanOrEqual(one.perLook);
 });
 
-test("commands that end at once share the turns of 15 seconds like crews that stay", async () => {
-  using at = manyFolders(30);
-  const command = () => at.during(async () => {
-    await look(at.crew());
-    // Its process is gone, as after every command.
-    valueOf(change(at.hub, (db) => (db.run("UPDATE leases SET holder = 'process 999999999'"), { ok: true, value: undefined, events: "bookkeeping" })));
-  }).then(({ statuses }) => statuses.length);
-  await command();
+test("a crew whose folders wait starts one look for its clone a minute, whoever else had a turn", async () => {
+  using at = manyFolders(3);
+  const crews = [at.crew(), at.crew()];
+  const all = async () => { for (const crew of crews) await look(crew); };
+  await all();
+  expect(at.looks).toEqual([]);
   at.later(70);
-  expect([await command(), await command()]).toEqual([2, 0]);
-  at.later(16);
-  expect(await command()).toBe(2);
+  // The look at the remote of this project was somebody else's, in another clone.
+  valueOf(bookkeeping.takeLease(at.hub, "look example.test/o/r", "another clone", at.now(), 60_000));
+  await all();
+  expect(at.looks).toEqual([{ dir: at.root, does: { folders: true } }]);
+  at.later(59);
+  await all();
+  expect(at.looks).toHaveLength(1);
+  at.later(1);
+  await all();
+  expect(at.looks).toHaveLength(2);
 });
 
 test("whoever waits for an answer reads no folder whose turn has come. The look behind it does, one after the other", async () => {
@@ -59,7 +66,7 @@ test("whoever waits for an answer reads no folder whose turn has come. The look 
   await look(at.crew());
   at.later(70);
   at.folders.get("/w/3")!.edits = " M docs/specs/beta/design.md\0";
-  const show = () => at.during(async () => valueOf(await loadBoardInputs(at.root, { local: false, readNow: "nothing", onlyShows: true, turnsLater: true, names: ["alpha"] }, at.deps, at.deps.now())));
+  const show = () => at.during(async () => valueOf(await loadBoardInputs(at.root, { local: false, readNow: "nothing", onlyShows: true, names: ["alpha"] }, at.deps, at.deps.now())));
   expect((await show()).statuses).toEqual([]);
   const git = gitAt(at.root, at.deps.runner);
   const behind = () => at.during(() => readWaitingFolders(git, at.deps.asyncRunner, at.now)).then(({ statuses }) => statuses.length);
@@ -67,6 +74,37 @@ test("whoever waits for an answer reads no folder whose turn has come. The look 
   for (let round = 0; round < 3; round++) { at.later(16); await behind(); }
   expect(knownFolders(git).get("/w/3")?.files).toMatchObject({ specs: ["beta"], busy: false });
   expect((await show()).statuses).toEqual([]);
+});
+
+test("a board that is only shown reads its own folder. The process behind it reads what changed elsewhere, and a crew after that nothing", async () => {
+  using at = manyFolders(30);
+  const show = (readNow: "own" | "nothing") => at.during(async () => { valueOf(await loadBoardInputs(at.root, { local: false, readNow, onlyShows: true }, at.deps, at.deps.now())); });
+  await look(at.crew());
+  at.later(20);
+  at.commit("/w/3");
+  at.folders.get("/w/3")!.commits = "docs/specs/beta/design.md\0";
+  expect((await show("own")).statuses).toEqual([at.root]);
+  expect((await show("nothing")).statuses).toEqual([]);
+  expect((await at.during(() => catchUpOnFolders(at.root, at.deps, at.deps.now))).statuses).toEqual(["/w/3"]);
+  expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/3")).toMatchObject({ committed: ["beta"], files: { busy: false } });
+  at.later(1);
+  expect((await at.during(() => look(at.crew()))).statuses).toEqual([]);
+});
+
+test("the process behind leaves a folder that a crew read while it was busy with another", async () => {
+  using at = manyFolders(2);
+  await look(at.crew());
+  at.later(70);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  at.held.set(at.root, promise);
+  const behind = catchUpOnFolders(at.root, at.deps, at.deps.now);
+  await Bun.sleep(5);
+  at.commit("/w/1");
+  at.later(1);
+  await look(at.crew());
+  resolve();
+  await behind;
+  expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/1")?.head).toStartWith("new");
 });
 
 test("a look during another one waits for nobody, reads the rest, and both are remembered", async () => {
@@ -101,6 +139,7 @@ test("a folder that can't be read is unknown to every crew, tried once a minute,
     at.later(20);
     seen.push(...(await at.during(async () => {
       for (const crew of crews) expect((await look(crew)).incomplete?.map(({ workspace }) => workspace.path)).toEqual(["/w/0", "/w/1"]);
+      await at.lookBehind();
     })).statuses);
   }
   const reads = (name: string) => seen.filter((path) => path === name).length;
@@ -109,6 +148,7 @@ test("a folder that can't be read is unknown to every crew, tried once a minute,
   expect(reads("/w/3")).toBeGreaterThan(0);
   at.slow.clear();
   at.later(60);
+  // Nobody ever read them at this commit, so they wait for no turn.
   expect((await look(at.crew())).incomplete).toEqual([]);
 });
 
@@ -129,9 +169,14 @@ test("the check before a start reads every folder with plain paths, also for a s
   expect((await look(crew, "alpha")).incomplete).toMatchObject([{ workspace: { path: "/w/1" } }]);
   at.slow.clear();
   expect((await start()).incomplete).toEqual([]);
+  // Its phase waits until the look behind could read it. The crew looks again by itself then.
+  at.later(60);
+  expect((await look(crew, "alpha")).incomplete).toHaveLength(1);
+  await at.lookBehind();
+  expect((await look(crew, "alpha")).incomplete).toEqual([]);
 
   at.folders.get("/w/1")!.edits = " M docs/specs/beta/design.md\0";
-  for (let minute = 0; minute < 2; minute++) { at.later(60); await look(crew, "alpha"); }
+  for (let minute = 0; minute < 2; minute++) { at.later(60); await look(crew, "alpha"); await at.lookBehind(); }
   expect(knownFolders(gitAt(at.root, at.deps.runner)).get("/w/1")?.files?.specs).toEqual(["beta"]);
 });
 

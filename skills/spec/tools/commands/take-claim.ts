@@ -1,46 +1,33 @@
-import { forgetAttempt, leaveAttempt } from "../claims/claim-attempts";
 import { claimOfRow, holderOfRow, type ClaimRow } from "../claims/claim-row";
-import { storeReleased, storeTaken, takeHere, type ReadClaim } from "../claims/claim-store";
-import { encodeRemotePayload, type RemoteClaim } from "../claims/remote-payload";
+import { takeHere } from "../claims/claim-store";
+import { encodeRemotePayload } from "../claims/remote-payload";
 import { remoteHolderName } from "../claims/holder";
 import type { Entering } from "../claims/phase-places";
 import type { Claim } from "../claims/claim";
 import { WORKER_CHOICE_REFUSAL, type ClaimChoice } from "../claims/request";
 import { isHere } from "../claims/on-this-computer";
-import { releaseClaim, releaseOnRemote } from "../claims/release";
 import { claimStatus, isStale, takeRefusal } from "../claims/rules";
-import { takeOnRemote } from "../claims/take-claim";
+import { takeUnsent } from "../claims/unsent-claims";
 import type { ClaimWorld } from "../claims/world";
-import { senderOf } from "../sync/write-ports";
 import type { Result } from "../core/result";
 import type { Held, Start } from "../crew/rules/release-hold";
 import { verifyStart } from "../crew/verify-start";
-import { startHold } from "../plan/release-request";
+import { knownHold } from "../plan/release-request";
 import { isRecent, lastSignOf } from "../context/last-sign";
-import { readPlansAt } from "../plan/read-plans";
-import { takeSendingWhenLeft } from "../record/sending-turn";
+import { readPlansAt, type PlanSource } from "../plan/read-plans";
+import { recordViewOf } from "../record/read";
 import { closingsOf, holdsDocuments, keepPhase } from "../sessions/closings";
 import { listen } from "../sessions/listen";
 import { lostPhaseOf, workHere } from "../sessions/phase-folders";
-import { cloneHere } from "../workspaces/clone-hub";
+import { HEADS } from "../sync/fetch";
+import { remoteRefs } from "../sync/remote-refs";
+import { aboutTheBranch } from "./claim-branch";
 import type { ClaimDeps } from "./claim";
 import { askFirst, describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
-import { pushAfterTake } from "./claim-push";
-
-export const STILL_IN_PLACE = "Its place on this computer is still held. Check the original checkout before you go on.";
+import { releaseCommand, sendSoon, STILL_IN_PLACE } from "./release-claim";
 
 // `word`: what a person said about somebody else's phase.
 export interface Taking { spec: string; phase: string; session: string | undefined; word?: ClaimChoice }
-
-// What `take` got, before anybody asked whether it may stay.
-interface Taken {
-  kind: Start["claim"];
-  // Whoever had it before.
-  from?: ClaimRow | RemoteClaim;
-  line: string;
-  // Origin has it, and the hub doesn't know yet.
-  pushed?: { claim: ReadClaim; since: number; isOwn?: true };
-}
 
 export async function takeCommand(projectDir: string, world: ClaimWorld, taking: Taking, deps: ClaimDeps): Promise<string> {
   const { spec, phase, session, word } = taking, { places } = deps;
@@ -58,10 +45,11 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   const kept = keepPhase(world.hub, { project: world.project, session, spec, phase }, Date.now());
   if (!kept.ok) return `claim refused: ${spec} phase ${phase}: ${kept.reason}. Nothing was taken.`;
 
-  const replaces = had !== undefined && !isOwn;
-  // Asked before anything moves, or a refused take-over would cost the other session its claim.
-  const closed = replaces ? startHold(projectDir, deps, { spec, phase, claim: "take-over" }) : undefined;
-  if (closed) return `claim refused: ${spec} phase ${phase}: ${closed.reason}. Nothing was taken.`;
+  const replaces = had !== undefined && !isOwn, plans = readPlansAt(projectDir, deps, deps.now);
+  // By what this computer knows. The sender asks origin about the release again once the claim is there.
+  const closed = startProblem(projectDir, plans, taking, isOwn ? "own" : had ? "take-over" : "new", deps);
+  if (closed && isOwn && !closed.unread) return giveBackHeld(world, had, closed.reason, deps);
+  if (closed) return `claim refused: ${spec} phase ${phase}: ${closed.reason}. ${isOwn ? "Your claim stays. Don't go on until that is settled" : "Nothing was taken"}.`;
 
   const takesOver = word === "take it over" || isOwn || (replaces && word !== undefined);
   const who: Entering = { spec, phase, session, cwd: world.currentPath, ...(world.branch && { branch: world.branch }), ...nameIn(world, session), takesOver };
@@ -70,91 +58,55 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   const refuse = async (line: string) => !places || await places.leave(session, spec, [phase]) ? line : `${line}\n${STILL_IN_PLACE}`;
 
   if (replaces && holdsDocuments(world.hub, world.project, spec)) return refuse("claim refused: saved documents are still being published");
-  const taken = take(world, newClaim(world, spec, phase, session), { had, isOwn }, deps);
-  if (!taken.ok) {
-    await settleLater(world, deps);
-    return refuse(taken.reason);
-  }
-  const { kind, pushed, line } = taken.value;
-  const held = claimHold(projectDir, deps, world, taking, taken.value);
-  if (held && !(held.unread && kind !== "new")) return refuseHeld(world, held, { spec, phase, had, pushed: pushed?.claim }, deps, refuse);
-  if (pushed) {
-    const stored = storeTaken(world.hub, world.project, pushed.claim, pushed.since, pushed.isOwn);
-    if (!stored.ok) return refuse(`claim refused: origin has your claim, and this computer could not note it (${stored.reason}). Run claim take again.`);
-    if (!stored.value) return refuse(`claim refused: ${spec} phase ${phase} changed hands meanwhile. Run claim take again to see who has it.`);
-  }
-  // Nobody could tell, and the work may already be under way.
-  if (held) return `claim refused: ${spec} phase ${phase}: ${held.reason}. Your claim stays. Don't start or go on until it answers.`;
+  const refused = isOwn ? undefined : await take(world, newClaim(world, spec, phase, session), had, deps);
+  if (refused) return refuse(refused);
   // Only an admitted claim is noted.
   listen(world.hub, world.project, session, { spec, phase }, deps.now.getTime(), deps.host);
-  const owner = pushed?.claim.holder ?? (isOwn ? holderOfRow(had) : world.holder);
-  workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person: owner.user, host: owner.host });
+  // Of one that origin doesn't have yet, whoever sends it notes the folder.
+  if (isOwn ? !had.unsent : !world.remote) {
+    const { user: person, host } = isOwn ? holderOfRow(had) : world.holder;
+    workHere(world.hub, { project: world.project, spec, phase, session, folder: world.currentPath, person, host });
+  }
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
-  return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), world);
+  return aboutTheBranch(projectDir, deps.runner, [takenLine(world, taking, had, isOwn, deps), ...notes].join("\n"), { ...world, view: recordViewOf((plans.published ?? plans).record) });
 }
 
-function claimHold(projectDir: string, deps: ClaimDeps, world: ClaimWorld, { spec, phase }: Taking, { pushed, kind }: Taken) {
-  const { assigned, runner } = deps;
-  const fresh = pushed && !pushed.isOwn;
-  return startHold(projectDir, deps, { spec, phase, claim: kind,
-    ...(fresh && { selected: world.selected, fileBase: world.fileBase }),
-    verify: fresh && assigned && !assigned.hasClaimed
-      ? plans => verifyStart(projectDir, runner, plans, { ...assigned, spec, phase, local: true }) : undefined });
+function startProblem(projectDir: string, plans: PlanSource, { spec, phase }: Taking, claim: Start["claim"], { assigned, runner }: ClaimDeps): Held | undefined {
+  const held = knownHold(plans, { spec, phase, claim });
+  if (held || claim !== "new" || !assigned || assigned.hasClaimed) return held;
+  const reason = verifyStart(projectDir, runner, plans.published ?? plans, { ...assigned, spec, phase, local: true });
+  return reason === undefined ? undefined : { reason };
 }
 
-function take(world: ClaimWorld, claim: Claim, { had, isOwn: isAlready }: { had: ClaimRow | undefined; isOwn: boolean }, deps: ClaimDeps): Result<Taken> {
-  const { hub, project, remote, holder, context } = world, { spec, phase } = claim;
-  if (isAlready) return { ok: true, value: { kind: "own", line: describeTake({ kind: "already-yours" }, spec, phase, context) } };
-  const isLocal = had && isHere(had, deps.host);
-  const from = had && { from: had }, displaced = had && claimOfRow(had);
-  const line = displaced && isLocal ? describeTake({ kind: "took-over", from: displaced }, spec, phase, context)
-    : had ? `claim: took over ${spec} phase ${phase} from ${remoteHolderName({ holder: holderOfRow(had), claim: claimOfRow(had) })}` : describeTake({ kind: "taken" }, spec, phase, context);
-  const kind = had ? "take-over" as const : "new" as const;
-  if (!remote) {
-    const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder };
-    const here = takeHere(hub, project, { ...payload, sha: "", body: encodeRemotePayload(payload.claim, holder) }, (row) => row.session === had?.session);
-    if (!here.ok) return { ok: false, reason: `claim refused: ${here.reason}` };
-    return here.value.held && here.value.had ? { ok: false, reason: refusedBy(claimOfRow(here.value.had), context) } : { ok: true, value: { kind, ...from, line: withTheirBranch(line, had?.branch) } };
-  }
-  const outcome = takeOnRemote({ hub, project, remote, pid: process.pid, now: () => Date.now() }, { claim, holder }, had && { claim: claimOfRow(had), holder: holderOfRow(had), sha: had.sha ?? "" });
-  switch (outcome.kind) {
-    case "taken": {
-      const { claim: found, since, isOwn } = outcome;
-      if (isOwn) return { ok: true, value: { kind: "own", pushed: { claim: found, since, isOwn }, line: describeTake({ kind: "already-yours" }, spec, phase, context) } };
-      // Whoever had it can have left in between.
-      const told = outcome.from ? withTheirBranch(line, outcome.from.claim.branch, remote) : describeTake({ kind: "taken" }, spec, phase, context);
-      return { ok: true, value: { kind: outcome.from ? "take-over" : "new", ...(outcome.from && from), pushed: { claim: found, since }, line: told } };
-    }
-    case "held": return { ok: false, reason: elsewhereRefusal(outcome.by, deps.now) };
-    case "nothing": return { ok: false, reason: `claim refused: Nothing was taken: ${outcome.reason}. Try again once origin answers.` };
-    case "unknown": return { ok: false, reason: `claim refused: Don't know yet whether ${spec} phase ${phase} is yours: ${outcome.reason}. Don't start. Run claim take again in a moment.` };
-  }
+// The hub decides at once, for everybody on this computer. Answers with why it isn't theirs.
+async function take(world: ClaimWorld, claim: Claim, had: ClaimRow | undefined, deps: ClaimDeps): Promise<string | undefined> {
+  const { hub, project, remote, holder, context } = world;
+  const taken = remote ? takeUnsent(hub, project, { claim, holder }, had, Date.now()) : takeWithoutOrigin(world, claim, had);
+  if (!taken.ok) return `claim refused: ${claim.spec} phase ${claim.phase}: ${taken.reason}`;
+  if (taken.value) return isHere(taken.value, deps.host) ? refusedBy(claimOfRow(taken.value), context) : elsewhereRefusal({ claim: claimOfRow(taken.value), holder: holderOfRow(taken.value) }, deps.now);
+  if (remote) await sendSoon(world, deps);
+  return undefined;
 }
 
-interface Withdrawing { spec: string; phase: string; had: ClaimRow | undefined; pushed: ReadClaim | undefined }
-
-async function refuseHeld(world: ClaimWorld, held: Held, { spec, phase, had, pushed }: Withdrawing, deps: ClaimDeps, refuse: (line: string) => Promise<string>): Promise<string> {
-  const { hub, project, remote } = world, refused = `claim refused: ${spec} phase ${phase}: ${held.reason}.`;
-  const gone = pushed && remote ? releaseOnRemote(remote, { spec, phase, sha: pushed.sha }) : had ? releaseClaim(hub, remote, had) : { kind: "gone" } as const;
-  if (gone.kind === "stays") {
-    if (!pushed) return `${refused} The claim is still there (${gone.reason}). Run claim release ${spec} ${phase} once origin answers.`;
-    leaveAttempt(hub, project, pushed.sha, false);
-    await settleLater(world, deps);
-    return refuse(`${refused} The claim is still there (${gone.reason}). It is taken back by itself once origin answers. Don't start; hand off.`);
-  }
-  if (pushed) {
-    forgetAttempt(hub, project, pushed.sha);
-    // Whoever had it before lost it with this take.
-    if (had) storeReleased(hub, had, Infinity);
-  }
-  return refuse(`${refused} The claim was taken back. Don't start; hand off.`);
+function takeWithoutOrigin({ hub, project, holder }: ClaimWorld, claim: Claim, had: ClaimRow | undefined): Result<ClaimRow | undefined> {
+  const payload = { claim: had ? { ...claim, takenFrom: had.session } : claim, holder };
+  const here = takeHere(hub, project, { ...payload, sha: "", body: encodeRemotePayload(payload.claim, holder) }, (row) => row.session === had?.session);
+  return here.ok ? { ok: true, value: here.value.held ? here.value.had : undefined } : here;
 }
 
-// Starts who looks after claims without an answer, unless somebody does already.
-export async function settleLater({ git, hub, project }: ClaimWorld, deps: ClaimDeps): Promise<void> {
-  const here = cloneHere(git), turn = takeSendingWhenLeft(hub, project, Date.now());
-  if (here.ok && turn) await senderOf(deps)({ project, commonDir: here.value.commonDir, turn });
+function takenLine(world: ClaimWorld, { spec, phase }: Taking, had: ClaimRow | undefined, isOwn: boolean, { host }: ClaimDeps): string {
+  const { context } = world;
+  if (isOwn || !had) return describeTake({ kind: isOwn ? "already-yours" : "taken" }, spec, phase, context);
+  const line = isHere(had, host) ? describeTake({ kind: "took-over", from: claimOfRow(had) }, spec, phase, context)
+    : `claim: took over ${spec} phase ${phase} from ${remoteHolderName({ holder: holderOfRow(had), claim: claimOfRow(had) })}`;
+  return withTheirBranch(world, line, had.branch);
+}
+
+// It has the phase and may not go on with it.
+async function giveBackHeld(world: ClaimWorld, had: ClaimRow, reason: string, deps: ClaimDeps): Promise<string> {
+  const { spec, phase, session } = had, given = await releaseCommand(world, { spec, phase, session }, deps);
+  return `claim refused: ${spec} phase ${phase}: ${reason}. Don't start; hand off.\n${given}`;
 }
 
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {
@@ -183,10 +135,10 @@ async function holderRefusal(projectDir: string, { git, hub, project, previous, 
   return status !== "unknown" && (word === "take it over" || isStale(status)) ? undefined : refusedBy(local, context);
 }
 
-function withTheirBranch(taken: string, branch: string | undefined, remote?: ClaimWorld["remote"]): string {
+function withTheirBranch({ hub, project, remote }: ClaimWorld, taken: string, branch: string | undefined): string {
   if (!branch) return taken;
-  const onOrigin = remote?.hasBranch(branch);
-  const where = onOrigin === undefined ? "" : onOrigin ? " (on origin)" : " (not on origin)";
+  const listed = remote ? remoteRefs(hub, project) : undefined;
+  const where = !listed?.ok || !listed.value.readAt ? "" : listed.value.tips.has(HEADS + branch) ? " (on origin)" : " (not on origin)";
   return `${taken}\nclaim: their work is on ${branch}${where}`;
 }
 

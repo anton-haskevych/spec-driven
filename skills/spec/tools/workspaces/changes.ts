@@ -2,7 +2,6 @@ import { uncredited } from "../publish/doc-receipts";
 import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
-import type { AsyncRunner } from "../core/run";
 import { HELD_COMMITS } from "../publish/held-commits";
 
 // What a tree holds that no remote has: commits on no remote ref, and uncommitted paths. `ahead` is left out
@@ -53,13 +52,6 @@ export function commitsOnNoRemote(git: Git): Result<RemoteCount> {
   if (!remote.value) return { ok: true, value: { kind: "no-remote" } };
   const counted = commitsNotOn(git, ON_A_REMOTE);
   return counted.ok ? { ok: true, value: { kind: "count", commits: counted.value } } : counted;
-}
-
-// As above, and also not in `known`: commits seen on the remote that no ref here says so of. One that is missing here
-// doesn't matter. Undefined: it couldn't be counted.
-export async function commitsNowhereElse(runner: AsyncRunner, path: string, known: readonly string[]): Promise<number | undefined> {
-  const counted = await runner.run(["git", "rev-list", "--count", "--ignore-missing", "HEAD", "--not", ...ON_A_REMOTE, ...known], { cwd: path });
-  return counted.code === 0 ? Number(counted.stdout.trim()) : undefined;
 }
 
 // With no remote at all every commit would count as unpushed, so callers count none instead.
