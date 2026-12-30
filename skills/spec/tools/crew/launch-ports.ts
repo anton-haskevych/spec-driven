@@ -9,7 +9,7 @@ import type { CrewStore } from "./actions/worker-row";
 import type { CrewDeps } from "./deps";
 import { traitsOf } from "./host-traits";
 import { placeWorker, writeBrief, type Assignment, type PlacedWorker } from "./prepare-worker";
-import { clashWith, type Worker } from "./rules/crews";
+import { clashWith, wasBegunBefore, type Worker } from "./rules/crews";
 import { retryCheckout } from "./rules/cloud-destination";
 import { unseenInCloud } from "./left-work";
 import { workerStart } from "./start-request";
@@ -17,7 +17,7 @@ import { workerStart } from "./start-request";
 // How a new worker gets its folder and its first message. Only the process that took the slot knows what it is told, so
 // this lives as long as that process and is never saved.
 
-export interface Told extends Omit<Assignment, "overseer" | "instructions"> {
+export interface Told extends Omit<Assignment, "overseer" | "instructions" | "begunBefore"> {
   work?: WorkKind;
   // The PR's changes request it is sent for, as its marker.
   review?: string;
@@ -88,7 +88,7 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       if (!plugin.ok) return plugin;
       const against = await objection(worker);
       if (against !== undefined) return refuse(typeof against === "string" ? against : against.reason);
-      const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions });
+      const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions, begunBefore: wasBegunBefore(store.read(), worker) });
       return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },
   };

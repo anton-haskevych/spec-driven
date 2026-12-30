@@ -64,6 +64,8 @@ export interface Assignment {
   hold: boolean;
   // Every task is done and only its commits are missing on the shared branch.
   mergeBack?: true;
+  // Somebody was on it before this one.
+  begunBefore?: boolean;
   notes: readonly string[];
   // What the person said that counts for this work.
   instructions: readonly string[];
@@ -71,14 +73,14 @@ export interface Assignment {
 
 // In a file too, because Claude reads its brief from one.
 export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: Work, { tree, branch, notes }: PlacedWorker, assignment: Assignment): { text: string; file: string } {
-  const { overseer, hold, mergeBack, instructions } = assignment;
+  const { overseer, hold, mergeBack, begunBefore, instructions } = assignment;
   const plans = existsSync(tree) ? readPlansAt(tree, deps, deps.now()) : undefined;
   const ship: BriefRequest["ship"] = hold ? { mode: "hold-for-review", from: "spec" } : plans && shipOf(tree, spec, plans);
   const layout = kind === "execute" && plans ? layoutIn(plans, tree, spec) : undefined;
   const specBranch = layout && laneSpecBranch(layout, branch), ownBranch = kind === "execute" && branch === workTreeName(spec, target).branch ? branch : undefined;
   const needed = ownBranch && plans ? neededCodeNotes(gitAt(tree, deps.runner), planWorld(plans, tree, spec, target), { spec, phase: target }) : [];
   const text = renderBrief({ overseer, spec, target: kind === "execute" ? { phase: target } : { group: target }, tree, ...(ship && { ship }), ...(specBranch && { specBranch }), ...(ownBranch && { ownBranch }),
-    ...(mergeBack && { mergeBack }), notes: [...assignment.notes, ...notes, ...needed], instructions });
+    ...(mergeBack && { mergeBack }), ...(begunBefore && { begunBefore }), notes: [...assignment.notes, ...notes, ...needed], instructions });
   mkdirSync(folder, { recursive: true });
   const file = join(folder, `${spec}#${kind === "execute" ? target : prClaimId(target)}.md`);
   writeFileSync(file, text);

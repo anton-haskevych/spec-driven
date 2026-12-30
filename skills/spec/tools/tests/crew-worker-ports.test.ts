@@ -26,7 +26,7 @@ const git: CannedRuns = [[["git", "rev-parse", "--verify", "--quiet", "refs/head
 function crewWith(row: Worker, agents: Agent[], more: CrewDepsOverrides = {}) {
   const deps = fastCrewDeps("/crm", { agents: () => ({ ok: true, value: agents }), gitAnswers: git, ...more });
   const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
-  const ports = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => ["1.1"] });
+  const ports = workerPorts({ deps, store, folderOf: () => "/crm", foundInPlan: () => ({ doneTasks: ["1.1"] }) });
   return { store, ports, look: () => lookAfterAll({ store, by: "nobody", workers: ports }), saved: () => store.read().workers[0]! };
 }
 
@@ -45,7 +45,7 @@ test("nobody is given up while he works, or when this session can't see the othe
   expect((await blind.ports.liveness(worker)).kind).toBe("ended");
   const deps = fastCrewDeps("/crm", { env: { CLAUDE_CODE_SESSION_ID: "me-myself" } });
   deps.hosts = { ...deps.hosts, claude: claudeHostOf(() => snapshotOf({ jobs: new Map(), processes: [] }, CREW_NOW)) };
-  const ports = workerPorts({ deps, store: blind.store, folderOf: () => "/crm", doneTasks: () => undefined });
+  const ports = workerPorts({ deps, store: blind.store, folderOf: () => "/crm", foundInPlan: () => undefined });
   expect((await ports.liveness(worker)).kind).toBe("unknown");
 });
 

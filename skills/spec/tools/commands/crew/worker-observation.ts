@@ -2,7 +2,7 @@ import { onDemand } from "../../core/on-demand";
 import { existsSync } from "node:fs";
 import { crewClones } from "../../crew/crew-store";
 import { cloudSight } from "../../crew/cloud-sight";
-import { doneTaskIds } from "../../crew/finished-work";
+import { foundInPlan } from "../../crew/finished-work";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Worker } from "../../crew/rules/crews";
@@ -20,7 +20,7 @@ export async function seenNow(crews: ProjectCrews, deps: WorkerWorld["deps"], wo
 }
 
 export const workerWorld = (crews: ProjectCrews, deps: WorkerWorld["deps"]): WorkerWorld => ({ ...observation(crews, deps), folderOf: folderFinder(crews),
-  doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readPlansAt(folder, deps, deps.now()), folder, { kind, spec, target }) });
+  foundInPlan: (worker, folder) => foundInPlan(readPlansAt(folder, deps, deps.now()), folder, worker) });
 
 // The main folder of a worker's own clone. A person's session belongs to no crew, so any clone of its project will do.
 export function folderFinder({ hub, store, commonDir }: ProjectCrews): (worker: Worker) => string | undefined {

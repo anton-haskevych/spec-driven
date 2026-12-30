@@ -30,7 +30,7 @@ function look(branch: PushedBranch, commits: CloudCommit[] = [START], row: Parti
   } }, home) });
   const current = { ...worker, launch: { home: "/other" }, ...row };
   const store = crewsInMemory({ runs: [], workers: [current] }, () => []);
-  const ports = workerPorts({ deps, store, folderOf: () => "/repo", doneTasks: () => [],
+  const ports = workerPorts({ deps, store, folderOf: () => "/repo", foundInPlan: () => ({ doneTasks: [] }),
     sight: { branch: () => ({ ok: true, value: branch }), commits: () => ({ ok: true, value: commits }) } });
   return { asked, homes, current, ports, ...ports.hostOf(current) };
 }

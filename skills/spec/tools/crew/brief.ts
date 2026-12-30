@@ -12,6 +12,8 @@ export interface BriefRequest {
   ownBranch?: string;
   // Every task of the phase is done and only its commits are missing on the spec branch.
   mergeBack?: true;
+  // An earlier session worked on it and ended.
+  begunBefore?: true;
   notes: readonly string[];
   // What the person said that counts for this work, as `crew instructions` prints it.
   instructions: readonly string[];
@@ -24,7 +26,7 @@ const instructionsCommand = (spec: string, target: BriefRequest["target"]) => `c
 // A Codex worker is recognized by this line of its first message.
 export const assignmentLine = ({ spec, target, tree }: Pick<BriefRequest, "spec" | "target" | "tree">) => `Spec ${spec} · ${workOf(target)} · tree ${tree}`;
 
-export function renderBrief({ overseer, spec, target, tree, ship, specBranch, ownBranch, mergeBack, notes, instructions }: BriefRequest): string {
+export function renderBrief({ overseer, spec, target, tree, ship, specBranch, ownBranch, mergeBack, begunBefore, notes, instructions }: BriefRequest): string {
   const what = workOf(target);
   return [
     `You are a crew worker started by the overseer session ${overseer}.`,
@@ -32,6 +34,7 @@ export function renderBrief({ overseer, spec, target, tree, ship, specBranch, ow
     ...("phase" in target ? [
       ...(specBranch ? [specBranchLine(spec, specBranch)] : []),
       ...(ownBranch ? [ownBranchLine(spec, ownBranch)] : []),
+      ...(ownBranch && begunBefore && !mergeBack ? [lookFirstLine(what)] : []),
       ...(mergeBack ? [ownBranch ? finishLine(spec, what, ownBranch) : mergeBackLine(spec, what, specBranch)] : []),
       ...(ownBranch ? [] : [`Ship mode for this spec: ${shipText(ship, specBranch !== undefined)}. The overseer handles the PR.`]),
       "Use the current assignment for verified setup and required checks before claiming.",
@@ -54,6 +57,10 @@ function mergeBackLine(spec: string, what: string, branch = "the spec branch"): 
 
 function ownBranchLine(spec: string, branch: string): string {
   return `Own branch: ${branch}. Commit everything here. At handoff finish ${spec} sends its documents to main and the branch to origin. Other files stay on it and don't ship. No merge-back, no PR, no other branch.`;
+}
+
+function lookFirstLine(what: string): string {
+  return `Somebody worked on ${what} before you and ended. Look before you change anything outside Git, with or without a hand-off note: what they changed there may be written down nowhere. Already done: tick it. When you can't tell: park. Never do it twice on a guess.`;
 }
 
 function finishLine(spec: string, what: string, branch: string): string {

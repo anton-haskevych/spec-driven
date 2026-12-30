@@ -102,7 +102,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 
 **Unfinished work starts again by itself**, in the same folder, with or without a note. Edits nobody committed stay there, and the new worker's brief names them. So:
 
-- **Two tries in a row without a commit or a newly done task** stop a phase (`No progress:`).
+- **Two tries in a row without a commit or a newly done task** stop a phase (`No progress:`). Setup and checks need the task.
 - **A finished phase whose work never arrived** starts once more, only to bring it there. Phases that depend on it wait.
 - **Another phase doesn't start among those edits.** It waits, or you launch it with a `--note` that says what to do with them.
 - **A deleted folder** is made again from its branch. The brief says that uncommitted edits are gone.
@@ -118,7 +118,7 @@ For a cloud event, follow [cloud responses](references/crew/cloud.md) before gen
 | `Needs you: <title> · <id> waits on <what> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `<title> held · <what>` | A Codex worker waits on this. Settle it within your authority, or ask (§5) |
 | `Hand off now → SendMessage "<title>" …` | It stopped while it still holds its phase. Send that title `Hand off now` |
-| `No progress: <spec> execute <phase> · 2 tries … Next: …` | Read the last words and the folder, decide what has to change, and run the command it names with that as `--note` |
+| `No progress: <spec> execute <phase> · 2 tries … Next: …` | Read note, last words and folder, decide what has to change, and run the command it names with that as `--note` |
 | `… waits for an answer to "<question>" …` | A parked phase of a spec in files. §5 → *An answer* |
 | `<spec> <phase> held · <reason>`, `… not launched: <reason>` | The reason says what clears it, as in §2. Nothing to do while it only waits for other work |
 | `Nobody is at work and nothing new starts …` | Decide the questions that are yours (§5), then tick. Still there: tell the user in one line what ended and what the rest waits for. Name a question they have already, don't ask it again. Finished phases: say that they can ship now, and run `crew release` only when the user asks for it. The tick prints this line as long as it is true, so say it once. Then `crew wait` |

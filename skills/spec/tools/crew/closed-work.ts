@@ -72,7 +72,7 @@ export function closedWork(workers: Result<readonly Worker[]>, unlanded: readonl
     last: (work) => on(work)[0],
     lastIn: (cwd) => ended.find((worker) => worker.cwd === cwd),
     // A machine that never came up says nothing about the phase.
-    stopped: (work) => attemptsWithoutProgress(on(work).filter((worker) => !neverArrived(worker)).map(({ closing }) => closing ?? {})) >= TRIES,
+    stopped: (work) => attemptsWithoutProgress(on(work).filter((worker) => !neverArrived(worker))) >= TRIES,
     mergeBacks: unlanded.filter((work) => awaitsMergeBack(unlanded, work) && on(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
     again: latest.filter(({ state, run, closing }) => state === "ended" && run !== undefined && !closing?.stoodDown).map(({ spec, target }) => ({ spec, phase: target })),
     movesToCloud: (work) => moving(workers.ok ? workers.value : [], latest.find((worker) => workedOn(worker, work))),

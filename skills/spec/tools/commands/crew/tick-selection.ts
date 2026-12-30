@@ -4,7 +4,6 @@ import { workspaceProblem } from "../../crew/workspace-overlap";
 import { startApproval } from "../../crew/start-approval";
 import { loadSettings } from "../../playbook/settings";
 import { uncommitted } from "../../workspaces/changes";
-import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
 import type { Worker } from "../../crew/rules/crews";
@@ -28,6 +27,7 @@ import { boardSpecOffered, directCommand, inScope, isRunOpen, type CrewScope, ty
 import type { CrewDeps } from "../../crew/deps";
 import type { Placing } from "../../crew/rules/cloud-places";
 import type { UnsentChange } from "../../record/unsent";
+import { noProgress } from "./no-progress";
 import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -102,7 +102,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
     const last = closed.last(work);
     if (!noted && closed.stopped(work)) {
-      reasons.push(noProgress(work, last && lastWords?.(last)));
+      reasons.push(noProgress(world, work, last, last && lastWords?.(last)));
       return false;
     }
     const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
@@ -141,12 +141,6 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
   return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], fallback: queue };
-}
-
-function noProgress({ spec, phase }: Work, words?: string): string {
-  const said = words?.trim().replace(/\s+/g, " ");
-  return "No progress: " + spec + " execute " + phase + " · " + TRIES + " tries ended with no new commit or task. Not trying again."
-    + (said ? ' Last words: "' + said + '".' : "") + " Next: crew launch execute " + spec + " " + phase + ' --note "<what to change>"';
 }
 
 function handoffProblem(world: TickWorld, work: Work, deps: SelectionReads, own: (path: string) => boolean, placed?: string) {

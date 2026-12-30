@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
+import { RECORD_REF } from "../record/layout";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { FIX } from "./lane-world";
 
 // One setup or check phase from the crew's pick to its end, up to `claude --bg`. Phase 2 is code and needs it.
 
@@ -93,4 +95,57 @@ test("a babysitter on the final PR holds code of its group, and no check beside 
   expect(await f.launch("babysit", "alpha", "default")).toContain("Launched");
   f.deps.place = place;
   expect(await f.launch("execute", "alpha", "1")).toContain("Launched");
+});
+
+test("whoever goes on is told to look first, and after two tries the crew stops with the last note", async () => {
+  const f = await newCrew({ ...SPEC_CREW, work: "setup" });
+  await f.tick();
+  expect(f.brief()).not.toContain("before you and ended");
+  // The commit is the note's.
+  Object.assign(f.git, { head: FIX, own: 1 });
+  f.state.note = "Sending the test email to a@example.com.\nCheck: the outbox of the staging account.";
+  f.die();
+  expect(await f.tick()).toContain("Ready again: alpha execute 1");
+  expect(f.brief()).toContain("Somebody worked on phase 1 before you and ended. Look before you change anything outside Git, with or without a hand-off note");
+  f.die();
+  const stopped = 'No progress: alpha execute 1 · 2 tries ended without a finished task. Not trying again. Its note says: "Sending the test email to a@example.com. Check: the outbox of the staging account.". Next: crew launch execute alpha 1 --note "<what to change>"';
+  expect(await f.tick()).toContain(stopped);
+  expect(f.sent()).toBe(2);
+  expect(await f.launch("execute", "alpha", "1")).toContain(stopped);
+  expect(await f.launch("execute", "alpha", "1", "--note", "Use the other account")).toContain("Launched: background dead0003");
+});
+
+test("one that only finishes hears of no look, and its two tries are named for what they are", async () => {
+  const f = await newCrew({ ...SPEC_CREW, work: "setup" });
+  f.tree.write("docs/specs/_playbook/settings.md", "---\ndocs: main\n---\n");
+  await f.tick();
+  f.state.done = ["1"];
+  Object.assign(f.git, { left: true, status: "?? docs/specs/alpha/research/account.md\0" });
+  f.crewFolder();
+  for (const _ of ["the worker", "the first to finish"]) {
+    f.die();
+    await f.tick();
+  }
+  expect(f.brief()).not.toContain("before you and ended");
+  f.die();
+  expect(await f.tick()).toContain("No progress: alpha execute 1 · 2 tries ended before its finished work was on origin.");
+});
+
+test("a crew that has nothing else left ends and still says why it stopped", async () => {
+  const f = await newCrew({ ...SPEC_CREW, needs: [], work: "setup" });
+  f.state.done = ["2"];
+  f.state.note = "The account is locked.";
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, given) => argv.includes("ls-remote") ? { stdout: `t1\t${RECORD_REF}\n`, stderr: "", code: 0 } : run(argv, given);
+  f.state.released = true;
+  f.git.merged = true;
+  await f.launch("execute", "alpha", "1");
+  f.die();
+  await f.tick();
+  f.die();
+  await f.pass();
+  expect(f.runs()[0]?.state).toBe("running");
+  const report = await f.tick();
+  expect(report).toContain("Finished: alpha delivered");
+  expect(report).toContain('Its note says: "The account is locked.". Next: crew start --spec alpha, then crew launch execute alpha 1 --note');
 });

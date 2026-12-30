@@ -28,7 +28,7 @@ function launching() {
     issues++;
     return { stdout: pipeOut.bytes, stderr: errors.bytes, exited: Promise.resolve(1), interrupt() {}, disconnect() {} };
   });
-  const ports = workerPorts({ deps, store, folderOf: () => request.cwd, doneTasks: () => [] });
+  const ports = workerPorts({ deps, store, folderOf: () => request.cwd, foundInPlan: () => ({ doneTasks: [] }) });
   const workers = { me: "sender", isGone: () => true, now: () => 42, hostOf: ports.hostOf,
     place: async () => { claimed = true; return { ok: true as const, value: { cwd: request.cwd } }; },
     request: async () => ({ ok: true as const, value: request }), instructionsFor: () => ({ ok: true as const, value: { ids: [], lines: [] } }) };
@@ -110,7 +110,7 @@ test("a branch UUID cannot supply a missing address or redirect a resume", async
     return { stdout: new Blob([receipt.replace(id, other), accepted]).stream(), stderr: new Blob([]).stream(),
       exited: Promise.resolve(0), interrupt() {}, disconnect() {} };
   });
-  const ports = workerPorts({ deps, store: f.store, folderOf: () => request.cwd, doneTasks: () => [],
+  const ports = workerPorts({ deps, store: f.store, folderOf: () => request.cwd, foundInPlan: () => ({ doneTasks: [] }),
     sight: { branch: () => ({ ok: true, value: { tip: "a1", readAt: 50 } }),
       commits: () => ({ ok: true, value: [{ sha: "a1", subject: "", body: "", notes: [{ name: "Spec-Session", value: other }] }] }) } });
   const current = f.row(), missing = ports.hostOf({ ...current, cloud: { branch: current.cloud!.branch } });
