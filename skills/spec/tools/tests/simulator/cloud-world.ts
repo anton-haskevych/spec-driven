@@ -15,8 +15,8 @@ export interface Tick { spec: string; phase: string; task: string; sha: string; 
 // What is wrong with a commit until the worker pushes another one.
 export type Wrong = "conflict" | "doctor" | "key";
 
-// `heard`: how much it was told before it last pushed. `at`: when it first did.
-interface Line { at?: number; last?: number; commits: CloudCommit[]; heard: number; mind: Mind; wrong?: { tip: string; what: Wrong } }
+// `heard`: how much it was told before it last pushed. `at`: when it first did. `read`: its last push when a tick last read it.
+interface Line { at?: number; last?: number; read?: { last: number | undefined }; commits: CloudCommit[]; heard: number; mind: Mind; wrong?: { tip: string; what: Wrong } }
 
 export type CloudDoes = "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" | "one task" | "all but done" | "done too early";
 
@@ -38,6 +38,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   // Sessions whose machine failed in its setup. Claude says that they started. A message wakes one, if its setup works by then.
   const stuck = new Set<string>(), woken = new Set<string>();
   const machines = { setupFails: false };
+  // By start: who was over when it looked for the last time, right before its claim. After that nothing calls it back.
+  const overWhenAsked = new Map<string, ReadonlySet<string>>();
 
   const has = (commit: string, sha: string) => holds.get(commit)?.has(sha) === true;
   const phaseOf = ({ spec, target }: Pick<Worker, "spec" | "target">) => plan.find((phase) => phase.spec === spec && phase.id === target)!;
@@ -96,13 +98,16 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   }
 
   // The newest worker whose machine really never came up, as of then, unless one that was made after it did. `tried`: who
-  // was sent since and shows nothing yet.
-  function trouble(at: number, reservedBy = at) {
-    const there = workers().filter(({ cloud, madeAt, sentAt }) => cloud && sentAt !== undefined && madeAt <= reservedBy), hasPushed = (row: Worker) => { const { at: first } = lineOf(row); return first !== undefined && first <= (row.leftAt ?? Infinity); };
-    const isDead = (row: Worker) => (row.leftAt ?? Infinity) <= at && !hasPushed(row) && (row.state === "withdrawn" || row.cloud?.leaves?.why === "silent");
+  // was sent since and shows nothing yet. `upTo`: judged for this start, by whoever was made before it and was over when it
+  // was last asked whether to go. `begun`: what shows that a later one began.
+  function trouble(at: number, { upTo, begun }: { upTo?: Worker; begun?(row: Worker): boolean } = {}) {
+    const rows = workers(), made = upTo ? rows.slice(0, rows.findIndex(({ id }) => id === upTo.id) + 1) : rows;
+    const there = made.filter(({ cloud, sentAt }) => cloud && sentAt !== undefined), hasPushed = (row: Worker) => { const [first] = lineOf(row).commits; return first !== undefined && !late.has(first.sha); };
+    const over = upTo && overWhenAsked.get(upTo.id);
+    const isDead = (row: Worker) => (row.leftAt ?? Infinity) <= at && (!over || over.has(row.id)) && !hasPushed(row) && (row.state === "withdrawn" || row.cloud?.leaves?.why === "silent");
     // For starts at the same time, the first in stored order sets the hour.
     const dead = there.filter(isDead).toSorted((a, b) => b.madeAt - a.madeAt)[0], later = there.filter(({ madeAt }) => dead && madeAt > dead.madeAt);
-    if (!dead || later.some(hasPushed)) return { dead: undefined, isPaused: false, tried: [] };
+    if (!dead || later.some(begun ?? hasPushed)) return { dead: undefined, isPaused: false, tried: [] };
     return { dead, isPaused: at - dead.leftAt! < 60 * 60_000, tried: later.filter((row) => occupies(row) && at - row.madeAt < 60 * 60_000) };
   }
 
@@ -115,7 +120,7 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
   };
 
   return {
-    late, sight, stuck, woken, machines,
+    late, sight, stuck, woken, machines, overWhenAsked,
     // Number of rows already present when the overseer requested each move.
     movedAt: new Map<string, number>(),
     rows: () => workers().filter(({ cloud }) => cloud),
@@ -133,7 +138,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     // Every message that was about to be sent, without its number.
     attempts: new Set<string>(),
     pushedAt: (row: Worker) => lineOf(row).at,
-    lastPushAt: (row: Worker) => lineOf(row).last,
+    // As far as whoever closed it could know: it reads the branch once, and a push after that is a late one.
+    lastPushAt: (row: Worker) => { const { last, read } = lineOf(row); return read ? read.last : last; },
     lastRound: ({ cloud }: Worker) => ({ ...saved.get(cloud!.branch), readAt }),
     trouble,
     wrongToStart: ({ id, title, cloud }: Worker) => [
@@ -145,7 +151,7 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
       const own = workers().filter(({ cloud, run, state }) => cloud && run === row.run && LIVE.includes(state)).length;
       const run = runs.find(({ id }) => id === row.run), refill = run?.cloudRefill;
       const limit = refill === "invalid" ? 0 : refill?.limit ?? run?.cloudWorkers ?? 0;
-      const { dead, isPaused, tried } = trouble(now(), row.madeAt), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
+      const { dead, isPaused, tried } = trouble(now(), { upTo: row }), before = workers().filter(({ id, spec, target, kind }) => id !== row.id && kind === "execute" && spec === row.spec && target === row.target);
       return [
         ...limit !== "uncapped" && own > limit ? [`${row.title} is number ${own} in the cloud, and a person said ${limit}`] : [],
         ...refill && refill !== "invalid" && (row.host !== refill.host || row.cloud.profile?.home !== refill.home) ? [`${row.title} went to the wrong account`] : [],

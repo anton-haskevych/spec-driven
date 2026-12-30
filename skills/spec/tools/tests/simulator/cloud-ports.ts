@@ -42,6 +42,7 @@ export function cloudPorts(self: Process, { cloud, jobs, store, reached, workers
     async readBranches(rows) {
       if (rows.length) cloud.observations.push(rows.map(worker => worker.id));
       const online = !rows.length || await self.outside("read the worker branches") === "good";
+      if (online) for (const row of rows) { const line = cloud.lineOf(row); line.read = { last: line.last }; }
       return new Map(rows.map(worker => {
         const tip = branches.get(worker.cloud!.branch) ?? worker.cloud?.delivered;
         const commits = tip ? cloud.sight.commits(worker, tip) : { ok: true, value: [] } as const;

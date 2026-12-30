@@ -14,7 +14,7 @@ const deep = "skills/spec/tools/runtime/codex/worker-history.ts";
 const tools = "skills/spec/tools/";
 const hooks = ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/SKILL.md"].flatMap(file =>
   [...readFileSync(join(source, file), "utf8").matchAll(/tools\/(hooks\/[\w-]+)\.ts/g)].map(match => match[1]!));
-const entries = ["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "sync/look-main", ...new Set(hooks)]
+const entries = ["spec", "codex", "commands/crew/coordinator-main", "sync/sender-main", "commands/document-main", "sync/look-main", "plan/upkeep-main", ...new Set(hooks)]
   .map(name => tools + name + ".ts");
 
 test("the unused-code check starts from exactly the live entries", () => {
@@ -40,8 +40,9 @@ test("the import scan agrees with Bun's graph from every live entry", async () =
   for (const [file, imports] of graph) expect(scanned(file), file).toEqual(expect.arrayContaining(imports));
   const reached = new Set(entries);
   for (const file of reached) for (const next of scanned(file)) reached.add(next);
-  // What only the scan reaches is imported for its types. Code there would never run.
-  expect([...reached].filter(file => !graph.has(file) && !onlyTypes(file))).toEqual([]);
+  // What only the scan reaches is imported for its types. Code there would never run, unless a lint rule uses it.
+  const lint = [...new Bun.Glob("lint/*.ts").scanSync({ cwd: source })].flatMap(scanned);
+  expect([...reached].filter(file => !graph.has(file) && !onlyTypes(file) && !lint.includes(file))).toEqual([]);
 });
 
 let tree: Tree;
@@ -53,21 +54,22 @@ beforeEach(() => {
 });
 afterEach(() => tree?.cleanup());
 
-test("both public CLIs and hooks import without a host, test files or consuming the caller's input", () => {
+test("both public CLIs and hooks import without a host, test files or consuming the caller's input", async () => {
   const cwd = join(root, "skills/spec/tools");
   const hooks = new Bun.Glob("hooks/*.ts").scanSync({ cwd });
-  for (const file of ["spec.ts", "codex.ts", ...hooks]) {
+  await Promise.all(["spec.ts", "codex.ts", ...hooks].map(async file => {
     const probe = `await import(${JSON.stringify("./" + file)}); console.log(await Bun.stdin.text());`;
-    const result = Bun.spawnSync([process.execPath, "--no-install", "-e", probe], {
-      cwd, env: { HOME: root, TMPDIR: root, PATH: root }, stdin: Buffer.from("untouched"), timeout: 5_000,
+    const child = Bun.spawn([process.execPath, "--no-install", "-e", probe], {
+      cwd, env: { HOME: root, TMPDIR: root, PATH: root }, stdin: Buffer.from("untouched"), stderr: "pipe", timeout: 5_000,
     });
-    expect(result.exitCode, file + ": " + result.stderr.toString()).toBe(0);
-    expect(result.stdout.toString(), file).toBe("untouched\n");
-  }
+    const [output, problem, code] = await Promise.all([child.stdout.text(), child.stderr.text(), child.exited]);
+    expect(code, file + ": " + problem).toBe(0);
+    expect(output, file).toBe("untouched\n");
+  }));
 });
 
-function cli(...args: string[]) {
-  const result = Bun.spawnSync([process.execPath, join(root, entry), ...args], {
+function assetsFromCli() {
+  const result = Bun.spawnSync([process.execPath, join(root, entry), "--assets"], {
     cwd: root, env: { HOME: root, TMPDIR: root, PATH: root }, timeout: 5_000,
   });
   expect(result.stderr.toString()).toBe("");
@@ -100,27 +102,34 @@ test("a linked, non-file or empty module cannot start", () => {
   refused();
 });
 
+test("the CLI refuses an incomplete package and names the missing file", () => {
+  const file = "skills/spec/crew-brief.md";
+  rmSync(join(root, file));
+  const missing = assetsFromCli();
+  expect(missing.code).toBe(1);
+  expect(missing.output).toContain(file);
+});
+
 test("workflow package needs every instruction even before a revision is known", () => {
-  const intact = cli("--assets");
-  expect(intact.code).toBe(0);
+  const intact = inspectCandidate(root);
+  expect(intact.ok).toBe(true);
   for (const file of ["skills/spec/crew-brief.md", "skills/spec/legacy-layout.md",
     "skills/persona-council/references/design.md", "skills/persona-council/references/rank.md"]) {
     const path = join(root, file);
     const original = readFileSync(path);
+    const refused = () => expect(inspectCandidate(root), file).toMatchObject({ ok: false, reason: expect.stringContaining(file) });
     rmSync(path);
-    const missing = cli("--assets");
-    expect(missing.code, file).toBe(1);
-    expect(missing.output).toContain(file);
+    refused();
     writeFileSync(path, "  \n");
-    expect(cli("--assets").code, file).toBe(1);
+    refused();
     writeFileSync(path, original);
-    expect(cli("--assets")).toEqual(intact);
   }
+  expect(inspectCandidate(root)).toEqual(intact);
 });
 
 test("workflow package rejects redirected discovery at the same version", () => {
-  const intact = cli("--assets");
-  expect(intact.code).toBe(0);
+  const intact = inspectCandidate(root);
+  expect(intact.ok).toBe(true);
   for (const key of ["skills", "agents", "hooks", "source"]) {
     const file = join(root, ".claude-plugin", key === "source" ? "marketplace.json" : "plugin.json");
     const original = readFileSync(file);
@@ -128,10 +137,8 @@ test("workflow package rejects redirected discovery at the same version", () => 
     if (key === "source") data.plugins[0].source = "../other";
     else data[key] = "./elsewhere";
     writeFileSync(file, JSON.stringify(data));
-    const changed = cli("--assets");
-    expect(changed.code, key).toBe(1);
-    expect(changed.output).toContain("discovery");
+    expect(inspectCandidate(root), key).toMatchObject({ ok: false, reason: expect.stringContaining("discovery") });
     writeFileSync(file, original);
-    expect(cli("--assets")).toEqual(intact);
   }
+  expect(inspectCandidate(root)).toEqual(intact);
 });

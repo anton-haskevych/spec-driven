@@ -138,6 +138,21 @@ Default to flat file unless the phase clearly warrants a folder.
 
 No "Phase 1: TBD" — every phase describes a specific deliverable before you write it.
 
+#### Cut what nobody asked for
+
+Do this once, before you show the design and phases. Read your draft line by line.
+
+1. **List** for yourself every part the user didn't ask for, and everything that stops, limits, delays, checks, measures, warns, reports or asks for approval. Give each the first reason that is true:
+   - **Asked.** They asked for it, a project playbook requires it, or something they asked for doesn't work without it. What you proposed counts only if they agreed to that part.
+   - **Helps.** It makes the result better for the people who use it and holds nobody up. A message counts only if its reader would do something different.
+   - **Can't be fixed later.** If it goes wrong once, the damage is done. Name the steps that lead there. What can be fixed on the day it happens has no reason here.
+   - **None.**
+2. **Cut** every "none" and whatever exists only for it. Put nothing in its place. Then go through everything the user asked for or agreed to, and restore what is missing or weaker with the smallest change.
+
+Tests and other ordinary good work belong to the builder. Leave them off the list. Keep the list and its reasons out of the plan.
+
+Under the plan say in one line what you cut, the most important first: `Left out: <a>, <b>. Say "keep <a>" to bring one back.` Don't wait for an answer to it. Skip the line when you cut nothing. Put it in `design.md` too, so nobody adds these again.
+
 ### 6. Write
 
 Start once the user agreed on the design and the phases. Read the [file templates](references/templates.md) whole now and create the spec folder from them. First run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts settings`: when it says `board record on`, the plan goes on the board's record, not into files; follow [With the board on](references/templates.md#with-the-board-on), its last section, for `progress.md`, the phase files' frontmatter edges and their Deliverables. Every other file is written from its template. Use the taxonomy values from `SKILL.md` — ask the user when you're unsure between two valid values.
