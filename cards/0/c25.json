@@ -1,11 +1,16 @@
 {
   "id": "c25",
   "title": "Give each session the instructions for its job",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "workflow-context"
   ],
-  "createdAt": "2026-12-25T20:32:02-08:00"
+  "createdAt": "2026-12-25T20:32:02-08:00",
+  "closed": {
+    "at": "2026-12-30T02:16:37-08:00",
+    "by": "anton-haskevych",
+    "why": "workflow-context done: all five phases on main, PRs #155, #158, #165, #166, #167"
+  }
 }
