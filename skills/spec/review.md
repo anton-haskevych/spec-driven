@@ -22,8 +22,6 @@ Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `
 
 ## 1. Identify the spec
 
-For several authorized corrections to the same plan, follow [the revision flow](references/plan-changes.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
-
 Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Complete §0 once for that spec. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows
@@ -55,7 +53,7 @@ The seats read the spec themselves and judge recommendations independently. No s
 
 When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council. Refresh any inputs from §1 affected by corrections before sending specialist prompts, including the live phase table, readiness and graph when the plan changed.
 
-For the integration architect, read `plan show <name> --json` and `plan show <name> --phase <id> --json` for each phase after council corrections. Supply the live tasks, kind, `code` fallback, edges, `why`, incoming waits, approvals and questions at the same plan version. The overview alone omits task text. Without Bun use every file entry or the [board record](references/plan-changes.md). Flag incomplete coverage when a source is missing.
+For the integration architect, read `plan show <name> --json` and `plan show <name> --phase <id> --json` for each phase after council corrections. Supply the entry file of every phase, the live tasks, kind, `code` fallback, edges, `why`, incoming waits, approvals and questions at the same plan version. The overview alone omits task text. Without Bun use every file entry or the [board record](references/plan-changes.md). Flag incomplete coverage when a source is missing.
 
 ## 3. Launch 5 review agents in parallel, on the updated spec
 

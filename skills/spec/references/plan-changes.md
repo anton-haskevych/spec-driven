@@ -23,9 +23,19 @@ For an approved reorganization use [revision](#revise-existing-work-together). F
 - **Without Bun** (no `bun`, a cloud session) make the same change by hand in the files: the box in the phase file, the `progress.md` line, the frontmatter edge. A joined spec isn't changed by hand: its `progress.md` says it is on the board. Read it there and leave the change to a session with Bun.
 - **Reading a joined spec without Bun:** `git fetch origin refs/spec-board/record`, then `git show FETCH_HEAD:specs/<spec>/spec.json` (the phases in order) and `git show FETCH_HEAD:specs/<spec>/phases/<id>.json` (one phase: edges, tasks with their ids and evidence).
 
+## Take the reasons along
+
+After every plan change, single or together, but not for a tick, bring the prose of the phases it touches up to date and save it with the change.
+
+- When work moves, splits, merges or changes direction, its reasons, limits and inputs go along. Take out what no longer holds, such as a wait that is gone. Tell the phases that use the result what they get now.
+- A changed decision stands in the phase with its reason and what it replaced, also when no task changes.
+- Then ask [handoff's question](../handoff.md#2-reflect-and-redirect): what do you know right now that a fresh agent won't? Many planning sessions end without a handoff.
+
+A small change may need one sentence, or none.
+
 ## Revise existing work together
 
-Use this flow for an agreed reorganization or verified in-scope review corrections. The revision verifies each plan’s current home. Do not run join again for an existing board plan. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
+Use this flow for an agreed reorganization or verified in-scope review corrections. The revision verifies each plan’s current home. Do not run join again for an existing board plan. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`. [Take the reasons along](#take-the-reasons-along).
 
 Claude Code and Codex use the same plan and crew recommendations. `plan show`, `ready <spec> --order` and a revision preview leave queued saves in place. They create no checkout and start no worker. A conditional recommendation names evidence the tool could not verify. Keep open decisions and review requirements in the plan until the board shows them resolved.
 

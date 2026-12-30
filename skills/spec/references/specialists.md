@@ -20,11 +20,12 @@ Check whether the solution fits the problem. Examine dependency inversion, swapp
 
 Read the project's CLAUDE.md files. Trace data flows and all callers of the methods being changed. Verify endpoints, handlers and tables against the code and investigate undeclared overlaps in the graph.
 
-Use the refreshed live tasks and [work kinds](phases.md#work-kinds) for each phase, including old no-code work. Give this reviewer the absolute path of that file. Answer three questions with phase and task IDs.
+Use the refreshed live tasks and [work kinds](phases.md#work-kinds) for each phase, including old no-code work. Give this reviewer the absolute path of that file. Read every phase's entry and the evidence it requires. Answer four questions with phase and task IDs.
 
 1. Does the kind match the result? Identify unsorted work from the actions and evidence.
 2. Is there exactly one kind? Flag mixed tasks and any approval outside design or setup.
 3. What input does each wait supply? Trace it to a consumer. Flag missing or vague reasons, waits needed only for release and checks whose answer changes no later build. Identify affected dependents, questions and approval order before suggesting a move.
+4. Could someone who never saw the conversation do this phase and make its decisions? Flag a gap or contradiction only with the wrong thing it could make them do. Short is fine. Never fill in what no source holds.
 
 ### Agent 3: adversarial-tester
 
