@@ -27,6 +27,11 @@
       "id": "3.4",
       "text": "List all specs from one read of the hub instead of parsing each from disk [D2] [D9]",
       "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Show that the list from the hub misses nothing: same specs and statuses as reading files after a spec is created, edited, renamed or deleted here without a commit, committed but not pushed, or changed on main while this checkout is behind, and with an empty or outdated hub [D2] [D6]",
+      "done": false
     }
   ]
 }

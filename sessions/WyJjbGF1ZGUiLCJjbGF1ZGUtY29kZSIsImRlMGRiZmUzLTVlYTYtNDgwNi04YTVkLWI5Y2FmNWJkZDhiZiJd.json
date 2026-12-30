@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "execute",
-  "lastWriteAt": "2026-12-29T20:04:59-08:00",
+  "lastWriteAt": "2026-12-29T20:13:34-08:00",
   "spec": "local-first-commands",
   "branch": "main",
-  "planVersion": 4,
+  "planVersion": 13,
   "ahead": 10,
-  "edited": 14
+  "edited": 15
 }
