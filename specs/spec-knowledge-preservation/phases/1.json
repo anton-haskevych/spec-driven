@@ -87,5 +87,9 @@
       },
       "doneIn": "spec-knowledge-preservation-pr-a"
     }
-  ]
+  ],
+  "retired": {
+    "reason": "Anton cut the guard on plan edits as overengineering. PR #215 is closed without a merge. Its rule on requested comparisons moved to phase 2.",
+    "replacedBy": "2"
+  }
 }

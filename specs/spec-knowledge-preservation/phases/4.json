@@ -5,7 +5,6 @@
   "file": "phases/phase-4-revisions.md",
   "needs": [],
   "needsMerged": [
-    "1",
     "2"
   ],
   "sameFilesAs": [
@@ -17,23 +16,21 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Preserve result coverage, reasoning and downstream inputs through reorders, splits, consolidation and deferral using current plan writers [D4].",
+      "text": "Say in the guide for plan changes that the reasons, limits and inputs go along when work moves, splits, merges or changes direction, and that what no longer holds is taken out.",
       "done": false
     },
     {
       "id": "4.2",
-      "text": "Record changed decisions with reasons and supersession links in the current guidance and ledger, including corrections without task edits.",
+      "text": "Say that a changed decision stands in the phase with its reason and what it replaced, also when no task changes.",
       "done": false
     },
     {
       "id": "4.3",
-      "text": "Apply the same reflection to implementation discoveries and planning-only handoffs, retaining durable knowledge after temporary notes clear.",
-      "done": false
-    },
-    {
-      "id": "4.4",
-      "text": "Exercise stale revisions, queued publication and handoff recovery without duplicating edits or granting new authority.",
+      "text": "Ask handoff's existing question, what you know that a fresh agent won't, after every plan change too.",
       "done": false
     }
-  ]
+  ],
+  "why": {
+    "2": "Uses the opening paragraph that phase 2 defines"
+  }
 }

@@ -87,6 +87,16 @@
         "host": "Antons-Laptop.local"
       },
       "doneIn": "spec-knowledge-preservation-pr-b"
+    },
+    {
+      "id": "2.5",
+      "text": "Say in the guides that a comparison or recommendation the user asked for is a result of its own, which can end in keeping what is there. Take the wording from PR #215.",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "Take the [D1] labels out of the guides, the templates and the fictional catalog. Keep the plain list of what the user asked for.",
+      "done": false
     }
   ]
 }
