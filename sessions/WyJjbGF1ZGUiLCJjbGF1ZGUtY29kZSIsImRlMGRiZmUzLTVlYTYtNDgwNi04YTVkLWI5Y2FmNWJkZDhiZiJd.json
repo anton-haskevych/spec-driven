@@ -11,9 +11,9 @@
   "tree": "spec-driven",
   "mode": "execute",
   "lastWriteAt": "2026-12-30T02:16:35-08:00",
-  "spec": "overseer-delivery",
+  "spec": "cloud-worker-choice",
   "branch": "main",
-  "planVersion": 18,
+  "planVersion": 8,
   "ahead": 0,
   "edited": 6
 }
