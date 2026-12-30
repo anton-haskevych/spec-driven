@@ -37,6 +37,8 @@ Load-bearing files this spec depends on or introduces.
 | File | Why we care | Ledger |
 |------|-------------|--------|
 | `skills/spec/tools/board/folder-look.ts` | `readNow` says which folders are read whatever is remembered. Only `all` may decide a start | |
+| `skills/spec/tools/workspaces/shared-look.ts` | Who reads a folder, now or behind the command | `decision-waiting-folders-are-read-behind.md` |
+| `skills/spec/tools/crew/listed-branches.ts` | Origin's branches as last listed, for previews. A start uses `origin-branches.ts` | `decision-waiting-folders-are-read-behind.md` |
 | `skills/spec/tools/workspaces/folders.ts` | Paths and Git questions per worktree | |
 | `skills/spec/tools/commands/crew/observe-board.ts` | How a crew looks at the board | |
 | `skills/spec/tools/graph/nodes.ts` | Loads every spec | |
