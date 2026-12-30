@@ -16,7 +16,7 @@ code: true
 
 ## Implementation guidance
 
-**Left to do in PR #216 (tasks 2.5 and 2.6).** The guard of phase 1 is cut, so nothing reads a `[D1]` label any more. Take the labels and every instruction about them out of the guides, the templates and the fictional catalog, including its answers and tests. Keep *Requested deliverables* as a plain list in the user's words: the short brief leaves technical requests out, and the author compares the phases with this list. Take the wording on a requested analysis from PR #215 (`references/phases.md` and `references/without-code.md`), without its sentences about labels, and drop what `create.md` then says twice. Take nothing else from that PR. Where the text below still speaks of declarations, labels or a validator, this paragraph wins.
+**Changed on 2026-12-30.** The guard of phase 1 is cut and nothing reads a `[D1]` label, so the guides, the templates and the fictional catalog have none. *Requested deliverables* is a plain list in the user's words, and the author compares the phases with it. The rule that a requested analysis is a result of its own came from PR #215 and stands in `references/phases.md` and `references/without-code.md`. Where the text below still speaks of declarations, labels or a validator, this paragraph wins.
 
 Use the [fresh-worker exercise](../technical.md#fresh-worker-exercise) for both direct creation and continuation from prep. Start from the user's widest request and apply later decisions in order. Preserve requested technical work even when the short brief uses plain language. A suggestion stays a proposal until adopted. Use the declaration example from this spec whether or not the structural validator has landed. Respect how card capture handles private information.
 
