@@ -72,7 +72,21 @@
     {
       "id": "5.4",
       "text": "Check every registered workflow and alias through both packaged entries, including stopped, oversized and missing-source cases.",
-      "done": false
+      "done": true,
+      "evidence": "0ca8cb68d7d3f49dfa55eeaa828ccedb065d7ba9 on origin/feat/workflow-procedures-pr-e",
+      "doneAt": "2026-12-30T04:01:01.843Z",
+      "doneBy": "cloud-44213ac6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-44213ac6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-e"
     }
   ]
 }
