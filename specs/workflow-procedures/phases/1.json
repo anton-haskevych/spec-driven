@@ -68,7 +68,21 @@
     {
       "id": "1.4",
       "text": "Protect package completeness and demonstrate direct and numbered review outcomes on equivalent isolated plans.",
-      "done": false
+      "done": true,
+      "evidence": "3745629ede77f41d9635463faa58e57c73a8c430 on origin/feat/workflow-procedures-pr-a",
+      "doneAt": "2026-12-30T03:03:59.031Z",
+      "doneBy": "cloud-b6b6a2d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-b6b6a2d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-a"
     }
   ]
 }
