@@ -1,0 +1,30 @@
+{
+  "id": "3",
+  "title": "Check every phase as a fresh worker",
+  "outcome": "The existing review panel catches a plan that looks complete but leaves a worker guessing.",
+  "file": "phases/phase-3-review.md",
+  "needs": [],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Supply the existing integration architect with the current phase guidance and live tasks at one version across the entire plan.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Check whether a fresh worker could act on each phase and surface consequential omissions through the existing review findings [D3].",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Verify the lead's correction and uncertainty handling on clean, misleading and unavailable-source examples through the normal panel delivery paths.",
+      "done": false
+    }
+  ]
+}

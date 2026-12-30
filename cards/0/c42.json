@@ -1,0 +1,11 @@
+{
+  "id": "c42",
+  "title": "Preserve what a fresh worker needs to know",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "spec-knowledge-preservation"
+  ],
+  "createdAt": "2026-12-29T19:20:05-08:00"
+}

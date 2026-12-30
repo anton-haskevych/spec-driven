@@ -1,0 +1,39 @@
+{
+  "id": "4",
+  "title": "Keep decisions current through revisions and handoff",
+  "outcome": "After a plan changes, the next worker sees the current decision, its reason and the evidence it replaced.",
+  "file": "phases/phase-4-revisions.md",
+  "needs": [],
+  "needsMerged": [
+    "1",
+    "2"
+  ],
+  "sameFilesAs": [
+    "workflow-procedures#5"
+  ],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Preserve result coverage, reasoning and downstream inputs through reorders, splits, consolidation and deferral using current plan writers [D4].",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Record changed decisions with reasons and supersession links in the current guidance and ledger, including corrections without task edits.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Apply the same reflection to implementation discoveries and planning-only handoffs, retaining durable knowledge after temporary notes clear.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Exercise stale revisions, queued publication and handoff recovery without duplicating edits or granting new authority.",
+      "done": false
+    }
+  ]
+}

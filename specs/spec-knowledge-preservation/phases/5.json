@@ -1,0 +1,40 @@
+{
+  "id": "5",
+  "title": "Deliver the relevant knowledge to each worker",
+  "outcome": "Manual, resumed and assigned workers can make the same informed decision without opening the original conversation.",
+  "file": "phases/phase-5-delivery.md",
+  "needs": [],
+  "needsMerged": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "workflow-procedures#2",
+    "workflow-procedures#3",
+    "workflow-procedures#5"
+  ],
+  "pr": "E",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Supply the applicable decision, constraints and source references in direct execution and confirmed resume without loading unrelated research [D5].",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Preserve material facts in verified local assignments, including limited work, clipped guidance and retained-result recovery.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Deliver equivalent self-contained knowledge through the remote brief while retaining provider choice, permissions and local ownership.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Exercise the fresh-agent comparison across actual entry paths and verify recovery, superseded sources and context-only stops.",
+      "done": false
+    }
+  ]
+}

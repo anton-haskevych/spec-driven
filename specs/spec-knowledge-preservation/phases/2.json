@@ -1,0 +1,36 @@
+{
+  "id": "2",
+  "title": "Carry decision context into the plan",
+  "outcome": "A worker can tell why the work matters, which constraints apply and what evidence could change the decision.",
+  "file": "phases/phase-2-reasoning.md",
+  "needs": [],
+  "sameFilesAs": [
+    "workflow-procedures#4",
+    "workflow-procedures#5"
+  ],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Preserve the user's requested result, corrections and technical boundaries through card, seed and brief preparation without expanding the brief template.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Carry material evidence, alternatives, decision criteria and scoped constraints into direct and prepared phase guidance with precise sources [D2].",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Reconcile requests with actual tasks and intended proof in the existing phase discussion and save flow, including deferral and a valid no-build outcome.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Exercise both hosts with the fictional comparison and a small change, checking the authored output without exposing the expected answers to the worker.",
+      "done": false
+    }
+  ]
+}

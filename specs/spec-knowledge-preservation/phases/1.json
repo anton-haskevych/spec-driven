@@ -1,0 +1,35 @@
+{
+  "id": "1",
+  "title": "Preserve the requested result",
+  "outcome": "An explicitly requested comparison or implementation stays visible when the plan is created or edited.",
+  "file": "phases/phase-1-intent.md",
+  "needs": [],
+  "sameFilesAs": [
+    "workflow-procedures#4"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Use the existing guide and task readers to match explicit requested results to real delivering tasks and diagnose uncovered declarations [D1].",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Check initial board application and file-backed planning, preserving legacy specs and requested analyses whose conclusion may be to keep the existing system.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Protect the last covering task on individual edits and batched revisions while accepting moves, completed results and repairs to old gaps.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Expose precise coverage diagnostics through the existing full and scoped checks with tests for stale or refused edits and unchanged state.",
+      "done": false
+    }
+  ]
+}
