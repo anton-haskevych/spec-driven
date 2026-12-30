@@ -22,6 +22,7 @@ import { cannedGh } from "./stub-runner";
 import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, movedPhase } from "./cloud-lane";
 import "./dependent-cloud";
 import "./cloud-lane-with-main";
+import "./cloud-evidence-home";
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;

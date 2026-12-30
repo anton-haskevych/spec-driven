@@ -20,7 +20,8 @@ export interface CloudBase {
 }
 
 // `main` moves all the time, so it is merged and not pinned.
-interface Sources { shared?: string; main: string }
+// Origin deletes a shared branch once its PR is merged. What it had is on main then, which is enough for setup and checks.
+interface Sources { shared?: string; sharedMayBeGone?: boolean; main: string }
 
 export function changedRefs(git: Git, refs: ReadonlyMap<string, string>, absent?: string): string | undefined {
   const listed = networkGit(git).out(["ls-remote", "--refs", "origin", ...refs.keys(), ...absent ? [absent] : []], NETWORK);
@@ -40,14 +41,14 @@ export function changedCheckout(git: Git, branch: string, head: string): string 
   if (git.run(["rev-parse", "--verify", "-q", "MERGE_HEAD"]).code !== 1) return "cannot confirm that the previous merge finished";
 }
 
-export function prepareCloudBranch(git: Git, branch: string, { shared, main }: Sources, claim: [string, string], facts?: StartFacts): Result<CloudBase> {
+export function prepareCloudBranch(git: Git, branch: string, { shared, sharedMayBeGone, main }: Sources, claim: [string, string], facts?: StartFacts): Result<CloudBase> {
   const head = headCommit(git);
   if (!head.ok) return head;
   const refs = new Map([claim]);
   let base = head.value;
   for (const name of shared ? [branch, shared] : [branch]) {
     const tip = pinDefault(git, name);
-    if (!tip.ok && tip.absent && name === branch) continue;
+    if (!tip.ok && tip.absent && (name === branch || sharedMayBeGone)) continue;
     if (!tip.ok) return tip;
     if (name !== branch) refs.set("refs/heads/" + name, tip.value);
     const next = mergeSource(git, base, name, tip.value);

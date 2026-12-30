@@ -75,6 +75,9 @@ test("a session counts as somebody before, unless it never began", () => {
   const next: Worker = { id: "next", project: "p", host: "claude", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state: "starting" };
   const after = (more: Partial<Worker>) => wasBegunBefore({ workers: [{ ...next, id: "before", ...more }, next] }, next);
   expect([after({ state: "ended", closing: {} }), after({ state: "released" })]).toEqual([true, true]);
+  const cloud = { branch: "cloud/tags-1" };
+  expect(after({ state: "ended", cloud, closing: { stoodDown: true } }), "one in the cloud is told to stop while it works").toBe(true);
+  expect(after({ state: "ended", cloud, closing: { stoodDown: true, declined: { home: "/h" } } })).toBe(false);
   expect([after({ state: "withdrawn" }), after({ state: "ended", closing: { stoodDown: true } }), after({ state: "ended", target: "2" })]).toEqual([false, false, false]);
 });
 

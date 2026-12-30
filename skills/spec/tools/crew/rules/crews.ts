@@ -172,9 +172,10 @@ export function sameWork(a: Work, b: Work): boolean {
   return a.project === b.project && a.kind === b.kind && a.spec === b.spec && a.target === b.target;
 }
 
-// Whoever was on it can have changed something that is written down nowhere. One that was withdrawn or stopped before its claim never began.
+// Whoever was on it can have changed something that is written down nowhere. One that was withdrawn, declined or stopped before its claim
+// never began. In the cloud only one that works is told to stop.
 export const wasBegunBefore = ({ workers }: Pick<Crews, "workers">, worker: Work & Pick<Worker, "id">): boolean =>
-  workers.some((other) => other.id !== worker.id && sameWork(other, worker) && (other.state === "released" || (other.state === "ended" && !other.closing?.stoodDown)));
+  workers.some((other) => other.id !== worker.id && sameWork(other, worker) && (other.state === "released" || (other.state === "ended" && (!other.closing?.stoodDown || (other.cloud !== undefined && !other.closing.declined)))));
 
 export function nameOf({ kind, spec, target }: Work): string {
   return kind === "execute" ? `phase ${target} of ${spec}` : `PR group ${target} of ${spec}`;

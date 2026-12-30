@@ -27,7 +27,7 @@ const phase = phaseState({ id: "2", name: "Host slots", pointer: "phases/phase-2
   liveTasks: { record: "specs/tags/phases/2.json", prose, lines: ["- [x] 2.1 Gate: design agreed", "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason"] } });
 const assignment: CloudAssignment = { branch: "cloud/tags-2-1a2b3c4d", phaseBranch: "feat/tags-pr-a", sharedBranch: "feat/tags", notes: ["Anton: keep the old colours"], instructions: ["i7 · for tags 2", "   \"no weekends\""] };
 
-function briefFor(chosen: PhaseState = phase, settings = SETTINGS, provider = forbiddenCloud.instructions) {
+function briefFor(chosen: PhaseState = phase, settings = SETTINGS, provider = forbiddenCloud.instructions, more: Partial<CloudAssignment> = {}) {
   tree?.cleanup();
   tree = createTree("cloud-brief-");
   tree.write("docs/specs/_playbook/gates.md", GATES);
@@ -35,7 +35,7 @@ function briefFor(chosen: PhaseState = phase, settings = SETTINGS, provider = fo
   tree.write("docs/specs/_ledger/gotcha-dates.md", LESSON);
   const spec: SpecFolder = tree.spec("tags", { "ledger/INDEX.md": INDEX, "design.md": "# Design\n" });
   const inFlight = [{ file: "in-flight/phase-2.md", text: 'Asked "Show closed days?" Anton answered: "Yes, greyed out."' }];
-  return cloudBrief(tree.root, { provider, state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment });
+  return cloudBrief(tree.root, { provider, state: { spec, hasProgress: true, phases: [chosen], inFlight }, phase: chosen, assignment: { ...assignment, ...more } });
 }
 
 function textFor(...args: Parameters<typeof briefFor>): string {
@@ -52,7 +52,7 @@ test("the brief holds everything a worker needs that only reads its checkout", (
     "- [ ] 2.2 Skip days away", "- [ ] 2.3 Show the reason", "hosts can be away",
     "Yes, greyed out.", "keep the old colours", "## What counts for this phase\n\ni7 · for tags 2\n   \"no weekends\"\n\nFollow them.", "slots start at one", "Dates are strings here",
     "Install the packages", "Run the quick tests", "Renumber the migrations", "docs/specs/tags/design.md", "Conditions are in `docs/specs/_playbook/gates.md`",
-    "$CLAUDE_CODE_REMOTE_SESSION_ID", "Co-Authored-By: Claude", skillFile("cloud-worker.md").trim(), skillFile("principles.md").trim(),
+    "$CLAUDE_CODE_REMOTE_SESSION_ID", "Co-Authored-By: Claude", skillFile("cloud-worker.md").trim(), skillFile("cloud-worker-code.md").trim(), skillFile("principles.md").trim(),
   ]) expect(brief).toContain(part);
   for (const foreign of ["mail is queued", "Run everything", "docs/specs/tags/technical.md", tree?.root ?? "", "lessons recall"]) expect(brief).not.toContain(foreign);
 });
@@ -76,7 +76,18 @@ test.each(Object.entries(PROVIDERS))("on %s the brief alone says how to plan, bu
   expect(brief).toContain("The board, its boxes and `progress.md` are the overseer's");
 });
 
-test.each(["cloud-worker.md", "principles.md"])("%s points at nothing the machine may lack", (name) => {
+test("a worker without code is told to look, note and show, and nothing about building", () => {
+  const BUILDING = ["Build phase", "Spec-Task: ", "Trace the code first", "Have the result reviewed", "# Engineering Principles", "git merge --no-ff origin/feat/tags\n", "Run the quick tests", "merge checks"];
+  const SHOWING = ["## Work without code", "Spec-Evidence: ", "Look whether it already happened", "Install the packages"], BEFORE = "Somebody worked on this phase before you";
+  const check: PhaseState = { ...phase, code: false, work: "check" }, prepared = { base: "a".repeat(40), begunBefore: true };
+  const told = textFor(check, SETTINGS, undefined, prepared), built = textFor(phase, SETTINGS, undefined, prepared);
+  for (const part of [...SHOWING, BEFORE]) expect(told).toContain(part);
+  for (const part of BUILDING) expect([told.includes(part), built.includes(part)], part).toEqual([false, true]);
+  for (const part of ["Spec-Evidence", "## Work without code", BEFORE]) expect(built).not.toContain(part);
+  expect(textFor(check)).not.toContain(BEFORE);
+});
+
+test.each(["cloud-worker.md", "cloud-worker-code.md", "cloud-worker-without-code.md", "principles.md"])("%s points at nothing the machine may lack", (name) => {
   expect(skillFile(name)).not.toMatch(/§|\]\(|CLAUDE_SKILL_DIR|execute\.md|handoff\.md|SKILL\.md/);
 });
 
@@ -97,7 +108,7 @@ test("without a gate for commits the worker runs the tests its change affects", 
 test.each<[string, PhaseState, string]>([
   ["a plan in files, whose tasks have no ids", { ...phase, liveTasks: undefined }, "is not on the board"],
   ["a phase without tasks", { ...phase, liveTasks: { record: "r", prose, lines: [] } }, "can't be read"],
-  ["a phase that is done", { ...phase, done: true }, "nothing left to build"],
+  ["a phase that is done", { ...phase, done: true }, "nothing left to do"],
 ])("%s gets no brief", (_, chosen, reason) => {
   expect(briefFor(chosen)).toEqual({ ok: false, reason: expect.stringContaining(reason) });
 });

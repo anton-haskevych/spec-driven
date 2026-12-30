@@ -14,7 +14,7 @@ Choose exactly one kind per phase by its result. Every task inherits it. Separat
 | `check` | One observation that decides what to build next |
 | `ask` | Someone answers a question or receives a message |
 
-The kind also decides who does it. A crew runs `code`, `setup` and `check` by itself in the background. Setup and checks run on this computer only, and one that waits for a merge or deployment starts when the overseer names it. `design` needs a conversation and `ask` a person, so no crew worker gets them. Without a kind a phase with `code: false` starts nowhere. `cloud: false` keeps code here.
+The kind also decides who does it. A crew runs `code`, `setup` and `check` by itself in the background, and setup or a check that waits for a merge or deployment once the overseer names it. In the cloud, setup always has to be named. `design` needs a conversation and `ask` a person, so no crew worker gets them. Without a kind a phase with `code: false` starts nowhere. `cloud: false` keeps a phase here, such as a check that opens a website.
 
 Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. Approvals belong only in design or setup. A kind alone never grants approval.
 
@@ -52,7 +52,7 @@ work: code
 code: true
 why: { "3": "CSV headers for the importer" }  # if phase 3 supplies the sample
 playbook: growth            # optional; adds a project playbook to this phase's execute pack
-cloud: false                # optional; needs a deploy, a tunnel or a person's computer, so no cloud worker gets it
+cloud: false                # optional; needs a website, deploy, tunnel or a person's computer, so no cloud worker gets it
 ---
 ```
 

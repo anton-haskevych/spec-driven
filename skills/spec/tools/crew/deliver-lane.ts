@@ -4,6 +4,7 @@ import { checkSpecs } from "../doctor/check";
 import { readPlansAt } from "../plan/read-plans";
 import { bringLaneBack } from "../plan/lane-delivery";
 import type { PhaseDeps } from "../plan/phase-writer";
+import { layoutIn } from "../pr/load-layout";
 import { loadSettings } from "../playbook/settings";
 import type { LanePush } from "../publish/merge-back";
 import { publishDocs, type Publication } from "../publish/publish";
@@ -25,14 +26,16 @@ export async function deliverPhase(folder: string, spec: string, tip: string, at
   const landed: Landed = stillLanded(git, tip, at) ? { kind: "done" } : landOnPhaseBranch(git, tip, at);
   if (landed.kind !== "done") return landed;
   if (landed.behind || !isAt(git, at.branch)) return waits(`its folder is not at origin's ${at.branch} (${landed.behind ?? "it has something else"})`);
-  const found = checkSpecs(folder, spec, deps.runner, { plans: readPlansAt(folder, deps, deps.now()) });
+  const plans = readPlansAt(folder, deps, deps.now()), found = checkSpecs(folder, spec, deps.runner, { plans });
   if (!found) return waits(`there is no ${spec} in its folder`);
   const errors = found.inSpecs.filter(({ severity }) => severity === "error").map(({ file, problem }) => `${relative(folder, file)}: ${problem}`);
   if (errors.length) return { kind: "back", about: "doctor", text: `The documents of ${spec} have errors:\n${errors.join("\n")}` };
+  // The branch of a setup or check phase never merges anywhere.
+  if ([...layoutIn(plans, folder, spec)?.ownPlaces.values() ?? []].some(({ branch }) => branch === at.branch)) return publishDocsThenPush(folder, spec, at, deps);
   const back = await bringLaneBack(folder, spec, deps, owns);
   if (owns && !owns()) return waits("the cloud assignment changed");
   if (back.ok) return afterLane(back.value, back.lane.specBranch);
-  return back.shipsAlone ? shipAlone(folder, spec, at, deps) : waits(back.reason);
+  return back.shipsAlone ? publishDocsThenPush(folder, spec, at, deps) : waits(back.reason);
 }
 
 function afterLane(pushed: LanePush, shared: string): Brought {
@@ -49,8 +52,8 @@ function afterDocs(docs: Publication | undefined): Brought {
   return docs.value.kind === "published" && !docs.value.snapshotMerged.ok ? waits(docs.value.snapshotMerged.reason) : DONE;
 }
 
-// Its branch gets to the default branch by a PR of its own, so only the documents go ahead.
-function shipAlone(folder: string, spec: string, at: PhaseBranch, deps: PhaseDeps): Brought {
+// For a branch that is no lane: it has a PR of its own, or it never ships. Only its documents go to the default branch now.
+function publishDocsThenPush(folder: string, spec: string, at: PhaseBranch, deps: PhaseDeps): Brought {
   if (loadSettings(folder).docs !== "main") return DONE;
   const why = at.closed();
   if (why) return waits(why);

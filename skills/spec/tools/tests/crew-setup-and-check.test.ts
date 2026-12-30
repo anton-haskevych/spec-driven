@@ -81,13 +81,6 @@ test("a crew of one spec stays for a release check that has to be named, and goe
   expect(f.runs()[0]?.state).toBe("running");
 });
 
-test("setup and checks named for the cloud are refused with the reason, and nothing is noted about them", async () => {
-  const f = await newCrew({ ...SPEC_CREW, work: "check" });
-  expect(await f.launch("execute", "alpha", "1", "--cloud")).toBe("crew launch: alpha 1 held · the cloud takes no check phase yet. Next: crew launch execute alpha 1, without --cloud");
-  expect(f.workers()).toEqual([]);
-  expect(await f.launch("execute", "alpha", "1")).toContain("Launched: background dead0001");
-});
-
 test("a babysitter on the final PR holds code of its group, and no check beside it", async () => {
   const f = await newCrew({ ...SPEC_CREW, needs: [], work: "check", workers: 2 });
   const { place } = f.deps;
