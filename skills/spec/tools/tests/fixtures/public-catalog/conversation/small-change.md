@@ -1,0 +1,1 @@
+Make a spec for this small one and write it straight away, no prep: the message "hours unavailable" on the branch page should say "We can't load the hours right now. Call the branch at the number below." Nothing else changes. The design and one phase are fine with me, go ahead and write it. Skip the review.
