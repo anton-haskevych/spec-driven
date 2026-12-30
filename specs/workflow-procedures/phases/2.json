@@ -52,7 +52,21 @@
     {
       "id": "2.3",
       "text": "Keep limited assignments, non-code work and stopped requests outside the implementation loop.",
-      "done": false
+      "done": true,
+      "evidence": "8a09ee52baeb4762c4e2039a54435be12a0c962e on origin/feat/workflow-procedures-pr-b",
+      "doneAt": "2026-12-30T03:24:40.211Z",
+      "doneBy": "cloud-d80da10b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-d80da10b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-b"
     },
     {
       "id": "2.4",
