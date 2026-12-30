@@ -1,6 +1,6 @@
 {
   "name": "spec-knowledge-preservation",
-  "planVersion": 3,
+  "planVersion": 4,
   "phases": [
     "1",
     "2",
@@ -22,5 +22,5 @@
       "D"
     ]
   },
-  "lastRevision": "94f89aa77f340f8a1b0833c47ce5c4dadfd1b670fa3981aea51c12891f850bca"
+  "lastRevision": "3919b1acf340bf0952050ef18cc9d5a4fe0bea323ef9f4e00f3b161cf0eb7c06"
 }

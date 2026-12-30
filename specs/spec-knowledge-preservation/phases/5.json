@@ -15,5 +15,8 @@
   "pr": "E",
   "work": "code",
   "code": true,
-  "tasks": []
+  "tasks": [],
+  "retired": {
+    "reason": "Dropped with Anton's word. Assigned workers get the whole phase, and in 3,880 phases the paragraph ran past the cut in 5"
+  }
 }
