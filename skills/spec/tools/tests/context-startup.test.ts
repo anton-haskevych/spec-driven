@@ -129,7 +129,7 @@ test("a status-only record edit overrides the active guide even at the same plan
   seedRecord(record, { [specDocPath(name)]: { ...spec, status: "paused" } });
   const refreshed = await enter("execute checkout 2", deps);
   expect(refreshed).not.toContain(opening);
-  expect(refreshed).toContain("Board: live · plan v1");
+  expect(refreshed).toContain("Board: plan v1");
   expect(refreshed).toContain("status: active");
   expect(refreshed).toContain("Stop execution: spec is paused");
   expect(refreshed).toContain("live task");

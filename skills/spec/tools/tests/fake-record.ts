@@ -9,11 +9,10 @@ import { unsentChanges } from "../record/unsent";
 import { change } from "../hub/change";
 import { giveBack } from "../hub/lease";
 import { openHub, type Hub } from "../hub/open";
-import { planning } from "../plan/intents";
-import { stampOps } from "../sessions/stamp";
 import { sendGroup } from "../sync/send";
+import { sendPlanning } from "../sync/sender-ports";
 import { valueOf } from "./hub-fixture";
-import type { RecordCommit } from "../record/event-rules";
+import { readTold, type RecordCommit } from "../record/event-rules";
 import type { RecordReadPort } from "../record/read";
 import type { RecordPort } from "../record/ref";
 import { viewOfTexts, type RecordView } from "../record/view";
@@ -63,8 +62,8 @@ export function historyOf(record: FakeRecord): RecordHistory {
     const { parent, files, message } = record.commits.get(sha)!, before = record.filesAt(parent);
     const paths = [...new Set([...before.keys(), ...files.keys()])].filter((path) => before.get(path) !== files.get(path));
     const marker = /^Spec-Change: (\S+)$/m.exec(message)?.[1];
-    const bySession = paths.flatMap(sessionOfPath)[0];
-    return { person: /^Person: (.+)$/m.exec(message)?.[1] ?? "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
+    const bySession = paths.flatMap(sessionOfPath)[0], told = [...message.matchAll(/^Spec-Told: (.+)$/gm)].flatMap(([, line]) => readTold(line!) ?? []);
+    return { ...(told.length && { told }), person: /^Person: (.+)$/m.exec(message)?.[1] ?? "anton", subject: message.split("\n")[0] ?? "", paths, ...(bySession && { bySession }), ...(marker && { marker }) };
   };
   return {
     contains: (tip, commit) => chain(tip).includes(commit),
@@ -79,8 +78,8 @@ export function historyOf(record: FakeRecord): RecordHistory {
     },
     versions: (path, from, tip) => ({ ok: true, value: !chain(tip).includes(from) ? "replaced" : [from, ...chain(tip).slice(0, chain(tip).indexOf(from)).reverse()]
       .flatMap((sha, index) => {
-        const text = record.filesAt(sha).get(path), { marker } = commitAt(sha);
-        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && marker && { marker }) }];
+        const text = record.filesAt(sha).get(path), { marker, person, bySession } = commitAt(sha);
+        return index > 0 && text === record.filesAt(record.commits.get(sha)?.parent).get(path) ? [] : [{ commit: sha, ...(text !== undefined && { text }), ...(index > 0 && { person, ...(marker && { marker }), ...(bySession && { bySession }) }) }];
       }) }),
   };
 }
@@ -106,14 +105,14 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
   const start: ChangesPlace["start"] = async ({ turn }) => {
     const hub = valueOf(openHub());
     try {
-      await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bringOlder: async () => new Map(), bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
-        stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
+      await sendGroup({ hub, project, record, history: () => historyOf(record), ...sendPlanning, now: Date.now, bringOlder: async () => new Map(), bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
         refresh: async () => record.offline ? "origin unreachable" : void read(hub) });
       if (turn) change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
     } finally { hub.close(); }
   };
   const changes = changesAt({ project, commonDir, on, start, pause: async () => {}, isThere: () => false });
   return { ...changes, save: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.save(...asked)),
+    saveOnce: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.saveOnce(...asked)),
     letLeave: async (these) => (on((hub) => ({ ok: true, value: read(hub) })), await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
 }
 

@@ -33,7 +33,8 @@ export async function runClaudeCommand(argv: string[], project: string, deps?: C
   if (mode === "oversee-crew") return [said, briefingStep(skill, contextCommand([request]).args)].filter(Boolean).join("\n\n");
   const reviewers = mode === "review" ? personaBindings(place, true) : undefined;
   if (reviewers && !reviewers.ok) throw Error(reviewers.reason);
-  return [withWorkflow(said, skill, mode, execution), reviewers?.value].filter(Boolean).join("\n\n");
+  const room = ROOM - (reviewers?.value.length ?? 0);
+  return [withWorkflow(said, skill, mode, { execution, room }), reviewers?.value].filter(Boolean).join("\n\n");
 }
 
 // The briefing that loading the skill asked for, with what its role has to do.

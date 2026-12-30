@@ -10,7 +10,7 @@ import { storedTip } from "../../record/confirmed";
 import { serializeDoc } from "../../record/document";
 import { unsentChanges, type SavedChange } from "../../record/unsent";
 import { listen } from "../../sessions/listen";
-import { forgetOldListeners } from "../../sessions/listeners";
+import { forgetOldListeners, listenerIn } from "../../sessions/listeners";
 import { newsOf } from "../../sessions/news";
 import { legacyClaudeRef } from "../../sessions/own";
 import { sessionDocPath } from "../../sessions/session-doc";
@@ -29,7 +29,8 @@ export const LISTENING = ["a", "b"] as const, OTHERS = ["taras", "vera"] as cons
 type Session = (typeof LISTENING)[number];
 type Other = (typeof OTHERS)[number];
 export type LookEnds = "well" | "in the middle" | "without the claims";
-export type Change = "rewords" | "adds" | "finishes" | "merges" | "deploys";
+export const TERMS = ["retitles", "another outcome", "gates", "another wait", "shares files", "gives a reason"] as const;
+export type Change = "rewords" | "adds" | "finishes" | "merges" | "deploys" | (typeof TERMS)[number];
 
 const ORIGIN = "git@github.com:team/shop.git", COMMON = "/anton/.git", PROJECT = projectOf(ORIGIN, COMMON).id;
 
@@ -146,6 +147,12 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
         finishes: { tasks: tasks.map((each) => ({ ...each, done: true })) },
         merges: { merges: [{ number: 7, head: "4ead", mergedSha: "3e6d", tasks: tasks.map((each) => each.id) }] },
         deploys: { deployed: "2026-12-23" },
+        retitles: { title: words },
+        "another outcome": { outcome: words },
+        gates: { gate: phase.gate === "design" ? "outward" as const : "design" as const },
+        "another wait": { needs: phase.needsMerged ?? [], needsMerged: phase.needs },
+        "shares files": { sameFilesAs: phase.sameFilesAs?.length ? [] : ["9"] },
+        "gives a reason": { why: { "8": words } },
       }[what] });
     },
     answers: (by: Other, phase: string, id: string) => lands(by, questionDocPath("alpha", id), questionDoc({ id, about: `alpha#${phase}`, answer: { text: `answer ${changes + 1}`, by: "Taras", at: "2026-12-23T10:00:00-08:00" } })),
@@ -158,6 +165,15 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
         ticks: { command: "tick", args: { ...about, task: `${phase}.${n}`, evidence: "c".repeat(40) + " on origin/feat/test", at, session, actor, tree: "anton" } } }[what] };
       const outcome = computer.save(change);
       if (outcome.kind === "saved") saved.push({ session, marker: valueOf(unsentChanges(hub, PROJECT)).find(({ id }) => id === outcome.id)!.marker });
+    },
+    // An older version of a hook wrote the row again. It knows no details, and its stamp has no word for them.
+    olderVersionWrites(session: Session) {
+      const row = valueOf(read(hub, (db) => listenerIn(db, session)))?.told;
+      if (!row) return;
+      const stamp = JSON.stringify((JSON.parse(row.stamp) as unknown[]).slice(0, 4));
+      for (const { phases } of Object.values(row.heard.specs)) for (const phase of Object.values(phases)) delete phase.details;
+      hub.db.run("PRAGMA query_only = OFF");
+      hub.db.run("UPDATE listeners SET heard = ?, stamp = ? WHERE id = ?", [JSON.stringify(row.heard), stamp, session]);
     },
     // The file is damaged. Whoever notices starts the next one with what can still be read, and every process that has the
     // old one ends.

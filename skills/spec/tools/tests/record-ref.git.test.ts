@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import type { FileChange } from "../core/land-on-ref";
 import { serializeDoc } from "../record/document";
+import { withMarker } from "../record/event-rules";
 import { gitHistory } from "../record/git-history";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { gitRecordReadPort, readRecord } from "../record/read";
 import { fetchRecordTip, gitRecordPort, type RecordPort } from "../record/ref";
+import { legacyClaudeRef } from "../sessions/own";
+import { sessionDocPath } from "../sessions/session-doc";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { landed, recordPortContract } from "./record-port-contract";
 import { recordReadPortContract } from "./record-read-port-contract";
@@ -225,17 +228,21 @@ describe("gitRecordPort adapter", () => {
   });
 });
 
+const TOLD = { to: "a", spec: "alpha", phase: "1", text: 'Theirs was: "one, two: {three}\nfour"' };
+
 test("the versions of one document come from another clone's commits, each with the change that made it, and a replaced record says so", () => {
   resetRecord();
   const at = (text: string | undefined, path = "notes.json") => landElsewhere([{ path, text }]);
   const own = () => gitHistory(laptopGit(), portAt(repo.dir)), first = at("one");
-  const port = portAt(desktop.dir), marked = port.commit({ kind: "at", sha: first }, [{ path: "notes.json", text: "two" }], "note\n\nSpec-Change: m1");
+  const session = { path: sessionDocPath(legacyClaudeRef("t")), text: "{}" };
+  const port = portAt(desktop.dir), marked = port.commit({ kind: "at", sha: first }, [{ path: "notes.json", text: "two" }, session], withMarker("note", "m1", [TOLD]));
   if (!marked.ok) throw new Error(marked.reason);
   expect(port.push(marked.value, { kind: "at", sha: first })).toEqual({ kind: "pushed" });
   at("not this one", "other.json");
   const deleted = at(undefined);
   const tip = at("one");
-  expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ commit: first, text: "one" }, { commit: marked.value, text: "two", marker: "m1" }, { commit: deleted }, { commit: tip, text: "one" }] });
+  expect(own().versions("notes.json", first, tip)).toEqual({ ok: true, value: [{ commit: first, text: "one" }, { commit: marked.value, text: "two", marker: "m1", person: expect.any(String), bySession: "t" }, { commit: deleted, person: expect.any(String) }, { commit: tip, text: "one", person: expect.any(String) }] });
+  expect(own().commits(first, marked.value)).toMatchObject({ ok: true, value: [{ marker: "m1", bySession: "t", told: [TOLD] }] });
   expect(own().versions("notes.json", tip, first)).toEqual({ ok: true, value: "replaced" });
   expect(own().versions("notes.json", first, "f".repeat(40)).ok).toBe(false);
 });

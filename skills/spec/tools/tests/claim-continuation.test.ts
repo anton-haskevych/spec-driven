@@ -1,3 +1,4 @@
+import { copiesHere } from "../sync/read-copies";
 import { expect, test } from "bun:test";
 import { claimsOf } from "../claims/claim-store";
 import { contextPack } from "../commands/context";
@@ -83,11 +84,11 @@ function scenario(signs: Signs, local = false) {
   const claims = () => valueOf(claimsOf(hub, project));
   return {
     [Symbol.dispose]() { tree.cleanup(); home[Symbol.dispose](); },
-    pack: () => contextPack(dir, { mode: "execute", name: spec, hint: phase }, contextDeps({ ...deps, now: () => now, origin: {
-      claims: async () => ({ ok: true, value: [{ ...held, status: "remote" }] }),
-      branch: async () => ({ ok: true, value: tip }),
-      copies: async () => ({ ok: true, value: signs.copy ? [{ phase, sha: "saved" }] : [] }),
-    } })),
+    pack: () => contextPack(dir, { mode: "execute", name: spec, hint: phase }, contextDeps({ ...deps, now: () => now, origin: () => ({
+      claims: [{ ...held, status: "remote" }], isFresh: true,
+      branch: () => ({ ok: true, value: tip }),
+      copies: () => ({ found: { ok: true, value: copiesHere(gitAt(dir, runner), signs.copy ? [{ phase, sha: "saved" }] : []) }, missing: [] }),
+    }) })),
     displaced() { valueOf(workHere(hub, { project, session, spec, phase, person: me.user, host: me.host, folder: dir })); },
     take: (word: Taking["word"]) => takeCommand(dir, {
       git: gitAt(dir, runner), hub, project, remote, claims: claims(), previous: local ? [held.claim] : [], activity: new Map(), currentPath: dir, holder: me, now,

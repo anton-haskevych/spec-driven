@@ -1,5 +1,5 @@
 import { claimsOf } from "../claims/claim-store";
-import { isPlainObject } from "../record/document";
+import { namedSpecs } from "../record/change-kinds";
 import { unsentChanges } from "../record/unsent";
 import type { Hub } from "../hub/open";
 import { validateRecordDoc } from "../plan/kinds";
@@ -14,8 +14,8 @@ export function publishable(hub: Hub, project: string, allowed: string[], files?
   const pending = unsentChanges(hub, project), claims = claimsOf(hub, project);
   if (!pending.ok || !claims.ok) return;
   const blocked = new Set(claims.value.map(row => row.spec));
-  for (const { args } of pending.value) {
-    if (isPlainObject(args) && typeof args.spec === "string") blocked.add(args.spec);
+  for (const change of pending.value) {
+    for (const spec of namedSpecs(change)) blocked.add(spec);
   }
   return { allowed, blocked, files };
 }

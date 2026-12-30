@@ -12,8 +12,8 @@ export function stable(value: unknown) {
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
 }
 
-function authority({ spec, draft, destination, affected, sources, dependencies, publication, outputs }: Record<string, unknown>) {
-  return { spec, draft, destination, affected, sources, dependencies, publication, outputs };
+function authority({ spec, draft, steps, filePlans, destination, affected, sources, dependencies, publication, outputs }: Record<string, unknown>) {
+  return { spec, draft, steps, filePlans, destination, affected, sources, dependencies, publication, outputs };
 }
 
 export function revisionKey(preview: Record<string, unknown>) {
@@ -22,9 +22,7 @@ export function revisionKey(preview: Record<string, unknown>) {
 }
 
 export function verify(revision: Revision, preview: Record<string, unknown>) {
-  const current = revision.preview;
-  if (stable(authority(current)) !== stable(authority(preview))) throw Error("Reviewed inputs changed");
-  if (current.warnings.length) throw Error(current.warnings.join(", "));
+  if (stable(authority(revision.preview)) !== stable(authority(preview))) throw Error("Reviewed inputs changed");
 }
 
 export function pendingView(view: RecordView, pending: readonly UnsentChange[], revision: Revision) {

@@ -1,8 +1,8 @@
+import { readHolder } from "../claims/read-holder";
 import { hostname } from "node:os";
 import { boardMe, loadRuntimeBoardInputs } from "../board/load";
 import type { Board } from "../board/model";
 import { buildRuntimeBoard } from "../board/runtime-board";
-import { readHolder } from "../claims/remote";
 import { readOriginClaims } from "../claims/remote-read";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
@@ -14,7 +14,7 @@ import type { BoardArgs, BoardDeps } from "./board";
 
 export async function displayBoard(projectDir: string, request: Pick<BoardArgs, "local" | "who">, deps: BoardDeps): Promise<Result<Board>> {
   const { runner, now } = deps;
-  const inputs = await loadRuntimeBoardInputs(projectDir, request, displayRunners(projectDir, deps, request.local), now);
+  const inputs = await loadRuntimeBoardInputs(projectDir, { ...request, turnsLater: true }, displayRunners(projectDir, deps, request.local), now);
   if (!inputs.ok) return inputs;
   const board = buildRuntimeBoard(inputs.value, now, boardMe(projectDir, runner), ownSession(deps.env), request.who);
   return { ok: true, value: board };

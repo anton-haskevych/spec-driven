@@ -4,8 +4,9 @@ import type { NewEvent } from "../hub/event-kinds";
 import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { Result } from "../core/result";
-import { recordEvents, type RecordCommit } from "./event-rules";
+import { recordEvents, toldEvents, type RecordCommit } from "./event-rules";
 import { replacementEvents } from "../cards/confirmed";
+import { listenerIn } from "../sessions/listeners";
 import { stopWaiting, unsentIn } from "./unsent";
 import { viewOfTexts, type RecordView } from "./view";
 
@@ -45,6 +46,9 @@ export interface DocumentVersion {
   text?: string;
   // Of the saved change that made it.
   marker?: string;
+  // Who made it. The first one has nobody.
+  person?: string;
+  bySession?: string;
 }
 
 // `older`: the hub already has more. `same`: there is nothing to do. A command only goes forward (`reload: false`). A
@@ -58,7 +62,7 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
     const changes = history.documents(from, tip);
     if (!changes.ok) return changes;
     return { ok: true, value: { from, tip, documents: { all: false, changes: changes.value }, marked: commits.value, landed: commits.value.flatMap(({ marker }) => marker ?? []),
-      events: commits.value.flatMap((commit) => recordEvents(project, commit)) } };
+      events: commits.value.flatMap((commit) => [...recordEvents(project, commit), ...toldEvents(project, commit)]) } };
   }
   // A read that began earlier, or a server that is behind.
   if (!reload || (from !== undefined && history.contains(from, tip))) return { ok: true, value: "older" };
@@ -66,9 +70,9 @@ export function stepTo(history: RecordHistory, project: string, from: string | u
   if (!all.ok) return all;
   const commits = waiting.size ? history.commits(undefined, tip) : { ok: true as const, value: [] };
   if (!commits.ok) return commits;
-  const landed = commits.value.flatMap(({ marker }) => marker && waiting.has(marker) ? [marker] : []);
+  const own = commits.value.filter(({ marker }) => marker && waiting.has(marker)), landed = own.flatMap(({ marker }) => marker ?? []);
   const text = from === undefined ? "The board was read for the first time." : "The board was replaced on the remote and read again.";
-  return { ok: true, value: { from, tip, documents: { all: true, changes: all.value }, landed, marked: commits.value, events: [{ project, kind: "board-loaded", text }] } };
+  return { ok: true, value: { from, tip, documents: { all: true, changes: all.value }, landed, marked: commits.value, events: [{ project, kind: "board-loaded", text }, ...own.flatMap((commit) => toldEvents(project, commit))] } };
 }
 
 export function storedTip(hub: Hub, project: string): Result<string | undefined> {
@@ -99,7 +103,8 @@ export function storeStep(hub: Hub, project: string, { from, tip, documents, eve
     }
     const notices = marked && landed.length ? replacementEvents(project, marked, documents.changes, unsentIn(db, project)) : [];
     for (const marker of landed) stopWaiting(db, project, marker);
-    const fresh = freshEvents(db, events);
+    // What a commit says to a session is kept only where that session listens.
+    const fresh = freshEvents(db, events).filter(({ kind, toSession }) => kind !== "change-replaced" || (toSession !== undefined && listenerIn(db, toSession)));
     fresh.push(...notices);
     return { ok: true, value: undefined, events: fresh.length ? fresh : "bookkeeping" };
   });

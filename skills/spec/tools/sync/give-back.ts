@@ -4,6 +4,7 @@ import { releaseClaim } from "../claims/release";
 import type { RemotePort } from "../claims/remote";
 import { bookkeeping } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import { namesSpec } from "../record/change-kinds";
 import { unsentIn, type UnsentChange } from "../record/unsent";
 import { crewId } from "../runtime/identity";
 import { beginGivingBack, closingsOf, currentClosing, forgetClosing, type Closing } from "../sessions/closings";
@@ -86,9 +87,10 @@ function forget(hub: Hub, closing: Closing): Step {
 }
 
 // A phase waits for what its session did on that spec, the session itself for everything.
-function isOf({ session, phase }: Closing, { actor, args }: UnsentChange): boolean {
+function isOf({ session, phase }: Closing, change: UnsentChange): boolean {
+  const { actor } = change;
   if (actor === undefined || crewId(actor.ref) !== session) return false;
-  return !phase || (args as { spec?: unknown } | null)?.spec === phase.spec;
+  return !phase || namesSpec(change, phase.spec);
 }
 
 const isOn = ({ phase }: Closing, at: { spec: string; phase: string }): boolean => at.spec === phase?.spec && at.phase === phase.phase;

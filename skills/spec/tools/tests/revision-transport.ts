@@ -19,6 +19,7 @@ interface TestRepo extends WorkingCopy {
   commitAll(message: string): void;
 }
 import { joinedDocs, phaseDoc } from "./record-factories";
+import { sendsHere } from "./send-here";
 import { joinedFiles, withSettings } from "./tree";
 
 interface Review {
@@ -54,7 +55,7 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
       advanced = land([{ path: "peer.json", text: serializeDoc({ kept: true }) }]);
     return result;
   } };
-  const deps = { runner: observed, asyncRunner: { run: async (...params: Parameters<Runner["run"]>) => observed.run(...params) }, now: () => new Date(), env: {} };
+  const deps = { runner: observed, asyncRunner: { run: async (...params: Parameters<Runner["run"]>) => observed.run(...params) }, now: () => new Date(), env: {}, seams: sendsHere(observed) };
   const preview = await planCommand(repo.dir, args, deps);
   expect(preview).toContain("Review once");
   const network = () => calls.filter(([, verb]) => verb && ["clone", "fetch", "ls-remote", "push"].includes(verb));
@@ -62,7 +63,7 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
   expect(repo.git("for-each-ref", RECORD_TRACKING_REF)).toBe("");
   expect(runner.run(["git", "cat-file", "-e", initial], { cwd: repo.dir }).code).not.toBe(0);
   writeFileSync(file, preview);
-  expect(await planCommand(repo.dir, [...args, "--apply"], deps)).toContain("confirmed");
+  expect(await planCommand(repo.dir, [...args, "--apply"], deps)).toStartWith("plan: saved.");
   expect(advanced).toBeDefined();
   expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF + "^")).toBe(advanced!);
   expect(repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":peer.json")).toContain("kept");
@@ -70,13 +71,10 @@ export async function reviewInPlace({ repo, peer, runner, refresh, land }: Revie
   expect(repo.git("rev-parse", "HEAD")).toBe(local);
   expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(main);
   const pushes = network().filter(argv => argv[1] === "push");
-  const publications = pushes.filter(args => args.includes("--atomic"));
-  const leases = publications.map(args => args.find(arg => arg.startsWith("--force-with-lease=" + RECORD_REF + ":")));
+  const leases = pushes.map(args => args.find(arg => arg.startsWith("--force-with-lease=" + RECORD_REF + ":")));
   expect(leases).toEqual([initial, advanced].map(tip => "--force-with-lease=" + RECORD_REF + ":" + tip));
-  expect(pushes.filter(args => !args.includes("--atomic")).map(args => args.slice(args.indexOf("origin") + 1)))
-    .toEqual([[expect.stringMatching(/^:refs\/spec-claims\//)]]);
+  expect(pushes.flatMap(args => args.filter(arg => arg.includes(":refs/")))).toEqual(pushes.map(() => expect.stringMatching(new RegExp("^[a-f0-9]{40}:" + RECORD_REF + "$"))));
   expect(network().some(argv => argv[1] === "clone")).toBeFalse();
-  expect(calls.filter(argv => argv[1] === "fetch").map(argv => argv.at(-1))).toEqual([initial, advanced!]);
 }
 
 export function changedDestination(repo: TestRepo, peer: WorkingCopy, port: RecordPort) {

@@ -3,6 +3,7 @@ import { relative } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
+import { localGitAt } from "../core/local-git";
 import { pushGate } from "../plan/push-gate";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
@@ -72,11 +73,11 @@ export function localDocsRecovery(cwd: string, location: Parameters<typeof local
 }
 
 export function localResolutionLines(cwd: string, spec: SpecFolder, phase: string, runner: Runner): string[] {
-  const git = gitAt(cwd, runner);
-  const current = git.out(["symbolic-ref", "--no-recurse", "-q", "HEAD"]);
+  const git = localGitAt(cwd, runner);
+  const current = git.out("symbolic-ref", ["--no-recurse", "-q", "HEAD"]);
   if (!current.ok || !current.value.startsWith("refs/heads/")) return ["Local resolution evidence unavailable on this checkout."];
   const branch = current.value.slice("refs/heads/".length);
-  const main = git.out(["--no-replace-objects", "rev-parse", "--verify", "refs/remotes/origin/HEAD^{commit}"]);
+  const main = git.out("rev-parse", ["--verify", "refs/remotes/origin/HEAD^{commit}"], { git: ["--no-replace-objects"] });
   const read = localDocsRecovery(cwd, { spec: spec.name, phase, branch, main: main.ok ? main.value : "" }, runner);
   if (!read.ok) return ["Cannot verify local work. Preserve the checkout and inspect resolution refs."];
   const { resolution, ref, working, committed, deleted, comparisonUnavailable } = read.value;

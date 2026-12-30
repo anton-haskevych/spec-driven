@@ -1,6 +1,8 @@
 import { documentNotice } from "./publish/doc-queue";
 import { projectHere } from "./workspaces/clone-hub";
 import { gitAt } from "./core/git";
+import { askOriginOnce } from "./core/ask-origin-once";
+import { systemPhaseDeps } from "./commands/phase/context";
 import { afterChange } from "./core/command-change";
 import { upkeepSoon } from "./plan/upkeep-soon";
 import { withUpkeepNotice } from "./plan/upkeep-notice";
@@ -54,12 +56,12 @@ import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
 import { onlyLooks } from "./runtime/write-guard";
 import { runsFromSource } from "./core/from-source";
 import { findSpecs } from "./core/spec-folders";
-import { bringUpToDate } from "./sync/bring-up-to-date";
+import { beforeCommand, bringUpToDate } from "./sync/bring-up-to-date";
+import type { BoardNeed } from "./core/board-need";
 
 export interface Command {
   usage: string;
-  // It shows the board or decides by it. Then the hub is brought up to date first, once.
-  board?: (args: readonly string[]) => boolean;
+  needs: BoardNeed | ((args: readonly string[], given: CommandDeps) => BoardNeed);
   run(projectDir: string, args: readonly string[], given: CommandDeps): string | Promise<string>;
 }
 
@@ -69,16 +71,17 @@ export interface CommandDeps extends CrewsAtHand, Dispatched, WorkflowEntry {
   hold?: boolean;
 }
 
-const always = () => true;
+const pushes = (args: readonly string[]): BoardNeed => args.includes("--push") ? "fresh" : "none";
 
 const sentElsewhereLine = ({ spec, target, state }: Worker) => state === "ended"
   ? `Stop: this session worked for a crew on ${spec} ${target}, and that launch is over. Change nothing and hand off.`
   : `Stop: a crew sent this session for ${spec} ${target}. Ask for exactly that: execute ${spec} ${target}.`;
 
 export const COMMANDS: Record<string, Command> = {
-  doctor: { usage: DOCTOR_USAGE, run: (dir, args) => doctorCommand(dir, args) },
+  doctor: { needs: "none", usage: DOCTOR_USAGE, run: (dir, args, { deps }) => doctorCommand(dir, args, deps?.runner) },
   context: {
-    board: always,
+    // A worker's pack says whether it may start. Everybody else asks again when they claim.
+    needs: (_, { assignment }) => assignment ? "fresh" : "hub",
     usage: "context <sub-command> <spec-name> [hint]",
     async run(dir, args, given) {
       const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
@@ -87,75 +90,86 @@ export const COMMANDS: Record<string, Command> = {
       const sent = request.mode === "execute" && !assignment && own ? sentElsewhere(given.crews?.store.read().workers ?? [], own, request) : undefined;
       const sentWithHold = request.mode === "babysit" && own !== undefined && given.crews && workerOfSession(given.crews.store.read().workers, given.crews.project, own)?.launch?.hold;
       if (isPersons) await releaseLeftClaims(dir, given);
-      const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: sent ? undefined : given.onWorkflow, ...(assignment && { worker: assignment }), ...(sentWithHold && { sentWithHold }) });
+      const pack = await contextPack(dir, request, { ...systemContextDeps(given.deps?.runner), onWorkflow: sent ? undefined : given.onWorkflow, ...(assignment && { worker: assignment }), ...(sentWithHold && { sentWithHold }) });
       const project = given.crews?.project ?? (given.deps && request.name && projectHere(gitAt(dir,given.deps.runner))?.project);
       const notices = project && request.name ? documentNotice(project,request.name) : [];
       const text = [...sent ? [sentElsewhereLine(sent)] : [], pack, ...pack && isPersons ? keptForPerson(dir,given) : [], ...notices].join("\n");
       return !assignment && pack.includes("</spec-pack>") ? withUpkeepNotice(text, dir, given.deps ?? executionDeps()) : text;
     },
   },
-  lessons: { usage: "lessons …", run: lessonsCommand },
-  graph: { usage: "graph …", run: graphCommand },
-  ready: { board: always, usage: READY_USAGE, run: (dir, args, { deps }) => readyCommand(dir, args, deps) },
-  gates: { usage: GATES_USAGE, run: gatesReport },
-  list: { board: always, usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
-  board: { board: always, usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
-  playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
-  phase: { board: always, usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
-  settings: { usage: "settings", run: (dir) => settingsReport(dir) },
-  pr: { board: always, usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
-  push: { board: always, usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
+  lessons: { needs: "none", usage: "lessons …", run: lessonsCommand },
+  graph: { needs: "none", usage: "graph …", run: (dir, args, { deps }) => graphCommand(dir, args, deps?.runner) },
+  ready: { needs: "hub", usage: READY_USAGE, run: (dir, args, { deps }) => readyCommand(dir, args, deps) },
+  gates: { needs: "none", usage: GATES_USAGE, run: gatesReport },
+  list: { needs: "hub", usage: LIST_USAGE, run: (dir, args, { deps }) => listCommand(dir, args, systemBoardDeps(deps?.runner)) },
+  board: { needs: "hub", usage: BOARD_USAGE, run: (dir, args, { deps }) => boardCommand(dir, args, systemBoardDeps(deps?.runner)) },
+  playbooks: { needs: "none", usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
+  phase: { needs: "hub", usage: PHASE_USAGE, run: (dir, args, { deps }) => phaseCommand(dir, args, systemPhaseDeps(deps?.runner)) },
+  settings: { needs: "none", usage: "settings", run: (dir) => settingsReport(dir) },
+  pr: { needs: ([action = ""]) => ["open", "merge", "hold"].includes(action) ? "fresh" : "hub", usage: PR_USAGE, run: (dir, args, given) => prCommand(dir, args, given) },
+  push: { needs: "fresh", usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": {
+    needs: "none",
     usage: PUBLISH_DOCS_USAGE,
     run: (dir, args, { deps }) => publishDocsReport(dir, args, deps?.runner, () => bringUpToDate(dir, deps), ownSessionId(deps?.env ?? process.env)),
   },
-  "resolve-docs": { board: (args) => args.includes("--push"), usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
-  "merge-back": { board: (args) => args.includes("--push"), usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
-  "close-check": { usage: CLOSE_CHECK_USAGE, async run(dir, args, { deps }) {
+  "resolve-docs": { needs: pushes, usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
+  "merge-back": { needs: pushes, usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
+  "close-check": { needs: "none", usage: CLOSE_CHECK_USAGE, async run(dir, args, { deps }) {
     if (!hasCloseEvidence(dir, deps?.runner)) await bringUpToDate(dir, deps, { writes: false });
     return closeCheckReport(dir, args, deps?.runner, deps?.now(), deps?.env);
   } },
-  claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment }) },
-  edits: { usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
-  crew: { board: ([action]) => !crewAction(action)?.facts.needsNoBoard, usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given, onlyLooks(command)), given) },
-  focus: { board: always, usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
-  ship: { board: always, usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
-  finish: { usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given, given.deps) },
+  claim: { needs: ([action = ""]) => ["take", "release"].includes(action) ? "fresh" : "hub", usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment }) },
+  edits: { needs: "none", usage: EDITS_USAGE, run: (dir, args) => editsCommand(dir, args) },
+  crew: { needs: ([action]) => crewAction(action)?.facts.needs ?? "none", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
+  focus: { needs: "hub", usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
+  ship: { needs: "hub", usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
+  finish: { needs: "none", usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given, given.deps) },
   session: {
+    needs: ([action]) => action === "register" ? "hub" : "none",
     usage: SESSION_USAGE,
     async run(dir, args, given) {
-      const said = await sessionCommand(dir, args);
+      const said = await sessionCommand(dir, args, { ...systemPhaseDeps(given.deps?.runner), ...(given.deps && { env: given.deps.env, now: given.deps.now }) });
       if (args[0] === "end") await given.ended?.();
       return said;
     },
   },
-  owner: { board: always, usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
-  "spec-status": { board: always, usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
-  launch: { board: always, usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
-  trees: { usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
-  record: { usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
-  join: { usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
-  plan: { board: ([action]) => action !== "revise", usage: PLAN_USAGE, run: (dir, args, { deps }) => planCommand(dir, args, deps) },
-  question: { board: always, usage: QUESTION_USAGE, run: (dir, args) => questionCommand(dir, args) },
-  card: { board: always, usage: CARD_USAGE, run: (dir, args) => cardCommand(dir, args) },
-  page: { board: (args) => args.includes("--json"), usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },
+  owner: { needs: "hub", usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
+  "spec-status": { needs: "hub", usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
+  launch: { needs: "fresh", usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
+  trees: { needs: "none", usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
+  record: { needs: "none", usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
+  join: { needs: "none", usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
+  plan: { needs: "hub", usage: PLAN_USAGE, run: (dir, args, { deps }) => planCommand(dir, args, deps) },
+  question: { needs: "hub", usage: QUESTION_USAGE, run: (dir, args, { deps }) => questionCommand(dir, args, systemPhaseDeps(deps?.runner)) },
+  card: { needs: "hub", usage: CARD_USAGE, run: (dir, args, { deps }) => cardCommand(dir, args, systemPhaseDeps(deps?.runner)) },
+  page: { needs: (args) => args.includes("--json") ? "hub" : "none", usage: PAGE_USAGE, run: (dir, args) => pageCommand(dir, args) },
 };
 
 export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
   .map((command) => command.usage)
   .join(" | ")}`;
 
-export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}, observed = false): Promise<string> {
+export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}): Promise<string> {
   const [name, ...args] = argv;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) return USAGE;
   if (asksHow(args)) return `usage: bun spec.ts ${command.usage}`;
   const looking = onlyLooks(argv);
-  if (!observed && command.board?.(args) && !args.includes("--local")) await bringUpToDate(projectDir, deps.deps, looking ? { writes: false } : {});
-  const act = async () => command.run(projectDir, args, deps);
+  const need = args.includes("--local") ? "none" : typeof command.needs === "function" ? command.needs(args, deps) : command.needs;
+  const silence = await beforeCommand(projectDir, need, deps.deps, looking ? { writes: false } : {});
+  const act = async () => beside(argv, silence, await command.run(projectDir, args, deps));
   const { crews } = deps;
   if (looking || !crews || crews.notMoved || name === "context" || name === "session") return act();
   return afterChange(act, () => upkeepSoon(crews.hub, crews.project, projectDir, Date.now(), undefined, deps.deps?.runner));
+}
+
+// Not in the output, which may be parsed. Only a skill reads context, and it throws the rest away.
+function beside([name]: readonly string[], line: string | undefined, said: string): string {
+  if (line === undefined) return said;
+  if (name === "context") return [line, said].filter(Boolean).join("\n");
+  console.error(line);
+  return said;
 }
 
 const asksHow = (args: readonly string[]) => args.slice(0, 2).includes("--help");
@@ -165,18 +179,15 @@ type Options = WorkflowEntry & Pick<CommandDeps, "hold"> & Parameters<typeof dis
 
 const OWN_HUB = "These tools run from a source checkout with a hub of their own, so what sessions here do is missing. In a real project they push nothing and remove no folder. The installed plugin has the real hub.";
 
-// Beside the output, which may be parsed. Only a skill reads context, and it throws the rest away.
-async function sayingWhichHub(argv: readonly string[], act: () => Promise<string>): Promise<string> {
-  if (process.env.SPEC_HUB || !runsFromSource()) return act();
-  if (argv[0] === "context") return [OWN_HUB, await act()].join("\n");
-  console.error(OWN_HUB);
-  return act();
-}
+const sayingWhichHub = async (argv: readonly string[], act: () => Promise<string>): Promise<string> =>
+  beside(argv, process.env.SPEC_HUB || !runsFromSource() ? undefined : OWN_HUB, await act());
 
 // A command as a session types it, in either app.
 export async function runForSession(argv: readonly string[], projectDir: string, givenDeps?: CrewDeps, { hold = false, onWorkflow, ...options }: Options = {}): Promise<string> {
   if (printsUsage(argv)) return run(argv, projectDir);
-  const deps = givenDeps ?? executionDeps();
+  const asked = givenDeps ?? executionDeps();
+  // Every part of a command asks which project this is. It stays the same while the command runs.
+  const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const ordinary = () => sayingWhichHub(argv, () => dispatchForSession(projectDir, argv, (given) => run(argv, projectDir, { ...given, hold, onWorkflow }), deps, options));
   return publishedOr(projectDir, argv, () => localProgressOr(projectDir, argv, ordinary, deps), deps);
 }

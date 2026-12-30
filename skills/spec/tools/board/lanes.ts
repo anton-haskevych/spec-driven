@@ -14,7 +14,7 @@ import { focusLane, focusOrder, withFocusPositions } from "./focus";
 import { joinFlightRows } from "./joins";
 import { parkedPhases } from "./parked";
 import { ownerField } from "./people";
-import type { BaseRef, BoardInputs, WorkspaceView } from "./inputs";
+import { isBaseGoodToShow, type BaseRef, type BoardInputs, type WorkspaceView } from "./inputs";
 import { observedFlights, type BoardView } from "./observed";
 import { BOARD_VERSION, type Board, type BlockedRow, type NextStep, type ReadyRow } from "./model";
 import { rowKey } from "../core/row-key";
@@ -117,7 +117,7 @@ function unavailable(inputs: BoardView): Pick<Board["footer"], "prs" | "prsNote"
 }
 
 function complete(inputs: BoardView): boolean {
-  return !("snapshot" in inputs) || (!inputs.health.sessions && !inputs.health.observation && inputs.base.fetch !== "local" && inputs.base.fetch.ok);
+  return !("snapshot" in inputs) || (!inputs.health.sessions && !inputs.health.observation && isBaseGoodToShow(inputs.base));
 }
 
 function specLanes(node: SpecNode, placement: Placement): SpecLanes {
@@ -242,8 +242,8 @@ function mainCheckout(workspaces: readonly WorkspaceView[]): Pick<Board, "mainCh
 }
 
 function baseHeader(base: BaseRef): Board["base"] {
-  const { fetch, ...read } = base;
+  const { fetch, isCurrent, ...read } = base;
   if (fetch === "local") return { ...read, mode: "local" };
-  if (fetch.ok) return { ...read, mode: "fetched" };
+  if (fetch.ok || isCurrent) return { ...read, mode: "fetched" };
   return { ...read, mode: FETCH_LOCK_FAILURE.test(fetch.reason) ? "busy" : "offline", reason: fetch.reason };
 }

@@ -4,6 +4,7 @@ import { relative, resolve } from "node:path";
 import type { Env } from "../core/env";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
+import { loadSpecsAround } from "../mainline/load-specs";
 import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "../core/run";
 import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { allowedStatuses } from "../core/taxonomy";
@@ -65,11 +66,11 @@ export function closeScope(projectDir: string, request: ScopeRequest, deps: Scop
     defaultBranch: main,
     docs: settings.docs,
     isPlaced: isPlacedTree(git, homedir(), root),
-    plan: plan.ok ? { ok: true, value: scopePlan(projectDir, folder, branch, plan.value, () => readSessionClaims(git, ownSessionId(env))) } : plan,
+    plan: plan.ok ? { ok: true, value: scopePlan(projectDir, folder, branch, runner, plan.value, () => readSessionClaims(git, ownSessionId(env))) } : plan,
   };
 }
 
-function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { plans, shown, readBoard }: ClosePlan, claims: () => Result<SessionClaims>): ScopePlan {
+function scopePlan(projectDir: string, folder: SpecFolder, branch: string, runner: Runner, { plans, shown, readBoard }: ClosePlan, claims: () => Result<SessionClaims>): ScopePlan {
   const joined = plans.joined(folder.name), { phases, ...state } = plans.state(folder);
   const layout = specLayout({ phases, ...state }, joined?.spec.specBranch), prs = plans.prs(folder.name);
   const waiting = new Set(phasesToShip(phases, joined, prs)), lane = laneBranches(new Map([[folder.name, layout]]), plans.prs).get(branch);
@@ -79,7 +80,7 @@ function scopePlan(projectDir: string, folder: SpecFolder, branch: string, { pla
     ...(lane ? { lane } : {}),
     readWork() {
       const now = shown.state(folder), plan = shown.joined(folder.name), held = claims();
-      const context = doctorContext(projectDir, shown);
+      const context = doctorContext(projectDir, shown, loadSpecsAround(projectDir, [folder.name], shown, runner));
       const checks = context.nodes.get(folder.name)?.phases.filter(p => p.required).map(p => p.id);
       const due = plan && statusDue(plan, allowedStatuses(projectDir), checks && new Set(checks));
       return {

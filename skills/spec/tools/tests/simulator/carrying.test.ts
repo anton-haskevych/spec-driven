@@ -236,6 +236,31 @@ test("the final PR waits for a paused cloud worker to hand back its phase after 
   ], withCloud);
 });
 
+// #203, seed 189047540, case 285. What it is told goes out one at a time, so it takes ten hours until it is closed.
+test("a cloud worker that asked twice and died is closed after everything it was to hear", async () => {
+  await play<CloudEvent>(withTwo(), [
+    { what: "lane moves", which: 0 },
+    { what: "cloud", which: 0, does: "asks" },
+    { what: "whole tick", crew: ALPHA },
+    { what: "cloud", which: 0, does: "asks" },
+    { what: "cloud", which: 0, does: "dies" },
+  ], withCloud);
+});
+
+// #210, seed 809662193, case 266. A person was asked about its "done" while the answer to its question was on its way.
+test("an answer on its way is still known after a second done that came too early", async () => {
+  await play<CloudEvent>(withTwo(), [
+    { what: "cloud", which: 1, does: "done too early" },
+    { what: "whole tick", crew: BETA },
+    { what: "cloud", which: 3, does: "asks" },
+    { what: "goes wrong", which: 1, wrong: "key" },
+    { what: "bad tick", crew: ALPHA, nth: 0, luck: "answer lost" },
+    { what: "bad tick", crew: BETA, nth: 1, luck: "answer lost" },
+    { what: "cloud", which: 1, does: "done too early" },
+    { what: "go on", which: 0, luck: "good" },
+  ], withCloud);
+});
+
 test("whatever happens in whatever order, what cloud workers pushed gets home once and nobody is stuck", async () => {
   const reached = new Set<string>();
   // Half of them begin with two at work, and the others with nobody in the cloud.

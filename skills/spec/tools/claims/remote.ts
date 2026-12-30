@@ -1,11 +1,9 @@
-import { authorName, type Git } from "../core/git";
-import { UNKNOWN } from "../core/people";
+import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { leasePush, NETWORK } from "../core/remote-push";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { claimFromRecord } from "./claim";
 import type { ReadClaim } from "./claim-store";
-import type { Holder } from "./holder";
 import { originClaimListing } from "./origin-claims";
 import { decodeOriginClaimListing, type RemoteClaimListing } from "./remote-read";
 import { CLAIM_REFS, claimRef, encodeRemotePayload, type PushOutcome, type RemoteClaim, type RemotePayload } from "./remote-payload";
@@ -45,10 +43,6 @@ export function gitRemotePort(git: Git): RemotePort | undefined {
     fetch: () => fetchClaims(git),
     hasBranch: (branch) => branchOnOrigin(git, branch),
   };
-}
-
-export function readHolder(git: Git, host: string): Holder {
-  return { user: authorName(git) ?? UNKNOWN, host };
 }
 
 export function fetchClaims(git: Git): ClaimRead {

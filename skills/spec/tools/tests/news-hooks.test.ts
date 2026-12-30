@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { change } from "../hub/change";
+import { bookkeeping, change } from "../hub/change";
 import { listen } from "../sessions/listen";
 import { createTree } from "./tree";
 import { hubFolder, valueOf } from "./hub-fixture";
@@ -36,6 +36,22 @@ for (const [script, event, session, name] of [
   expect(run(script, { ...payload, agent_id: "helper" })).toBe("");
   expect(saidBy(run(script, payload))).toEqual({ hookEventName: event, additionalContext: LINE });
   expect(run(script, payload)).toBe("");
+});
+
+const NO_NEWS = { "Claude, just started": ["hub-news", { hook_event_name: "SessionStart", source: "startup" }], "Claude, with a prompt": ["hub-news", { hook_event_name: "UserPromptSubmit" }], "Codex, with a prompt": ["codex", { hook_event_name: "UserPromptSubmit" }] } as const;
+test.each(Object.entries(NO_NEWS))("%s without a spec: it says nothing, and the project of its folder is looked after", (_, [script, moment]) => {
+  using repo = { ...createTree("plain-"), [Symbol.dispose]() { this.cleanup(); } };
+  const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: repo.root }), hub = home.open();
+  const looksIn = (cwd: string) => {
+    expect(run(script, { ...moment, session_id: "s1", cwd })).toBe("");
+    return hub.db.query("SELECT name FROM leases").values().flat();
+  };
+  expect(looksIn(repo.root), "no project").toEqual([]);
+  git("init", "-q");
+  git("remote", "add", "origin", "https://github.com/team/shop.git");
+  expect(looksIn(repo.root), "a project that never used a spec").toEqual([]);
+  valueOf(bookkeeping.rememberClone(hub, { commonDir: join(repo.root, ".git"), mainDir: repo.root, origin: "https://github.com/team/shop.git" }));
+  expect(looksIn(repo.root)).toEqual([`look ${PROJECT}`]);
 });
 
 test("who never used a spec gets nothing, and no hub is made for them", () => {

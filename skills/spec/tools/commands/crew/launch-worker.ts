@@ -18,6 +18,7 @@ import { ownSessionId } from "../../sessions/own";
 import { askingCrew } from "./asking-crew";
 import { crewLauncher, type CrewLauncher } from "./crew-launcher";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
+import { sendBeforeStart } from "./send-before-start";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
 import { requestedDestination, unavailable } from "./cloud-profile";
@@ -135,7 +136,8 @@ async function settleFirst({ crews, root, deps, by }: Named, workers: CrewLaunch
 }
 
 async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewLauncher) {
-  const answer = check(await observe(undefined, undefined, request.spec), askingCrew(factsOf(crews, run.id)));
+  const unsent = await sendBeforeStart({ root, deps, spec: request.spec, phase: request.target });
+  const answer = check(await observe({ spec: request.spec, readNow: "all" }), askingCrew(factsOf(crews, run.id)), unsent);
   if (typeof answer === "string") return answer;
   if ("kind" in answer) return answer.reason;
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);

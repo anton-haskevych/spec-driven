@@ -28,6 +28,7 @@ function instructionChecks(path: string) {
   if (/\/(oversee-crew|execute|start-phase|merge-back|worker|handoff|babysit|pr-gate)\.md$|\/references\/crew\//.test(path)) checks.push("crew-one-spec-wiring");
   if (/\/oversee-crew\.md$|\/references\/crew\//.test(path)) checks.push("crew-delivery");
   if (/\/babysit\.md$/.test(path)) checks.push("babysit-delivery");
+  if (/^skills\/spec\/[^/]+\.md$|\/(send|phases|specialists)\.md$/.test(path)) checks.push("procedure-coverage");
   if (/\/(cloud-worker|principles)\.md$/.test(path)) checks.push("cloud-brief");
   if (/\/(oversee-crew|rotation)\.md$/.test(path)) checks.push("crew-rotation-due");
   if (/\/(oversee-crew|cloud)\.md$/.test(path)) checks.push("cloud-arrivals");
@@ -39,21 +40,29 @@ function instructionChecks(path: string) {
 }
 
 const TESTS = "skills/spec/tools/tests/";
-const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
+const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "one-way-out", "host-decisions",
   "contributor-checks", "contributor-hooks", "phase-tests",
   "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch"];
+
+// Tests that broke unseen: they don't import what changed, or another edited test took their place.
+const ALSO: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^knip\.jsonc$|\/runtime\/package\/candidate\.ts$/, ["codex-recovery-assets"]],
+  [/\/commands\/context\.ts$/, ["context-inference", "context-pickup"]],
+  [/\/core\/land-on-main\.ts$/, ["published-coverage"]],
+];
 
 export function phaseTests(changed: string[], index: TestIndex) {
   const selected = focusedTests(changed, index);
   if (!selected.length) selected.push(TESTS + "playbook.test.ts", TESTS + "settings.test.ts");
-  const mandatory = ARCHITECTURE.map(name => TESTS + name + ".test.ts");
+  const also = ALSO.filter(([path]) => changed.some(file => path.test(file))).flatMap(([, names]) => names);
+  const mandatory = [...ARCHITECTURE, ...also].map(name => TESTS + name + ".test.ts");
   const simulator = [...index.tests].filter(path => path.startsWith(TESTS + "simulator/"));
   return [...new Set([...mandatory, ...simulator, ...selected])];
 }
 
 if (import.meta.main) {
   const base = process.env.VERIFY_BASE || (await $`git merge-base HEAD origin/main`.quiet().nothrow()).text().trim() || "HEAD";
-  const diff = await $`git diff --name-only -z ${base} -- skills`.quiet();
+  const diff = await $`git diff --name-only -z ${base} -- skills knip.jsonc`.quiet();
   const added = await $`git ls-files --others --exclude-standard -z -- skills`.quiet();
   const changed = (diff.text() + added.text()).split("\0").filter(Boolean);
   const all = phaseTests(changed, indexSources(process.cwd()));

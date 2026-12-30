@@ -14,7 +14,7 @@ Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fa
 
 ## 0. Preconditions
 
-**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. Its answer ends with the reviewers to use from here on, since it can bring in newer project overrides. If it says `Stop` about one, report that and delegate nothing. Never register again for it. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. Its answer ends with the reviewers to use from here on, since it can bring in newer project overrides. If it says `Stop` about one, report that and delegate nothing. Never register again for it. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` means that nobody else sees this session, so carry on. Without Bun, skip it.
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the council’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Compare the proposed revision with that prediction. For an unstarted spec, expect `review first` until a review lands. A proposed edit leaves unanswered questions open. Preserve ownership and approvals.
 
@@ -100,6 +100,8 @@ Assign severity on *your* judgment of consequence, not on the reviewer's label. 
 Where a reviewer's recommendation conflicts with the project's own rules (CLAUDE.md, ledger principles), the project's rules win — note the reviewer's position in the review file and apply the rule-compliant fix.
 
 A reviewer finding that undoes a council change already applied (§2) stands only if it shows, verified in code, that the change breaks something; otherwise the council's change stays.
+
+**True isn't the same as needed.** A finding that adds a block, limit, wait, warning, check, approval or task needs a [reason](create.md#cut-what-nobody-asked-for): asked, helps, or can't be fixed later. Without one it stays in the review file. What `design.md` lists as left out comes back only with a new reason.
 
 ### Sort forks: yours vs. the user's
 

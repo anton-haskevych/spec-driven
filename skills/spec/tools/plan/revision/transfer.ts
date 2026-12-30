@@ -6,11 +6,12 @@ import { isGateItem } from "../../core/gate";
 import { newTasks } from "../docs/new-tasks";
 import type { JoinedPlan } from "../state-source";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
+import type { Placed } from "../ops/placed";
 import { applyEdit } from "./changes";
 
 export type Plans = Map<string, JoinedPlan>;
 
-function within(plans: Plans, name: unknown) {
+export function within(plans: Plans, name: unknown) {
   const plan = typeof name === "string" && plans.get(name);
   if (!plan) throw Error(String(name) + " outside authorized plans");
   return plan;
@@ -41,12 +42,12 @@ function relocate(from: JoinedPlan, source: PhaseDoc, task: Task, to: JoinedPlan
   }
 }
 
-function transfer(from: JoinedPlan, to: JoinedPlan, body: Record<string, unknown>, all: boolean) {
+function transfer(from: JoinedPlan, to: JoinedPlan, body: Record<string, unknown>) {
   const source = active(from, body.fromPhase, true);
   const target = active(to, body.toPhase);
   const open = source.tasks.filter(t => !t.done);
-  const ids = all ? open.map(t => t.id) : body.tasks;
-  if (Object.keys(body).some(key => !["fromPhase", "toPhase", "toSpec", "fromSpec", ...all ? [] : ["tasks"]].includes(key))
+  const ids = body.tasks;
+  if (Object.keys(body).some(key => !["fromPhase", "toPhase", "toSpec", "fromSpec", "tasks"].includes(key))
     || !Array.isArray(ids) || !ids.length || ids.length !== new Set(ids).size) throw Error("Invalid transfer");
   for (const id of ids) {
     const task = open.find(t => t.id === id);
@@ -151,29 +152,31 @@ function checkDisposition(before: Plans, next: Plans) {
   }
 }
 
-export function revise(plans: Plans, spec: string, changes: unknown[]) {
-  const next = structuredClone(plans);
-  for (const change of changes) {
-    if (!isPlainObject(change) || Object.keys(change).length !== 1) throw Error("Expected one edit");
-    const [name] = Object.keys(change);
-    const body = name && change[name];
-    if (!name || !isPlainObject(body)) throw Error("Expected edit fields");
-    const { fromSpec = spec, toSpec = fromSpec, ...args } = body;
-    const from = within(next, fromSpec);
-    if (name === "retirePhase") retire(next, from, args);
-    else if (fromSpec !== toSpec && ["moveRemainingTasks", "moveTasks"].includes(name))
-      transfer(from, within(next, toSpec), body, name === "moveRemainingTasks");
-    else {
-      if (fromSpec !== toSpec) throw Error("Invalid destination");
-      const updated = applyEdit(from, { [name]: args });
-      for (const before of from.phases) for (const task of before.tasks) {
-        const after = updated.phases.find(p => p.id !== before.id && p.tasks.some(t => t.id === task.id));
-        if (after) relocate(from, before, task, updated, after, task.id);
-      }
-      next.set(from.spec.name, updated);
-    }
+// One operation, on plans that may be changed. New phases get the places given, or the next free ones.
+export function applyChange(plans: Plans, spec: string, change: unknown, places?: Placed[]) {
+  const { name, body } = operationOf(change);
+  const { fromSpec = spec, toSpec = fromSpec, ...args } = body;
+  const from = within(plans, fromSpec);
+  if (name === "retirePhase") return retire(plans, from, args);
+  if (fromSpec !== toSpec && name === "moveTasks") return transfer(from, within(plans, toSpec), body);
+  if (fromSpec !== toSpec) throw Error("Invalid destination");
+  const updated = applyEdit(from, name, args, places);
+  for (const before of from.phases) for (const task of before.tasks) {
+    const after = updated.phases.find(p => p.id !== before.id && p.tasks.some(t => t.id === task.id));
+    if (after) relocate(from, before, task, updated, after, task.id);
   }
-  checkDisposition(plans, next);
-  for (const plan of next.values()) finish(next, plan, within(plans, plan.spec.name));
-  return next;
+  plans.set(from.spec.name, updated);
+}
+
+export function operationOf(change: unknown) {
+  if (!isPlainObject(change) || Object.keys(change).length !== 1) throw Error("Expected one edit");
+  const [name] = Object.keys(change), body = name && change[name];
+  if (!name || !isPlainObject(body)) throw Error("Expected edit fields");
+  return { name, body };
+}
+
+// What only the whole of it can say: where the work of retired phases went, and who waits for them.
+export function settlePlans(before: Plans, next: Plans) {
+  checkDisposition(before, next);
+  for (const plan of next.values()) finish(next, plan, within(before, plan.spec.name));
 }

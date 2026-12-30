@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { gitAt, type Git } from "../core/git";
@@ -7,7 +8,6 @@ import { inMainFolder } from "../workspaces/main-folder-turn";
 import { entriesAt } from "./commit-onto";
 import { documentDelta, receipts, type DocumentDelta } from "./doc-receipts";
 import { checkScope, commitAt, publicationScope, requireValue, type SaveScope } from "./save-scope";
-import { originTip } from "./snapshot";
 
 export interface CapturedDocs extends DocumentDelta {
   requestId?: string;

@@ -50,7 +50,7 @@ describe("board and list commands (real git)", () => {
       return isolatedRunner.run(argv, options);
     } };
     const runtime = () => loadRuntimeBoardInputs(repo.dir, { local: true }, { runner, asyncRunner, readers: [] }, NOW);
-    const legacy = () => loadBoardInputs(repo.dir, { local: true }, { ...deps, runner }, NOW);
+    const legacy = () => loadBoardInputs(repo.dir, { local: true, readNow: "own" }, { ...deps, runner }, NOW);
     expect((await runtime()).ok).toBeTrue();
     expect(lists).toBe(1);
     holdInHub(git, held);
@@ -59,7 +59,7 @@ describe("board and list commands (real git)", () => {
       expect(await legacy()).toMatchObject({ ok: true, value: { claims } });
       expect(lists).toBe(2);
       broken = true;
-      expect(await legacy()).toMatchObject({ ok: true, value: { claims, workspaces: [] } });
+      expect(await legacy()).toEqual({ ok: false, reason: expect.stringContaining("unreadable") });
       expect(lists).toBe(3);
     } finally { forgetClaims(git); }
     expect(await runtime()).toMatchObject({ ok: false, reason: expect.stringContaining("unreadable") });
@@ -88,11 +88,10 @@ describe("board and list commands (real git)", () => {
     expect(output).not.toContain("READY");
   });
 
-  test("list with no arguments prints the whole board and when it was read; a filter keeps the table", async () => {
+  test("list with no arguments prints the whole board; a filter keeps the table", async () => {
     await roundFor(repo.dir, NOW);
     const board = await listCommand(repo.dir, [], deps);
     expect(board).toStartWith("```\nspec board · work · origin/main ");
-    expect(board).toContain("· read <1s ago");
     expect(board).toContain("NEEDS YOU");
     expect(board).not.toContain("unavailable");
     expect(await listCommand(repo.dir, ["p1"], deps)).toContain("## Open specs (1)");

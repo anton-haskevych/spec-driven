@@ -66,7 +66,7 @@ export function coordinatorPorts(hub: Hub, turn: Lease, { tick, clock, deps }: M
       const crews = projectCrews(hub, crew.mainDir, deps.runner, clock.now);
       if (!crews.ok) throw Error(crews.reason);
       const upkeep = (deps.upkeep ?? openUpkeep)(crew.mainDir, deps.runner, deps.asyncRunner, () => deps.now().getTime());
-      return { watch: watchCrew(crews.value, crew.id, deps, upkeep, isCloudHeld({ ...deps, claudeHome: crew.home ?? deps.claudeHome })), close() { if (upkeep.ok) upkeep.value.close(); } };
+      return { watch: watchCrew(crews.value, crew.id, deps, upkeep, isCloudHeld({ ...deps, claudeHome: crew.home ?? deps.claudeHome }, hub)), close() { if (upkeep.ok) upkeep.value.close(); } };
     },
     wantsRetry: (crew) => heardIn(told(crew))?.retry === true,
     callOverseer: (crew) => void remember(hub, crew.overseer, crew.id, { told: withNews(told(crew), crew.overseer) }),

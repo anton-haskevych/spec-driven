@@ -1,4 +1,5 @@
-import type { BoardInputs } from "../../board/inputs";
+import { isBaseGoodToShow, type BoardInputs } from "../../board/inputs";
+import { isGoodToShow } from "../../record/read";
 import { boardMe, loadBoardInputs } from "../../board/load";
 import type { SpecNode } from "../../graph/nodes";
 import { renderPreview } from "./render-preview";
@@ -6,6 +7,7 @@ import type { Result } from "../../core/result";
 import { atWorkNow } from "../../crew/at-work";
 import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import type { CrewDeps, CrewObservation } from "../../crew/deps";
+import { stuckOn } from "../../crew/publication";
 import { whoDirects } from "../../crew/who-directs";
 import { uninspected } from "../../crew/plan-inspection";
 import { crewOn, type ProjectCrews } from "../../crew/project-crews";
@@ -59,7 +61,7 @@ export async function recommendCrew(root: string, spec: string, crews: ProjectCr
 async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: Reads, { board, proposed }: Previewed): Promise<Result<Recommendation>> {
   if (crews.notMoved) return { ok: false, reason: crews.notMoved.why };
   const own = ownSessionId(deps.env);
-  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec] }, deps, deps.now());
+  const read = board ? { ok: true as const, value: board } : await loadBoardInputs(root, { local: false, ownSessionId: own, names: [spec], readNow: "nothing", onlyShows: true, turnsLater: true }, deps, deps.now());
   if (!read.ok) return read;
   const inputs = read.value;
   const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
@@ -93,12 +95,12 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
 }
 
 function unpublished(root: string, spec: string, { plans, base }: BoardInputs): string | undefined {
-  if (plans.record.kind === "read" && !plans.record.live) return "published board unavailable";
-  return planWriteProblem(root, plans, spec) ?? (base.fetch === "local" || !base.fetch.ok ? "published base unavailable" : undefined);
+  if (plans.record.kind === "read" && !isGoodToShow(plans.record)) return "published board unavailable";
+  return planWriteProblem(root, plans, spec) ?? (!isBaseGoodToShow(base) ? "published base unavailable" : undefined);
 }
 
 function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: Reads): CrewRun {
-  const { workers, babysitters } = loadSettings(root).crew;
+  const { workers, babysitters } = loadSettings(root, deps.runner).crew;
   return { id: "not started", project, commonDir, spec, runner: boardMe(root, deps.runner) ?? "", state: "running", workers, babysitters, startedAt: deps.now().getTime() };
 }
 
@@ -121,8 +123,9 @@ async function choose({ root, spec, crews, deps, facts, world, inputs }: Preview
   const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
   const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
   const notRead = uninspected(inspectionOf(facts), world, spec);
-  const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans: inputs.plans.published ?? inputs.plans,
-    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
+  const observedPlans = inputs.plans.published ?? inputs.plans, { record } = observedPlans;
+  const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans, unsent: record.kind === "read" ? stuckOn(record.unsent ?? [], record.view) : undefined,
+    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers, crews.hub);
   const at = (place: Place) => result.picks.filter(pick => (places?.placeOf(pick) ?? "here") === place);
   const eligible = at("here"), inCloud = at("cloud");
   const assigned = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })),

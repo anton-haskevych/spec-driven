@@ -179,7 +179,7 @@ test("a review lead receives the council call, five briefs and completion rules 
   expect(read("skills/persona-council/SKILL.md")).toMatch(/caller.*question.*word for word/is);
 });
 
-test.each(["prep", "create", "review"])("Claude shows a longer answer than this only as a preview, so %s stays below it", (mode) => {
+test.each([...SUB_COMMANDS].filter(mode => !["execute", "oversee-crew"].includes(mode)))("Claude shows a longer answer than this only as a preview, so %s stays below it", (mode) => {
   const limit = 30_000, roomForPathsAndWarnings = 2_000;
   expect(withWorkflow("", join(root, "skills/spec"), mode).length).toBeLessThan(limit - roomForPathsAndWarnings);
 });
@@ -255,7 +255,7 @@ test("hook assignments preserve the host, scope, event, matcher and packaged com
       PostToolBatch: [{ hooks: [skill("after-step")] }],
     },
     claude: {
-      SessionStart: [{ matcher: "resume|compact", hooks: [plugin("hub-news", 10)] }],
+      SessionStart: [{ matcher: "startup|resume|compact", hooks: [plugin("hub-news", 10)] }],
       UserPromptSubmit: [{ hooks: [plugin("hub-news", 10)] }],
       PostToolUse: [{ matcher: matcher + "|NotebookEdit", hooks: [plugin("spec-writes")] }],
       Stop: [{ hooks: [plugin("unsaved-work")] }],

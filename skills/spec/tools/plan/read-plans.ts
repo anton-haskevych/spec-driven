@@ -1,6 +1,5 @@
 import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
 import { findSpecs } from "../core/spec-folders";
-import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
 import { gitAt, type Git } from "../core/git";
 import type { Seamed } from "../core/git-seams";
@@ -10,7 +9,7 @@ import type { SpecState } from "../core/spec-state";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
 import { cardSchedules, type CardSchedule } from "../cards/spec-card";
 import type { RecordFields } from "../graph/spec-fields";
-import { CARDS_LAYOUT, FIELDS_LAYOUT, supportsSpecLayout } from "../record/layout";
+import { CARDS_LAYOUT, FIELDS_LAYOUT, OLDER_PLUGIN, supportsSpecLayout } from "../record/layout";
 import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";

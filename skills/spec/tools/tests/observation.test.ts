@@ -5,7 +5,6 @@ import { previewCrew } from "../commands/crew/preview-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
-import { run } from "../dispatch";
 import { joinedSpecState } from "../plan/state-source";
 import { documentsAt } from "../mainline/main-documents";
 import { gitAt } from "../core/git";
@@ -106,23 +105,6 @@ test("build order and preview share the session board", async () => {
   } finally { f.cleanup(); }
 });
 
-test("a directed plan refreshes once without settling PRs or waking a sender", async () => {
-  const f = await crewInHub();
-  try {
-    joinedFiles(f.tree, f.board().plans.joined("alpha")!.phases);
-    const writes: (false | undefined)[] = [];
-    f.deps.upkeep = () => ({ ok: true, value: {
-      hub: f.crews.hub, project: f.crews.project, news: () => 0, close() {},
-      freshness: () => ({ ok: false, reason: "not known" }), current: async () => {},
-      refresh: async need => { writes.push(need.writes); return true; },
-    } });
-    const text = await run(["crew", "direct", "--spec", "alpha", "plan", "show", "alpha"], f.root, { deps: f.deps, crews: f.crews });
-    expect(text).toContain("Crew picks");
-    expect(writes).toEqual([false]);
-    expect(f.sent()).toBe(0);
-  } finally { f.cleanup(); }
-});
-
 test("show and revision agree before and after review, and keep outstanding decisions", async () => {
   const f = await crewInHub();
   try {
@@ -181,15 +163,15 @@ test("only explicit question changes replace the observed targets", async () => 
   } finally { f.cleanup(); }
 });
 
-test("pending publication in the observed record holds a pick even if the queue has since cleared", async () => {
+test.each([false, true])("a preview counts an unsent change of the observed record only when it is stuck: %s", async held => {
   const f = await crewInHub();
   try {
     const board = f.board();
     const record = board.plans.record;
     if (record.kind !== "read") throw Error("missing record");
-    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held: false, commonDir: f.common, marker: "m", madeAt: f.now() }];
+    record.unsent = [{ id: 17, command: "phase set", args: { spec: "alpha" }, held, commonDir: f.common, marker: "m", madeAt: f.now() }];
     const result = await previewCrew(f.root, "alpha", f.crews, f.deps, { board });
-    expect(result).toContain("unpublished board change #17");
+    expect(result).toContain(held ? "unpublished board change #17" : "Crew picks 1");
   } finally { f.cleanup(); }
 });
 

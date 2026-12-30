@@ -7,7 +7,7 @@ import { requirements } from "../ready/refs";
 import { nodesFromSpecs } from "../graph/nodes";
 import { documentsAt } from "../mainline/main-documents";
 import { previousDelivery } from "../plan/previous-delivery";
-import type { PlanSource } from "../plan/read-plans";
+import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { startOf } from "../plan/release-request";
 import { loadSettings } from "../playbook/settings";
 import { specLayout } from "../pr/groups";
@@ -19,7 +19,6 @@ import { mayStart } from "./rules/release-hold";
 import { boardSpecOffered } from "./scope";
 import { startApproval } from "./start-approval";
 import { startFacts, type StartFacts } from "./start-evidence";
-import { unpublishedPlan } from "./worker-progress";
 
 interface Start {
   spec: string;
@@ -82,8 +81,8 @@ export function verifyStart(root: string, runner: Runner, plans: PlanSource, wor
   const approval = startApproval(plan, target, kind => loadSettings(root, runner).crew.selfApprove.includes(kind));
   if (approval) return approval;
   for (const name of new Set([spec, ...current.producers.map(p => p.spec)])) {
-    const held = unpublishedPlan(plans, git, root, name);
-    if (held) return held;
+    const unreadable = sourceProblem(root, plans, name);
+    if (unreadable) return unreadable;
   }
   if (work.local) return checkoutProblem(git, branch, current, work.head);
 }

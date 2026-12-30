@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { validClaimSha } from "../claims/remote-documents";
 import { gitFailureReason, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
@@ -70,10 +71,6 @@ function* fetchAdvertisedCommit(source: string): Generator<string[], Pin, Result
   const fetched = yield ["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
     "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip];
   return fetched.ok ? { ok: true, value: tip } : fetched;
-}
-
-export function originTip(git: Git, branch: string): Result<string> {
-  return git.out(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`]);
 }
 
 export function specDocChanges(nameStatusZ: string): SpecDocChanges {

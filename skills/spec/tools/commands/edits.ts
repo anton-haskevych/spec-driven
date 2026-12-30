@@ -10,7 +10,7 @@ import type { OwnCopy } from "../sessions/saved-copy";
 import { ownSessionId } from "../sessions/own";
 import { forgetAside, forgetFolder, noteSettled, phaseFolders, type PhaseFolder } from "../sessions/phase-folders";
 import { leftOutNames } from "../sessions/saved-edits-rules";
-import { listCopies, type FoundCopy } from "../sync/read-copies";
+import { listCopies, readCopies, type FoundCopy } from "../sync/read-copies";
 import { restoreCopy } from "../sync/restore-edits";
 import { forgetCopy } from "../sync/saved-edits";
 import { fromHub } from "../workspaces/clone-hub";
@@ -35,7 +35,8 @@ export async function editsCommand(projectDir: string, [action, spec, phase, ...
   }) ?? [];
   const row = rows.find((each) => each.folder === folder && each.session === session);
   if (!row) return `edits: nothing ${action === "restore" ? "restored" : "discarded"}. Take the phase in this folder first: claim take ${spec} ${phase}`;
-  const { copies: [copy, ...others], problem } = copiesFor(git, [phase], await listCopies(asyncRunner, projectDir, spec), host);
+  const listed = await listCopies(asyncRunner, projectDir, spec), read = listed.ok ? readCopies(git, listed.value.filter((each) => each.phase === phase)) : listed;
+  const { copies: [copy, ...others], problem } = copiesFor(git, read, host);
   if (!copy) return `edits: ${problem ?? `nobody left unsaved work on ${spec} phase ${phase}`}`;
   return [
     ...(action === "discard" ? [discarded(git, row, rows, copy)] : restored(gitAt(folder, runner), folder, (path) => gitAt(path, runner), row, copy)),

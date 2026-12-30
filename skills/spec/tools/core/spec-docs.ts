@@ -35,6 +35,8 @@ export interface CommittedDocs {
   read(path: string): string | undefined;
   // Every document with its path.
   texts(): [path: string, text: string][];
+  // The same with the documents that are only known to be there.
+  files(): Map<string, string | null>;
   // The Markdown files directly in a folder, by name.
   filesIn(folder: string): string[];
   specs(): SpecDocs[];
@@ -72,6 +74,7 @@ export function committedDocs(commit: string, files: ReadonlyMap<string, string 
   return {
     commit, prefix, read, specs: all,
     texts: () => [...files].flatMap(([path, text]): [string, string][] => (text !== null && path.startsWith(prefix) ? [[path.slice(prefix.length), text]] : [])),
+    files: () => new Map([...files].flatMap(([path, text]): [string, string | null][] => path.startsWith(prefix) ? [[path.slice(prefix.length), text]] : [])),
     filesIn: (folder) => (contents().get(folder) ?? []).filter((name) => name.endsWith(".md") && files.has(`${prefix}${folder}/${name}`)).sort(),
     named: (name) => all().filter((spec) => spec.name === name),
   };

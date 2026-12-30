@@ -133,7 +133,7 @@ test("Claude sees live joined tasks even if the files still have older ticks", a
   deps.runner = runner();
   const result = await status();
   if (!result.ok) throw Error(result.reason);
-  expect(result.value).toContain("Board: live");
+  expect(result.value).toContain("Board: plan v");
   expect(result.value).toContain("| 1 — Live | 🔵 built · awaiting merge |");
   inputs.plans = planSourceOf({ kind: "read", live: false, view });
   expect((await status()).ok).toBeFalse();

@@ -1,3 +1,5 @@
+import { hasCommit, originTip } from "../core/local-commits";
+import { newestMain } from "./newest-main";
 import { committedBacklog, type BacklogItem } from "../backlog/items";
 import type { BaseRef, SpecStage } from "../board/inputs";
 import { bringCommit } from "../core/bring-commit";
@@ -8,10 +10,10 @@ import type { SpecState } from "../core/spec-state";
 import { nodesFromSpecs, type SpecNode } from "../graph/nodes";
 import { readPlans, type PlanSource } from "../plan/read-plans";
 import { parseSettings, publishedSettings, type ProjectSettings } from "../playbook/settings";
-import { originTip, pinDefault } from "../publish/snapshot";
+import { pinDefault } from "../publish/snapshot";
 import { gitRecordReadPort, type ReadFrom } from "../record/read";
 import { isLive } from "../record/shared-record";
-import { sharedMain, type Shared } from "../sync/shared";
+import type { Shared } from "../sync/shared";
 import { PUBLISHED_OBJECTS } from "./committed-files";
 import { documentsAt, type ReadingPlans } from "./main-documents";
 
@@ -22,6 +24,8 @@ export interface MainlineOptions {
   from: ReadFrom;
   // With `hub`: what it said. Without it a clone has what it fetched itself.
   shared?: Shared;
+  // The newest main of another clone isn't fetched for it.
+  onlyShows?: boolean;
 }
 
 export interface Mainline {
@@ -57,15 +61,8 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   const docs = documentsAt(git, sha, scope);
   if (!docs.ok) return docs;
   const { settings, plans } = observed ?? source(publishedSettings(docs.value).settings);
-  const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString() } : {};
+  const readAt = options.from === "hub" && shared ? { readAt: new Date(shared.readAt).toISOString(), isCurrent: shared.problem === undefined } : {};
   return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans, scope) } };
-}
-
-// Main's spec documents, for a command that needs nothing else of main. Undefined: this clone has no main to read.
-export function mainDocuments(git: Git, branch: string, scope?: ReadingPlans): CommittedDocs | undefined {
-  const { sha } = newestMain(git, branch, sharedMain(git));
-  const docs = sha === undefined ? undefined : documentsAt(git, sha, scope);
-  return docs?.ok ? docs.value : undefined;
 }
 
 function pinBase(git: Git, branch: string, options: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
@@ -77,19 +74,10 @@ function pinBase(git: Git, branch: string, options: MainlineOptions): Result<{ s
   return { ok: true, value: { sha: local.value, fetch: pinned ?? "local" } };
 }
 
-function sharedBase(git: Git, branch: string, { shared, now }: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
-  const { sha, fromRound } = newestMain(git, branch, shared?.main);
+function sharedBase(git: Git, branch: string, { shared, now, onlyShows }: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
+  const { sha, fromRound } = newestMain(git, branch, shared?.main, onlyShows ? hasCommit : bringCommit);
   if (sha === undefined) return { ok: false, reason: `no origin/${branch} ref` };
   return { ok: true, value: { sha, fetch: fromRound ? freshness(shared, now) : { ok: false, reason: shared?.problem ?? "no session here has read the remote yet" } } };
-}
-
-// Main as the last round found it. This clone can be ahead of that, right after it published something itself.
-function newestMain(git: Git, branch: string, main: Shared["main"]): { sha?: string; fromRound: boolean } {
-  const own = originTip(git, branch);
-  const tip = main?.name === branch ? main.tip : undefined;
-  const ahead = tip !== undefined && own.ok && own.value !== tip && git.run(["merge-base", "--is-ancestor", tip, own.value]).code === 0;
-  if (tip !== undefined && !ahead && bringCommit(git, tip)) return { sha: tip, fromRound: true };
-  return { ...(own.ok && own.value && { sha: own.value }), fromRound: ahead };
 }
 
 function freshness(shared: Shared | undefined, now: Date): Result<void> {

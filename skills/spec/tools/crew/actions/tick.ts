@@ -33,7 +33,7 @@ export interface Looked { worker: Worker; ran: Ran<Worker> | { kind: "failed"; r
 export interface Tried { choice: Choice; ran: Ran<Worker> | { kind: "waits" | "not taken"; reason: string } }
 
 export async function tick(ports: TickPorts, run: string): Promise<{ looked: Looked[]; tried: Tried[] }> {
-  const tried: Tried[] = [];
+  let tried: Tried[] = [];
   const schedule = async (looked: Looked[]) => {
     await ports.settle(looked);
     const seen = ports.store.read();
@@ -41,11 +41,18 @@ export async function tick(ports: TickPorts, run: string): Promise<{ looked: Loo
     const fresh = Iterator.from(choices).filter(choice => !tried.some(previous => sameWork(previous.choice, choice) && previous.ran.kind !== "waits" && previous.ran.kind !== "not taken"));
     tried.push(...await startChoices(ports, run, seen, fresh));
   };
-  await ports.carry(() => schedule([]));
+  // While other deliveries go on, a cloud worker is theirs. One here can be gone and still keep others out of its folder.
+  await ports.carry(async () => schedule(await lookAfterAll(ports, ({ cloud }) => !cloud)));
   const looked = await lookAfterAll(ports);
+  // Until that look, somebody who left can still seem to be in a folder. What was turned down before it gets another try.
+  const early = tried.filter(wasTurnedDownHere);
+  tried = tried.filter((each) => !early.includes(each));
   await schedule(looked);
+  tried.unshift(...early.filter(({ choice }) => !tried.some((again) => sameWork(again.choice, choice))));
   return { looked, tried };
 }
+
+const wasTurnedDownHere = ({ choice, ran }: Tried) => !choice.cloud && "row" in ran && ran.row?.state === "withdrawn" && ran.row.sentAt === undefined;
 
 // Somebody may have resumed one that left, or its start arrives late.
 const LEFT_LATELY_MS = 60 * 60_000;
@@ -54,10 +61,10 @@ interface LookingAfter { store: CrewStore; by: string; workers: LookAfterPorts }
 
 // Every worker of this computer, also those of other crews and of nobody. A crew without an overseer would keep its slots
 // otherwise. One that can't be looked at stops none of the others.
-export async function lookAfterAll(ports: LookingAfter): Promise<Looked[]> {
+export async function lookAfterAll(ports: LookingAfter, whom: (worker: Worker) => boolean = () => true): Promise<Looked[]> {
   const now = ports.workers.now();
   const looked: Looked[] = [];
-  for (const worker of ports.store.read().workers)
+  for (const worker of ports.store.read().workers.filter(whom))
     if (occupies(worker) || worker.astray || now - (worker.leftAt ?? 0) < LEFT_LATELY_MS) looked.push(await lookAfterOne(ports, worker));
   return looked;
 }

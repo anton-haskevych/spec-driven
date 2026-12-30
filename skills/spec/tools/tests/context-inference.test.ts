@@ -42,7 +42,9 @@ describe("contextPack without a spec name", () => {
     expect(pack).toContain("If this conversation already resumed or executed a spec, use that one.");
     expect(pack).toContain("board ready --for me --json --local");
     expect(pack).toContain("take its top row (focus specs rank first)");
-    expect(pack).toContain("run its `next` sub-command for that spec (with the phase for execute)");
+    expect(pack).toContain("run its `next` sub-command for that spec");
+    // The pack chooses the phase, so that one with code to write goes first.
+    expect(pack).toContain("for execute, let its pack choose without a phase hint");
     expect(pack).toContain("`Say if wrong:`");
     expect(pack).not.toContain("on a yes");
   });

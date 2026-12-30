@@ -122,7 +122,7 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
     // Everything at one moment, as sync/fetch.ts reads it.
     read(known: ReadonlySet<string>): RemoteState {
       const all = [...claims.refs].map(([key, claim]) => [key.replace("/", "#"), { ...claim, body: JSON.stringify({ ...claim.claim, holder: claim.holder }) }] as const);
-      return { ...(record.tip && { record: record.tip }), branches: [],
+      return { ...(record.tip && { record: record.tip }), branches: [], left: new Map(),
         claims: { ok: true, value: { shas: new Map(all.map(([key, { sha }]) => [key, sha])), read: all.flatMap(([, claim]) => known.has(claim.sha) ? [] : [claim]) } } };
     },
   };

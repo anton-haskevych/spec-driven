@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { join } from "node:path";
 import type { EditPlan, FileEdit } from "../core/apply-edits";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
@@ -22,7 +23,7 @@ export type TaskChange = { kind: "ok"; plan: Extract<EditPlan, { kind: "ok" }>; 
 
 const CHECKBOX_PREFIX = /^(\s*[-*+]\s+\[.\]\s+).*$/;
 
-export function planTask(spec: SpecFolder, request: TaskRequest, nodes: ReadonlyMap<string, SpecNode> = new Map()): TaskChange {
+export function planTask(spec: SpecFolder, request: TaskRequest, nodes: ReadonlyMap<string, SpecNode<AnySpec>> = new Map()): TaskChange {
   const phase = findPhase(loadSpecStateFromFiles(spec), request.phase);
   if (typeof phase === "string") return invalid(phase);
   if (phase.entry === undefined) return invalid(`Phase ${phase.id} points at ${phase.pointer}, which does not exist`);

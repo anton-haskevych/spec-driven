@@ -5,7 +5,7 @@ import { guardedSpec, guardProblem } from "../docs/release-checks";
 import { questionDocPath, specDocPath } from "../kinds";
 import { docPatch, newGroupOps, phaseOps } from "../ops/change";
 import type { JoinedPlan } from "../state-source";
-import type { Revision } from "./preview";
+import type { Plans } from "./transfer";
 
 function questionOps(before: JoinedPlan, after: JoinedPlan): RecordOp[] {
   const name = before.spec.name;
@@ -22,18 +22,15 @@ function questionOps(before: JoinedPlan, after: JoinedPlan): RecordOp[] {
   return ops;
 }
 
-export function changes(view: RecordView, revision: Revision, key: string) {
-  const ops: RecordOp[] = [];
-  for (const { plan, source } of revision.inputs) {
-    if (source !== "board") continue;
-    const name = plan.spec.name;
-    const next = revision.after.get(name)!;
-    if (isDeepStrictEqual(plan, next)) throw Error("No change to " + name);
-    const spec = guardedSpec({ ...next.spec, planVersion: plan.spec.planVersion + 1, lastRevision: key }, next.phases, plan.phases);
+// Of the plans on the board. One that stays as it is gets nothing. `receipt`: which revision it was.
+export function revisionOps(view: RecordView, before: Plans, after: Plans, receipt: string): RecordOp[] {
+  return [...before].flatMap(([name, plan]) => {
+    const next = after.get(name)!;
+    if (isDeepStrictEqual(plan, next)) return [];
+    const spec = guardedSpec({ ...next.spec, planVersion: plan.spec.planVersion + 1, lastRevision: receipt }, next.phases, plan.phases);
     const unguarded = guardProblem(plan.spec, spec);
     if (unguarded) throw Error(unguarded);
-    ops.push({ op: "update", path: specDocPath(name), patch: docPatch(plan.spec, spec) },
-      ...phaseOps(name, plan.phases, next.phases), ...newGroupOps(view, plan, next.phases), ...questionOps(plan, next));
-  }
-  return ops;
+    return [{ op: "update", path: specDocPath(name), patch: docPatch(plan.spec, spec) } satisfies RecordOp,
+      ...phaseOps(name, plan.phases, next.phases), ...newGroupOps(view, plan, next.phases), ...questionOps(plan, next)];
+  });
 }

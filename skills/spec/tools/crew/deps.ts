@@ -6,6 +6,7 @@ import type { Env } from "../core/env";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { OpenUpkeep } from "../sync/keep-current";
+import type { StartLook } from "../sync/look-soon";
 import type { PlaceFn } from "../launch/place-for-launch";
 import { inspectCandidate } from "../runtime/package/candidate";
 import type { ChatOf } from "../runtime/overseer-chat";
@@ -22,6 +23,8 @@ export interface CrewDeps extends Seamed {
   carryRunner?: AsyncRunner;
   // Keeps the project in step with the remote. Tests put a hub of their own here.
   upkeep?: OpenUpkeep;
+  // Starts a look at the remote behind a command. Tests start nothing.
+  startLook?: StartLook;
   claudeHome: string;
   env: Env;
   now: () => Date;

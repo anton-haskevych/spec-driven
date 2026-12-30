@@ -28,7 +28,7 @@ export function noCloudSetup(root: string, deps: CrewDeps): string | undefined {
   return missing && `${missing.replace("this", "This").replace(" (", ", so nothing was started there (")}. Start it here instead?`;
 }
 
-type Going = Parameters<typeof briefFor>[2];
+type Going = Parameters<typeof briefFor>[3];
 
 // Asked for every phase that is to go there, also one that is still being built here.
 export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, phase?: PhaseState): string | undefined {
@@ -37,7 +37,7 @@ export function blockedThere(root: string, { hub, project }: ProjectCrews, deps:
   const closed = closedBranch(hub, project, branch, main);
   if (closed) return closed;
   if (phase) return cloudPhaseObjection(going.spec, phase);
-  const brief = briefFor(root, deps, going, { notes: [], instructions: [] });
+  const brief = briefFor(root, root, deps, going, { notes: [], instructions: [] });
   return brief.ok ? undefined : brief.reason;
 }
 

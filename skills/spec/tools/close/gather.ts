@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { phaseFinished } from "../core/spec-state";
 import { gitCommonDir, gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
@@ -9,7 +10,7 @@ import { afterQueued, pendingFor } from "../publish/doc-queue";
 import { documentDelta } from "../publish/doc-receipts";
 import { verifyCompanions } from "../publish/scoped-docs";
 import { requireValue } from "../publish/save-scope";
-import { originTip, pendingSpecDocs } from "../publish/snapshot";
+import { pendingSpecDocs } from "../publish/snapshot";
 import { whyItStays } from "../sync/outgoing-commits";
 import { laneTreeFacts } from "../trees/lane-facts";
 import type { LaneInfo } from "../trees/prune-rules";

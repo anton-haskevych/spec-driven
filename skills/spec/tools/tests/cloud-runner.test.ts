@@ -6,6 +6,7 @@ import { seedRecord } from "./fake-record";
 import { cardDoc, joinedDocs, phaseDoc, task } from "./record-factories";
 import { inCloud } from "./cloud-in-hub";
 import { valueOf } from "./hub-fixture";
+import type { Worker } from "../crew/rules/crews";
 
 async function setup(moved = false) {
   const f = await inCloud({ carried: "c0" }, "\x1ec1\x1fDone\x1fChecks passed\x1fSpec-Task: 1.1\x1fSpec-State: done");
@@ -84,5 +85,47 @@ test("a different remote head requires a fresh landing check", async () => {
   try {
     await f.pass();
     expect(counts.fetches).toBe(2);
+  } finally { f.cleanup(); }
+});
+
+// Phase 2 is free, and somebody whose session is gone still keeps others out of its folder. The other delivery goes on until
+// the start of phase 2 went through or came to nothing.
+async function besideGone(gone: Pick<Worker, "kind" | "target" | "title" | "state"> & Partial<Worker>) {
+  const { f, release, launches } = await setup(), { store } = f.crews, { change } = store;
+  const worker: Worker = { id: "gone", project: f.crews.project, run: f.runs()[0]!.id, host: "claude", spec: "alpha", madeAt: 1, sentAt: 1, claimedAt: 1,
+    session: "a57a1111-1234-4567-8912-123456789abc", cwd: f.lane, ...gone };
+  let isThere = false;
+  store.change = (edit) => {
+    const result = change(edit), rows = f.workers();
+    // Two can't be in the folder, so it comes when the delivered phase leaves.
+    if (!isThere && f.row().state === "ended") {
+      isThere = true;
+      f.add({ workers: [worker] });
+    }
+    if (rows.some(({ id, target, state }) => id !== worker.id && target === "2" && (state === "started" || state === "withdrawn"))) release.resolve();
+    return result;
+  };
+  return { f, launches };
+}
+
+const LEFT = { state: "ended", leftAt: 1, leftWhy: "not running (process gone)", closing: {}, astray: true } as const;
+test.each([
+  ["its last worker was resumed and is over again", { kind: "execute", target: "2", title: "alpha execute 2", ...LEFT }],
+  ["a babysitter ended there and nobody noticed", { kind: "babysit", target: "A", title: "alpha babysit A", state: "started" }],
+] as const)("a background tick starts the next phase after the first delivery: %s", async (_, gone) => {
+  const { f, launches } = await besideGone(gone);
+  try {
+    await f.pass();
+    expect(launches).toEqual(["alpha execute 2"]);
+    expect(f.workers().filter(({ state }) => state === "withdrawn")).toEqual([]);
+  } finally { f.cleanup(); }
+});
+
+test("a session that could not be removed during the first delivery is still named at the end of the tick", async () => {
+  const { f } = await besideGone({ kind: "babysit", target: "A", title: "alpha babysit A", state: "started", session: "51773111" }), { run } = f.deps.runner;
+  f.jobs.set("51773111", { sessionId: "51773111-1234-4567-8912-123456789abc", settled: true, createdAt: new Date(f.now()).toISOString(), updatedAt: new Date(f.now()).toISOString(), name: "alpha babysit A", cwd: f.lane });
+  f.deps.runner.run = (args, opts) => args[0] === "claude" && args[1] === "rm" ? { code: 1, stdout: "", stderr: "busy" } : run(args, opts);
+  try {
+    expect(await f.tick()).toMatch(/alpha babysit A .*its session is still listed/);
   } finally { f.cleanup(); }
 });

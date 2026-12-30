@@ -14,7 +14,7 @@ import { withCommits } from "./committed-tree";
 import { fakeOrigin } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { STUB_ORIGIN } from "./stub-runner";
-import { seedRecord } from "./fake-record";
+import { recordPhaseOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { createTree, joinedFiles, type Tree } from "./tree";
 
@@ -112,9 +112,9 @@ test("transfer keeps original gate identity and redirects a deployment wait with
   expect(result.questions.beta).toEqual([expect.objectContaining({ about: "beta#1:1.2" })]);
   expect(record.tip).toBe(tip);
   const receipt = tree.write("preview.json", JSON.stringify({ ...result, readiness: "capacity has changed" }));
-  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toContain("confirmed");
+  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toContain("plan: saved");
   const saved = record.tip;
-  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toBe("plan: revision confirmed at " + saved);
+  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toBe("plan: already on the board at " + saved);
   expect(record.commits.get(saved!)?.parent).toBe(tip);
   expect(await phaseCommand(tree.root, ["tick", "beta", "1", "1.2"], phaseDeps({ ...checkout, env: {} }))).toContain("approval");
   expect(record.tip).toBe(saved);
@@ -124,71 +124,49 @@ test("transfer keeps original gate identity and redirects a deployment wait with
   expect(savedView).toContain("Dead end");
 });
 
-test("a tick racing the checked batch survives even though the plan version is unchanged", async () => {
+test("malformed priorities never change the plan", async () => {
   const { run, record } = fixture();
-  const changes = [{ moveRemainingTasks: { fromPhase: "2", toPhase: "1" } }];
-  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify({ planVersion: 1, changes })));
-  const rival = phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail", done: true, evidence: "rival" })] });
-  record.racerBeforeNextPush = () => seedRecord(record, { "specs/alpha/phases/2.json": rival });
-  expect(await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply")).toContain("changed");
-  expect(await run("show", "alpha", "--phase", "2", "--json")).toContain("rival");
-  expect(await run("show", "alpha", "--phase", "1", "--json")).not.toContain("2.1");
-});
-
-test("a lost reply followed by a fresh apply confirms the one batch without repeating it", async () => {
-  const { run, record } = fixture();
-  const draft = { planVersion: 1, preferredOrder: [{ phases: ["2"] }, { phases: ["1"] }],
-    changes: [{ changeTask: { phase: "2", action: "add", texts: ["Prepare hosting"] } }] };
-  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify(draft)));
-  const apply = () => run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
-  const push = record.push;
-  record.push = (commit, lease) => {
-    push(commit, lease);
-    record.offline = true;
-    return { kind: "offline", reason: "reply lost" };
-  };
-  expect(await apply()).toContain("unconfirmed");
-  record.offline = false;
-  const tip = record.tip;
-  expect(await apply()).toContain("confirmed");
-  expect(record.tip).toBe(tip);
-  expect(JSON.parse(await run("show", "alpha", "--phase", "2", "--json"))).toMatchObject({
-    planVersion: 2, preferredOrder: [["2"], ["1"]], phases: [{ tasks: [expect.anything(), expect.objectContaining({ text: "Prepare hosting" })] }],
-  });
-});
-
-test("a late assignment blocks a reviewed edit and malformed priorities never change the plan", async () => {
-  const { run, record, runner } = fixture();
   const tip = record.tip;
   const preview = (draft: object) => run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, ...draft })));
   expect(await preview({ preferredOrder: [{ phases: ["2","2"] }] })).toContain("Duplicate");
   expect(await preview({ preferredOrder: [{ phases: ["other"] }] })).toContain("known phase");
-  const reviewed = await preview({ changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] });
-  holdInHub(gitAt(tree.root, runner), claim({ phase: "2" }));
-  expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
   expect(record.tip).toBe(tip);
 });
 
-test("show has other machines' claims from the last round, and a change asks origin again before it is saved", async () => {
+test("a phase somebody works on can change: only the board is pushed, their claim stays, and the author hears who works there", async () => {
+  const { run, record, runner, claims } = fixture();
+  const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, preferredOrder: [{ phases: ["2"] }, { phases: ["1"] }], changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] })));
+  const theirs = claim({ phase: "2", sessionId: "peer" }), prepared = valueOf(claims.prepare({ claim: theirs, holder: { user: "taras", host: "taras-mac" } }));
+  claims.push(prepared, { kind: "absent" });
+  holdInHub(gitAt(tree.root, runner), theirs);
+  const pushes: string[] = [], git = runner.run;
+  runner.run = (argv, options) => {
+    if (argv[1] === "push") pushes.push(...argv.slice(argv.indexOf("origin") + 1));
+    return git(argv, options);
+  };
+  const answer = await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply");
+  expect(answer.split("\n").at(-1)).toMatch(/^plan: saved/);
+  expect(answer).toContain("Phase 2 of alpha is worked on by");
+  expect(recordPhaseOf(record, "alpha", "2")).toMatchObject({ title: "Collect" });
+  expect(JSON.parse(await run("show", "alpha", "--json"))).toMatchObject({ planVersion: 2, preferredOrder: [["2"], ["1"]] });
+  expect([pushes, [...claims.refs.values()].map(({ sha }) => sha)]).toEqual([[], [prepared.sha]]);
+});
+
+test("show has other machines' claims from the last round, and neither it nor a change asks origin for them", async () => {
   using home = hubFolder();
   const before = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
   try {
-    const { run, record, commonDir, onOrigin } = fixture();
+    const { run, commonDir, onOrigin } = fixture();
     const elsewhere = fakeOrigin(), hub = home.open();
     const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
     const lease = valueOf(bookkeeping.takeLease(hub, "sync", "me", 1, 1_000))!;
     storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0, true);
     bookkeeping.markRead(hub, project, { claims: 1 }, lease);
     expect(await run("show", "alpha")).toMatch(/^1 .* at taras@taras-mac/m);
+    const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "1", fields: { title: "Collect" } } }] })));
+    expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toMatch(/taras@taras-mac.*hear of the change as news\.\nplan: saved/);
     expect(onOrigin.asked).toBe(0);
-
-    const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] })));
-    const taken = `tree 1\n\n${elsewhere.take("taras", "alpha", "2")!.body}`, sha = "b".repeat(40);
-    Object.assign(onOrigin, { listed: `${sha}\trefs/spec-claims/alpha/2\n`, commits: `${sha} commit ${Buffer.byteLength(taken)}\n${taken}\n` });
-    const tip = record.tip;
-    expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
-    expect(record.tip).toBe(tip);
   } finally {
     if (before === undefined) delete process.env.SPEC_HUB;
     else process.env.SPEC_HUB = before;
@@ -204,7 +182,7 @@ test("a frozen layout and unanswered questions cannot be bypassed through a batc
   const preview = (changes: object[]) => run("revise", "alpha", "--file", tree.write("changes.json", JSON.stringify({ planVersion: 1, changes })));
   expect(await preview([{ setPhase: { phase: "1", fields: { pr: "B" } } }])).toContain("frozen");
   expect(await preview([{ moveRemainingTasks: { fromPhase: "1", toPhase: "2" } }])).toContain("Conflicting open");
-  expect(await preview([{ changeTask: { phase: "1", action: "drop", task: "1.1" } }])).toContain("protected approval");
+  expect(await preview([{ changeTask: { phase: "1", action: "drop", task: "1.1" } }])).toContain("Protected approval");
   expect(record.tip).toBe(tip);
 });
 

@@ -133,7 +133,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
   const { commonDir, toplevel = dirname(commonDir), defaultBranch = "main", branch = "feat/x", head = STUB_HEAD, ident = "spec-tests" } = options;
   const identity = { stdout: `${ident} <spec-tests@example.com> 1762992000 +0000\n` };
   const line = (stdout: string): Partial<RunResult> => ({ stdout: `${stdout}\n` });
-  return strictRunner([
+  const strict = strictRunner([
     ...(options.answers ?? []),
     [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], line(commonDir)],
     [["git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], line(toplevel + "\n" + commonDir)],
@@ -149,8 +149,14 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "remote"], line("origin")],
     [["git", "remote", "get-url", "origin"], line(STUB_ORIGIN)],
     [["git", "rev-list", "--count", "HEAD", "--not", "--remotes", HELD_COMMITS], line("0")],
+    // It never fetched main. `answers` says where main is.
+    [["git", "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${defaultBranch}^{commit}`], { code: 1 }],
   ]);
+  return { calls: strict.calls, run: (argv, runOptions) => looksForEdits(argv) ? { code: 0, stdout: "", stderr: "" } : strict.run(argv, runOptions) };
 }
+
+// Nothing was edited here, and Git doesn't know a file that main lacks (workspaces/edited-here.ts).
+const looksForEdits = (argv: readonly string[]) => argv.includes("--merge-base") || argv.slice(0, 4).join(" ") === "git ls-files -z --";
 
 // What publish/snapshot.ts asks to pin a branch that origin has at `tip`.
 export function publishedBranch(branch: string, tip: string): CannedRuns {

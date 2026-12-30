@@ -20,7 +20,8 @@ import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { remoteDocuments } from "../claims/on-this-computer";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
 import { hostname } from "node:os";
-import { lookAtFolders, startReads, type FolderLook, type SeenSession, type StartedReads } from "./folder-look";
+import { lookAtFolders, type FolderLook, type ReadNow, type SeenSession } from "./folder-look";
+import { startReads, type StartedReads } from "../workspaces/shared-look";
 import { mainAhead } from "./main-ahead";
 import { mainBehind } from "./main-behind";
 import { readSessions, registeredSources, SESSION_KEPT_DAYS } from "../sessions/list";
@@ -43,14 +44,17 @@ import { docsOf, type AnySpec } from "../core/spec-docs";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-// `local`: only what this clone has, without the hub or sessions.
-export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[] }
+// `local`: only what this clone has, and what is remembered of its folders. It asks no sessions and saves nothing.
+// `names`: only what these specs need. `readNow`: which folders are read whatever is remembered of them. `onlyShows`: nobody
+// starts work by it, so it takes the newest main that this clone has.
+// `turnsLater`: somebody waits, so folders whose turn has come are read behind it.
+export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow; onlyShows?: boolean; turnsLater?: boolean }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
 type ProjectInputs = Omit<BoardInputs, "sessions" | "claims" | "ownSessionId">;
 export interface RuntimeBoardInputs extends ProjectInputs, RuntimeBoardClaimInputs { cloudPushes?: Shared["cloudPushes"]; cloudProviders?: Shared["cloudProviders"] }
-export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readBaseStates" | "now"> {
+export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readBaseStates" | "now" | "worktrees"> {
   asyncRunner: AsyncRunner;
 }
 
@@ -64,8 +68,8 @@ interface BoardBase {
   now: Date;
   mainline: Mainline;
   shared?: Shared;
-  // Absent: this board remembers nothing about folders.
-  started?: StartedReads;
+  trees: readonly Workspace[];
+  started: StartedReads | "all";
   // Absent: nobody asked for PRs.
   lists?: Promise<Lists>;
 }
@@ -79,14 +83,15 @@ export function boardMe(projectDir: string, runner: Runner): string | undefined 
 }
 
 // `origin` asks the remote itself, for what is published by it.
-interface RuntimeBoardRequest extends BoardRequest { from?: "origin"; purpose?: "published-status" }
+// Only for showing.
+interface RuntimeBoardRequest extends Omit<BoardRequest, "readNow"> { from?: "origin"; purpose?: "published-status" }
 
 // A board shows what the hub has (sync/bring-up-to-date.ts refreshes it before) and writes nothing.
 export async function loadRuntimeBoardInputs(
   projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
   const { local } = request;
-  const start = await loadBoardBase(projectDir, request, runners, now);
+  const start = await loadBoardBase(projectDir, { ...request, readNow: "own", onlyShows: !request.from }, runners, now);
   if (!start.ok) return start;
   if (!request.from) runners = localGitReaders(runners);
   const { mainline, shared } = start.value;
@@ -100,17 +105,18 @@ export async function loadRuntimeBoardInputs(
     readers: local ? [] : runners.readers,
     // Without a hub nobody else's claims are known, and the board says so.
     remote: request.from ? runners.remote : shared && runners.remote && { ...runners.remote, known: remoteDocuments(shared.claims, runners.remote.legacySource) },
+    worktrees: start.value.trees,
     readBaseStates: async () => ({ ok: true, value: mainline.states }),
     now: () => now.toISOString(),
   });
   if (!observed.ok) return observed;
-  const { worktrees, claimedWorktreePaths, snapshot } = observed.value;
+  const { claimedWorktreePaths, snapshot } = observed.value;
   // An app that can't be asked shows by its document, or when its folder's turn comes.
   const seen = !snapshot.coverage.some(({ state }) => state !== "unavailable") ? undefined
     : snapshot.sessions.map(({ cwd, status, changedAt }) => ({ cwd, busy: status === "busy", at: Date.parse(changedAt) }));
-  const folders = await foldersOf(start.value, worktrees, claimedWorktreePaths, seen, runners.asyncRunner);
+  const folders = await foldersOf(start.value, claimedWorktreePaths, seen, runners.asyncRunner);
   if (!folders.ok) return folders;
-  const project = await projectInputs(start.value, folders.value, worktrees);
+  const project = await projectInputs(start.value, folders.value);
   if (local) {
     const states = [project, ...project.workspaces].flatMap(view => [...view.states.values()]);
     const problem = planProblem(project.plans, states.map(state => state.spec));
@@ -119,28 +125,26 @@ export async function loadRuntimeBoardInputs(
   return { ok: true, value: { ...project, ...observed.value, ...(shared && { cloudPushes: shared.cloudPushes, cloudProviders: shared.cloudProviders }) } };
 }
 
-async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names }: RuntimeBoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, from: asked, purpose, names, readNow, onlyShows, turnsLater }: RuntimeBoardRequest & BoardRequest, { runner, asyncRunner }: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const from: ReadFrom = local ? "clone" : asked ?? "hub";
   if (local) runner = localGitReaders({ runner, asyncRunner }).runner;
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
   const git = gitAt(projectDir, runner);
-  const started = from === "hub" && !names ? startedReads(git, projectDir, localGitReaders({ runner, asyncRunner }).asyncRunner, now) : undefined;
+  const trees = loadWorkspaces(git);
+  if (!trees.ok) return trees;
+  const started = readNow === "all" ? readNow : startReads({ git, asyncRunner: localGitReaders({ runner, asyncRunner }).asyncRunner, now: now.getTime(), trees: trees.value, saves: from === "hub", turnsLater,
+    ...(readNow === "own" && { own: checkoutRoot(git, projectDir) }) });
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
-  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, names: names?.length ? names : undefined, ...(shared && { shared }) });
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, onlyShows, names: names?.length ? names : undefined, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
   const { nodes } = mainline.value;
   const peers = new Set(nodes.keys());
   const scanNames = names && [...new Set(names.flatMap(name => [name, ...inFlightOverlaps(nodes, name, peers).map(o => o.other)]))];
   const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
-  return { ok: true, value: { named: !!names?.length, scanNames, projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
-}
-
-function startedReads(git: Git, projectDir: string, asyncRunner: AsyncRunner, now: Date): StartedReads | undefined {
-  const trees = loadWorkspaces(git);
-  return trees.ok ? startReads({ git, asyncRunner, now, trees: trees.value, own: checkoutRoot(git, projectDir) }) : undefined;
+  return { ok: true, value: { named: !!names?.length, scanNames, projectDir, git: reading, now, mainline: mainline.value, started, trees: trees.value, ...(shared && { shared }), ...(lists && { lists }) } };
 }
 
 // What GitHub said last stays good without a new answer. The board then says from when it is.
@@ -155,17 +159,15 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   if (!start.ok) return start;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner), request.ownSessionId);
   const { asyncRunner } = localGitReaders(runners);
-  const { git, shared, mainline: { states } } = start.value;
-  const trees = loadWorkspaces(git);
-  const local = withLeftWork(heldClaims(git, { own: request.ownSessionId, sessions: sessions === "local" ? LOCAL_LIVENESS : sessions, baseStates: states, worktrees: trees }), localGitReaders(runners).runner);
+  const { git, shared, trees, mainline: { states } } = start.value;
+  const local = withLeftWork(heldClaims(git, { own: request.ownSessionId, sessions: sessions === "local" ? LOCAL_LIVENESS : sessions, baseStates: states, worktrees: { ok: true, value: trees } }), localGitReaders(runners).runner);
   if (shared && !shared.claims.ok) return shared.claims;
   const known = shared?.claims.ok ? shared.claims.value : [];
   const forceLive = new Set(local.map((held) => held.claim.workspace));
   const seen = sessions === "local" || !sessions.ok ? undefined : sessions.value.map(({ cwd, status, updatedAt }) => ({ cwd, busy: status === "busy", at: updatedAt.getTime() }));
-  if (!trees.ok) return trees;
-  const folders = await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner);
+  const folders = await foldersOf(start.value, forceLive, seen, asyncRunner);
   if (!folders.ok) return folders;
-  const project = await projectInputs(start.value, folders.value, trees.value);
+  const project = await projectInputs(start.value, folders.value);
   return { ok: true, value: {
     ...project,
     sessions,
@@ -174,12 +176,13 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   } };
 }
 
-function foldersOf({ git, now, scanNames, mainline: { base, plans }, shared, started }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
+function foldersOf({ git, now, scanNames, mainline: { base, plans, states }, shared, started, trees }: BoardBase, forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
   return lookAtFolders({ git, asyncRunner, names: scanNames, now, trees, forceLive, sessions, baseSha: base.sha, thisHost: hostname(),
-    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], ...(started && { started }) });
+    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], started,
+    ...(started === "all" && { specRoots: [...states.values()].map(({ spec }) => dirname(spec.path)) }) });
 }
 
-async function projectInputs({ named, projectDir, git, mainline, shared, lists: asked }: BoardBase, { scans, counts, sessionDocs, oldestCheck, incomplete }: FolderLook, trees: readonly Workspace[]): Promise<ProjectInputs> {
+async function projectInputs({ named, projectDir, git, mainline, shared, lists: asked, trees }: BoardBase, { scans, counts, sessionDocs, oldestCheck, incomplete }: FolderLook): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
   const ahead = !named && mainAhead(git, base);
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);

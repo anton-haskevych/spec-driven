@@ -7,7 +7,7 @@ import { settlePublished } from "./live-policy";
 import { bookkeeping, change } from "../hub/change";
 import { newestEvent } from "../hub/events";
 import { LEASE_LOST } from "../hub/lease";
-import { openHub, read, type Hub } from "../hub/open";
+import { openHub, type Hub } from "../hub/open";
 import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
 import { sharedBranches } from "../plan/shared-branches";
@@ -21,9 +21,12 @@ import { recordReadPortOn } from "../record/read";
 import { forgetOldListeners } from "../sessions/listeners";
 import { loadWorkspaces } from "../workspaces/list";
 import { readRemote } from "./fetch";
+import { freshnessOf, type Freshness } from "./freshness";
+import { isWorkMissing } from "./left-work";
 import { followMain, type Clone } from "./main-folder";
+import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
-import { PULLS_EVERY_MS, roundDue } from "./rules";
+import { leftDue, PULLS_EVERY_MS, roundDue } from "./rules";
 import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
 
@@ -35,19 +38,6 @@ const LOOK_AGAIN_MS = 50;
 const ROUNDS_FOR_ONE_NEED = 3;
 
 export const NO_ORIGIN = "this project has no origin";
-
-export interface Freshness {
-  // When the last round began and what went wrong, since when.
-  tried?: number;
-  problem?: { text: string; since: number };
-  // When each part was read. 0: never.
-  record: number;
-  claims: number;
-  pulls: number;
-  // Why GitHub didn't answer when it was last asked.
-  pullsProblem?: string;
-  releaseProblem?: string;
-}
 
 export interface Need {
   // How old the board and the claims may be.
@@ -67,6 +57,8 @@ export interface Upkeep {
   project: string;
   // Runs a round when one is due and nobody else is at it. Never fails. False: the hub is older than what was needed.
   refresh(need: Need): Promise<boolean>;
+  // Puts what GitHub decided onto the board. It compares all of it each time, so one that was missed comes with the next.
+  settle(): Promise<void>;
   // For a session that waits: also moves this clone's main folder along. A command that only looks changes no files.
   current(need: Need): Promise<void>;
   freshness(): Result<Freshness>;
@@ -78,9 +70,13 @@ export interface Upkeep {
 export interface UpkeepPorts extends RoundPorts {
   follow(hub: Hub, main: { name: string; tip: string }): Promise<void>;
   pause(ms: number): Promise<void>;
-  // Puts what GitHub decided about the board's PRs onto the board. After the round and without its lease, because it takes as
-  // long as the remote does.
+  // Puts what GitHub decided about the board's PRs onto the board. Without the lease of a round, because it takes as long as
+  // the remote does.
   settle(hub: Hub, at: number): Promise<void | string>;
+  // Starts a process that does it. Whoever found the news goes on.
+  settleSoon(): void;
+  // The same for the work of others that a round found and that isn't in this clone yet.
+  bringSoon(hub: Hub): void;
   // Starts whoever sends what this computer still has to send, unless somebody does already.
   sendWhatIsLeft(hub: Hub): void;
 }
@@ -128,14 +124,16 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
       await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
       return settlePublished(hub, project, clone, port, main.value, at, now);
     },
+    settleSoon: () => void startLook(cwd, { settle: true }),
+    bringSoon: (hub) => { if (isWorkMissing(hub, project, git)) void startLook(cwd, { bring: [] }); },
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());
-      const cloud = cloudBranches(hub, project);
+      const cloud = cloudBranches(hub, project), seen = freshnessOf(hub, project);
       // Without them a worker that pushed would look as if it never came.
       if (!cloud.ok) return cloud;
-      const state = await readRemote({ cwd, git, network }, { folders: branches(), cloud: cloud.value }, known);
+      const state = await readRemote({ cwd, git, network }, { folders: branches(), cloud: cloud.value, left: !seen.ok || leftDue({ left: seen.value.left }, began.getTime(), 0) }, known);
       if (state.ok && state.value.tracked) recordReadPortOn(git, port).markFetched(began);
       return state;
     },
@@ -152,16 +150,20 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const before = freshness();
     const newEnough = await rounds(need);
     const now = freshness();
-    if (need.writes !== false && before.ok && now.ok && !now.value.problem && !now.value.pullsProblem && now.value.pulls > before.value.pulls) {
-      const at = now.value.pulls;
-      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
-      change(hub, db => {
-        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
-        return { ok: true, value: undefined, events: "bookkeeping" };
-      });
-    }
+    if (need.writes !== false && before.ok && now.ok && isSettleable(now.value) && now.value.pulls > before.value.pulls) ports.settleSoon();
+    if (before.ok && now.ok && now.value.left > before.value.left) ports.bringSoon(hub);
     if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
+  }
+  async function settle(): Promise<void> {
+    const seen = freshness();
+    if (!seen.ok || !isSettleable(seen.value)) return;
+    const at = seen.value.pulls;
+    const reason = await ports.settle(hub, at).catch(() => "release observation failed");
+    change(hub, db => {
+      db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
+      return { ok: true, value: undefined, events: "bookkeeping" };
+    });
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();
@@ -170,7 +172,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
       const seen = freshness();
       if (!seen.ok) return false;
       const { tried, problem, record, claims } = seen.value;
-      const due = roundDue({ now: ports.now(), every, tried, problem: !!problem, read: Math.min(record, claims), ...(after !== undefined && { after }) });
+      const due = roundDue({ now: ports.now(), every, tried, problem: !!problem, read: Math.min(record, claims), ...(after !== undefined && { after }) }) || leftDue(seen.value, ports.now(), every);
       if (!due || done === ROUNDS_FOR_ONE_NEED || (done > 0 && newEnough(seen.value))) return newEnough(seen.value);
       if (await oneRound(hub, project, holder, ports, pulls)) done++;
       else if (ports.now() - began >= patience) return newEnough(seen.value);
@@ -178,7 +180,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     }
   }
   return {
-    hub, project, freshness, refresh,
+    hub, project, freshness, refresh, settle,
     news() {
       const newest = newestEvent(hub, project);
       return newest.ok ? newest.value : 0;
@@ -195,6 +197,9 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   };
 }
 
+// Never by old answers.
+const isSettleable = ({ problem, pullsProblem, pulls }: Freshness) => !problem && !pullsProblem && pulls > 0;
+
 // False: somebody else is at it.
 async function oneRound(hub: Hub, project: string, holder: string, ports: RoundPorts, pullsEvery: number): Promise<boolean> {
   const at = ports.now();
@@ -208,23 +213,4 @@ async function oneRound(hub: Hub, project: string, holder: string, ports: RoundP
     bookkeeping.giveBackLease(hub, lease.value);
   }
   return true;
-}
-
-interface Row {
-  tried: number | null;
-  problem: string | null;
-  since: number | null;
-  record: number | null;
-  claims: number | null;
-  pulls: number | null;
-  pullsProblem: string | null;
-  releaseProblem: string | null;
-}
-
-function freshnessOf(hub: Hub, project: string): Result<Freshness> {
-  const found = read(hub, (db) => db.query<Row, [string]>(`SELECT tried_at AS tried, problem, problem_since AS since, record_at AS record,
-    claims_at AS claims, prs_at AS pulls, prs_problem AS pullsProblem, release_problem AS releaseProblem FROM synced WHERE project = ?`).get(project));
-  if (!found.ok) return found;
-  const { tried, problem, since, record, claims, pulls, pullsProblem, releaseProblem } = found.value ?? {};
-  return { ok: true, value: { ...(tried && { tried }), ...(problem && { problem: { text: problem, since: since ?? 0 } }), record: record ?? 0, claims: claims ?? 0, pulls: pulls ?? 0, ...(pullsProblem && { pullsProblem }), ...(releaseProblem && { releaseProblem }) } };
 }

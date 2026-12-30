@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { projectWaits } from "../plan/wait-graph";
 import type { WaitGraph } from "../ready/work-waits";
 import { existsSync } from "node:fs";
@@ -9,7 +10,7 @@ import type { SpecFolder } from "../core/spec-folders";
 import { graphIssues } from "../graph/checks";
 import { isoDay } from "../core/schedule";
 import { allowedStatuses } from "../core/taxonomy";
-import { loadNodes, type SpecNode } from "../graph/nodes";
+import type { SpecNode } from "../graph/nodes";
 import { loadGates } from "../playbook/gates";
 import { loadPlaybooks } from "../playbook/playbooks";
 import type { PlanSource } from "../plan/read-plans";
@@ -29,7 +30,7 @@ import { checkSpecMeta } from "./spec-meta";
 export interface DoctorContext {
   projectDir: string;
   statuses: readonly string[];
-  nodes: ReadonlyMap<string, SpecNode>;
+  nodes: ReadonlyMap<string, SpecNode<AnySpec>>;
   gates?: ReadonlyMap<string, string[]>;
   today: string;
   playbooks: ReadonlySet<string>;
@@ -38,7 +39,7 @@ export interface DoctorContext {
   waits?: () => WaitGraph;
 }
 
-export function doctorContext(projectDir: string, plans: PlanSource, { nodes = loadNodes(projectDir, plans), readOnlyBoard }: { nodes?: DoctorContext["nodes"]; readOnlyBoard?: boolean } = {}): DoctorContext {
+export function doctorContext(projectDir: string, plans: PlanSource, { nodes, readOnlyBoard }: { nodes: DoctorContext["nodes"]; readOnlyBoard?: boolean }): DoctorContext {
   let graph: WaitGraph | undefined;
   return { projectDir, waits: () => graph ??= projectWaits(nodes, plans.state), statuses: allowedStatuses(projectDir), nodes, gates: loadGates(projectDir), today: isoDay(new Date()),
     playbooks: new Set(loadPlaybooks(projectDir).map(({ name }) => name)), plans, readOnlyBoard };

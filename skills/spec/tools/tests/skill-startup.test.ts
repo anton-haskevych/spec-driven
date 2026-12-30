@@ -21,7 +21,7 @@ test("a bare name or automatic pick enters the resolved job before registration"
 
 test("only authorized work continues from Stage B to execution", () => {
   expect(orientation?.split("## Stage A")[0]).toMatch(/wait.*context.only.*stop.*placement/is);
-  expect(loading).toMatch(/Context only.*stop.*overview.*execute.md#1-load-the-principles/is);
+  expect(loading).toMatch(/Context only.*stop.*authorized work.*execute.md#1-load-the-principles/is);
   const opening = execute.split("## 0. Entry")[0];
   expect(opening).toMatch(/merge.back.*hand off.*task.*evidence.*recon.*preflight.*code council/is);
   expect(read("handoff.md").split("## 0.")[0]).toMatch(/update.*pending.*commit.*finish/is);

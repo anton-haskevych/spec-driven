@@ -26,13 +26,16 @@ test("an old published policy cannot authorize the record retry", () => {
 
 test("fresh PRs after a failed Git round never authorize settlement, and a deferred reason stays readable", async () => {
   using folder = hubFolder();
-  let at = 100000, calls = 0;
+  let at = 100000, started = 0, calls = 0;
   const ports = originPorts(fakeOrigin(), () => at), remote = ports.remote;
   const upkeep = upkeepOn(folder.open(), "p", { ...ports, remote: async known => at === 100000 ? { ok: false, reason: "offline" } : remote(known),
-    settle: async () => { calls++; return "release pending"; } });
+    settleSoon: () => void started++, settle: async () => { calls++; return "release pending"; } });
   await upkeep.refresh({ every: 0 });
-  expect(calls).toBe(0);
+  await upkeep.settle();
+  expect({ started, calls }).toEqual({ started: 0, calls: 0 });
   at += 80000;
   await upkeep.refresh({ every: 0 });
+  expect({ started, calls }, "whoever found the news doesn't settle it").toEqual({ started: 1, calls: 0 });
+  await upkeep.settle();
   expect(valueOf(upkeep.freshness()).releaseProblem).toBe("release pending");
 });

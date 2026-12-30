@@ -141,6 +141,44 @@ test.each([ALPHA, BETA])("cloud starts tied on time wait one hour from the first
   expect(world.cloud.trouble(world.now()).dead?.id).toBe(alpha.id);
 });
 
+test("a later start lifts the hold once a round saw its push, before the crew that sent it brings it home", async () => {
+  const world = withMorePhases(crewsThatFill());
+  const there = () => world.store.read().workers.filter(({ cloud, run, state }) => cloud && run === ALPHA && state === "started").map(({ target }) => target);
+  const steps: FillingEvent[] = [
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 5, luck: "answer lost", arrives: false },
+    { what: "wait", seconds: 1900 },
+    { what: "bad tick", crew: BETA, nth: 0, luck: "answer lost" },
+    { what: "cloud", which: 0, does: "claims" },
+    // This tick sees the push of beta's worker when it reads the board. Beta itself has not looked since.
+    { what: "whole tick", crew: ALPHA },
+  ];
+  for (const step of steps) await withFilling.apply(world, step);
+  expect(world.cloud.rows().find(({ run }) => run === BETA)?.cloud?.carried).toBeUndefined();
+  expect(there()).toHaveLength(2);
+  expect(world.violations).toEqual([]);
+});
+
+test.each([/^claim alpha execute 1$/, /^claim alpha execute 2$/])("a start that was past its last look goes on when another machine dies meanwhile (%s)", async (until) => {
+  const world = withMorePhases(crewsThatFill()), job = await world.tick(ALPHA);
+  while (job.state === "waiting" && !until.test(job.call)) await world.jobs.advance(job.id);
+  await withFilling.apply(world, { what: "setup breaks", crew: ALPHA });
+  expect(world.cloud.rows().some(({ state }) => state === "ended")).toBe(true);
+  await world.jobs.finish(job.id);
+  expect(world.violations).toEqual([]);
+});
+
+test("a folder that the look finds free is used in the same tick, also when a cloud worker finished before the look", async () => {
+  await play<FillingEvent>(withMorePhases(crewsThatFill()), [
+    { what: "setup breaks", crew: ALPHA },
+    { what: "session", which: 2, does: "asks" },
+    { what: "whole tick", crew: BETA },
+    // A person goes on in the folder of phase 3 and closes it once everything is calm.
+    { what: "by hand", which: 0 },
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "dies", arrives: false },
+    { what: "cloud", which: 0, does: "claims" },
+  ], withFilling);
+});
+
 test("a cloud start reserved during another crew's pause can go through after the hour", async () => {
   const world = withMorePhases(crewsThatFill());
   await play<FillingEvent>(world, [
@@ -157,6 +195,38 @@ test("a cloud start reserved during another crew's pause can go through after th
   const first = rows.find(row => row.run === ALPHA)!;
   expect(first.madeAt).toBeLessThan(expiry);
   expect(first.sentAt!).toBeGreaterThanOrEqual(expiry);
+});
+
+// Shortest steps that random orders found, with their SIM_SEED.
+test.each<[string, FillingEvent[]]>([
+  ["a phase whose resumed worker is gone again starts with the first delivery that lands (224310324)", [
+    { what: "setup breaks", crew: ALPHA },
+    { what: "session", which: 2, does: "leaves edits" },
+    { what: "wait", seconds: 1900 },
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "refused", arrives: false },
+    { what: "whole tick", crew: BETA },
+    { what: "by hand", which: 0 },
+    { what: "bad tick", crew: ALPHA, nth: 0, luck: "dies" },
+  ]],
+  ["a push of another crew's worker shows that machines come up, before that crew brings it home (706879120)", [
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 5, luck: "answer lost", arrives: false },
+    { what: "wait", seconds: 1900 },
+    { what: "whole tick", crew: BETA },
+    { what: "cloud", which: 0, does: "claims" },
+    { what: "whole tick", crew: ALPHA },
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "good", arrives: false },
+  ]],
+  ["the same for one that is told to stop (1005)", [
+    { what: "setup breaks", crew: ALPHA },
+    { what: "launch in the cloud", crew: ALPHA, which: 0, nth: 0, luck: "good", arrives: false },
+    { what: "leave", which: 0, why: "stopped", nth: 0, luck: "good" },
+    { what: "setup works" },
+    { what: "cloud", which: 2, does: "claims" },
+    { what: "whole tick", crew: BETA },
+    { what: "cloud", which: 0, does: "claims" },
+  ]],
+])("%s", async (_, steps) => {
+  await play(withMorePhases(crewsThatFill()), steps, withFilling);
 });
 
 test("whatever happens in whatever order, no crew sends more than its number, no phase goes there twice by itself, and everything gets done", async () => {

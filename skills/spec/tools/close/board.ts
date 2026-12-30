@@ -1,11 +1,11 @@
 import { readCardDoc } from "../cards/card-doc";
 import { refsTo } from "../cards/cover";
-import { isCardCommand, readCardIntent } from "../cards/intents";
+import { readCardIntent } from "../cards/intents";
 import { cardDocPath } from "../cards/paths";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { waitingHere } from "../record/changes-here";
-import { isPlainObject } from "../record/document";
+import { kindOf, namedSpecs } from "../record/change-kinds";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
 
@@ -36,11 +36,21 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
   return { ok: true, value: waiting };
 }
 
-export function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
-  if (!isCardCommand(command)) {
-    if (!isPlainObject(args) || typeof args.spec !== "string" || !args.spec.trim() || args.spec.trim() !== args.spec) return undefined;
-    return args.spec === spec;
+export function affectsSpec(change: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
+  const { args, command } = change, about = kindOf(command)?.about ?? "spec";
+  switch (about) {
+    case "spec": return isAbout(change, spec);
+    case "session": return false;
+    case "card": return cardAffectsSpec(args, spec, view);
   }
+}
+
+function isAbout(change: UnsentChange, spec: string): boolean | undefined {
+  const named = namedSpecs(change);
+  return !named.length || named.some((each) => !each.trim() || each.trim() !== each) ? undefined : named.includes(spec);
+}
+
+function cardAffectsSpec(args: unknown, spec: string, view?: RecordView): boolean | undefined {
   const card = readCardIntent(args);
   if (!card) return undefined;
   if (card.action === "tag-set") return false;

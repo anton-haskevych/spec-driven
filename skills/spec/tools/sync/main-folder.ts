@@ -1,4 +1,5 @@
-import { FETCH_COMMITS, hasCommit } from "../core/bring-commit";
+import { hasCommit } from "../core/local-commits";
+import { FETCH_COMMITS } from "../core/remote-git";
 import { counted } from "../core/counted";
 import { distanceFrom } from "../core/fast-forward";
 import { gitAt, type Git } from "../core/git";

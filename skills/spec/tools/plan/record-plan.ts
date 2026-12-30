@@ -20,6 +20,8 @@ export interface PlannedIntent {
   command: PlanCommand;
   args: object;
   saving?: Saving;
+  // Its arguments once the plan gave the new phases their numbers.
+  settled?(added: PhaseDoc[]): object;
   plan(see: (seen: ChangeSeen) => void): RecordPlan;
 }
 
@@ -31,7 +33,7 @@ export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, jo
   const dryRun = intent.plan((seen) => (local = seen))(view ?? viewOfPlan(joined));
   if ("refused" in dryRun) return { kind: "invalid", reason: dryRun.refused };
   let seen: ChangeSeen | undefined;
-  const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)), intent.saving);
+  const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)), { ...intent.saving, ...(intent.settled && { settledArgs: () => intent.settled!(seen?.added ?? []) }) });
   if (!written) return NO_ORIGIN;
   switch (written.kind) {
     case "saved":
@@ -58,9 +60,12 @@ function viewOfPlan(plan: JoinedPlan) {
 // A new phase's prose stays a file: its template, with the tasks left to the board.
 function withProse(spec: SpecFolder, seen: ChangeSeen | undefined, command: string): string {
   const line = seen?.line ?? `${command}: done`;
-  const written = (seen?.added ?? []).filter((phase) => writeProse(spec, phase));
-  if (written.length === 0) return line;
-  return `${line}\nWrote ${written.map((phase) => phase.file).join(", ")}: fill in the Goal, Outcome and files to touch, and commit.`;
+  return [line, ...writtenProse(spec, seen?.added ?? [])].join("\n");
+}
+
+export function writtenProse(spec: SpecFolder, added: readonly PhaseDoc[]): string[] {
+  const written = added.filter((phase) => writeProse(spec, phase));
+  return written.length ? [`Wrote ${written.map((phase) => phase.file).join(", ")}: fill in the Goal, Outcome and files to touch, and commit.`] : [];
 }
 
 function writeProse(spec: SpecFolder, phase: PhaseDoc): boolean {

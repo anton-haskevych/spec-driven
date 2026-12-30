@@ -5,6 +5,8 @@ import { viewOf } from "./fake-record";
 const SAMPLES: Record<PlanCommand, object> = {
   addWork: { spec: "s", title: "T", edges: { work: "setup", needs: ["1"], why: { "1": "host" } }, tasks: ["x"] },
   add: { spec: "s", title: "T", edges: { needs: ["1"], pr: "B", code: false }, tasks: ["x"] },
+  addPlaced: { spec: "s", title: "T", edges: {}, tasks: ["x"], at: { id: "8", file: "phases/phase-8-t.md" } },
+  splitPlaced: { spec: "s", id: "3", titles: ["Rest"], items: [["3.1"]], at: [{ id: "3a", file: "phases/phase-3a-rest.md" }] },
   splitWork: { spec: "s", id: "3", titles: ["Rest"], items: [["3.1", "3.2"]] },
   moveWork: { spec: "s", tasks: ["3.1"], to: "4", from: "3" },
   split: { spec: "s", id: "3", titles: ["Rest"], items: [[1, 2]] },

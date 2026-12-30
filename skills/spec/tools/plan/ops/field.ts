@@ -1,4 +1,5 @@
 import { hasFinishedStatus } from "../../graph/nodes";
+import type { ChangeKindName } from "../../record/change-kinds";
 import { LIVE_LAYOUT, supportsSpecLayout } from "../../record/layout";
 import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
@@ -17,8 +18,8 @@ export interface FieldIntent {
   focus?: "add" | "move" | "drop";
 }
 
-export const EXPLICIT_STATUS = "explicit-status";
-export const FIELD_COMMAND = "field";
+export const EXPLICIT_STATUS = "explicit-status" satisfies ChangeKindName;
+export const FIELD_COMMAND = "field" satisfies ChangeKindName;
 
 export function setsOpenStatus(intent: FieldIntent): boolean {
   return intent.key === "status" && (intent.value === null || !hasFinishedStatus({ status: intent.value }));

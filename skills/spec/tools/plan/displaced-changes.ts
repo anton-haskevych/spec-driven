@@ -1,3 +1,4 @@
+import { namesSpec } from "../record/change-kinds";
 import { phaseCommandName } from "../record/change-words";
 import { ago } from "../board/cells";
 import { isDeepStrictEqual } from "node:util";
@@ -32,15 +33,25 @@ export function corrections(changes: ChangesHere, command: string, args: unknown
     const saved = parseJson(earlier.args);
     if (!isPlainObject(saved) || !isPlainObject(args)) return [];
     if (phaseCommandName(command) === "tick") return saved.spec === args.spec && saved.task === args.task ? [earlier.id] : [];
+    if (command === "revise") return phasesOf(saved).every((phase) => phasesOf(args).includes(phase)) ? [earlier.id] : [];
     const { at: _then, ...original } = saved, { at: _now, ...current } = args;
     return isDeepStrictEqual(original, current) ? [earlier.id] : [];
   });
 }
 
+// The phases that a saved revision names. A new one is a correction only when it deals with all of them.
+function phasesOf({ spec, steps }: Record<string, unknown>): string[] {
+  const changes = Array.isArray(steps) ? steps.flatMap((step) => isPlainObject(step) && isPlainObject(step.change) ? Object.values(step.change) : []) : [];
+  return changes.flatMap((change) => {
+    if (!isPlainObject(change)) return [];
+    const { fromSpec = spec, toSpec = fromSpec } = change;
+    return [["phase", fromSpec], ["id", fromSpec], ["fromPhase", fromSpec], ["toPhase", toSpec]].flatMap(([key, name]) => typeof change[String(key)] === "string" ? [`${name}#${change[String(key)]}`] : []);
+  });
+}
+
 export const displacedLines = (changes: Pick<ChangesHere, "displaced"> | undefined, spec: string): string[] =>
   open(changes).flatMap((change) => {
-    const args = parseJson(change.args);
-    if (!isPlainObject(args) || args.spec !== spec) return [];
+    if (!namesSpec({ command: change.command, args: parseJson(change.args) }, spec)) return [];
     const advice = change.command === "note" ? SETTLES_IT : `\`record status\` shows all of it. ${CORRECT}`;
     return [`Kept on this computer and not on the board: ${about(change)} (${change.reason}). ${advice}`];
   });

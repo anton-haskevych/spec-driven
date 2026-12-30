@@ -37,12 +37,17 @@ export interface Seen {
   knowsNeeds: boolean;
 }
 
+// Another one for each thing a session begins to hear about. A hook then notes how it stands now, while nothing changed. If it
+// waited for a change, that one would be compared with a row that lacks it, and nobody would hear of it. The same goes for a
+// row that an older version wrote again.
+const HEARS = "details";
+
 export function seenBy(db: Database, hub: string, { project, spec, phase, told }: Omit<ListenerRow, "id">): Seen {
   const row = db.query<{ isKnown: number; remote: string | null; record: number | null; claims: number | null; tip: string | null; main: string | null; docs: string | null; holder: string | null }, [string, string, string | null]>(`SELECT
       EXISTS (SELECT 1 FROM projects WHERE id = ?1) AS isKnown, (SELECT remote FROM projects WHERE id = ?1) AS remote, record_at AS record, claims_at AS claims, record_tip AS tip, main_tip AS main, docs_tip AS docs,
       (SELECT json_array(session, machine, remote_sha) FROM claims WHERE project = ?1 AND spec = ?2 AND phase = ?3) AS holder
     FROM (SELECT 1) LEFT JOIN synced ON project = ?1`).get(project, spec, phase ?? null);
-  return { stamp: JSON.stringify([hub, row?.tip, row?.docs, row?.holder]), knowsNeeds: !row?.main || !!row.docs,
+  return { stamp: JSON.stringify([hub, row?.tip, row?.docs, row?.holder, HEARS]), knowsNeeds: !row?.main || !!row.docs,
     isRead: row?.isKnown ? !row.remote || (!!row.record && !!row.claims) : !told || told.hub === hub };
 }
 

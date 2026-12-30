@@ -78,11 +78,13 @@ This does not lower the load of the workers' own builds and tests.
 | Where fast answers come from | The hub that exists | A local server | Every session already shares the file. A server has to be kept alive. Anton first suggested one. Reopen it if a sync started on demand can't keep up |
 | Who searches worktrees | One search per project, its result in the hub | Each process, as today | Cost stops growing with the number of crews |
 | Trusting remembered folders | For looking only. Starting work checks again | Remembered facts everywhere | #191 chose fresh checks because old facts can hide a finished task or start a second worker |
+| A folder nobody could read | Unknown for everybody, tried again once a minute. A crew that waits for it looks again by itself | Read by each crew each time | One slow folder cost every look 10 s, and a quiet crew never came back to it |
 | Clashing edits | What arrives last counts, both are told | Refuse the second | No clash is known to have happened. Anton prefers telling to blocking |
 | Locks during a plan change | None | Keep them in the background | Same reason. They also cost one LFS request each |
 | Files of a new phase | Written here and published like any document, as `phase add` does | Delivered before the board change, or together as today | The file starts as an empty template, so nobody waits for anything. One delivery fewer, and the board push needs no hooks |
-| Number of a new phase | Given when the change is saved | Given again when it arrives | A number that changes on the way parts the phase from its text and its tasks |
+| Number of a new phase | Given when the change is saved, for a revision at its preview | Given again when it arrives | A number that changes on the way parts the phase from its text and its tasks |
 | Several crews looking at once | They take turns per folder | One shared search they wait for | Remembered facts are enough for looking. Only a start needs fresh ones, for its spec and those that share its files |
+| Folders whose turn has come | Read by the look behind a command, with one thread | Two per command, as before | They kept every core busy and doubled the time of whoever waited |
 | Older plugin versions | They keep working and leave the new kind of change alone. An old crew starts nothing on that spec until a newer sender delivered it | Stop them until updated | Six crews run different versions for hours |
 | Stopping the rot | Custom lint rule, default deny, list of exceptions that only shrinks | Bans per folder, as today. A longer built-in selector | Anton asked for it. Today's bans miss a renamed variable and most folders. A selector can't skip Git's own options, and each folder's override would have to repeat it |
 | A revision as a saved change | One kind, all or nothing | A list of the kinds there are | Retiring, order and changes across specs have no kind, and a list can arrive in part |

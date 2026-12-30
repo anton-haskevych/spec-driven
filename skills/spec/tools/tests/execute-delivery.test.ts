@@ -145,7 +145,7 @@ test.each([false, true])("a pack that doesn't fit stays whole in its file, and t
       front = delivery.front;
       return delivery.pack;
     } }));
-  const shown = withWorkflow("a warning\n" + said, skill, "execute", front);
+  const shown = withWorkflow("a warning\n" + said, skill, "execute", { execution: front });
   keep(shown);
   expect(shown.length).toBeLessThan(29_000);
   expect(shown).toContain("a warning\n");

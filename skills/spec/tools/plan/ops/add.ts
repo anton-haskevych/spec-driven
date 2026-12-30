@@ -5,6 +5,7 @@ import { familyOf, nextIntegerId, nextLetterIds } from "../../phases/ids";
 import { phasePointer, type PhaseFileEdges } from "../../phases/template";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";
+import { placesTaken, type Placed } from "./placed";
 import { findPhaseDoc, insertAfter, type Edit, type PlanChange } from "./change";
 
 export interface AddIntent {
@@ -15,15 +16,14 @@ export interface AddIntent {
   tasks: string[];
 }
 
-export function addEdit(intent: AddIntent, source: "new" | "legacy" = "new"): (plan: JoinedPlan) => Edit<PlanChange> {
+export function addEdit(intent: AddIntent & { at?: Placed }, source: "new" | "legacy" = "new"): (plan: JoinedPlan) => Edit<PlanChange> {
   return (plan) => {
-    const placed = placement(plan, intent.after);
+    const placed = placement(plan, intent.after, intent.at?.id);
     if (typeof placed === "string") return { refused: placed };
     const problem = newWorkProblem(placed.id, intent.edges);
     if (problem && source === "new") return { refused: problem };
-    const file = phasePointer(placed.id, intent.title);
-    const owner = plan.phases.find((phase) => phase.file === file);
-    if (owner) return { refused: `${file} already belongs to phase ${owner.id}` };
+    const file = intent.at?.file ?? phasePointer(placed.id, intent.title), taken = placesTaken(plan, [{ id: placed.id, file }]);
+    if (taken) return taken;
     const phase = newPhase(placed.id, intent.title, file, intent.edges, newTasks(plan.phases, placed.id, intent.tasks));
     return {
       phases: insertAfter(plan.phases, placed.family, [phase]),
@@ -51,12 +51,12 @@ export function newPhase(id: string, title: string, file: string, edges: PhaseFi
   });
 }
 
-function placement(plan: JoinedPlan, after: string | undefined): { id: string; family: string[] } | string {
+function placement(plan: JoinedPlan, after: string | undefined, given: string | undefined): { id: string; family: string[] } | string {
   const ids = plan.spec.phases;
-  if (after === undefined) return { id: nextIntegerId(ids), family: [] };
+  if (after === undefined) return { id: given ?? nextIntegerId(ids), family: [] };
   const base = findPhaseDoc(plan, after);
   if (typeof base === "string") return base;
-  const [id] = nextLetterIds(base.id, ids, 1);
+  const id = given ?? nextLetterIds(base.id, ids, 1)[0];
   return id ? { id, family: familyOf(base.id, ids) } : `Phase ${base.id} has no free letter left`;
 }
 

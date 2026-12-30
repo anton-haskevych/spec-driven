@@ -1,5 +1,5 @@
+import { hasCommit } from "../core/local-commits";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { hasCommit } from "../core/bring-commit";
 import { findable } from "../core/spec-folders";
 import type { Result } from "../core/result";
 import { committedDocs, type CommittedDocs } from "../core/spec-docs";

@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 28;
+export const SCHEMA = 32;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -27,7 +27,7 @@ interface Table {
 }
 
 type TableName = keyof typeof documentTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes" | "claim_attempts"
-  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "remote_refs" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -52,10 +52,11 @@ const TABLES: Record<TableName, Table> = {
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
   // history. `judged_tip` is the board for which it had to wait, and `last_error` says why. Versions before `needs_writer` can't read it.
+  // `made_on` is what its author saw.
   unsent: {
     comesBackFrom: "the damaged file",
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
-      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT, needs_writer INTEGER`,
+      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT, needs_writer INTEGER, made_on TEXT`,
   },
   // Changes whose text must not get lost though the board has no place for them any more, saved by record/displaced.ts as they
   // were. `shown_to` are the sessions that read the whole text, as JSON. The change with the marker `settled_by` deals with it.
@@ -78,11 +79,11 @@ const TABLES: Record<TableName, Table> = {
   // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
   // How far each part of a project was read. The times say when the read began. GitHub answers for itself: `prs_at` is its
-  // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none.
+  // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none. `left_at` is of `remote_refs`.
   synced: {
     comesBackFrom: "the remote",
     columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
-      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER`,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER, left_at INTEGER`,
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
@@ -107,6 +108,9 @@ const TABLES: Record<TableName, Table> = {
   },
   // `gone`: origin had it once and doesn't any more.
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, gone INTEGER, PRIMARY KEY (project, name)" },
+  // Every branch and every copy of unsaved work that origin has, saved by sync/remote-refs.ts. Rounds of versions before it don't
+  // read them. Only the ids: a commit may be missing in a clone.
+  remote_refs: { comesBackFrom: "the remote", columns: "project TEXT, ref TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, ref)" },
   cloud_observations: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT, read_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   cloud_tips: { comesBackFrom: "the remote", columns: "project TEXT, branch TEXT, tip TEXT NOT NULL, seen_at INTEGER NOT NULL, PRIMARY KEY (project, branch)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
@@ -114,11 +118,12 @@ const TABLES: Record<TableName, Table> = {
   // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
   main_documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, body TEXT, PRIMARY KEY (project, path)" },
   // What each folder of a clone holds beside main, saved by workspaces/folder-store.ts. Lists are JSON. Without `checked_at`
-  // nobody read its files.
+  // nobody read its files. It is unknown while `unread_at`, the last try that failed, is newer than that. An older version
+  // reads the folder and leaves `unread_at` as it is.
   folders: {
     comesBackFrom: "the folders",
     columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
-      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL, unread_at INTEGER, unread_why TEXT`,
   },
   // Finished folders that nobody removes, and why, saved by workspaces/kept-folders.ts. `names` is JSON. Without `told_at` no
   // person heard of it.

@@ -13,6 +13,8 @@ export interface Unsent {
   args: unknown;
   actor: string;
   marker: string;
+  // What its author saw (record/unsent.ts).
+  madeOn?: unknown;
   // The first version that can read it. Older ones are stopped with it, on the whole computer.
   needsWriter?: number;
 }
@@ -27,6 +29,8 @@ export interface FolderRow {
   editedSpecs: string | null;
   checkedAt: number | null;
   busy: number;
+  unreadAt: number | null;
+  unreadWhy: string | null;
 }
 
 export interface MainDocuments {
@@ -94,17 +98,28 @@ export const bookkeeping = {
   },
   // Nothing when somebody else has it, unless `replaces` says that this one goes before that holder.
   takeLease(hub: Hub, name: string, holder: string, now: number, ms: number, replaces: (holder: string) => boolean = () => false): Result<Lease | undefined> {
-    return write(hub, (db) => {
+    const taken = bookkeeping.takeLeases(hub, [name], holder, now, ms, replaces);
+    return taken.ok ? { ok: true, value: taken.value[0] } : taken;
+  },
+  // Those of them that nobody else has.
+  takeLeases(hub: Hub, names: readonly string[], holder: string, now: number, ms: number, replaces: (holder: string) => boolean = () => false): Result<readonly Lease[]> {
+    return write(hub, (db) => ({ ok: true, value: names.flatMap((name) => {
       const held = holding(db, name, now);
       if (held && replaces(held.holder)) giveBack(db, held);
-      return { ok: true, value: take(db, name, holder, now, ms) };
-    });
+      return take(db, name, holder, now, ms) ?? [];
+    }) }));
   },
   renewLease(hub: Hub, lease: Lease, now: number, ms: number): Result<boolean> {
     return write(hub, (db) => ({ ok: true, value: renew(db, lease, now, ms) }));
   },
   giveBackLease(hub: Hub, lease: Lease): Result<void> {
-    return write(hub, (db) => ({ ok: true, value: giveBack(db, lease) }));
+    return bookkeeping.giveBackLeases(hub, [lease]);
+  },
+  giveBackLeases(hub: Hub, leases: readonly Lease[]): Result<void> {
+    return write(hub, (db) => {
+      for (const lease of leases) giveBack(db, lease);
+      return { ok: true, value: undefined };
+    });
   },
   // The parts of a project that were read and stored, and when those reads began. A time never goes back.
   markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims" | "main", number>>, lease?: Lease): Result<void> {
@@ -166,17 +181,18 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
-  // The listing establishes membership. A failed read contributes no row.
-  rememberFolders(hub: Hub, commonDir: string, scan: Lease, listed: readonly string[], rows: readonly FolderRow[]): Result<void> {
+  // Looks overlap, and each row counts for itself: a look that began earlier never replaces what a later one read. A row that
+  // is removed wrongly, or comes back, costs one more read.
+  rememberFolders(hub: Hub, commonDir: string, began: number, rows: readonly FolderRow[], gone: readonly string[]): Result<void> {
     return write(hub, (db) => {
-      if (!isHeld(db, scan)) return { ok: false, reason: LEASE_LOST };
-      db.run("DELETE FROM folders WHERE common_dir = ? AND path NOT IN (SELECT value FROM json_each(?))", [commonDir, JSON.stringify(listed)]);
-      for (const { path, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy } of rows) db.run(`INSERT INTO folders
-        (path, common_dir, head, main, merge_base, committed, edited, edited_specs, checked_at, busy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      for (const path of gone) db.run("DELETE FROM folders WHERE common_dir = ? AND path = ?", [commonDir, path]);
+      for (const { path, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy, unreadAt, unreadWhy } of rows) db.run(`INSERT INTO folders
+        (path, common_dir, head, main, merge_base, committed, edited, edited_specs, checked_at, busy, unread_at, unread_why) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
         ON CONFLICT (path) DO UPDATE SET common_dir = excluded.common_dir, head = excluded.head, main = excluded.main, merge_base = excluded.merge_base,
-          committed = excluded.committed, edited = excluded.edited, edited_specs = excluded.edited_specs, checked_at = excluded.checked_at, busy = excluded.busy
-        WHERE common_dir = excluded.common_dir AND (head <> excluded.head OR coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0))`,
-      [path, commonDir, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy]);
+          committed = excluded.committed, edited = excluded.edited, edited_specs = excluded.edited_specs, checked_at = excluded.checked_at, busy = excluded.busy,
+          unread_at = excluded.unread_at, unread_why = excluded.unread_why
+        WHERE common_dir <> excluded.common_dir OR (coalesce(checked_at, 0) <= ?13 AND (head <> excluded.head OR coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0)))`,
+      [path, commonDir, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy, unreadAt, unreadWhy, began]);
       return { ok: true, value: undefined };
     });
   },
@@ -238,7 +254,7 @@ function addEvent(db: Database, event: NewEvent, at: number): void {
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {
-  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker, needs_writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker, row.needsWriter ?? null]);
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker, needs_writer, made_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker, row.needsWriter ?? null, row.madeOn === undefined ? null : JSON.stringify(row.madeOn)]);
   if (row.needsWriter !== undefined && stopsOlder(db, row.needsWriter)) writeMeta(db, "min_writer", String(row.needsWriter));
 }

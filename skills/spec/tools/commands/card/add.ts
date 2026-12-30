@@ -2,7 +2,8 @@ import { captureCommitment } from "../../cards/card-doc";
 import { readPlansAt } from "../../plan/read-plans";
 import { isCardWork, workRefusal, workTag } from "../../cards/work-tag";
 import { originOf as cardOrigin, readCards } from "../../cards/read";
-import { loadNodes } from "../../graph/nodes";
+import { loadSpecsAround } from "../../mainline/load-specs";
+import { parseRef } from "../../core/phase-ref";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import type { RecordPlan } from "../../record/write";
 import { missingSpecCards } from "../../cards/spec-card";
@@ -60,7 +61,7 @@ export async function landNewCard(projectDir: string, deps: PhaseDeps, action: s
 // Checked against this checkout: prep covers a spec whose folder isn't on the default branch yet.
 export function coverProblems(projectDir: string, deps: PhaseDeps, refs: readonly string[]): string | undefined {
   if (refs.length === 0) return undefined;
-  const nodes = loadNodes(projectDir, readPlansAt(projectDir, deps, deps.now()));
+  const { nodes } = loadSpecsAround(projectDir, [], readPlansAt(projectDir, deps, deps.now()), deps.runner, refs.map(ref => parseRef(ref).target));
   const problems = refs.flatMap((ref) => coverRefProblem(ref, nodes) ?? []);
   return problems.length > 0 ? problems.join("; ") : undefined;
 }

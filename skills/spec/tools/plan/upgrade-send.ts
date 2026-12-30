@@ -1,9 +1,9 @@
+import { originTip } from "../core/local-commits";
 import { isoTimestamp } from "../core/schedule";
 import { resolveSpec } from "../core/spec-folders";
 import type { Runner } from "../core/run";
 import { documentsAt } from "../mainline/main-documents";
 import { ghClient } from "../pr/gh";
-import { originTip } from "../publish/snapshot";
 import { RECORD_LAYOUT } from "../record/layout";
 import { writeRecord } from "../record/write";
 import { validateRecordDoc } from "./kinds";

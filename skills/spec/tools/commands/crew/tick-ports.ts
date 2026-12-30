@@ -4,13 +4,13 @@ import { splitKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
-import { recordViewOf } from "../../record/read";
+import { isGoodToShow, recordViewOf } from "../../record/read";
 import type { LiveSession } from "../../sessions/live";
 
 function publishedHandoffs(inputs: BoardInputs) {
   const paths = new Map<string, string>();
   const published = inputs.plans.published ?? inputs.plans;
-  if (published.record.kind !== "read" || !published.record.live) return paths;
+  if (published.record.kind !== "read" || !isGoodToShow(published.record)) return paths;
   for (const [key, activity] of inputs.joinedActivity) {
     const [path] = activity.wipIn;
     if (!path || activity.wipIn.length !== 1 || activity.tickedIn.length || activity.built) continue;

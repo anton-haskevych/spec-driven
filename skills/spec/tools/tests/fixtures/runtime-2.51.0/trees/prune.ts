@@ -1,12 +1,13 @@
+import { originTip } from "../../../../core/local-commits";
 import { existsSync } from "node:fs";
 import { heldClaims } from "../claims/held";
 import { gitAt, type Git } from "../../../../core/git";
 import { isRecord, numberField, stringField } from "../../../../core/frontmatter";
 import type { Result } from "../../../../core/result";
-import { defaultBranch, runAll, type AsyncRunner } from "../../../../core/run";
+import { defaultBranch, limited, type AsyncRunner } from "../../../../core/run";
 import { GH_TIMEOUT_MS } from "../../../../pr/gh-lists";
 import { parseJson } from "../../../../core/json";
-import { originTip, pinDefault } from "../../../../publish/snapshot";
+import { pinDefault } from "../../../../publish/snapshot";
 import { loadLiveSessions, type LiveSession } from "../../../../sessions/live";
 import { ownSessionId } from "../../../../sessions/own";
 import { psProcStarts } from "../../../../sessions/proc-starts";
@@ -76,8 +77,9 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const paths = worktrees.map((worktree) => worktree.path);
   const here = ownerOf(canonicalPath(projectDir), paths);
   const eligible = worktrees.filter((worktree) => !worktree.isMain && !worktree.prunable && worktree.path !== here && existsSync(worktree.path));
+  const shared = limited(deps.asyncRunner, SCAN_CONCURRENCY);
   const jobs = eligible.map((worktree) => ({ argv: ["git", "merge-base", "--is-ancestor", worktree.head, baseSha], options: { cwd: projectDir } }));
-  const results = await runAll(deps.asyncRunner, jobs, SCAN_CONCURRENCY);
+  const results = await Promise.all(jobs.map(({ argv, options }) => shared.run(argv, options)));
   const claims = heldClaims(git, sessions, new Map());
   const view = { sessions, claims, worktreePaths: paths, ownSessionId: ownSessionId(deps.env) };
   // A closed claim's phase is still pending in that tree; placement would hand it to the next session.

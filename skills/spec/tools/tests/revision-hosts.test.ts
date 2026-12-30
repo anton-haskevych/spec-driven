@@ -34,7 +34,8 @@ for (const env of actors) test.each(["independent", "lost reply", "conflict"])((
     const command = ["plan", "revise", "alpha", "--file"];
     let pushes = 0;
     const work = () => ({ boardReads: record.fetches, claimListings: fixture.onOrigin.asked, pushes });
-    fixture.race.beforePush = () => { pushes++; };
+    const push = record.push;
+    record.push = (...args) => { pushes++; return push(...args); };
     const preview = await type([...command, draft]);
     expect(work()).toEqual({ boardReads: 0, claimListings: 0, pushes: 0 });
     expect(preview).toContain("Cancel within 7 days");
@@ -45,13 +46,13 @@ for (const env of actors) test.each(["independent", "lost reply", "conflict"])((
     const apply = () => type([...command, review, "--apply"]);
     const answer = await apply();
     if (outcome === "conflict") {
-      expect(work()).toEqual({ boardReads: 1, claimListings: 0, pushes: 0 });
+      expect(work()).toEqual({ boardReads: 0, claimListings: 0, pushes: 0 });
       expect(record.tip).toBe(tip);
       expect(answer).toContain("Cancel within 3 days");
       expect(answer).toContain("Cancel within 7 days");
     } else {
-      expect(answer).toMatch(/^plan: revision confirmed/);
-      expect(work()).toEqual({ boardReads: outcome === "lost reply" ? 2 : 1, claimListings: 1, pushes: 1 });
+      expect(answer).toMatch(/^plan: saved/);
+      expect(work()).toEqual({ boardReads: 0, claimListings: 0, pushes: 1 });
       if (outcome === "lost reply") await replayAfterClaim(fixture, apply);
       expect(work().pushes).toBe(1);
       expect(recordPhaseOf(record, "alpha", "1")).toEqual(independent);
@@ -64,13 +65,12 @@ for (const env of actors) test.each(["independent", "lost reply", "conflict"])((
 async function replayAfterClaim({ record, claims }: ReturnType<typeof revisionFixture>, apply: () => Promise<string>) {
   using home = hubFolder();
   const accepted = record.tip;
-  expect(claims.refs.size).toBe(1);
   const taken = takeOnRemote({ hub: home.open(), project: "other", remote: claims, pid: process.pid, now: Date.now },
     { holder: { host: "peer", user: "worker" }, claim: claim({ spec: "alpha", phase: "2", sessionId: "peer" }) });
   expect(taken.kind).toBe("taken");
   const path = "specs/alpha/spec.json";
   const later = seedRecord(record, { [path]: { ...docOf(record, path) as object, lastRevision: "a".repeat(64) } });
-  expect(await apply()).toBe("plan: revision confirmed at " + accepted);
+  expect(await apply()).toBe("plan: already on the board at " + accepted);
   expect(record.tip).toBe(later);
   expect([...claims.refs.values()].map(c => c.claim.sessionId)).toEqual(["peer"]);
 }

@@ -61,6 +61,8 @@ export interface CloudRun {
   // The tip before first possible delivery must outlive the message, even across a stop.
   boundaries?: Readonly<Record<number, string>>;
   question?: OpenQuestion;
+  // By commit: the message that answered an earlier question of it. Another question took its place in `question`.
+  answers?: Readonly<Record<string, number>>;
   // When it was written to once more after it had said nothing. The next silence is its last, unless it pushes.
   secondChanceAt?: number;
   // Its newest commit when it left, which is on its own branch only. The phase's note says so.
@@ -89,6 +91,12 @@ export interface LastWords {
 export function cloudRun({ spec, target }: { spec: string; target: string }, session: string, filled = false): CloudRun | undefined {
   const launch = cloudLaunch(session);
   return launch === undefined ? undefined : { branch: `cloud/${spec}-${target}-${launch}`, ...(filled && { filled }) };
+}
+
+// Only the newest question is kept, and what became of the one before it. An answer that is still pending never went out.
+export function withQuestion(cloud: CloudRun, question: OpenQuestion): CloudRun {
+  const { sha, answerNumber, pending } = cloud.question ?? {};
+  return { ...cloud, question, ...(sha !== undefined && answerNumber !== undefined && !pending && { answers: { ...cloud.answers, [sha]: answerNumber } }) };
 }
 
 export const withReturned = (cloud: CloudRun, back: Returned): CloudRun => ({ ...cloud, returned: [...cloud.returned ?? [], back] });

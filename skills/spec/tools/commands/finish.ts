@@ -21,7 +21,6 @@ import { bringUpToDate } from "../sync/bring-up-to-date";
 import { ownSession, ownSessionId } from "../sessions/own";
 import { read } from "../hub/open";
 import { fromHub } from "../workspaces/clone-hub";
-import { askOriginOnce } from "../core/ask-origin-once";
 import { canonicalPath } from "../workspaces/list";
 import { claimCommand, systemClaimDeps } from "./claim";
 import { closeRequest, readCloseFacts } from "./close-check";
@@ -49,10 +48,9 @@ const systemFinishDeps = (): FinishDeps => ({ ...systemPhaseDeps(), asyncRunner:
 
 // Ends a session's work on a spec: does what is left to do, gives the phase back and says whether the session can close.
 // What only the agent can do, like the note and the commits, is named, and nothing is begun before it is there.
-export async function finishCommand(projectDir: string, args: readonly string[], given: Given = {}, asked: FinishDeps = systemFinishDeps()): Promise<string> {
+export async function finishCommand(projectDir: string, args: readonly string[], given: Given = {}, deps: FinishDeps = systemFinishDeps()): Promise<string> {
   const request = closeRequest(args, FINISH_USAGE);
   if (typeof request === "string") return request;
-  const deps = { ...asked, runner: askOriginOnce(asked.runner) };
   const git = gitAt(projectDir, deps.runner), { spec } = request, env = deps.env ?? process.env, session = ownSessionId(env);
   const publish = prepareDocs(projectDir, args, deps.runner, session);
   if (!hasCloseEvidence(projectDir, deps.runner)) await bringUpToDate(projectDir, deps);
@@ -69,7 +67,7 @@ export async function finishCommand(projectDir: string, args: readonly string[],
   });
   if (typeof finished === "string") return `finish: ${finished}`;
   const { facts, verdict, said } = finished;
-  if (verdict.kind === "safe" && facts.remote.kind === "read" && facts.remote.statusDue === "done") void startLook(projectDir, spec);
+  if (verdict.kind === "safe" && facts.remote.kind === "read" && facts.remote.statusDue === "done") void startLook(projectDir, { finish: spec });
   return [...said, ...verdict.kind === "passed-on" ? [] : alsoHere(facts), ...openLines(verdict.open), closeLine(verdict),
     ...isCrewWorker(git, session) ? [] : [closeSentence(verdict, { folderGoes: folderGoes(facts) })]].join("\n");
 }
@@ -99,7 +97,7 @@ async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps,
       return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later });
     }
     case "end-session": {
-      const line = await endSession(projectDir, deps, { later: true });
+      const line = await endSession(projectDir, deps);
       await given.ended?.();
       return line;
     }
