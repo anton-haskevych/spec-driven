@@ -54,7 +54,21 @@
     {
       "id": "3.4",
       "text": "List all specs from one read of the hub instead of parsing each from disk [D2] [D9]",
-      "done": false
+      "done": true,
+      "evidence": "f1205bf2920dc9f793a97c3f986ac1be97c297a5 on origin/feat/local-first-commands-pr-c",
+      "doneAt": "2026-12-30T04:54:47.616Z",
+      "doneBy": "edeab4e2-b276-44b6-b781-f0023d06db18",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "edeab4e2-b276-44b6-b781-f0023d06db18"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-c"
     },
     {
       "id": "3.5",
