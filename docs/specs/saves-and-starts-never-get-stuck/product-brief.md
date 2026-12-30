@@ -5,8 +5,8 @@ Anton runs up to ten agents at once. In one project they save plans and notes ab
 > "I want you to investigate that problem: what the issues are that fail these things, and whether that's a systematic, fundamental failure of the code design"
 
 ## Why
-When a save is cut short and the agent writes one more note, every later save refuses for good. That caught seven chats in a week. Agents in a team are told "published" when nothing arrived. Workers that first get the newest version, as his own rule asks, are sent home: six within a day.
-None of those times was anything lost. The tools were stuck on their own note of where they had been.
+When a save is cut short and the agent writes one more note, every later save refuses for good. That caught seven chats in a week. Agents in a team can be told "published" when nothing arrived. Workers that first get the newest version, as his own rule asks, are sent home: six within a day.
+In the case we traced to the end, everything had arrived. The tool was stuck on its own note of where it had been.
 
 ## What we'll build
 - A save that was cut short is finished by the next one, whatever the agent did in between.
