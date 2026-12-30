@@ -1,11 +1,16 @@
 {
   "id": "c26",
   "title": "Choose Codex Cloud or Claude Code for crew workers",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "cloud-worker-choice"
   ],
-  "createdAt": "2026-12-25T20:50:32-08:00"
+  "createdAt": "2026-12-25T20:50:32-08:00",
+  "closed": {
+    "at": "2026-12-30T02:16:38-08:00",
+    "by": "anton-haskevych",
+    "why": "cloud-worker-choice done: all five phases on main, PRs #156, #160, #168, #170"
+  }
 }
