@@ -1,11 +1,16 @@
 {
   "id": "c4",
   "title": "Start the competition directory overseer alongside Claude Code, then simplify replanning and readiness",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "overseer-delivery"
   ],
-  "createdAt": "2026-12-16T19:25:36-08:00"
+  "createdAt": "2026-12-16T19:25:36-08:00",
+  "closed": {
+    "at": "2026-12-30T02:16:36-08:00",
+    "by": "anton-haskevych",
+    "why": "overseer-delivery done: PRs #91, #92 and #93 on main, every subphase of phase 4 ticked or retired"
+  }
 }
