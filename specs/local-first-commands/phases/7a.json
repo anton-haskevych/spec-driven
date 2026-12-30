@@ -55,7 +55,21 @@
     {
       "id": "7a.3",
       "text": "Make list, board ready and crew overseer cheap in the real CRM checkout too: list still takes about 3 s and 5 s of processor time, mostly git status of its own folder. Under a second alone, or say with numbers why not [D2] [D10]",
-      "done": false
+      "done": true,
+      "evidence": "1b2cf061b034751a60e7cc116eb8db9f6b80026c on origin/feat/local-first-commands-pr-k",
+      "doneAt": "2026-12-30T09:17:30.170Z",
+      "doneBy": "730d9b62-161e-46fd-afa5-5d0e28ad82e4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "730d9b62-161e-46fd-afa5-5d0e28ad82e4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-k"
     },
     {
       "id": "7a.4",
