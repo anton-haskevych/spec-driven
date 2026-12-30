@@ -22,7 +22,7 @@ export interface FolderToCheck {
 // Undefined: nobody knows who is at work, so it may be anybody.
 export type Activities = ReadonlyMap<string, Activity> | undefined;
 
-const LOOK_AGAIN_MS = 60_000;
+export const LOOK_AGAIN_MS = 60_000;
 const TURNS_PER_LOOK = 2;
 
 export const maybeAtWork = (activity: Activities, path: string) => !activity || !!activity.get(path)?.busy;

@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   quiet.mockRestore();
   valueOf(change(hub, (db) => {
-    for (const table of ["remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["folders", "remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -138,6 +138,18 @@ test("a board that was just read starts no look", async () => {
   readAt(NOW - 5_000);
   await command()("plan", "show", "alpha");
   expect(looks).toEqual([]);
+});
+
+test("a folder whose turn has come is reason enough for a look, also while somebody who waits keeps the board young", async () => {
+  const folder = (checkedAt: number) => valueOf(bookkeeping.rememberFolders(hub, join(tree.root, ".git"), checkedAt, [{ path: "/w/1", head: MAIN, main: MAIN, mergeBase: MAIN, committed: "[]", edited: "[]", editedSpecs: "[]", checkedAt, busy: 0, unreadAt: null, unreadWhy: null }], []));
+  readAt(NOW - 5_000);
+  folder(NOW - 50_000);
+  await command()("plan", "show", "alpha");
+  expect(looks).toEqual([]);
+  readAt(NOW + 10_000);
+  await command(NOW + 15_000)("plan", "show", "alpha");
+  await command(NOW + 16_000)("plan", "show", "alpha");
+  expect({ looks, waits }).toEqual({ looks: [tree.root], waits: 0 });
 });
 
 test("the first command of a project waits once, because there is nothing to show", async () => {

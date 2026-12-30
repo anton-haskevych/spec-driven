@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { backgroundEnv } from "../core/background-env";
 import { bookkeeping } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import { foldersWait } from "../workspaces/folder-store";
 import { leftDue } from "./rules";
 
 const ENTRY = join(import.meta.dir, "look-main.ts");
@@ -45,12 +46,15 @@ export function lookDied(db: Database, project: string, now: number): boolean {
 
 // A session that works or shows something asks nobody. So a look at the remote starts when the last one is old, in a process
 // of its own, and the news of it comes at a later step. `commonDir`: the clone that asks. Commits arrive only in the one that looks.
-export function lookSoon(hub: Hub, { project, commonDir }: { project: string; commonDir?: string }, now: number, { olderThan = OLD_MS, start = startLook }: { olderThan?: number; start?: StartLook } = {}): Promise<unknown> | undefined {
+// `folders`: a folder that waits for its turn is reason enough. Whoever waits for a crew or a PR keeps the remote young and reads none.
+export function lookSoon(hub: Hub, { project, commonDir }: { project: string; commonDir?: string }, now: number, { olderThan = OLD_MS, folders = false, start = startLook }: { olderThan?: number; folders?: boolean; start?: StartLook } = {}): Promise<unknown> | undefined {
   const old = now - olderThan;
   const due = read(hub, (db) => {
     const state = db.query<{ remote: string | null; at: number; left: number; problem: string | null; isBehind: number }, [string]>(`SELECT remote, ${LAST_LOOK} AS at, coalesce(left_at, 0) AS left, problem,
       main_tip IS NOT NULL AND docs_tip IS NOT main_tip AS isBehind FROM projects LEFT JOIN synced ON project = id WHERE id = ?`).get(project);
-    if (!state?.remote || (state.at > old && !state.isBehind && !leftDue({ left: state.left, problem: state.problem ?? undefined }, now, olderThan))) return undefined;
+    if (!state?.remote) return undefined;
+    const isYoung = state.at > old && !state.isBehind && !leftDue({ left: state.left, problem: state.problem ?? undefined }, now, olderThan);
+    if (isYoung && !(folders && commonDir !== undefined && foldersWait(db, commonDir, now))) return undefined;
     return db.query<{ main: string }, [string, string | null]>("SELECT main_dir AS main FROM clones WHERE project = ?1 ORDER BY common_dir IS ?2 DESC").all(project, commonDir ?? null).find(({ main }) => existsSync(main))?.main;
   });
   if (!due.ok || due.value === undefined) return undefined;

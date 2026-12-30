@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { processGone, processHolder } from "../core/pid-file";
 import { gitCommonDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
@@ -5,6 +6,7 @@ import { bookkeeping, type FolderRow } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import type { Lease } from "../hub/lease";
 import { fromHub, tellHub } from "./clone-hub";
+import { LOOK_AGAIN_MS } from "./folder-rules";
 import type { FolderFacts } from "./folders";
 
 // What earlier looks found in the folders of this clone. Empty where there is no hub to ask, and then every folder is read.
@@ -12,6 +14,10 @@ export function knownFolders(git: Git): ReadonlyMap<string, FolderFacts> {
   const common = gitCommonDir(git);
   return (common.ok && fromHub(git, (hub) => foldersIn(hub, common.value))) || new Map();
 }
+
+// Whether a folder's turn has come. Commands read none of those themselves (shared-look.ts).
+export const foldersWait = (db: Database, commonDir: string, now: number): boolean =>
+  db.query("SELECT 1 FROM folders WHERE common_dir = ? AND max(coalesce(checked_at, 0), coalesce(unread_at, 0)) BETWEEN 1 AND ? LIMIT 1").get(commonDir, now - LOOK_AGAIN_MS) !== null;
 
 // A read ends after 10 s and a look after 15 s. What a process holds that died is free at once.
 const READ_MS = 30_000;

@@ -54,7 +54,7 @@ export async function beforeCommand(projectDir: string, need: BoardNeed, { now: 
       const isRead = db.query("SELECT 1 FROM synced WHERE project = ? AND record_at > 0 AND claims_at > 0 AND main_at > 0").get(here.project) !== null;
       return isRead && clone !== null && existsSync(clone.main) && !lookDied(db, here.project, now);
     });
-    if (ready.ok && ready.value) void lookSoon(hub, here, now, { olderThan: OLD_FOR_A_READER_MS, ...(startLook && { start: startLook }) });
+    if (ready.ok && ready.value) void lookSoon(hub, here, now, { olderThan: OLD_FOR_A_READER_MS, folders: true, ...(startLook && { start: startLook }) });
     return ready;
   });
   if (!looked.ok || !looked.value) await wait();
