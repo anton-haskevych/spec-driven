@@ -41,7 +41,8 @@ export async function tick(ports: TickPorts, run: string): Promise<{ looked: Loo
     const fresh = Iterator.from(choices).filter(choice => !tried.some(previous => sameWork(previous.choice, choice) && previous.ran.kind !== "waits" && previous.ran.kind !== "not taken"));
     tried.push(...await startChoices(ports, run, seen, fresh));
   };
-  await ports.carry(() => schedule([]));
+  // While other deliveries go on, a cloud worker is theirs. One here can be gone and still keep others out of its folder.
+  await ports.carry(async () => schedule(await lookAfterAll(ports, ({ cloud }) => !cloud)));
   const looked = await lookAfterAll(ports);
   // Until that look, somebody who left can still seem to be in a folder. What was turned down before it gets another try.
   const early = tried.filter(wasTurnedDownHere);
@@ -60,10 +61,10 @@ interface LookingAfter { store: CrewStore; by: string; workers: LookAfterPorts }
 
 // Every worker of this computer, also those of other crews and of nobody. A crew without an overseer would keep its slots
 // otherwise. One that can't be looked at stops none of the others.
-export async function lookAfterAll(ports: LookingAfter): Promise<Looked[]> {
+export async function lookAfterAll(ports: LookingAfter, whom: (worker: Worker) => boolean = () => true): Promise<Looked[]> {
   const now = ports.workers.now();
   const looked: Looked[] = [];
-  for (const worker of ports.store.read().workers)
+  for (const worker of ports.store.read().workers.filter(whom))
     if (occupies(worker) || worker.astray || now - (worker.leftAt ?? 0) < LEFT_LATELY_MS) looked.push(await lookAfterOne(ports, worker));
   return looked;
 }

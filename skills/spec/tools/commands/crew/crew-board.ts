@@ -134,7 +134,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const paused = !startsWork(facts) || finished;
     const asked = { world, run: terms, unread, unsent, projectDir: root, deps, scope, paused, holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, closed: others.closed, lastWords: (worker: Worker) => words.get(worker) };
     const here = Math.max(0, run.workers - phasesOnSlots(rows, run));
-    const { moves, places, cloud, result } = await initialPicks({ ...asked, slots: here }, run, workers,
+    const { moves, places, cloud, result } = await initialPicks({ ...asked, slots: here }, run, workers, crews.hub,
       ({ host, home }) => renewLimit(crews.hub, deps, host, home));
     decided = { cloudHeld: cloud.held !== undefined, facts, at, world, scope, others, finished, questions: result.questions, waits: () => [...moves.waits, ...result.notices, ...toRead ? [toRead] : [], ...result.reasons, ...!paused && cloud.held ? [cloud.held] : []],
       stays: () => places && stayLine(places.waiting(), run) };
@@ -171,7 +171,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
 
   function roomNow(): Room {
     const { runs, workers } = crews.store.read(), run = runs.find(({ id }) => id === pass.run);
-    return { here: isFull() ? 0 : 1, cloud: run ? roomInCloud(workers, run, deps).free : 0 };
+    return { here: isFull() ? 0 : 1, cloud: run ? roomInCloud(workers, run, deps, crews.hub).free : 0 };
   }
 
   const startsWork = ({ run }: CrewFacts) => !pass.noLaunch && crews.heldUp === undefined && run.state === "running";
@@ -235,7 +235,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     if (!run) return "its crew is gone";
     const before = now.workers.filter(({ id, madeAt }) => id !== worker.id && madeAt <= worker.madeAt);
     const phase = decided?.world.states.get(worker.spec)?.phases.find(p => p.id === worker.target);
-    return changedRefill(run, worker) ?? fullCloud(now, run, 0) ?? roomInCloud(before, run, deps).held
+    return changedRefill(run, worker) ?? fullCloud(now, run, 0) ?? roomInCloud(before, run, deps, crews.hub).held
       ?? missingSetup(root, deps) ?? blockedThere(root, crews, deps, worker, phase);
   }
   // What the user said when it was moved or brought back.

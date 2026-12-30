@@ -12,7 +12,7 @@ import { PROJECT, queueOf, titleOf, type Phase } from "./plan";
 interface Filling {
   plan: readonly Phase[];
   store: CrewStore;
-  cloud: Pick<CloudWorld, "isLimitNear">;
+  cloud: Pick<CloudWorld, "isLimitNear" | "isSeenPushing">;
   // As they were before the board was read.
   crews: Crews;
   run: CrewRun;
@@ -30,7 +30,7 @@ export function* fillingChoices({ plan, store, cloud, crews, run, moves, now: cl
     : stayAfter(crews.workers.filter((worker) => worker.kind === "execute" && worker.spec === spec && worker.target === phase));
   const room = (now: Crews): Room => {
     const own = now.runs.find(({ id }) => id === run.id)!;
-    const most = doubtAboutCloud(now.workers, clock())?.room ?? Infinity;
+    const most = doubtAboutCloud(now.workers, clock(), cloud.isSeenPushing)?.room ?? Infinity;
     return { here: Math.max(0, own.workers - phasesOnSlots(now, own)), cloud: cloud.isLimitNear ? 0 : Math.min(most, Math.max(0, cloudLimit(own) - ofCrewInCloud(now, own))) };
   };
   const first = room(crews), places = placing({ ...first, cloud: Math.max(0, first.cloud - moves.length) }, stayOf);

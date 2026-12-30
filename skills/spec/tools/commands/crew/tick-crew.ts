@@ -80,12 +80,13 @@ export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const board = crewBoard(pass, report);
   const workers = crewLauncher(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
-  let listed = new Map<string, string>();
+  const listed = new Map<string, string>();
   let home: BroughtHome = { waits: false, tips: new Map(), answersWait: () => false };
   const { looked, tried } = await tick({
     by, store, workers, async carry(onClosed) { home = await carryCloudWork(pass, workers, report, onClosed); }, newId: () => crypto.randomUUID(), atOnce: startsAtOnce(factsOf(crews, pass.run).run),
     async settle(looked) {
-      listed = await removeEndedSessions(looked, workers);
+      // Only the look that saw the end tries to remove it, and there can be several in one tick.
+      for (const [id, why] of await removeEndedSessions(looked, workers)) listed.set(id, why);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
       deps.sweepFolders?.(root);
       report.done.push(...released.done);
@@ -187,7 +188,7 @@ function remembered({ crews, deps, by, background, run }: CrewPass, { before, de
   const approvals = own.flatMap(w => occupies(w) && w.cloud?.waitingFor ? [digest([w.id, w.cloud.turn])] : []);
   const last = lookIn(facts.notes.seen);
   const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: last }), tips: new Map([...last?.tips ?? [], ...tips]),
-    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps)(factsOf(crews, run))) && { cloudHeld: true as const }) };
+    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }), ...((decided.cloudHeld || isCloudHeld(deps, crews.hub)(factsOf(crews, run))) && { cloudHeld: true as const }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined || waitsForFolder(world);
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, approvals, now: deps.now().getTime(), left: left.map(leftMark), open: [...questions.map(questionKey), ...quiet.keys(), ...open.map(digest)], standstill, ...(reviews.length && { reviews: digest(reviews) }) });
