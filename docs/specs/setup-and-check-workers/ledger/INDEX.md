@@ -9,6 +9,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Principles
 ## Domain
+- `domain-what-a-cloud-check-reaches.md` — [phase 7] — No websites, `gh` over REST only, a browser for local pages
 ## Decisions
 - `decision-places-in-the-layout.md` — [phase 1+, load-bearing] — Places are a field of `specLayout`, never groups
 - `decision-cloud-stays-closed-first.md` — [phase 2, 6, 7] — No setup or check in the cloud before phase 7

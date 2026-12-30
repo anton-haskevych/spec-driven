@@ -109,7 +109,7 @@ No change to `SCHEMA` or `WRITER`. `launch` is JSON on the worker's row. An olde
 
 ## Measured
 
-2026-12-30 at `273c3e921`, real Git and a fake cloud. A rough version of about 30 lines took a check and a setup phase from start to finish, unblocked the next phase, brought the note to main and kept an extra file on the branch. Not tried: a real cloud machine, a restart after an outside change, a base other than main for these branches.
+2026-12-30 at `273c3e921`, real Git and a fake cloud. A rough version of about 30 lines took a check and a setup phase from start to finish, unblocked the next phase, brought the note to main and kept an extra file on the branch. A real cloud machine was looked at the same day ([result](research/2026-12-30-phase-5-look-at-a-cloud-machine.md)): text and note arrive as written. Not tried: a restart after an outside change, a base other than main for these branches.
 
 ## Neighbor
 
