@@ -3,6 +3,7 @@ import { knownClaims } from "../claims/on-this-computer";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt } from "../core/git";
 import { openPark } from "../core/park";
+import { remoteGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import { approvalTask } from "../core/gate";
 import { waitsBySpec } from "../core/phase-needs";
@@ -109,7 +110,7 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   const known = knownClaims(git);
   if (!known.ok || known.value.some(claim => claim.spec === spec)) return "local ownership unresolved";
   const tip = plans.record.kind === "read" && plans.record.view.tip;
-  const remote = git.out(["ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/" + spec + "/*"], NETWORK);
-  if (!tip || tip.kind !== "at" || !remote.ok || remote.value !== tip.sha + "\t" + RECORD_REF)
+  const remote = remoteGit(git).listRefs([RECORD_REF, CLAIM_REFS + "/" + spec + "/*"], NETWORK);
+  if (!tip || tip.kind !== "at" || !remote.ok || remote.value.size !== 1 || remote.value.get(RECORD_REF) !== tip.sha)
     return "published board or ownership changed or unavailable";
 }

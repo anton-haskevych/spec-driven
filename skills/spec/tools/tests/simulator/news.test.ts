@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import * as fc from "fast-check";
 import { mkdirSync } from "node:fs";
 import { createTree, withSettings } from "../tree";
-import { LISTENING, listeningSessions, OTHERS, STATUSES, type Change, type ListeningSessions, type LookEnds } from "./listening-sessions";
+import { LISTENING, listeningSessions, OTHERS, STATUSES, TERMS, type Change, type ListeningSessions, type LookEnds } from "./listening-sessions";
 import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
 import { MOMENTS, type Moment } from "./told-the-news";
 
@@ -14,7 +14,7 @@ const step = fc.oneof(
   { weight: 3, arbitrary: fc.record({ does: fc.constant("takes" as const), session, phase, over: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constant("releases" as const), session }) },
   { weight: 3, arbitrary: fc.record({ does: fc.constant("saves" as const), session, phase, what: fc.constantFrom("rewords" as const, "adds" as const, "ticks" as const), n }) },
-  { weight: 10, arbitrary: fc.record({ does: fc.constant("changes" as const), by, spec: fc.constantFrom("alpha", "beta", "gamma"), phase, what: fc.constantFrom<Change>("rewords", "adds", "finishes", "finishes", "merges", "deploys") }) },
+  { weight: 10, arbitrary: fc.record({ does: fc.constant("changes" as const), by, spec: fc.constantFrom("alpha", "beta", "gamma"), phase, what: fc.constantFrom<Change>("rewords", "adds", "finishes", "finishes", "merges", "deploys", ...TERMS) }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("answers" as const), by, phase, n }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("sets the status" as const), by, spec: fc.constantFrom("alpha", "gamma"), status: fc.constantFrom(...STATUSES) }) },
   { weight: 3, arbitrary: fc.record({ does: fc.constant("takes over" as const), by, phase }) },
@@ -157,6 +157,22 @@ test("when the events are gone that say who it was, a change of somebody else is
   await world.letRun();
   await looks(world);
   expect(await hears(world)).toEqual([expect.stringContaining("1.1 reworded")]);
+});
+
+test.each([...TERMS])("after an older version wrote what a session heard, the next hook says nothing and a change after it is told: %s", async (what) => {
+  using world = await started();
+  world.olderVersionWrites(ME);
+  expect(await hears(world)).toEqual([]);
+  world.changes("taras", "alpha", "1", what);
+  await looks(world);
+  expect(await hears(world)).toEqual([expect.stringMatching(/^taras changed phase 1 of alpha: phase 1 /)]);
+});
+
+test("a reason on a phase it waits for is told, also when that phase waits for nothing", async () => {
+  using world = await started();
+  world.changes("taras", "beta", "1", "gives a reason");
+  await looks(world);
+  expect(await hears(world)).toEqual(["taras changed phase 1 of beta: phase 1 now why 8 words 1. Phase 1 of alpha waits for it."]);
 });
 
 test("a competing close tells the author where their refused tick was kept", async () => {

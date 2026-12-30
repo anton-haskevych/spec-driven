@@ -1,10 +1,10 @@
+import { OLDER_PLUGIN } from "../record/layout";
 import { ago, agoInSeconds } from "../board/cells";
 import type { ReadSpecFile } from "../core/spec-docs";
 import { entryTasks, taskKey } from "../plan/entry-tasks";
 import type { JoinedPlan } from "../plan/state-source";
 import type { RecordRead } from "../record/read";
 
-export const OLDER_PLUGIN = "record: this plugin is older than the board's layout; update it";
 
 // Only a joined spec's pack opens with it: a spec on files reads as it always did.
 export function boardLine(read: RecordRead, joined: JoinedPlan | undefined, pending = 0): string | undefined {

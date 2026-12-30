@@ -3,6 +3,7 @@ import type { WaitsUntil } from "../core/phase-edges";
 import { phasesInRef } from "../core/phase-ref";
 import type { NeededWork } from "../graph/needed-work";
 import { planChanges, type PlanChange } from "../plan/plan-diff";
+import { comparable, type PhaseHeard, type Progress } from "./heard-phases";
 import { sameHost } from "./same-host";
 
 // What concerns a session, decided from what it last heard and what the remote has confirmed since. Where a change happened
@@ -23,20 +24,6 @@ export interface SpecHeard {
   phases: Record<string, PhaseHeard>;
 }
 
-export interface PhaseHeard {
-  pr?: string;
-  needs: string[];
-  // A digest of each task's words and of each answer.
-  tasks: Record<string, string>;
-  answers: Record<string, string>;
-  progress: Progress;
-  // Work outside the repository. It is never "on main".
-  isTask?: true;
-}
-
-// How far a phase is. Each step includes the ones before it.
-export type Progress = "open" | "finished" | "on main" | "deployed";
-
 export interface Now {
   heard: Heard;
   waitsFor: readonly NeededWork[];
@@ -44,6 +31,8 @@ export interface Now {
   holder?: { session: string; machine: string; person: string; at: string };
   // The words behind a digest.
   words(spec: string, id: string): { text: string; by?: string } | undefined;
+  // What a phase is for, or why it was retired.
+  quote(spec: string, phase: string, what: "outcome" | "retirement"): string | undefined;
 }
 
 // Who changed something since the session last heard. Undefined: nobody can tell any more.
@@ -106,20 +95,20 @@ function statusNews(compared: Comparison, was: SpecHeard, is: SpecHeard): string
 // Its own phase in detail. Of the others only which ones, so that parallel workers don't hear each other's every step.
 function planNews(compared: Comparison, was: SpecHeard, is: SpecHeard): string[] {
   const { listener: { spec, phase } } = compared;
-  const changes = planChanges(shapesOf(was), shapesOf(is)).filter(({ phases }) => !phases.every((each) => isOwn(compared, spec, each)));
+  const changes = planChanges(...comparable(was.phases, is.phases)).filter(({ phases }) => !phases.every((each) => isOwn(compared, spec, each)));
   const [detailed, elsewhere] = [changes.filter(({ phases }) => phase === undefined || phases.includes(phase)), changes.filter(({ phases }) => phase !== undefined && !phases.includes(phase))];
   return [
-    ...detailed.length ? [changedLine(compared, spec, detailed)] : [],
+    ...detailed.length ? [changedLine(compared, spec, detailed) + (phase === undefined ? "" : " Reread it and decide whether it changes your work.")] : [],
     ...elsewhere.length ? [`Other phases of ${spec} changed too: ${listed([...new Set(elsewhere.flatMap(({ phases }) => phases))])}.`] : [],
   ];
 }
 
-function changedLine({ now: { words }, who }: Comparison, spec: string, changes: readonly PlanChange[]): string {
+function changedLine({ now: { words, quote }, who }: Comparison, spec: string, changes: readonly PlanChange[]): string {
   const phases = [...new Set(changes.flatMap((change) => change.phases))];
   const names = namesOf(phases.map((phase) => who(spec, phase))), one = phases.length === 1;
-  const shown = changes.slice(0, MOST_CHANGES).map(({ text, worded = [] }) => {
-    const said = worded.length === 1 ? words(spec, worded[0]!) : undefined;
-    return said ? `${text}, "${short(said.text)}"` : text;
+  const shown = changes.slice(0, MOST_CHANGES).map(({ text, worded = [], quotes, phases: [about] }) => {
+    const said = quotes ? quote(spec, about!, quotes) : worded.length === 1 ? words(spec, worded[0]!)?.text : undefined;
+    return said ? `${text}, "${short(said)}"` : text;
   });
   const said = [...shown, ...changes.length > MOST_CHANGES ? [`${changes.length - MOST_CHANGES} more`] : []].join(" · ");
   const [what, What] = one ? [`phase ${phases[0]} of ${spec}`, `Phase ${phases[0]} of ${spec}`] : [`the plan of ${spec}`, `The plan of ${spec}`];
@@ -176,8 +165,8 @@ function neededPlanNews(compared: Comparison): string[] {
     const was = heard.specs[spec], is = now.heard.specs[spec];
     if (phases === undefined || spec === listener.spec || !was || !is) return [];
     const ids = phasesInRef(phases, Object.keys(is.phases)).filter((id) => was.phases[id] && !isOwn(compared, spec, id));
-    const only = ({ phases }: SpecHeard): SpecHeard => ({ phases: Object.fromEntries(ids.map((id) => [id, phases[id]!])) });
-    const changes = planChanges(shapesOf(only(was)), shapesOf(only(is)));
+    const only = ({ phases }: SpecHeard) => Object.fromEntries(ids.map((id) => [id, phases[id]!]));
+    const changes = planChanges(...comparable(only(was), only(is)));
     return changes.length ? [`${changedLine(compared, spec, changes)} ${name} waits for it.`] : [];
   }))];
 }
@@ -203,8 +192,6 @@ function wholeOf(spec: SpecHeard | undefined): { how: string; progress: Progress
   const progress = steps.length ? STEPS[Math.min(...steps)]! : "open", status = spec?.status;
   return status !== undefined && ENDED.has(status) ? { how: `marked "${status}"`, progress, isEnded: true } : { how: progress, progress, isEnded: false };
 }
-
-const shapesOf = ({ phases }: SpecHeard) => Object.entries(phases).map(([id, { pr, needs, tasks }]) => ({ id, ...(pr !== undefined && { pr }), needs, tasks: Object.entries(tasks).map(([task, text]) => ({ id: task, text })) }));
 
 function namesOf(authors: readonly (Authors | undefined)[]): string {
   const known = authors.flatMap((each) => each ?? []), others = [...new Set(known.flatMap((each) => each.others))];

@@ -1,8 +1,8 @@
+import { readHolder } from "../claims/read-holder";
 import { hostname } from "node:os";
 import { boardMe, loadRuntimeBoardInputs } from "../board/load";
 import type { Board } from "../board/model";
 import { buildRuntimeBoard } from "../board/runtime-board";
-import { readHolder } from "../claims/remote";
 import { readOriginClaims } from "../claims/remote-read";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";

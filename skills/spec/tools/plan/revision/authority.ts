@@ -22,9 +22,7 @@ export function revisionKey(preview: Record<string, unknown>) {
 }
 
 export function verify(revision: Revision, preview: Record<string, unknown>) {
-  const current = revision.preview;
-  if (stable(authority(current)) !== stable(authority(preview))) throw Error("Reviewed inputs changed");
-  if (current.warnings.length) throw Error(current.warnings.join(", "));
+  if (stable(authority(revision.preview)) !== stable(authority(preview))) throw Error("Reviewed inputs changed");
 }
 
 export function pendingView(view: RecordView, pending: readonly UnsentChange[], revision: Revision) {

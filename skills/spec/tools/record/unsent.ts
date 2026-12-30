@@ -5,6 +5,7 @@ import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { displace, settledBy } from "./displaced";
 import { readAuthor, type SavedAuthor } from "./saved-author";
+import { CHANGE_KINDS } from "./change-kinds";
 import { UNKNOWN_COMMAND } from "./next-group";
 import { isPlainObject, parseDoc } from "./document";
 
@@ -67,12 +68,13 @@ export function bringIn(db: Database, { project, commonDir }: { project: string;
       [first === undefined ? null : first - changes.length + index, project, commonDir, command, JSON.stringify(args), JSON.stringify(author), madeAt, marker]);
 }
 
-// Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
+// Whether somebody has to try. One that waits for something on the board is tried again when the board moved,
+// and one that an older version didn't know as soon as this one does.
 export function isLeftToSend(db: Database, project: string): boolean {
-  const waiting = db.query<{ problem: string | null; tip: string | null }, [string, string]>(`SELECT last_error AS problem,
+  const waiting = db.query<{ problem: string | null; tip: string | null }, [string, string, string]>(`SELECT last_error AS problem,
     (SELECT record_tip FROM synced WHERE project = ?1) AS tip FROM unsent WHERE project = ?1
     AND (judged_tip IS NULL OR judged_tip IS NOT tip
-      OR (last_error = ?2 AND kind IN ('addWork', 'setWork', 'tickWork', 'splitWork', 'moveWork', 'cardWork', 'confirm-release', 'explicit-status')))`).iterate(project, UNKNOWN_COMMAND);
+      OR (last_error = ?2 AND kind IN (SELECT value FROM json_each(?3))))`).iterate(project, UNKNOWN_COMMAND, JSON.stringify(Object.keys(CHANGE_KINDS)));
   for (const { problem, tip } of waiting) if (problemOf(problem).deniedAt !== tip) return true;
   return false;
 }

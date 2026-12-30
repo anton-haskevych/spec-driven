@@ -11,7 +11,6 @@ import { parkOf } from "../../core/park";
 import { planChanges, phaseShapes } from "../plan-diff";
 import { sourceProblem, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
-import { readAssignments } from "./assignments";
 import { loadNodes } from "../../graph/nodes";
 import { checkout, destinationOf } from "../../publish/revision-checkout";
 import { publicationFiles } from "./files";
@@ -83,9 +82,6 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const filesGraph = projectWaits(nodes, plans.state);
   const graph = view ? boardWaits(view, filesGraph) : filesGraph;
   const { after, affected, dependencies } = decideRevision(before, spec, request, graph, nodes);
-  const { rows, previous, warnings } = readAssignments(gitAt(root, deps.runner), applying ? "origin" : "hub");
-  const assignments = rows.filter(r => before.has(r.spec));
-  if (assignments.some(r => affected.some(a => a.spec === r.spec && a.phase.toLowerCase() === r.phase.toLowerCase()))) throw Error("Cannot change assigned work");
   const sources = inputs.map(({ plan, folder, source, files }) => {
     const name = folder.name;
     const phases = affected.filter(a => a.spec === name);
@@ -109,9 +105,8 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const outputs = files.map(f => ({ path: f.path, hash: blobVersion(f.text ?? "") }));
   const base = view?.tip.kind === "at" ? view.tip.sha : undefined;
   const destination = publication ? publication.destination : destinationOf(gitAt(root, deps.runner));
-  const preview = { spec, draft, destination, sources, dependencies, base, assignments, warnings, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
-  const claims = affected.map(({ spec, phase }) => previous.find(p => p.spec === spec && p.phase === phase) ?? { spec, phase });
-  return { preview, before, after, inputs, files, claims, nodes };
+  const preview = { spec, draft, destination, sources, dependencies, base, pending: plans.pending, summary, affected, questions, preferredOrder, publication, outputs };
+  return { preview, before, after, inputs, files, nodes };
 }
 
 export interface RevisionPlans {

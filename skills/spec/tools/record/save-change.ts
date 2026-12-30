@@ -5,7 +5,7 @@ import type { Hub } from "../hub/open";
 import { crewId } from "../runtime/identity";
 import { confirmedIn } from "./confirmed";
 import { savedEvents } from "./event-rules";
-import { planWrites, type Conflict, type Validate } from "./plan-writes";
+import { planSaved, type Conflict, type Validate } from "./plan-writes";
 import { takePlaceOf } from "./displaced";
 import { leftToSend, takeSending } from "./sending-turn";
 import { unsentIn, type SavedChange, type Saving } from "./unsent";
@@ -49,7 +49,7 @@ export function saveChange({ hub, project, commonDir, planners, validate }: Plac
     const planned = plan(visible);
     if ("refused" in planned) return not({ kind: "refused", reason: planned.refused });
     if ("unchanged" in planned) return not({ kind: "unchanged" });
-    const written = planWrites(visible, planned.ops, validate);
+    const written = planSaved(saved, visible, planned.ops, validate);
     if (written.kind !== "planned") return not(written);
     if (!written.changes.length) return not({ kind: "unchanged" });
     const { actor, facts, needsWriter, settles = [] } = saved, marker = crypto.randomUUID();

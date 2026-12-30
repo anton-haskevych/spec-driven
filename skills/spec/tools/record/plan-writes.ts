@@ -1,5 +1,6 @@
 import type { FileChange } from "../core/land-on-ref";
 import { blobVersion, mergePatch, serializeDoc } from "./document";
+import { kindOf } from "./change-kinds";
 import { META_PATH } from "./layout";
 import type { RecordView } from "./view";
 
@@ -31,6 +32,11 @@ export function planWrites(view: RecordView, ops: readonly RecordOp[], validate:
   if (planned.kind !== "planned" || planned.changes.length === 0) return planned;
   const own = new Set(ops.map(({ path }) => path));
   return mergePlanned(planned, planOps(view, alongside.filter(({ path }) => !own.has(path)), validate));
+}
+
+// What a saved change writes. Whoever saves, shows or sends one asks here, so its kind has the same limit everywhere.
+export function planSaved({ command }: { command: string }, view: RecordView, ops: readonly RecordOp[], validate: Validate, alongside?: readonly RecordOp[]): PlannedWrites {
+  return planWrites(view, ops, validate, alongside, kindOf(command)?.mostOps);
 }
 
 function mergePlanned(first: PlannedWrites & { kind: "planned" }, second: PlannedWrites): PlannedWrites {

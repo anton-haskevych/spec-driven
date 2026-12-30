@@ -35,7 +35,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 
 **"What are you holding me to?"** → `crew instructions [<spec> [<phase or group>]]`. Answer in their words, with the reason and what each one replaced.
 
-**Other overseers** work independently. They share the slots fairly. Write to one only for a concrete conflict, dependency, incident or handover, and say what you need.
+**Other overseers** work independently. They share the slots fairly. The board shows their work. Write to each other whenever it helps.
 
 ## How to run the commands
 

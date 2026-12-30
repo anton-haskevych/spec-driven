@@ -13,12 +13,11 @@ code: true
 - `bunfig.toml`
 - `lint/one-way-out.ts`, the rule `spec-driven/one-way-out`
 - `lint/exceptions.json`, the list
-- `skills/spec/tools/core/{git,local-git}.ts`
+- `skills/spec/tools/core/{local-git,local-verbs,remote-git}.ts`
 - `tsconfig.json`
-- `skills/spec/tools/tests/{lint-boundaries,runtime-boundaries,contributor-hooks}.test.ts`
-- `skills/spec/tools/tests/module-graph.ts`
+- `skills/spec/tools/tests/{lint-boundaries,one-way-out,contributor-hooks}.test.ts`
+- `skills/spec/tools/tests/lint-config.ts`
 - `AGENTS.md`
-- `knip.jsonc`
 
 ## Implementation guidance
 

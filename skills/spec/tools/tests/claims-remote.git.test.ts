@@ -1,8 +1,9 @@
+import { readHolder } from "../claims/read-holder";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { gitRemotePort, readHolder, type RemotePort } from "../claims/remote";
+import { gitRemotePort, type RemotePort } from "../claims/remote";
 import { releaseClaim } from "../claims/release";
 import { openHub } from "../hub/open";
 import { heldInHub, holdInHub, pushClaim } from "./claims-in-hub";

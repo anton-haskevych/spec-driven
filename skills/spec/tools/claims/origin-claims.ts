@@ -1,4 +1,3 @@
-import { CLAIM_REFS } from "./remote-payload";
 import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -66,11 +65,4 @@ export function claimMessages(git: Git, tips: readonly ClaimTip[]): Result<strin
   }
   if (start !== bytes.length) return { ok: false, reason: "unexpected trailing origin claim data" };
   return { ok: true, value: rows.join("") };
-}
-
-// Undefined: there is no origin to ask.
-export function claimsIfConnected(git: Git): Result<RemoteClaimListing> | undefined {
-  const remotes = git.out(["remote"]);
-  if (!remotes.ok) return remotes;
-  return remotes.value.split("\n").includes("origin") ? originClaimListing(git, { remote: "origin", refs: CLAIM_REFS }) : undefined;
 }

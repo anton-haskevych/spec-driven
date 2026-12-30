@@ -1,4 +1,5 @@
 import { dirname } from "node:path";
+import { readHolder } from "./read-holder";
 import type { JoinedPlan } from "../plan/state-source";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
@@ -21,7 +22,7 @@ import { scanListedWorkspaces } from "../workspaces/scan";
 import { workspaceStates } from "../workspaces/views";
 import type { Hub } from "../hub/open";
 import { cloneHere } from "../workspaces/clone-hub";
-import { gitRemotePort, readHolder, type RemotePort } from "./remote";
+import { gitRemotePort, type RemotePort } from "./remote";
 import type { Holder } from "./holder";
 import { claimOfRow, type ClaimRow } from "./claim-row";
 import { claimsOf } from "./claim-store";

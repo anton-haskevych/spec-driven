@@ -75,6 +75,20 @@ test("a lost coupled reply is proved at the paired commits after both tips advan
   expect(branch.pushes).toBe(1);
 });
 
+test("a hook that rejects the documents and the board explains the denial without retrying", async () => {
+  const { runner, record, preview, apply } = coupled();
+  const original = await preview(), before = record.tip, git = runner.run;
+  let pushes = 0;
+  runner.run = (argv, options) => {
+    if (argv[1] !== "push") return git(argv, options);
+    pushes++;
+    const rows = argv.slice(argv.indexOf("origin") + 1).map(pair => "!\t" + pair + "\t[remote rejected] (pre-receive hook declined)");
+    return { code: 1, stdout: ["To origin", ...rows, "Done"].join("\n"), stderr: "remote: protected board" };
+  };
+  expect(await apply(original)).toContain("protected board");
+  expect([pushes, record.tip]).toEqual([1, before]);
+});
+
 test("a changed origin cannot receive a reviewed revision", async () => {
   const { origin, branch, record, preview, apply } = coupled();
   const original = await preview(), before = record.tip;
