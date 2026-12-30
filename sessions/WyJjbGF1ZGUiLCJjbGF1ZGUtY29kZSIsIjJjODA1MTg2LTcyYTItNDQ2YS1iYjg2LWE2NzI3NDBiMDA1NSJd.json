@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "2c805186-72a2-446a-bb86-a672740b0055"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-29T18:40:24-08:00",
+  "spec": "workflow-procedures",
+  "branch": "main",
+  "planVersion": 1,
+  "ahead": 9,
+  "edited": 14
+}
