@@ -87,5 +87,18 @@
       },
       "doneIn": "workflow-procedures-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 199,
+      "head": "30590fd2efb4b680233316b189b7f55618d58749",
+      "mergedSha": "e34eb25fcfd1f20b970346d14d92dacfe09700bb",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4"
+      ]
+    }
   ]
 }
