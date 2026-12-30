@@ -20,11 +20,12 @@ A competent agent starting with the spec and its normal assignment should be abl
 
 ## Requested deliverables
 
-- [D1] Keep the original requested results through planning and revision, including explicitly requested comparisons.
-- [D2] Preserve the evidence, constraints, alternatives and reasoning that could change a phase's implementation or decision.
-- [D3] Have an existing independent specialist assess every phase from the incoming worker's perspective.
-- [D4] Keep current decisions and their history through revisions, execution and handoff.
-- [D5] Deliver the applicable knowledge through ordinary manual, resumed, assigned and cloud work.
+In Anton's words, from two chats on 2026-12-28:
+
+- "explicitly requested technical deliverables should never get lost" (an agent had left requested work out of the phases it proposed)
+- "I would have imagined it to explicitly write down stuff like that to be possible to bake the context for the workers to know what to do" (a phase lacked the technical, implementation and business reasons from the chat)
+
+On 2026-12-30 Anton cut the check that refused plan edits, and agreed to reduce the rest to what these two need. Phases 3 and 4 ship with phase 2 in PR #216, and phase 5 is dropped. See [the decision](ledger/decision-no-guard-on-plan-edits.md).
 
 ## Files
 
@@ -33,7 +34,7 @@ A competent agent starting with the spec and its normal assignment should be abl
 | [Design](design.md) | Incident, intended experience and tradeoffs |
 | [Technical plan](technical.md) | Sources, live callers, compatibility and fresh-worker exercise |
 | [Progress](progress.md) | Board plan and task status |
-| [Phase guides](phases/) | One independently useful change per release |
+| [Phase guides](phases/) | What each part changes and why |
 | [PR opening](pr-opening.md) | Order, shared files, ownership and checks |
 | [Code map](code-map.md) | Implementation landmarks |
 | [Ledger](ledger/INDEX.md) | Durable lessons |

@@ -186,10 +186,11 @@ test.each([...SUB_COMMANDS].filter(mode => !["execute", "oversee-crew"].includes
 
 // The order in which an agent reads what it has to do. A step that is gone or comes too early fails here.
 const PLANNING = {
-  prep: ["session register prep <name>", "**Exists, seeded**", "`spec-driven:explore-waves`", "## Stage 1", "**≤ 30 lines", "**Then stop and wait.**",
+  prep: ["session register prep <name>", "**Exists, seeded**", "**Saved brief** → read it, the stub", "`spec-driven:explore-waves`", "## Stage 1", "**≤ 30 lines",
+    "Keep what the brief leaves out", "show the saved brief and what the stub keeps", "**Then stop and wait.**",
     "In Codex use one `spawn_agent`", "This product brief is your contract", "A missing or failed report is a gap", "## Stage 6", "[create.md](create.md) and the [phase rules](references/phases.md) whole", "# Send to origin"],
-  create: ["existing plan first. If one exists, say so and stop", "grants no permission to implement", "session register create <name>", "look for a plan again", "show it and wait", "A `seed.md` or research, but no brief?",
-    "The user approves the design", "stop and agree on them with the user", "### 6. Write", "templates.md) whole now", "`board record on`", "card cover <id> <name>", "## After writing",
+  create: ["existing plan first. If one exists, say so and stop", "grants no permission to implement", "session register create <name>", "look for a plan again", "Read the stub `CLAUDE.md`", "show it and wait", "A `seed.md` or research, but no brief?",
+    "what each limit covers", "### 2. Decide", "The user approves the design", "stop and agree on them with the user", "#### Cut what nobody asked for", "compare the phases with everything the user asked for", "### 6. Write", "templates.md) whole now", "`board record on`", "then replace the stub", "card cover <id> <name>", "## After writing",
     "this spec's review at 1", "Stay in the author role", "## Work kinds", "### Which phase waits", "## Phase edges", "# Send to origin"],
 };
 

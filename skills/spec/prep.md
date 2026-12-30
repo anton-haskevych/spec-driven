@@ -31,9 +31,9 @@ Resolve the target folder `docs/specs/<name>/` in this order. If board authority
 - **Exists as a full spec** (has `progress.md`, or the board has its plan) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
 - **Has `phases/` but no plan** → create stopped while it wrote. Keep every file and finish it at [create §6](create.md#6-write).
 - **Does not exist** → fresh prep. Start at Stage 0 (Frame). Check for a saved card matching the proposed name, including `docs/specs/_backlog/<name>.md`. When the user names a card, look it up by ID, title or original file slug with `spec.ts list <filter> --json`. With the board on, check `spec.ts card list --json` for its original quote, version and links, including folded cards. Read any matching open file in `docs/specs/_backlog/`. Reuse existing work, including a previous link to the intended spec. Frame the ask from the saved words.
-- **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. Recheck the open card as in Stage 2.1 before continuing. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
+- **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. Recheck the open card as in Stage 2.1 before continuing. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`) and move the seed's limits, corrections and evidence into it (2.2). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
 - **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If a card also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
-- **Saved brief** → read it and the snapshots. Report `prep in progress — brief ✓, N research snapshot(s)`. Confirm the exact brief in this session before continuing. Reuse completed research and fill only the gaps. Start at Stage 3 for missing implementation waves, Stage 5 for missing craft findings, or Stage 6 when both lenses are covered. Creation requires a separate decision on the design and phases.
+- **Saved brief** → read it, the stub `CLAUDE.md` and the snapshots. If the stub keeps nothing for the plan, read `seed.md` too. Report `prep in progress — brief ✓, N research snapshot(s)`. Confirm the exact brief in this session before continuing. Reuse completed research and fill only the gaps. Start at Stage 3 for missing implementation waves, Stage 5 for missing craft findings, or Stage 6 when both lenses are covered. Creation requires a separate decision on the design and phases.
 
 **Explicit saved card prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. Keep the brief stop in §2.3.
 
@@ -52,7 +52,8 @@ This is conversation, not a gate. Do not create any files in this stage.
 Through conversation, converge with the user on the change the spec actually encodes — which is often **not** the surface ask. (Worked example: "show teachers the Passes tab" was really "decouple a read-only pass view from the edit-permission gate.")
 
 - State the real change in one sentence and check it back with the user.
-- If they correct it, restate until you agree.
+- If they correct it, restate until you agree. The latest correction counts.
+- Note what they ask for beyond that sentence. A technical request, a cost limit or a measurement is part of the ask.
 - This is the understanding the brief will freeze — get it right here, cheaply, before any folder exists.
 
 No files yet.
@@ -102,7 +103,7 @@ body once recon is locked, and finalizes this metadata.
 
 - Started from an existing board card: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`. Keep the commitment, including any customer promise.
 - Started from a card file: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card import <slug> --cover <name>`. Leave the file for automatic archival as card.md → *Using a card file on the board* says. If already imported, link the existing open card as above. If it ended, keep its evidence there and use the next step.
-- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app <host> --cover <name> --if-uncovered [--priority p0-p3] [--due YYYY-MM-DD]`. Use `codex` in Codex and `claude-code` in Claude Code.
+- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app <host> --cover <name> --if-uncovered [--priority p0-p3] [--due YYYY-MM-DD]`. Use `codex` in Codex and `claude-code` in Claude Code. Quote only [what may be shared](card.md#capture).
 
 Print its `card:` line. From here the spec's priority and due date are read from its cards: change them with `card update`, and leave them out of the stub. If publication is uncertain, check the existing card and its quote before continuing. Preserve the ask and report any unresolved send. Board off: nothing here; the stub carries `priority` and `due` as before.
 
@@ -140,11 +141,25 @@ Template:
 - <what we are explicitly NOT doing>
 ```
 
+**Keep what the brief leaves out.** Go through the conversation in order and add to the stub, under its text, only what a plan could get wrong without it. A small change often needs neither section.
+
+```markdown
+## Requested deliverables
+
+- <a result they asked for, technical ones and comparisons too, in their words. Its conditions and parts stay in this line>
+
+## For the plan
+
+<limits and exactly what each covers · evidence with source, date and conditions · options and why not · ideas nobody agreed to yet, named as such · what is still unknown>
+```
+
+Later corrections change these lines, or the brief when they change what or why. Everyone who can read the repository sees them: sum up private details safely and say that something is left out.
+
 ### 2.3 Stop
 
 Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus both paths of the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. For a moved card pass both old and new paths as separate `--also <path>` arguments to publication and close. Then send it as [*Send to origin*](references/send.md) says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
 
-Then show the saved brief and ask whether it is right. Apply any corrections and ask about the revision. Honor a request to stop after research. Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
+Then show the saved brief and what the stub keeps, and ask whether both are right. Apply any corrections and ask about the revision. Honor a request to stop after research. Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
 
 This is the correctness gate — the only one. The user must confirm the brief is right (naming *and* business content) before any recon spends a token. **Read intent, not magic words:** any natural confirmation ("looks good", "yes", "go", "ship it") proceeds; any correction means edit the brief and re-confirm. Do not fan out agents until the human agrees.
 
@@ -178,7 +193,7 @@ Each agent's prompt must include the brief as its contract and an output contrac
 ```
 You are read-only reconnaissance for a spec. This product brief is your contract:
 
-<paste the full product-brief.md>
+<paste the full product-brief.md, then what the stub keeps for the plan>
 
 Your focus: <the one thing this agent investigates, and why it matters>.
 Search breadth: thorough.
@@ -301,8 +316,5 @@ Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll 
 
 - **Does not write the spec.** Prep produces the brief and the recon; `create.md` writes `design.md` / `technical.md` / phases.
 - **Does not plan phases or define pre-PR checks.** That's `create`'s Plan stage and `pr-opening.md`. Prep gathers ground truth; it does not decide the build order.
-- **Does not gate the fan-out.** The only hard stop is after the brief. Once it's confirmed, recon runs to the lock without asking permission per wave.
 - **Does not let recon agents design or write code.** They are read-only `Explore` agents returning file-referenced findings.
 - **Does not resolve craft decisions.** Lens B *surfaces* decisions (component names, dedup-vs-duplicate); `create`'s Decide stage locks them.
-- **Does not put code in the brief.** The brief is business truth; the moment it names a file or function, it has overstepped.
-- **Does not exceed 4 implementation waves silently.** If the picture won't lock in 4, it surfaces the open risks and hands the decision to the user.

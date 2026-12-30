@@ -5,25 +5,28 @@ code: true
 
 # Phase 3 · Check every phase as a fresh worker
 
-**Goal:** Extend the integration architect's all-phase review to test the meaning and availability of the information supplied.
+**Goal:** The integration architect reads each phase the way its worker will.
 
 **Outcome:** The existing review panel catches a plan that looks complete but leaves a worker guessing.
 
 **Files to touch** (relative to `skills/spec/`)
 
-- `review.md`, `references/specialists.md` and the existing integration architect binding
-- `tools/context/overview.ts`, `tools/runtime/personas.ts`, `tools/plan/revision/view.ts` only if required by the current delivery path
-- `tools/tests/{codex-review,skill-hook-wiring,workflow-parity}.test.ts` and the phase 2 example
+- `references/specialists.md`, and `review.md` only where it says what that reviewer gets
+- The existing test that pins the specialist prompts, if the wording needs it
 
 ## Implementation guidance
 
-Use the current whole-spec council first, apply verified corrections and refresh the live task data and phase sources. The integration architect already checks task kinds and waits across the plan. Supply the corresponding phase files and necessary sections for every phase, including later phases and folder supplements. Preserve the project reviewer override, read-only scope, existing report format, number of reviewers and capacity rules. Do not rely on the shared first-open-phase prompt.
+**Moved to [phase 2](phase-2-reasoning.md) on 2026-12-30.** Anton wanted these small changes to ship together in PR #216.
 
-Keep the criteria in the shared specialist prompt and exercise its delivery with a project override. Follow [source selection](../ledger/decision-source-selection.md). Pair the actual entry pointer and required supplements with the captured tasks. Test a change between reads to guidance, a supplement or file tasks while the version stays unchanged. Refresh affected evidence before applying a finding.
+This is a small prompt change. A phase in a real spec had complete benchmark steps, but the reason for the benchmark, the incidents behind it and what would change the decision had stayed in a chat. A review can miss that today, because the shared prompt names only the first open phase and nobody is asked whether a worker could decide from what is written.
 
-Have the architect identify the outcome, inputs, scope, applicable constraint, decision criteria and handoff for each consequential decision. Check the [opening paragraph](../technical.md#what-reaches-the-worker) against the required source. Preserve a requested standalone design recommendation while still challenging idle checks. A finding must explain the plausible wrong action and cite the missing or conflicting source. No mandatory extra report or filled checklist. If a source is missing, distinguish incomplete coverage from a verified omission. A reviewer cannot recover a conversation-only fact without independent evidence.
+Have the integration architect read every phase and what it links to. Ask one question: could someone who never saw the conversation do this phase and make its decisions? A finding names the wrong thing a worker could plausibly do and the source that is missing or contradicts. A short phase that says enough is fine. What no source holds stays unknown, and the reviewer never fills it in.
 
-Run the [negative and positive cases](../technical.md#fresh-worker-exercise) without showing the reviewer which fact was removed. Include a later phase with a valid task label, vague wording and a scoped cost limit recoverable only from the supplied design. Expect a specific finding. A terse but sufficient phase should pass. Confirm that the lead applies only supported corrections, refreshes any affected tasks and records unknowns without establishing new approvals.
+Try it once on the fictional catalog ([how to run it](../ledger/gotcha-exercise-guides-in-an-isolated-copy.md)): the copy without the cost's scope gets a finding, the clean copy gets none.
+
+**Tried on 2026-12-30**, one run each with the Claude architect and the prompt as it ships. In one copy the phase said "Stay within three credits a month" and only the technical plan had the cost's scope. That was the first finding, rated high, with the worker who rejects the better reader as over budget. The untouched copy got no finding about cost. It got four small ones, each with a concrete mistake, such as saved inputs without a place. Codex was not tried.
+
+**Left out:** comparing versions of the sources during a review, a new report or checklist, a sixth reviewer, new code.
 
 See [release ownership and shared files](../pr-opening.md) before editing. Keep validation with the change that delivers the behavior.
 

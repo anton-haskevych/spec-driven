@@ -1,0 +1,1 @@
+{ "date": "2026-11-18", "reader": "isolated clients", "requests": 60, "throttled": 8, "handlerErrors": 0, "connectionLimit": 20, "note": "one run against the test database, one branch" }

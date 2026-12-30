@@ -8,13 +8,17 @@ Choose exactly one kind per phase by its result. Every task inherits it. Separat
 
 | `work` | Result |
 |---|---|
-| `design` | A draft, picture or mockup to agree before building |
+| `design` | A draft, picture or mockup to agree before building, or an analysis the user asked for |
 | `code` | A tested change to the repository |
 | `setup` | An account, data, a switch or a manual release |
 | `check` | One observation that decides what to build next |
 | `ask` | Someone answers a question or receives a message |
 
 Write `code: true` for `work: code` and `code: false` for the other four. Read an absent or unknown `work` through `code`. Sort legacy no-code work by its deliverables when editing or reviewing it. Approvals belong only in design or setup. A kind alone never grants approval.
+
+### When an analysis is the result
+
+If the user asked for the comparison or recommendation itself, it's `design` and stands on its own. Name the alternatives, the evidence and what decides between them. “Keep the current one” is a full answer. It needs no later phase and no approval of its own, and it permits no build. Routine testing and passive waiting stay with the work they check.
 
 ### When a check earns a phase
 
