@@ -1,11 +1,16 @@
 {
   "id": "c22",
   "title": "Keep coding, setup, checks and asking apart, so agents never wait on the wrong kind",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "work-kinds"
   ],
-  "createdAt": "2026-12-25T13:43:19-08:00"
+  "createdAt": "2026-12-25T13:43:19-08:00",
+  "closed": {
+    "at": "2026-12-30T02:10:57-08:00",
+    "by": "anton-haskevych",
+    "why": "work-kinds done: all 10 phases live, last PRs #177 and #178 on main"
+  }
 }
