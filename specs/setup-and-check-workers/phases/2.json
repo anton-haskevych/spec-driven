@@ -17,7 +17,7 @@
     },
     {
       "id": "2.2",
-      "text": "Two of them run side by side, also beside code of the same spec, with and without a shared branch, unless they share files",
+      "text": "Two of them run side by side, also beside code of the same spec, with and without a shared branch, unless they share files; a babysitter's claim on a PR group doesn't hold them",
       "done": false
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "id": "2.4",
-      "text": "At the end only spec documents reach main; other files stay on the branch and the overseer hears how many",
+      "text": "At the end only spec documents reach main; other files the worker made stay on the branch and the overseer hears which, never files that came with a merge",
       "done": false
     },
     {
@@ -37,7 +37,7 @@
     },
     {
       "id": "2.6",
-      "text": "A phase that waits for a merge or deployment starts only when named, and the release line says how",
+      "text": "A phase that waits for a merge or deployment starts only when named and then goes on by itself after a break; the release line says how, also to the board's crew, and is silent while a worker has the phase",
       "done": false
     },
     {
@@ -52,12 +52,27 @@
     },
     {
       "id": "2.9",
-      "text": "The work kind and the tasks already finished are saved with every launch, here and in the cloud",
+      "text": "The work kind is saved with every launch, here and in the cloud",
       "done": false
     },
     {
       "id": "2.10",
       "text": "The worker's brief names needed code that its folder lacks and the branch that has it",
+      "done": false
+    },
+    {
+      "id": "1.1",
+      "text": "One table says for each work kind whether a crew worker runs it here and in the cloud: by itself, only when named, or never; a phase without a kind has an answer of its own, and one function turns the answer into the reason every message uses",
+      "done": false
+    },
+    {
+      "id": "2.11",
+      "text": "Until phase 7 the cloud stays closed to setup and checks: a crew that uses the cloud starts them here, and naming the cloud is refused with the reason",
+      "done": false
+    },
+    {
+      "id": "2.12",
+      "text": "A done setup or check phase counts as landed only when its documents are on main and its branch tip is on origin; when its worker died before that, the crew starts one more to bring them there, and phases that need it wait",
       "done": false
     }
   ]

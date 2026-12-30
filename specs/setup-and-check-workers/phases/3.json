@@ -17,7 +17,7 @@
     },
     {
       "id": "3.2",
-      "text": "For setup and checks only a task finished since the launch counts as progress, so tasks finished before the first try don't add one; a try counts also when its commits or tasks cannot be read",
+      "text": "For setup and checks only a task finished since the launch counts as progress, by the time the board has for it; a try counts also when its commits or tasks cannot be read",
       "done": false
     },
     {

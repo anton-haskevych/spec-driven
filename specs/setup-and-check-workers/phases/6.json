@@ -13,7 +13,7 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "Spec-Evidence names one task and the commit's text says what was seen; it counts towards done, a commit without text is sent back, and the wrong note for the kind is answered with the right one",
+      "text": "Spec-Evidence names one task and the commit's text says what was seen; it counts towards done, a commit without text is sent back, and the wrong note for the kind is answered with the right one; the newest commit for a task wins, and one that comes after the tick is shown to the overseer",
       "done": false
     },
     {
@@ -23,12 +23,12 @@
     },
     {
       "id": "6.3",
-      "text": "The crew ticks each task with what the worker saw, the day and the commit",
+      "text": "The crew ticks each task with what the worker saw, on one line, with the day and the commit",
       "done": false
     },
     {
       "id": "6.4",
-      "text": "The commits land on the own branch, documents reach main, leftovers are reported and the phase ends, for check and setup",
+      "text": "The commits land on the own branch, documents reach main, leftovers are reported and the phase ends, for check and setup, with and without a shared branch",
       "done": false
     }
   ]

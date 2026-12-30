@@ -9,18 +9,13 @@
   "code": true,
   "tasks": [
     {
-      "id": "1.1",
-      "text": "One table says for each work kind whether a crew worker runs it here and in the cloud: by itself, only when named, or never; a phase without a kind has an answer of its own, and one function turns the answer into the reason every message uses",
-      "done": false
-    },
-    {
       "id": "1.2",
       "text": "One lookup gives a setup or check phase the branch work/<spec>/<phase>, a folder, a base and the phases that share the place, which is only itself; code phases get what they get today in both layouts",
       "done": false
     },
     {
       "id": "1.3",
-      "text": "The base is the shared branch of the spec when there is one, so a check sees finished code that is not on main yet",
+      "text": "The base is the shared branch of the spec when there is one, and main for a phase that waits for a merge or deployment; a folder with nothing of its own moves to its base at every start",
       "done": false
     },
     {
@@ -30,7 +25,7 @@
     },
     {
       "id": "1.5",
-      "text": "trees place and the board send such a phase to its own folder; one with a hand-off keeps its folder",
+      "text": "trees place and the board send such a phase to its own folder, also one that was begun in the spec's folder",
       "done": false
     },
     {
