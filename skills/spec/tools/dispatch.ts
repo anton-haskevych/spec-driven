@@ -95,7 +95,7 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
-  graph: { usage: "graph …", run: graphCommand },
+  graph: { usage: "graph …", run: (dir, args, { deps }) => graphCommand(dir, args, deps?.runner) },
   ready: { board: always, usage: READY_USAGE, run: (dir, args, { deps }) => readyCommand(dir, args, deps) },
   gates: { usage: GATES_USAGE, run: gatesReport },
   list: { board: always, usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },

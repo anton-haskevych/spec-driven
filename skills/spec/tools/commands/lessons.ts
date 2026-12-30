@@ -9,7 +9,9 @@ import { describeLesson, lessonsForFiles, toProjectPath } from "../lessons/recal
 import { addSeenIn } from "../lessons/seen-in";
 import { similarLessons, type ScoredLesson } from "../lessons/similar";
 import { describeCandidate, graduationCandidates } from "../lessons/graduation";
-import { loadNodes } from "../graph/nodes";
+import { nodesFromSpecs } from "../graph/nodes";
+import { FILES_ONLY } from "../plan/read-plans";
+import { findSpecs } from "../core/spec-folders";
 
 const USAGE =
   'usage: lessons recall <file…> | lessons similar <slug or title words…> | lessons seen <entry.md> <spec-name> | lessons add <entry.md> <spec-name> [--summary "<text>"] | lessons candidates [<spec-name> | <file…>]';
@@ -95,7 +97,8 @@ function parseAddArgs(args: string[]) {
 }
 
 function candidates(projectDir: string, args: readonly string[]): string {
-  const node = args.length === 1 && args[0] ? loadNodes(projectDir).get(args[0]) : undefined;
+  const name = args.length === 1 ? args[0] : undefined;
+  const node = name ? nodesFromSpecs(findSpecs(projectDir, name), FILES_ONLY).get(name) : undefined;
   const scope = node
     ? { specName: node.spec.name, paths: node.codeMapPaths }
     : args.length > 0 ? { paths: args.map((file) => toProjectPath(file, projectDir)) } : {};

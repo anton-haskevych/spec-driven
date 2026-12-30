@@ -14,9 +14,8 @@ const MENTION = /(?:docs\/specs\/|`)([a-z0-9][a-z0-9-]+[a-z0-9])(?:[/`#]|$)/g;
 const TOP_FILES = ["CLAUDE.md", "design.md", "technical.md", "progress.md", "code-map.md", "pr-opening.md"];
 const LINE_LIMIT = 160;
 
-export function undeclaredMentions(nodes: ReadonlyMap<string, SpecNode<SpecFolder>>, name: string): ProseMention[] {
-  const node = nodes.get(name);
-  if (!node) return [];
+export function undeclaredMentions(node: SpecNode<SpecFolder>, names: ReadonlySet<string>): ProseMention[] {
+  const { name } = node.spec;
   const declared = new Set([name, ...node.relations.map((relation) => relation.target)]);
   const found = new Map<string, ProseMention>();
 
@@ -25,7 +24,7 @@ export function undeclaredMentions(nodes: ReadonlyMap<string, SpecNode<SpecFolde
     for (const line of text.split("\n")) {
       for (const match of line.matchAll(MENTION)) {
         const other = match[1] ?? "";
-        if (!nodes.has(other) || declared.has(other) || found.has(other)) continue;
+        if (!names.has(other) || declared.has(other) || found.has(other)) continue;
         found.set(other, { other, file, line: line.trim().slice(0, LINE_LIMIT) });
       }
     }

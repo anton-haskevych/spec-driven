@@ -1,7 +1,8 @@
 import { isCardWork, workRefusal } from "../../cards/work-tag";
 import { coverRefProblem } from "../../cards/cover";
 import { cardDocPath } from "../../cards/paths";
-import { loadNodes } from "../../graph/nodes";
+import { loadSpecsAround } from "../../mainline/load-specs";
+import { parseRef } from "../../core/phase-ref";
 import { resolveAssignee } from "../../cards/people";
 import { findCard, type CardFields } from "../../cards/plans";
 import { SOURCE_ROLES, type SourceRole } from "../../cards/source-doc";
@@ -86,7 +87,7 @@ export async function coverCard(projectDir: string, args: readonly string[], dep
   return sendCardIntent(projectDir, deps, "cover", (view, plans) => {
     const card = findCard(view, id);
     if (typeof card === "string") return card;
-    const nodes = loadNodes(projectDir, plans);
+    const { nodes } = loadSpecsAround(projectDir, [], plans, deps.runner, add.map(ref => parseRef(ref).target));
     const problems = add.flatMap((ref) => coverRefProblem(ref, nodes) ?? []);
     return problems.length > 0 ? problems.join("; ") : { action: "cover", id, add, remove: remove.filter(ref => card.coveredBy.includes(ref)) };
   });

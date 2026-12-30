@@ -1,19 +1,18 @@
 import { withUpkeepNotice } from "../plan/upkeep-notice";
 import { gitAt } from "../core/git";
 import { recordPortsOf } from "../sync/write-ports";
-import type { Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { localGit } from "../core/local-git";
-import { listSpecs } from "../core/spec-folders";
 import { planProblem, planWarnings } from "../plan/progress";
 import { relative } from "node:path";
 import { loadBacklog, type BacklogItem } from "../backlog/items";
 import { displayBoard } from "./display-board";
 import { renderBoard } from "../board/render";
 import { isOverdue, isoDay } from "../core/schedule";
-import type { DisplaySource } from "../plan/work-left";
-import { loadNodes } from "../graph/nodes";
-import { readLocalPlans, readPlansAt } from "../plan/read-plans";
+import type { SpecNodes } from "../graph/around";
+import { loadEverySpec } from "../mainline/load-specs";
+import { FILES_ONLY, readLocalPlans, readPlansAt } from "../plan/read-plans";
 import { supersededBy } from "../graph/lifecycle";
 import { FINISHED_STATUSES, matchesItem, matchesSpec, orderBacklog, orderSpecs, STALE_FILTER } from "../portfolio/order";
 import { renderPortfolio } from "../portfolio/render";
@@ -59,7 +58,8 @@ export async function listCommand(projectDir: string, args: readonly string[], d
 }
 
 export function checkedTable(dir: string, args: string[], today: string, plans: PlanSource, runner: Runner): Result<string> {
-  const problem = planProblem(plans, listSpecs(dir));
+  const nodes = specsToShow(dir, args, today, plans, runner);
+  const problem = planProblem(plans, [...nodes.values()].map(({ spec }) => spec));
   if (problem) {
     if (!args.includes(JSON_FLAG) && plans.record.kind !== "read") {
       const filter = tableFilter(args);
@@ -71,7 +71,7 @@ export function checkedTable(dir: string, args: string[], today: string, plans: 
     }
     return { ok: false, reason: problem };
   }
-  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans, runner), runner) };
+  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans, runner), planWarnings(dir, plans, runner), runner, nodes) };
 }
 
 // With the board off, cards stay files exactly as before, whatever record exists.
@@ -87,13 +87,19 @@ export function listRoute(args: readonly string[]): ListRoute | string {
   return tableArgs.length === 0 ? { kind: "board", local } : { kind: "table", args: tableArgs, local };
 }
 
-export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: DisplaySource, cards?: RecordView, warnings: readonly string[] = [], runner?: Runner): string {
-  const filter = tableFilter(args);
-  // A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
-  const showFinished = args.includes(ALL) || FINISHED_STATUSES.has(filter.toLowerCase());
+// A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
+const showsFinished = (args: readonly string[]) => args.includes(ALL) || FINISHED_STATUSES.has(tableFilter(args).toLowerCase());
 
-  const nodes = loadNodes(projectDir, joined);
-  const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name), joined));
+// A finished spec that the table only counts keeps its phases closed.
+function specsToShow(projectDir: string, args: readonly string[], today: string, plans: PlanSource, runner: Runner): SpecNodes {
+  const filter = tableFilter(args);
+  return loadEverySpec(projectDir, plans, runner, (guide) => showsFinished(args) && (!filter || matchesSpec(specRow(guide, projectDir, today), filter))).nodes;
+}
+
+export function portfolioTable(projectDir: string, args: readonly string[], today: string, plans: PlanSource = FILES_ONLY, cards?: RecordView, warnings: readonly string[] = [], runner?: Runner,
+  nodes = specsToShow(projectDir, args, today, plans, runner ?? systemRunner)): string {
+  const filter = tableFilter(args), showFinished = showsFinished(args);
+  const rows = [...nodes.values()].map((node) => specRow(node, projectDir, today, supersededBy(nodes, node.spec.name), plans));
   const matching = rows.filter((row) => !filter || matchesSpec(row, filter));
   const specs = orderSpecs(matching.filter((row) => showFinished || !row.finished));
   const files = isSpecOnlyFilter(filter) ? [] : loadBacklog(projectDir);

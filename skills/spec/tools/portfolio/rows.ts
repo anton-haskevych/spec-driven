@@ -2,7 +2,7 @@ import { stagesOf, workLeft, type DisplaySource, type Stages } from "../plan/wor
 import { dirname, relative } from "node:path";
 import { isOverdue, type Priority } from "../core/schedule";
 import { isFinished, type SpecNode } from "../graph/nodes";
-import type { SpecFolder } from "../core/spec-folders";
+import { docsOf, type AnySpec } from "../core/spec-docs";
 
 export interface SpecRow {
   name: string;
@@ -28,12 +28,12 @@ export type SpecSummary = Pick<SpecRow, "left" | "progress" | "priority" | "due"
 
 const DAY_LENGTH = 10;
 
-export function specRow(node: SpecNode<SpecFolder>, projectDir: string, today: string, supersededBy: readonly string[] = [], plans?: DisplaySource): SpecRow {
+export function specRow(node: SpecNode<AnySpec>, projectDir: string, today: string, supersededBy: readonly string[] = [], plans?: DisplaySource): SpecRow {
   const { area, domain, scope, updated, stale, dropped } = node.meta;
   const summary = specSummary(node, today, stagesOf(node.spec.name, plans));
   return {
     name: node.spec.name,
-    root: relative(projectDir, dirname(node.spec.dir)),
+    root: rootOf(node.spec, projectDir),
     status: node.status,
     finished: isFinished(node),
     area,
@@ -45,6 +45,12 @@ export function specRow(node: SpecNode<SpecFolder>, projectDir: string, today: s
     ...(dropped ? { dropped } : {}),
     ...(supersededBy.length > 0 ? { supersededBy: [...supersededBy] } : {}),
   };
+}
+
+// The documents of a commit have their path from the project already.
+function rootOf(spec: AnySpec, projectDir: string): string {
+  const root = dirname(docsOf(spec).path);
+  return spec.dir === undefined ? root : relative(projectDir, root);
 }
 
 export function specSummary(node: SpecNode, today: string, stages?: Stages): SpecSummary {

@@ -1,3 +1,4 @@
+import type { AnySpec } from "../core/spec-docs";
 import { keptReasons, type WaitReasons } from "../core/wait-reasons";
 import { isCode, type WorkKind } from "../core/work-kind";
 import { entryTasks } from "../plan/entry-tasks";
@@ -55,7 +56,7 @@ const OUTCOME = /^\*\*Outcome:\*\*.*(?:\n.+)*/m;
 const LINE_TITLE = /^(\s*[-*+]\s+\[.\]\s+Phase\s+\S+\s+—\s+)(.*?)(\s+→.*)$/;
 
 // Frontmatter for the edges, the heading and progress line for the title, the **Outcome:** line.
-export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMap<string, SpecNode> = new Map(), source?: SpecSource): PhaseSet {
+export function planSet(spec: SpecFolder, request: SetRequest, nodes: ReadonlyMap<string, SpecNode<AnySpec>> = new Map(), source?: SpecSource): PhaseSet {
   const phase = findPhase(loadSpecStateFromFiles(spec), request.phase);
   if (typeof phase === "string") return { kind: "invalid", reason: phase };
   if (phase.entry === undefined) return { kind: "invalid", reason: `Phase ${phase.id} points at ${phase.pointer}, which does not exist` };

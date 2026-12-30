@@ -1,4 +1,4 @@
-const BANNER_START = "> On the board since ";
+export const BANNER_START = "> On the board since ";
 export const EXPORTED = "> Deliberately exported. This plan stays in files until joined again.";
 const TITLE = /^# /;
 

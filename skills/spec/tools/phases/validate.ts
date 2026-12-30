@@ -13,7 +13,7 @@ import { phaseEdgeIssues } from "../doctor/phase-edges";
 import { checkPhases } from "../doctor/phases";
 import { taskContentIssues } from "../doctor/task-phases";
 
-type Nodes = ReadonlyMap<string, SpecNode>;
+type Nodes = ReadonlyMap<string, SpecNode<AnySpec>>;
 
 export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], nodes: Nodes = new Map(), source?: SpecSource): Issue[] {
   const { path, read } = docsOf(spec);

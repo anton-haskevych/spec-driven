@@ -1,6 +1,7 @@
 import { findSpecs, listSpecs } from "../core/spec-folders";
 import type { Runner } from "../core/run";
-import type { loadNodes } from "../graph/nodes";
+import type { SpecNodes } from "../graph/around";
+import { loadEverySpec, loadSpecsAround } from "../mainline/load-specs";
 import { loadSettings } from "../playbook/settings";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
@@ -23,7 +24,7 @@ export interface Checkup {
 }
 
 export interface CheckOptions {
-  nodes?: ReturnType<typeof loadNodes>;
+  nodes?: SpecNodes;
   plans?: PlanSource;
   readOnlyBoard?: boolean;
 }
@@ -33,13 +34,14 @@ export function checkSpecs(projectDir: string, specName: string | undefined, run
   const plans = options.plans ?? readLocalPlans(projectDir, { runner }, new Date());
   const specs = specName ? findSpecs(projectDir, specName) : listSpecs(projectDir);
   if (specName && specs.length === 0) return undefined;
-  const context = doctorContext(projectDir, plans, options), { nodes, gates } = context;
+  const nodes = options.nodes ?? (specName ? loadSpecsAround(projectDir, [specName], plans, runner) : loadEverySpec(projectDir, plans, runner)).nodes;
+  const context = doctorContext(projectDir, plans, { ...options, nodes }), { gates } = context;
   const cards = cardIssues(projectDir, recordViewOf(plans.record), nodes, specName);
   const inSpecs = specs.flatMap((spec) => runDoctor(spec, context));
   return {
     specs: specs.length,
     inSpecs: specName ? [...inSpecs, ...cards] : inSpecs,
-    inRepo: loadSettings(projectDir).file ? [...settingsFileIssues(projectDir, gates), ...gitattributesIssues(projectDir, runner)] : [],
+    inRepo: loadSettings(projectDir, runner).file ? [...settingsFileIssues(projectDir, gates), ...gitattributesIssues(projectDir, runner)] : [],
     inProject: specName ? [] : [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cards],
   };
 }
