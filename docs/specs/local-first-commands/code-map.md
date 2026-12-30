@@ -21,8 +21,11 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
 | `skills/spec/tools/commands/crew/send-before-start.ts` | Sends what a start depends on | 5 |
 | `skills/spec/tools/crew/phase-text.ts` | Where a cloud worker's phase text comes from | 5 |
-| `skills/spec/tools/plan/revision/replay.ts` | A saved revision becomes a plan change again | 6 |
-| `skills/spec/tools/sessions/clash-rules.ts` | Who is told what they replaced | 6 |
+| `skills/spec/tools/plan/revision/steps.ts` | A draft in words that mean the same on every board, and those applied | 6 |
+| `skills/spec/tools/plan/revision/saved-revision.ts` | A saved revision becomes a plan change again | 6 |
+| `skills/spec/tools/plan/revision/save-here.ts` | Saves an approved revision once | 6 |
+| `skills/spec/tools/plan/ops/placed.ts` | The number and file a new phase keeps | 6 |
+| `skills/spec/tools/plan/replaced-rules.ts` | What a change replaced that its author had not seen (to build) | 6 |
 
 ## Existing files touched
 
