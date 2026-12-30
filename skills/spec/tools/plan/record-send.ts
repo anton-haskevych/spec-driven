@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { gitAt, type Git } from "../core/git";
 import { recordPortsOf } from "../sync/write-ports";
 import { defaultBranch } from "../core/run";
+import type { ChangeKindName } from "../record/change-kinds";
 import type { ChangesHere, SavedHere } from "../record/changes-here";
 import type { RecordPort } from "../record/ref";
 import type { Saving } from "../record/unsent";
@@ -53,14 +54,14 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
 }
 
 // What a command changes on the board. It is saved here at once and sent by itself.
-export async function saveRecordChange(world: RecordWorld, command: string, args: unknown, plan: RecordPlan, saving?: Saving): Promise<RecordWrite | undefined> {
+export async function saveRecordChange(world: RecordWorld, command: ChangeKindName, args: unknown, plan: RecordPlan, saving?: Saving): Promise<RecordWrite | undefined> {
   const written = saveChangeOf(world, command, args, plan, saving);
   if (written?.kind === "saved") await written.send?.();
   return written;
 }
 
 // Undefined: this repository has no origin.
-export function saveChangeOf(world: RecordWorld, command: string, args: unknown, plan: RecordPlan, saving?: Saving): RecordWrite | undefined {
+export function saveChangeOf(world: RecordWorld, command: ChangeKindName, args: unknown, plan: RecordPlan, saving?: Saving): RecordWrite | undefined {
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
   const { actor, changes } = world;
   if (!changes) return;

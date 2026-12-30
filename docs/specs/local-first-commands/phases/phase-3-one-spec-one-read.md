@@ -27,7 +27,7 @@ Two tests: the narrow load answers like the full one, also with links in both di
 
 `graph` reads files only, so its marks for plans on the board can be wrong. Fix that where it falls out of the change.
 
-Commands that are about all specs (`list`, the board) keep reading all of them, once.
+Commands about all specs (`list`, the board) have to be under a second too. Parsing 551 specs from disk took 0.9 s, so take them from what the hub has of main in one read and parse only what the list shows. This checkout's own edits still count.
 
 ## Deliverables
 

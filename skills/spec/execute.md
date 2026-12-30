@@ -104,7 +104,7 @@ A project's `CLAUDE.md` may set a different chunk count. Then run `/spec handoff
 When all units are green and committed:
 
 1. Confirm that the phase entry's boxes reflect reality and durable learnings are in the ledger.
-2. Brief the user: open with SKILL.md → *Reports*, then 2–3 sentences on what shipped, then any `Say if wrong:` line.
+2. Brief the user, unless you hand off now, which reports once: open with SKILL.md → *Reports*, then 2–3 sentences on what shipped, then any `Say if wrong:` line.
 3. If the chunk completes the phase, run [update](update.md) → *Close the phase*. It commits without ending the session.
 
 ## 10. The PR gate (not a phase)

@@ -89,7 +89,7 @@ test("a review guide arrives whole behind its delivery check, or stops when a pa
   const whole = answer();
   for (const [file, text] of Object.entries(parts)) expect(whole.includes(`<procedure file="${join(project, file)}">\n${text}\n</procedure>`), file).toBeTrue();
   const preview = whole.slice(0, 2000);
-  for (const kept of [...Object.keys(parts).map(file => join(project, file)), "read these files whole before you register", "Another session edits alpha."]) expect(preview).toContain(kept);
+  for (const kept of [...Object.keys(parts).map(file => join(project, file)), "read these files whole before you act", "Another session edits alpha."]) expect(preview).toContain(kept);
   for (const file of Object.keys(parts)) {
     tree.write(file, "\n");
     expect(answer, file).toThrow(`${join(project, file)} is missing or empty`);

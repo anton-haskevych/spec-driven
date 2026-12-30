@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sameSource } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE, sameActor, type SessionActor } from "../sessions/session-doc";
 import type { Planning } from "../record/changes-here";
+import type { ChangeKindName } from "../record/change-kinds";
 import type { ChangePlanners } from "../record/next-group";
 import { validateRecordDoc } from "./kinds";
 import type { Task } from "./docs/phase-doc";
@@ -54,9 +55,15 @@ function queuedCard(args: unknown) {
   return intent && isDeepStrictEqual(intent, args) ? cardIntentPlan(intent) : undefined;
 }
 
+type Planner = ChangePlanners[string];
+// One for each row of `CHANGE_KINDS`. A kind without a planner would be tried again for ever.
+type PlannerOfEveryKind = Record<ChangeKindName, Planner>;
+
+const planCommandPlanners = Object.fromEntries((Object.keys(PLAN_INTENTS) as PlanCommand[]).map((command) => [command, planIntentPlanner(command)])) as Record<PlanCommand, Planner>;
+
 // How every saved change becomes a plan again, to show it and to send it.
-export const changePlanners: ChangePlanners = {
-  ...Object.fromEntries((Object.keys(PLAN_INTENTS) as PlanCommand[]).map((command) => [command, planIntentPlanner(command)])),
+export const changePlanners: PlannerOfEveryKind = {
+  ...planCommandPlanners,
   [EXPLICIT_STATUS]: (args) => {
     const intent = readFieldIntent(args);
     return intent?.key === "status" && isDeepStrictEqual(intent, args) ? fieldPlan(intent) : undefined;
@@ -71,7 +78,7 @@ export const changePlanners: ChangePlanners = {
   tickWork: queuedTick,
 };
 
-export const deliveryPlanners: ChangePlanners = { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick };
+export const deliveryPlanners: PlannerOfEveryKind = { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick };
 
 // For what versions before 2.109 may have written already. It proves what landed and permits nothing.
 export const plannersOfOldVersions: ChangePlanners = {

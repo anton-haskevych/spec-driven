@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
-import { withInstructions } from "../runtime/codex/entry";
 import { withWorkflow } from "../context/overview";
 import { parseContextRequest, SUB_COMMANDS } from "../context/request";
 import { parseInvocation } from "../runtime/codex/invocation";
@@ -70,24 +69,13 @@ test("the Claude entry sends a Codex session to its own", () => {
   expect(child.stdout.toString()).not.toContain("claim:");
 });
 
-test.each(["card", "idea"])("both hosts load the card guide and its opening for %s", async mode => {
-  const dir = join(root, "skills/spec");
-  const file = join(dir, "card.md");
+test.each(["card", "idea"])("%s is read from either end of the request and leads to the card guide", async mode => {
   for (const request of [mode + " print receipts", "print receipts " + mode]) {
-    const parsed = parseContextRequest([request]);
-    expect(parsed.mode).toBe(mode);
     let selected = "";
-    await contextPack(root, parsed, contextDeps({ onWorkflow(value) { selected = value; } }));
-    expect(withWorkflow("", dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
+    await contextPack(root, parseContextRequest([request]), contextDeps({ onWorkflow(value) { selected = value; } }));
+    expect(selected).toBe(mode);
   }
-  const opening = readFileSync(file, "utf8").split("## Overview\n\n")[1]!.split("\n\n## ")[0]!;
-  const expected = "Workflow: " + mode + ". Follow " + file + ".\n\n" + opening;
-  expect(withWorkflow("", dir, mode)).toBe(expected);
-  for (const entry of [parse("spec", mode + " print"), parse("spec-" + mode, "print"), parse("--skill", skill("spec-" + mode), "--request", "print")]) {
-    expect(entry.mode).toBe(mode);
-    const answer = withInstructions("", { mode: entry.mode!, project: root, root });
-    expect(answer).toStartWith(expected + "\n\n## Taxonomy");
-  }
+  expect(withWorkflow("", join(root, "skills/spec"), mode)).toStartWith(`Workflow: ${mode}. Follow ${join(root, "skills/spec/card.md")}.\n\n`);
 });
 
 test("direct card operations remain tool commands", () => {

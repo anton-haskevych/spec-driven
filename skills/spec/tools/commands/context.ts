@@ -30,6 +30,7 @@ import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { existingPlanRefusal } from "../context/existing-plan";
+import { withoutContext } from "../context/without-context";
 import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
 import { systemAsyncRunner, systemRunner } from "../core/run";
@@ -99,8 +100,12 @@ export async function contextPack(projectDir: string, request: ContextRequest & 
   if (!PACK_MODES.has(request.mode) || request.mode === "route") deps.onWorkflow?.(request.mode);
   if (!PACK_MODES.has(request.mode)) return "";
   const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
-  if (typeof target === "string") return target;
-  return specPack(projectDir, { ...request, hint: target.hint }, target, deps);
+  const pack = typeof target === "string" ? target : await specPack(projectDir, { ...request, hint: target.hint }, target, deps);
+  if (pack || !deps.onWorkflow || request.mode === "route") return pack;
+  if (request.mode !== "status" || !request.name) return withoutContext(request, deps.worker !== undefined);
+  // An old layout has a status too, and only the guide knows how to read it.
+  deps.onWorkflow("status");
+  return "";
 }
 
 export function inferContextTarget(projectDir: string, request: ContextRequest, deps: Pick<ContextDeps, "runner" | "readClaimsHere">) {
