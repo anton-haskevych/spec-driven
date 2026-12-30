@@ -33,7 +33,21 @@
     {
       "id": "4.2",
       "text": "An agent test gives fresh agents each new message, taken from the code that prints it, in an isolated copy, and a script scores the next command they choose",
-      "done": false
+      "done": true,
+      "evidence": "778e8a96695e7048219a34b3b93b11d2ae8f0444 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T12:08:03.636Z",
+      "doneBy": "cloud-f3fd21c4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f3fd21c4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "4.3",
