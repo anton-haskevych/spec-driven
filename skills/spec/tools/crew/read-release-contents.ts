@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { fetchClaims } from "../claims/remote";
 import { headCommit, gitAt, gitCommonDir, type Git } from "../core/git";
 import { isGateItem } from "../core/gate";
@@ -14,7 +15,7 @@ import { taskCommit } from "../plan/docs/task-evidence";
 import { readPlansNow, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
-import { originTip, pinDefault } from "../publish/snapshot";
+import { pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { workersOf } from "./read-workers";
 import { readCandidate, type Candidate } from "./read-branch-changes";

@@ -1,9 +1,10 @@
+import { originTip } from "../core/local-commits";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { AsyncRunner } from "../core/run";
 import { gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { originTip, pinBranch } from "../publish/snapshot";
+import { pinBranch } from "../publish/snapshot";
 import { loadWorkspaces } from "../workspaces/list";
 import { standingOf, unread, type Freshness } from "./freshness";
 import type { TreeName } from "./naming";

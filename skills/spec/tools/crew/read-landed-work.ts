@@ -1,3 +1,4 @@
+import { originTip } from "../core/local-commits";
 import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
@@ -10,7 +11,7 @@ import { recordedCommit } from "../plan/docs/task-evidence";
 import type { PlanSource } from "../plan/read-plans";
 import type { Unread } from "../runtime/liveness";
 import type { SpecLayout } from "../pr/groups";
-import { originTip, pinDefault } from "../publish/snapshot";
+import { pinDefault } from "../publish/snapshot";
 import { hasLanded, unlandedPhases, type LandedWork, type OnBranch, type PhaseCommits, type ReachedCommits, type UnlandedPhase } from "./landed-work";
 import { lastEnded } from "./closed-work";
 import type { Pick } from "./pick";

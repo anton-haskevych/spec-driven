@@ -1,4 +1,4 @@
-import { hasCommit } from "../core/bring-commit";
+import { hasCommit } from "../core/local-commits";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import { docsOf } from "../core/spec-docs";
@@ -14,7 +14,7 @@ import { fromHub } from "../workspaces/clone-hub";
 import { editedHere } from "../workspaces/edited-here";
 import { FILES_LAYOUT } from "./committed-files";
 import { textsInHub, textsInMemory, withChanges, type DocTexts } from "./doc-texts";
-import { newestMain } from "./load";
+import { newestMain } from "./newest-main";
 import { documentsAt } from "./main-documents";
 import { specIndex, type IndexedSpecs } from "./spec-index";
 
