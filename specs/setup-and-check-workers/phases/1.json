@@ -75,5 +75,20 @@
       "text": "Its folder goes with the ordinary cleanup once the phase is done, its documents are on main and its branch tip is on origin",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-30T02:54:37-08:00",
+    "by": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-30\n**Active phase:** 1 — A place of its own\n\n## Where things stand\n\n- Done and committed: names, `ownPlaces` in the layout, `placeOf` (`pr/phase-place.ts`), `trees place`, the board, `claim take`, following the base. Recon, preflight and council are done, don't repeat them: `research/phase-1/2026-12-30-own-place-*.md`. The council note's *Adopted* table is the plan.\n- Tests passed for what is committed: `pr-spec-layout`, `trees-naming`, `trees-placement-ports`, `own-place-readers`, `board-lanes`, `claims-rules`, `trees-command.git`. `bun run verify` was never run on this phase.\n- Task 1.5 is half done. `board/lanes.ts` `readyInRow` keeps the own folder, without a test yet.\n\n## Pick up from here\n\nRest of 1.5, each with its test. Paths under `skills/spec/tools/`:\n\n- `crew/pick.ts`: `workKey` gives `<spec>#work/<phase>` when `layouts.get(spec)?.ownPlaces.has(phase)`. `independent`: after the same-folder check, two phases of one spec of which one has a place of its own are independent unless `shareFiles`. Do it before the comparison of branches, because a setup phase can carry a `pr:`. The picker still passes over these phases (\"task phase\"), so test with the setup phase in `board.active`, and with `passedOver`. Code beside code stays as it is.\n- `crew/workspace-overlap.ts` `possibleOverlap`: an own place's branch is a known owner. Same spec: a clash only for the same phase or shared files.\n- `context/pick-up.ts` `documentsOf`: a phase with an own place reads its own branch, also unclaimed. Code keeps `branchOf(layout, pr ?? default)`.\n- `context/worker-startup.ts` `verified`: the own place's branch, else the group as today. Nothing reaches it before phase 2, so its test comes there.\n- `plan/tidy-holders.ts`: fetch and list `work/<spec>/*` beside `feat/<spec>*`. Extend `join-tidy.git.test.ts:134`.\n- `readyInRow` in `board-flight.test.ts:60`: a setup row keeps its own target.\n\nThen 1.6:\n\n- `trees/prune-rules.ts` `finishedWork`: also `ownPlaces`, finished with `phaseFinished`. That file may import `pr/groups` only as a type. Open ones become known, which keeps every prune away from them.\n- `pruneCandidates`: evidence of its own. Landed means the head is in a tip of origin read now (`pinDefault` of its own branch, else its base), and no document that its own commits changed is still in `pendingSpecDocs(git, base.sha, head)`. Own commits: `ownCommitPaths(git, head, [main, shared tip])`, because a folder cut from the shared branch also has other lanes' documents. Git part beside `trees/lane-facts.ts`.\n- Tests: drop each condition once in `trees-prune-rules.test.ts`, one case in `trees-prune.git.test.ts` (unpublished document stays, published goes, own branch deleted on origin stays).\n\nLast: `bun run verify` once. The version bump belongs to the PR.\n\n## Say if wrong\n\n- A folder with commits of its own is told \"Merge origin/<base> here\" when its base went on. The design's \"nothing changes\" is kept, because nothing is moved.\n- `checkout` was added to the local Git words (`core/local-verbs.ts`).\n- A spec that exists only on another branch still sends its setup phase to that folder.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
