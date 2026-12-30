@@ -13,16 +13,17 @@ code: true
 
 **Files to touch:**
 - `skills/spec/tools/record/change-kinds.ts` (new)
-- `skills/spec/tools/record/{unsent,next-group,change-words}.ts`
-- `skills/spec/tools/sync/send.ts`
-- `skills/spec/tools/plan/{intents,send-first}.ts`
+- `skills/spec/tools/record/{unsent,next-group,change-words,plan-writes,save-change,with-unsent}.ts`
+- `skills/spec/tools/sync/{send,publish-live,give-back}.ts`
+- `skills/spec/tools/plan/{intents,send-first,record-send}.ts`, `plan/ops/field.ts`
+- `skills/spec/tools/cards/intents.ts`
 - `skills/spec/tools/close/board.ts`
 
 ## Implementation guidance
 
 Read "One row for each kind" in [Plan changes through the hub](../technical.md#plan-changes-through-the-hub).
 
-A row answers: is it tried again when this version doesn't know it, is it kept when it has no place, how many operations may it have, which specs is it about, and how is it called for people. Behavior stays the same. The three answers to "which spec is this about" differ on cards today: `affectsSpec` counts them, the other two don't. Keep each caller's answer, phase 5 changes the start's.
+A row answers: is it kept when it has no place, how many operations may it have, does it name a spec or a card, and how is it called for people. Having a row is the answer to "is it tried again after a version that didn't know it". Behavior stays the same. The three answers to "which spec is this about" differ on cards today: `affectsSpec` counts them, the other two don't. Keep each caller's answer, phase 5 changes the start's.
 
 Plain data only. `record/unsent.ts` may not reach planners or Git, and a test checks that.
 
