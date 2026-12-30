@@ -3,7 +3,14 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-unsent-changes-are-asked-four-times.md` — [phase 5, 6, load-bearing] — send first, then ask only about what was sent
+- `gotcha-a-later-look-voids-the-earlier-one.md` — [phase 1] — rows are guarded one by one, the lease only removes
+- `gotcha-numbers-given-again-on-the-way.md` — [phase 6] — save the number, in a new kind
+
 ## Principles
 ## Domain
 ## Decisions
+- `decision-what-arrives-last-counts.md` — [phase 5a, 6, 6a] — both are told, nobody is refused
+- `decision-new-phase-files-stay-files.md` — [phase 5, 6] — an empty template needs no delivery of its own
+
 ## Workarounds

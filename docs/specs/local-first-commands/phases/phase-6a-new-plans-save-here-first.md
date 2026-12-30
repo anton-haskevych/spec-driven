@@ -9,16 +9,22 @@ code: true
 
 # Phase 6a — New plans save here first
 
-**Goal:** <one-sentence phase goal>
+**Goal:** A new plan and a session's document are saved in the hub and delivered in the background.
 
-**Outcome:** <plain words: what changes for the user · cost · risk>
+**Outcome:** Writing a new plan to the board answers in about a second. Cards still take a moment, because their number has to be unique.
 
 **Files to touch:**
-- <path/to/file>
+- `skills/spec/tools/commands/{plan,session}.ts`
+- `skills/spec/tools/record/`
+- `skills/spec/tools/sync/send.ts`
 
 ## Implementation guidance
 
-<how to approach this phase>
+Both still write to GitHub while the caller waits. Use the saved change and the one place for each kind from phase 6.
+
+One reason against it is recorded: a new plan was never queued, so that nobody builds on one that didn't arrive. A start sends first since phase 5, so that is covered for whoever starts from here. Nobody else sees the plan before it arrives.
+
+`card add` stays as it is.
 
 ## Deliverables
 
