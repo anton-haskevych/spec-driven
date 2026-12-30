@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29T19:08:09-08:00
-updated: 2026-12-29T19:08:09-08:00
+updated: 2026-12-29T20:01:50-08:00
 status: draft
 area: [tools, tests]
 domain: [spec-workflow, runtime-integration]
@@ -9,6 +9,10 @@ related:
   - overseer-recovery: its named look, revision receipts and refusal of assigned work are changed here
   - cloud-workers: owns the cloud start, this spec changes what is sent before it
   - workflow-context: also edits dispatch.ts
+  - cloud-worker-choice: also edits cloud-steps.ts
+  - ship-completed-phases: also edits plan/revision/save.ts
+  - work-kinds: also edits graph/nodes.ts
+  - session-identity-and-handoffs: owns the saved hand-off note and the baseline this spec copies
   - fast-spec-operations: built the hub and background sender this spec makes every command use
   - fast-and-reliable-workflow: finished, narrowed single-plan reads that still visit every worktree
 ---
@@ -65,6 +69,7 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 **Decided by the agent, easy to change:**
 - The refusal to change a phase somebody works on goes too, because it is the same kind of block. The worker is told.
 - A saved plan change does not stop sessions on older plugin versions. See `technical.md`.
+- Unsent changes don't hold a start on this Mac either: they are sent first. It is the block Anton cut, in another place.
 
 **Corrections to earlier statements:** Git LFS explains the failed push and not the two minutes, which are mostly worktree scans. A busy Mac is not the main reason `status` takes over a second: it loads every spec to show one.
 

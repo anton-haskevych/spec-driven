@@ -6,6 +6,12 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Role | Phase |
 |------|------|-------|
+| `lint/one-way-out.ts` | The lint rule that names the one allowed path | 2 |
+| `lint/exceptions.json` | What may still go around it, with counts | 2 |
+| `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
+| `skills/spec/tools/commands/crew/send-before-start.ts` | Sends what a start depends on | 5 |
+| `skills/spec/tools/plan/revision/replay.ts` | A saved revision becomes a plan change again | 6 |
+| `skills/spec/tools/sessions/clash-rules.ts` | Who is told what they replaced | 6 |
 
 ## Existing files touched
 
@@ -18,6 +24,12 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/dispatch.ts` | Refreshes before a command answers | |
 | `skills/spec/tools/sync/cloud-tips.ts` | What cloud workers pushed | |
 | `skills/spec/tools/commands/crew/cloud-steps.ts` | What a cloud worker gets before it starts | |
+| `skills/spec/tools/commands/crew/tick-selection.ts` | Holds a phase whose spec has unsent changes | |
+| `skills/spec/tools/crew/prepare-cloud-branch.ts` | Merges main and refuses when it moved | |
+| `skills/spec/tools/plan/intents.ts` | The planners of all saved kinds | |
+| `skills/spec/tools/crew/worker-progress.ts` | Whether an unsent change holds a spec | `gotcha-unsent-changes-are-asked-four-times.md` |
+| `skills/spec/tools/hub/change.ts` | Writes what looks found | `gotcha-a-later-look-voids-the-earlier-one.md` |
+| `skills/spec/tools/plan/plan-diff.ts` | What counts as a changed phase | |
 | `skills/spec/tools/plan/revision/save.ts` | Saves a plan change | |
 | `skills/spec/tools/publish/revision.ts` | Pushes a plan change with its locks | |
 | `skills/spec/tools/sessions/news-rules.ts` | What a session is told | |
