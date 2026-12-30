@@ -1,0 +1,30 @@
+{
+  "id": "3",
+  "title": "One spec loads one spec",
+  "outcome": "Opening or checking one spec answers in under a second and stays that fast when there are thousands. Low risk.",
+  "file": "phases/phase-3-one-spec-one-read.md",
+  "needs": [],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Load a named spec with its links instead of every spec, with the same answer [D2] [D9]",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Use it in status, execute, preview, card and doctor",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Read the origin address and settings once per process",
+      "done": false
+    }
+  ]
+}

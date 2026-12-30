@@ -1,0 +1,35 @@
+{
+  "id": "4",
+  "title": "No waiting for GitHub",
+  "outcome": "Everyday commands answer at once even when GitHub is slow, and a short network drop no longer hides cloud workers. What a teammate did can be a few minutes old.",
+  "file": "phases/phase-4-no-waiting-for-github.md",
+  "needs": [],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Answer looking commands from the hub and refresh behind them [D2]",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Publish release state in the background instead of in the command that found it",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Wake refresh and sender from session start and prompts in both apps [D6]",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Keep showing cloud workers from the last good look when a refresh fails [D7]",
+      "done": false
+    }
+  ]
+}

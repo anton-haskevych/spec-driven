@@ -1,0 +1,55 @@
+{
+  "id": "6",
+  "title": "Plan changes save here first",
+  "outcome": "Changing a plan takes about a second instead of minutes. If it touches work in progress, the worker and overseer are told and decide. The team sees it within minutes.",
+  "file": "phases/phase-6-save-here-send-later.md",
+  "needs": [],
+  "needsMerged": [
+    "5"
+  ],
+  "pr": "F",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Decide a revision from the board alone, without Git or files [D5]",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "Save a revision in the hub and return, deliver it once also after a lost answer [D2]",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Deliver the text of new phases before the board change",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Send without temporary locks",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Let a phase in progress be changed and tell its worker and overseer what changed [D10]",
+      "done": false
+    },
+    {
+      "id": "6.6",
+      "text": "Tell an author when a newer edit replaced theirs, with their text",
+      "done": false
+    },
+    {
+      "id": "6.7",
+      "text": "Prove that a 2.119.1 sender leaves the new kind of change alone",
+      "done": false
+    },
+    {
+      "id": "6.8",
+      "text": "Let overseers message each other freely in the overseer guide [D10]",
+      "done": false
+    }
+  ]
+}

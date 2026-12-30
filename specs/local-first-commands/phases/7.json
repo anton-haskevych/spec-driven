@@ -1,0 +1,41 @@
+{
+  "id": "7",
+  "title": "The rest behind the ports",
+  "outcome": "New plans, cards and sessions save at once too. The code has one clear place for each outside call, and most tests no longer need Git.",
+  "file": "phases/phase-7-rest-behind-ports.md",
+  "needs": [],
+  "needsMerged": [
+    "2",
+    "6"
+  ],
+  "pr": "G",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "Give local and remote Git different types and hand commands the local one [D5]",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "Save new plans and session documents in the hub first [D2] [D5]",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "Move the remaining callers behind the ports, folder by folder [D5] [D8]",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "Move tests of moved code from real Git to the fakes and a temporary hub [D5]",
+      "done": false
+    },
+    {
+      "id": "7.5",
+      "text": "End with a list that holds only approved exceptions [D8]",
+      "done": false
+    }
+  ]
+}

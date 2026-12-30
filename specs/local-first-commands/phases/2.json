@@ -1,0 +1,32 @@
+{
+  "id": "2",
+  "title": "Only one way out",
+  "outcome": "A new slow command is stopped before it ships. Nobody notices anything else. Old exceptions are listed and the list can only get shorter.",
+  "file": "phases/phase-2-one-allowed-path.md",
+  "needs": [],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Add the lint rule that denies remote Git, gh and new processes outside the adapters [D8]",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "List today's exceptions with exact counts that can only go down [D8]",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Fail when a command reaches the remote through a helper that is not on the list [D8]",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Describe the one allowed path in AGENTS.md in a few lines [D5] [D8]",
+      "done": false
+    }
+  ]
+}

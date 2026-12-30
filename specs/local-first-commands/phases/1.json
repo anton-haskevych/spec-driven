@@ -1,0 +1,42 @@
+{
+  "id": "1",
+  "title": "One search for all crews",
+  "outcome": "Listing, showing and previewing plans take a few seconds or less instead of about half a minute, and six overseers cost about as much as one. Low risk: starting work still checks the folders.",
+  "file": "phases/phase-1-one-search-for-all.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Play one crew and six crews with 18 local and cloud workers over 3 and 300 worktrees, and fail when more crews or worktrees mean more searches [D10] [D3]",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Answer show, list, preview and --local from the remembered folders [D2] [D3]",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Keep a folder that could not be read as unknown in the hub",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Let crews that need newer facts share one search across processes [D10]",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Check only the spec's own folders before work starts, by plain path and with nested spec roots [D9]",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "Ask Git once which branches are on main instead of once per branch [D9]",
+      "done": false
+    }
+  ]
+}

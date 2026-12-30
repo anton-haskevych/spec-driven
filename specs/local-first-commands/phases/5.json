@@ -1,0 +1,22 @@
+{
+  "id": "5",
+  "title": "Cloud starts send first",
+  "outcome": "A cloud worker starts on the first try with the newest plan and documents. A start can take a few seconds longer.",
+  "file": "phases/phase-5-cloud-starts-send-first.md",
+  "needs": [],
+  "pr": "E",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Send the unsent changes a cloud worker needs and start after GitHub has them [D7]",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Bring the newest main into every cloud worker's branch before it starts [D7]",
+      "done": false
+    }
+  ]
+}
