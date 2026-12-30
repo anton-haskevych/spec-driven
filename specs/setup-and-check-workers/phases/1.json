@@ -68,7 +68,21 @@
     {
       "id": "1.5",
       "text": "trees place and the board send such a phase to its own folder, also one that was begun in the spec's folder",
-      "done": false
+      "done": true,
+      "evidence": "3fa45ef365379b7ef5c5c6860fc006a696394bb5 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T10:58:10.511Z",
+      "doneBy": "cloud-d8d9dbb1",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-d8d9dbb1"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "1.6",
