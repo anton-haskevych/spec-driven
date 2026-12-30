@@ -9,6 +9,7 @@ Asking for cloud workers in Codex started four Claude Code sessions and used Cla
 ## What we'll build
 - Keep workers on this computer unless I ask for cloud work.
 - When I say “use cloud workers” in Codex, use Codex Cloud. In Claude Code, use Claude’s cloud.
+- When I ask the overseer to use cloud workers for a spec, start every eligible phase as soon as it’s ready. Keep going as dependencies clear. I only give a number if I want to limit how many run at once.
 - When I name a cloud, use it from either app. I can ask Claude Code to use Codex Cloud or ask Codex to use Claude’s cloud.
 - Keep that choice for workers the crew starts later on the same request. Show me where each worker runs.
 - If the chosen cloud can’t start a worker, tell me why. Never silently switch providers.

@@ -15,7 +15,7 @@ related:
 
 # Cloud Worker Choice
 
-Ask for cloud workers in either app. Name the other provider only when you want to switch. One crew manages both.
+Ask for cloud workers in either app. The overseer starts every eligible phase as it becomes ready. Name a provider to switch clouds or give a number to cap how many run at once. One crew manages both.
 
 Start with the [approved brief](product-brief.md), [examples and decisions](design.md) and [host contract](technical.md).
 Read the [ledger](ledger/INDEX.md) before changing anything.
