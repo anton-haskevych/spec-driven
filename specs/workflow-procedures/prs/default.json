@@ -1,5 +1,26 @@
 {
   "group": "default",
   "branch": "feat/workflow-procedures",
-  "state": "not-opened"
+  "state": "open",
+  "number": 200,
+  "headRefOid": "473d099ebf6ca609f1e92c4747e7f1134b623851",
+  "delivery": {
+    "number": 200,
+    "base": "main",
+    "head": "473d099ebf6ca609f1e92c4747e7f1134b623851",
+    "phases": [
+      {
+        "id": "5",
+        "tasks": [
+          "5.1",
+          "5.2",
+          "5.3",
+          "5.4"
+        ],
+        "commits": [
+          "0ca8cb68d7d3f49dfa55eeaa828ccedb065d7ba9"
+        ]
+      }
+    ]
+  }
 }
