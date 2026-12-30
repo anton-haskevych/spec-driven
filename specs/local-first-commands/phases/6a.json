@@ -52,20 +52,5 @@
       },
       "doneIn": "local-first-commands-pr-i"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-29T22:47:07-08:00",
-    "by": "1633053a-4f93-4595-8b59-90fe634f52aa",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-29\n**Active phase:** 6a — New plans save here first\n\n## Where things stand\n\n- 7.2 is done (76e5b6c). `bun run verify` passed. On a hub copy in this repository: register 0.37 s, a new plan 1.2 s, end 0.15 s.\n- 6a.1 has no code yet. The cause is found, preflight and council are done and cover it: `research/phase-6a/`, item 8 of the preflight as the council changed it. Don't run them again.\n- Measured in CRM on a hub copy, load 7 to 9: `plan show` 1.7 to 1.9 s, `list` 2.3 s. The preview was not measured again (1.6 s in phase 6).\n- The guesses of the earlier note are settled. `confirmedIn` takes about 15 ms and is not the cause. The high system time is almost all Git's (the process itself used 0.25 s of about 5 s), so it isn't the wait in that proportion.\n\n## Implicit context\n\n- Fails on the base commit too, not caused here: `plan-changed-writes.git.test.ts` (author line, probably because the second clone lacks the commits), four cases in `landing-decisions.test.ts` about join and one about branch docs, `close-plan.test.ts` (\"while origin is away\"), two in `real-git-allowlist.test.ts`. `verify` doesn't select them.\n- `namedSpecs` and `namesSpec` take the whole change now.\n\n## Pick up from here\n\n- Order by what the council expects to save. One commit each, and measure after each:\n  1. One spec's display (`named && onlyShows` in `board/load.ts`) builds nodes and states with `specsAround` instead of all 551. About 400 to 500 ms for show and preview. Crew ticks keep the full read.\n  2. `list` leaves out the bodies of `technical.md` and `design.md` (16 of 44 MB, up to 300 ms). They stay known to be there, and reading one throws. Move nothing to `namedFiles` for that: on a miss it reads Git again and stores nothing.\n  3. `isArchivedPr` once per document before the PRs in `rowForDoc` (`plan/seen-prs.ts`). About 155 ms for list.\n  4. Questions and PR documents of a spec without searching all paths each time (`questions/read.ts`, `readSpecPrDocs`). About 90 to 160 ms.\n  5. `Intl.DurationFormat` in `board/cells.ts` made when used. 76 ms in the profile of show.\n  6. `newestMain` asks `cat-file` also when origin/main of this clone is that commit. Pass on the list of worktrees and the prefix as values.\n- Not worth it: parsing each board document once. All parsing is about 90 ms.\n- Muratori doubts that `list` gets under a second. Measure, then decide about phase prose of finished specs.\n- Measure: copy the hub with `sqlite3 ~/.spec-driven/hub.sqlite \".backup <folder>/hub.sqlite\"`, set `SPEC_HUB=<folder>`, run this checkout's `spec.ts` in `~/IdeaProjects/crm`. Profile with `bun --cpu-prof --cpu-prof-dir=<folder>`. In zsh a command kept in a variable is one word.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "1633053a-4f93-4595-8b59-90fe634f52aa"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
