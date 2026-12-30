@@ -110,7 +110,21 @@
     {
       "id": "2.6",
       "text": "Take the [D1] labels out of the guides, the templates and the fictional catalog. Keep the plain list of what the user asked for.",
-      "done": false
+      "done": true,
+      "evidence": "cb5c6ab4a5b69efc0a6cc34a56f10ec43ba8e249 on origin/feat/spec-knowledge-preservation-pr-b",
+      "doneAt": "2026-12-30T08:59:06.171Z",
+      "doneBy": "9917bd1f-c383-4214-8261-317fa14f05cd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "9917bd1f-c383-4214-8261-317fa14f05cd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-knowledge-preservation-pr-b"
     }
   ]
 }
