@@ -52,7 +52,21 @@
     {
       "id": "4.3",
       "text": "Include the applicable board or file writing path and preserve publication, existing plans and card ownership.",
-      "done": false
+      "done": true,
+      "evidence": "31e40eecf88cb6beb8e2a3796454803a3f4f402d on origin/feat/workflow-procedures-pr-d",
+      "doneAt": "2026-12-30T03:20:17.279Z",
+      "doneBy": "cloud-7d6cdc1c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-7d6cdc1c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-d"
     },
     {
       "id": "4.4",
