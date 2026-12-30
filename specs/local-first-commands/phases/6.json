@@ -93,5 +93,20 @@
   },
   "sameFilesAs": [
     "3"
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-29T21:51:17-08:00",
+    "by": "4f8cd1b3-dc66-40e2-a2cc-45f83eacb236",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-29\n**Active phase:** 6 — Plan changes save here first\n\n## Where things stand\n\n- 6.1, 6.2 and 6.3 are done. `plan revise --apply` of plans on the board saves in the hub, answers and is applied once. `phase add` and `phase split` keep their numbers. `bun run verify` passed in about 16 s (415 tests), over the 10 s aim.\n- Recon, preflight and council notes for the whole phase are in `research/phase-6/`. The council's *Adopted* table is the plan. Don't convene them again for 6.6, 6.7 and 6.10.\n- Prepared for 6.6 and read by nobody yet: the column `made_on` (`UnsentChange.madeOn`), `Group.send[].before` and `.said`, and `said` in a plan's answer (tasks a revision left out after it was saved). Until 6.6 is built, an author isn't told about those.\n- Not measured: how long `--apply` takes on a real board. The planner clones the plans and reads all waits on the board each time.\n\n## Implicit context\n\n- `landing-decisions.test.ts` (5) and `close-plan.test.ts` (1) fail on origin/main at 0b765872e too. `verify` doesn't run them.\n- No simulator story has a saved revision yet, and no rule was broken on purpose to see it notice.\n- Real Git tests were not run. `plan-command.git.test.ts` and `revision-transport.ts` still expect \"confirmed\" and a push by the command, so they need the new words and `sendsHere`.\n- The answers changed from `plan: revision confirmed at …` to `plan: saved. …`, `already saved here` and `already on the board at …`. Mixed plans and plans in files keep the old one.\n\n## Pick up from here\n\n1. **6.6**, as in `technical.md` → *A clash*: pure `plan/replaced-rules.ts` on `PhaseShape`, asked in `sendOnce` (`sync/send.ts`) for each change with `before` and `madeOn`. Give `DocumentVersion` its author (`record/git-history.ts` and `historyOf` in `tests/fake-record.ts`). `Spec-Told` trailers in `commitAll`, read in `commitsBetween`, events of a new kind `change-replaced` in `storeStep` for sessions that listen here. Show them where `savedEditsNews` is read (`sessions/news.ts`) and add the lines to `tests/simulator/news-lines.ts`. Words are in `design.md`.\n2. **6.10**: a story file of its own beside `two-people.test.ts` (374 lines). A revision moves a task between alpha and beta and adds a phase. After every step each task text exists once over both specs.\n3. **6.7**: a hub of its own (`SPEC_HUB`), a local origin and 2.119.1 from the plugin cache. A revision over two specs, then a question about its new phase, then the old sender, then ours.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "4f8cd1b3-dc66-40e2-a2cc-45f83eacb236"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
