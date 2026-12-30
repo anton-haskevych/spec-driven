@@ -6,6 +6,7 @@ import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { needsOf, sameFileBlockers } from "./ready-set";
 import { resolvePhaseRef } from "./refs";
+import { refusalText, whyNoWorker } from "./who-runs";
 
 type Nodes = ReadonlyMap<string, SpecNode>;
 
@@ -34,10 +35,9 @@ function releaseOf({ layout }: Neighbor, target: PhaseState) {
   return group && { name: "PR " + (target.edges.pr ?? DEFAULT_PR_GROUP), phases: group.phases };
 }
 
-function followUpWait(phase: PhaseState) {
-  return phase.edges.needsMerged.length || phase.edges.needsDeployed.length
-    ? phase.id + " · its release owner records the evidence once the release is verified. No worker runs it."
-    : phase.id + " · assign this task to a person. The crew skips task phases.";
+function followUpWait(spec: string, phase: PhaseState) {
+  const refusal = whyNoWorker(spec, phase, { place: "here", by: "itself" });
+  return refusal && `${phase.id} · ${refusalText(refusal)}.`;
 }
 
 export function releaseGraph(state: SpecState, nodes: Nodes, layout: SpecLayout, neighbors: Neighbors = () => undefined) {
@@ -95,7 +95,8 @@ export function releaseGraph(state: SpecState, nodes: Nodes, layout: SpecLayout,
       edges.set(id, next);
       if (spec === root && phase.pendingPush) waits.push(id + " · confirm publication of pending work");
       for (const { ref, until } of prerequisites(phase.edges, needsOf(own.state, phase))) follow(spec, own, phase, ref, until, next);
-      if (spec === root && !phase.code && !phase.pendingPush) waits.push(followUpWait(phase));
+      const followUp = spec === root && !phase.pendingPush && followUpWait(spec, phase);
+      if (followUp) waits.push(followUp);
     });
   }
 

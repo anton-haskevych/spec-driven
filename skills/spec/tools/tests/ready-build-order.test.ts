@@ -218,7 +218,8 @@ test("a same-file wait can close a loop even when the batch diagram reordered th
 
 test.each([
   [phase("1", { needs: ["outside#5"] }), "outside#5"],
-  [phase("1", {}, { code: false }), "assign"],
+  [phase("1", {}, { code: false }), "its kind is missing"],
+  [phase("1", {}, { code: false, work: "ask" }), "which a person answers"],
   [phase("1", {}, { pendingPush: true }), "publication"],
 ])("a condition has a remedy without claiming progress %#", (item, remedy) => {
   const state = spec([item]);

@@ -27,7 +27,7 @@ import { cloudWorld } from "./cloud-world";
 import { crewsInMemory } from "./crews-in-memory";
 import { claimPlaces, otherWorker } from "./claim-places";
 import { fakeHosts, type Session } from "./fake-hosts";
-import { editsIn, folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
+import { editsIn, folderOf, isForCrews, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { fillingChoices } from "./filling-choices";
 import { processes, type Luck, type Process } from "./processes";
 import { wrongToSend } from "./wrong-to-send";
@@ -147,7 +147,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec;
     // As in deliveryNotices, the last task can land before its worker hands back the phase.
-    const finished = !!spec && plan.filter((phase) => phase.spec === spec && (phase.work ?? "code") === "code").every(({ done }) => done)
+    const finished = !!spec && plan.filter((phase) => phase.spec === spec && isForCrews(phase)).every(({ done }) => done)
       && !crews.claims.some(claim => claim.spec === spec)
       && !crews.workers.some(worker => worker.spec === spec && worker.kind === "execute" && occupies(worker));
     const works = finished ? [{ spec, kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]

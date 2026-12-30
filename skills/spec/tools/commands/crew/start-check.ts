@@ -14,10 +14,12 @@ import { describeHold, type Hold } from "../../crew/holds";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { newChangesRequest, reviewMarker, type SentFor } from "../../crew/review-launches";
-import { inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
+import { directCommand, inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
+import { assignedPlace, phasesOnBranch } from "../../pr/groups";
+import { refusalText, whyNoWorker } from "../../ready/who-runs";
 import type { UnsentChange } from "../../record/unsent";
 import type { CrewLaunchRequest } from "./launch-request";
 import { checkPreviousDelivery } from "./delivery";
@@ -82,21 +84,24 @@ export function startCheck({ root, deps, request }: StartOf) {
   };
 }
 
-interface Evidence { world: SelectionWorld; exceptional: boolean; finished: boolean; lane: boolean; selection: Selection }
+// `group`: whose PR ships it. Setup and checks have none.
+interface Evidence { world: SelectionWorld; exceptional: boolean; finished: boolean; lane: boolean; group?: string | undefined; selection: Selection }
 
 function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps, request }: StartOf): Evidence | string {
   const state = board.states.get(work.spec);
   const phase = state?.phases.find(p => p.id === work.phase);
   if (!state || !phase) return "it is not on the published board";
-  if (!phase.code) return "it is a task phase, which no worker runs";
+  const refusal = whyNoWorker(work.spec, phase, { place: request.cloud || request.picked?.toCloud ? "cloud" : "here", by: "named", direct: directCommand(crew.run.spec) });
+  if (refusal) return refusalText(refusal);
   if (phase.deployed) return "it is already deployed";
   const world = checkPreviousDelivery(selectionWorld(board, deps.now()), crew.run, root, deps.runner);
   if (world.gap?.phases.has(work.phase)) return "the next shared branch is unverified";
   const facts = startFacts(world, work);
   if (!facts) return "cannot verify the selected phase";
-  const group = phase.edges.pr ?? DEFAULT_PR_GROUP;
-  const layout = world.layouts.get(work.spec)?.groups.get(group);
-  if (!layout) return "PR group " + group + " has no branch";
+  const layout = world.layouts.get(work.spec);
+  const place = layout && assignedPlace(layout, phase.id);
+  if (!layout || !place) return "PR group " + (phase.edges.pr ?? DEFAULT_PR_GROUP) + " has no branch";
+  const group = layout.ownPlaces.has(phase.id) ? undefined : phase.edges.pr ?? DEFAULT_PR_GROUP;
   if (!world.sessions.ok) return "cannot read the sessions on this computer: " + world.sessions.reason;
   const park = parkedPhases(board).get(rowKey(work));
   if (park && !crew.passesOnAnswer(work, park.park.question, request.notes))
@@ -105,15 +110,16 @@ function evidence(board: BoardInputs, work: Work, crew: AskingCrew, { root, deps
   const tree = stopped?.cwd;
   if (stopped && !tree && !stopped.declined) return "nobody knows in which folder its stood-down work is";
   // A lane has no PR of its own. A review of the shared one goes to that PR's worker.
-  const lane = layout.base.kind === "spec-branch";
-  const review = !lane && phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
-    ? reviewFor(root, deps, board, layout.branch, crew.sentFor, work) : undefined;
+  const lane = place.base.kind === "spec-branch";
+  const shipsAs = lane || group === undefined ? [] : phasesOnBranch(layout, place.branch);
+  const review = phase.done && shipsAs.every(p => p.done) && shipsAs.at(-1)?.id === phase.id
+    ? reviewFor(root, deps, board, place.branch, crew.sentFor, work) : undefined;
   if (review) world.states = new Map(world.states).set(work.spec, { ...state,
     phases: state.phases.map(p => p === phase ? { ...p, done: false } : p) });
   const handoff = world.handoffs.get(rowKey(work));
   if (tree && handoff && tree !== handoff) return "it was stood down in " + tree + " but handed off in " + handoff;
-  return { world, exceptional: !!(park || stopped || review), finished: phase.done && !review, lane,
-    selection: { branch: layout.branch, tree: tree ?? handoff, review, facts } };
+  return { world, exceptional: !!(park || stopped || review), finished: phase.done && !review, lane, group,
+    selection: { branch: place.branch, tree: tree ?? handoff, review, facts } };
 }
 
 function reviewFor(root: string, deps: CrewDeps, board: BoardInputs, branch: string, sentFor: SentFor, work: Work) {
@@ -133,10 +139,10 @@ function clashLine({ other, shared }: Overlap, holds: readonly Hold[]) {
 }
 
 // A done phase starts again only to bring its commits to the shared branch.
-function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work, lane: boolean): string | undefined {
+function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work, { lane, group }: Evidence): string | undefined {
   if (awaitsMergeBack(unlanded, work)) return;
   const waiting = unlanded.find(other => rowKey(other) === rowKey(work));
-  return "it is done, and " + (waiting ? unlandedReason(work.spec, waiting.landed) : lane ? "it ships in the spec's final PR. A review of that PR goes to its worker: crew launch babysit " + work.spec + " default hold --review <id>"
+  return "it is done, and " + (waiting ? unlandedReason(work.spec, waiting.landed) : group === undefined ? "nothing of it is left to send. To look again: add a phase" : lane ? "it ships in the spec's final PR. A review of that PR goes to its worker: crew launch babysit " + work.spec + " default hold --review <id>"
     : "its held PR has no new changes request");
 }
 
@@ -153,15 +159,15 @@ interface Question {
 
 function checkOne({ work, crew, scope, found, others, placed, unsent, start }: Question): Checked {
   const { root, deps, request } = start;
-  const { world, exceptional, finished, lane } = found;
+  const { world, exceptional, finished, group } = found;
   const { holds, claims, unlanded, awaited, closed } = others;
   const held = heldOf(work);
-  const done = finished && finishedProblem(unlanded, work, lane);
+  const done = finished && finishedProblem(unlanded, work, found);
   if (done) return held(done);
   const selection: Selection = { ...found.selection, ...(finished && { mergeBack: true }) };
   if (request.picked && !request.picked.mergeBack !== !finished) return held("its last task was done or reopened since it was picked. Tried again on the next tick");
   const claimed = claims.find(({ target }) => target.spec === work.spec
-    && (target.kind === "execute" ? target.id === work.phase : target.id === (selection.facts.edges.pr ?? DEFAULT_PR_GROUP)));
+    && (target.kind === "execute" ? target.id === work.phase : target.id === group));
   if (claimed) return held("claimed by " + describeHold(claimed));
   const row = world.ready.find(candidate => rowKey(candidate) === rowKey(work));
   const noted = !request.picked && request.notes.some(note => note.trim());

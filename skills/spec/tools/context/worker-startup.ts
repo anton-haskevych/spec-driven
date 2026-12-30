@@ -12,7 +12,7 @@ import { boardBase } from "../plan/board-base";
 import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { loadGates } from "../playbook/gates";
 import { loadSettings } from "../playbook/settings";
-import { specLayout } from "../pr/groups";
+import { assignedPlace, specLayout } from "../pr/groups";
 import { defaultClaudeHome, loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
@@ -55,7 +55,7 @@ async function verified(root: string, runner: Runner, worker: Assignment, plans:
   const spec = plans.joined(name)?.spec;
   if (!spec?.specBranch || !isOffered(spec.owner, worker.person)) return false;
   const layout = specLayout(state, spec.specBranch);
-  const assigned = (layout.ownPlaces.get(phase.id) ?? layout.groups.get(phase.edges.pr ?? "default"))?.branch;
+  const assigned = assignedPlace(layout, phase.id)?.branch;
   if (!assigned || assigned !== worker.branch || !freeCheckout(root, runner, state, worker)) return false;
   const branch = defaultBranch(root, runner);
   if (!branch) return false;

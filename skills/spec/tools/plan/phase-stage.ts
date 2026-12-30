@@ -2,7 +2,7 @@ import { allTasksDone, countTasks } from "../core/phase-entry";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import type { PrDoc } from "./docs/pr-doc";
 import { phaseShipped, uncoveredTasks } from "./delivery-history";
-import type { WorkKind } from "../core/work-kind";
+import { phaseWork, type WorkKind } from "../core/work-kind";
 
 interface FilePhase {
   done: boolean;
@@ -11,10 +11,6 @@ interface FilePhase {
   work?: WorkKind;
 }
 export type PhaseStage = "todo" | "doing" | "built" | "merged" | "live" | "done";
-
-export function phaseWork(phase: { work?: WorkKind; code?: boolean }): WorkKind | undefined {
-  return phase.work ?? (phase.code === false ? undefined : "code");
-}
 
 const PUSHED = /\bon origin\/\S+/;
 
@@ -35,8 +31,8 @@ function finishedStage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): Pha
   return phaseShipped(phase, docs) ? "merged" : "built";
 }
 
-// A box ticked with no pushed commit (session S44) isn't work anyone can pick up; a task phase's evidence
-// is a link or a date, so any done task starts it.
+// A box ticked with no pushed commit (session S44) isn't work anyone can pick up; the evidence of work without
+// code is a link or a date, so any done task starts it.
 function startedOnABranch(phase: PhaseDoc, tasks: readonly Task[]): boolean {
   return tasks.some((task) => task.done && (!phase.code || PUSHED.test(task.evidence ?? "")));
 }

@@ -11,10 +11,11 @@ import { previousDelivery } from "../plan/previous-delivery";
 import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { startOf } from "../plan/release-request";
 import { loadSettings } from "../playbook/settings";
-import { specLayout } from "../pr/groups";
+import { assignedPlace, specLayout } from "../pr/groups";
 import { pinDefault } from "../publish/snapshot";
 import { boardGraph } from "../ready/board-graph";
 import { readySet } from "../ready/ready-set";
+import { whyNoWorker } from "../ready/who-runs";
 import { checkoutProblem } from "./required-code";
 import { mayStart } from "./rules/release-hold";
 import { boardSpecOffered } from "./scope";
@@ -65,10 +66,9 @@ export function verifyStart(root: string, runner: Runner, plans: PlanSource, wor
   if (!board || !node || !boardSpecOffered(node, person)) return "the assigned owner or plan changed";
   const { nodes, state } = board;
   const target = state.phases.find(p => p.id === phase);
-  if (!target?.code || target.deployed) return "the target phase changed";
-  const layout = specLayout(state, node.specBranch);
-  const group = [...layout.groups.values()].find(g => g.phases.includes(target));
-  if (!group || group.branch !== branch) return "the target phase or branch changed";
+  // Whoever began it by itself was asked before.
+  if (!target || target.deployed || whyNoWorker(spec, target, { place: "here", by: "named" })) return "the target phase changed";
+  if (!branch || assignedPlace(specLayout(state, node.specBranch), phase)?.branch !== branch) return "the target phase or branch changed";
   const plan = plans.joined(spec);
   const allowed = mayStart(plan?.spec.release, { ...startOf(plan, phase), claim: "new" });
   if (allowed !== "yes") return allowed.reason;

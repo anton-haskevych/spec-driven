@@ -42,3 +42,6 @@ export function scopeWorld<World extends ScopedWorld>(world: World, scope: CrewS
 export function isRunOpen(run: Pick<CrewTerms, "state">): boolean {
   return run.state === "running";
 }
+
+// How this crew's overseer begins a command that changes the plan. Only a crew of one spec names it.
+export const directCommand = (crew: string | undefined): string => `crew direct ${crew === undefined ? "" : `--spec ${crew} `}`;

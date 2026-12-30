@@ -99,6 +99,11 @@ function ownPlacesOf(state: SpecState, shared: GroupBase): SpecLayout["ownPlaces
     [phase.id, { ...workTreeName(state.spec.name, phase.id), phase, base: waitsForRelease(phase.edges) ? DEFAULT_BASE : shared }]));
 }
 
+// Where a phase works: its own place, else its PR group. Undefined: it has no lane.
+export function assignedPlace({ ownPlaces, groups }: SpecLayout, phase: string): Pick<GroupLayout, "branch" | "base"> | undefined {
+  return ownPlaces.get(phase) ?? [...groups.values()].find((group) => group.phases.some(({ id }) => id === phase));
+}
+
 // The one group-to-branch lookup: `default` is feat/<spec>, never treeName's feat/<spec>-pr-default.
 export function branchOf(layout: SpecLayout, group: string): string {
   if (layout.finalPr && group.toLowerCase() === DEFAULT_PR_GROUP) return layout.finalPr.head;

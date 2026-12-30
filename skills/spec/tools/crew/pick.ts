@@ -8,6 +8,7 @@ import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
+import { whyNoWorker, type StartedBy } from "../ready/who-runs";
 import type { Placing } from "./rules/cloud-places";
 import type { CrewTerms } from "./scope";
 
@@ -23,13 +24,15 @@ export interface AwaitedWork extends Pick {
   reason: string;
 }
 
-export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
+export type PassedOver = { kind: "lane"; key: string } | { kind: "no worker"; by: StartedBy } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
 
 export interface PickInputs {
   gap?: import("../plan/previous-delivery").DeliveryGap;
   ready: readonly ReadyRow[];
   nodes?: ReadonlyMap<string, SpecNode>;
   continuations?: readonly Pick[];
+  // Somebody named the phase that is asked about.
+  isNamed?: boolean;
   accept?: (work: Pick) => boolean;
   // Told why a candidate is passed over. "accept" gives its own reasons.
   passedOver?: (work: Pick, why: PassedOver) => void;
@@ -102,6 +105,7 @@ function startJudge(input: PickInputs) {
   const taken = new Set(busy);
   const reserved = [...input.board?.active ?? []];
   const considered = new Set<string>();
+  const goesOn = new Set(input.continuations?.map(rowKey));
   const overlapsOf = input.nodes && overlapsAmong(input.nodes);
   const laneOf = (work: Pick) => workKey(work, states, layouts, input.gap);
   const isLaneFree = (work: Pick) => {
@@ -121,7 +125,8 @@ function startJudge(input: PickInputs) {
     considered.add(rowKey(work));
     // Two finished phases that share files would otherwise wait for each other.
     const waitsFor = work.mergeBack ? undefined : openLaneAhead(work, input);
-    const why: PassedOver | undefined = phaseOf(states, work)?.code === false ? { kind: "task phase" }
+    const phase = phaseOf(states, work), by = input.isNamed || goesOn.has(rowKey(work)) ? "named" : "itself";
+    const why: PassedOver | undefined = phase && whyNoWorker(work.spec, phase, { place: "here", by }) ? { kind: "no worker", by }
       : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
         : waitsFor && { kind: "merge-back", of: waitsFor };
     if (why) {

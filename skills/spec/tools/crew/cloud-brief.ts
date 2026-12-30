@@ -14,6 +14,7 @@ import { ON_BOARD } from "../phases/template";
 import { loadProjectLessons } from "../lessons/project-ledger";
 import { GATES_FILE, loadGates } from "../playbook/gates";
 import { loadSettings, type ProjectSettings } from "../playbook/settings";
+import { refusalText, whyNoWorker } from "../ready/who-runs";
 
 // The one text a cloud worker gets. Its machine may lack the plugin, so the rules travel whole and nothing here names a
 // file outside the project's checkout.
@@ -72,11 +73,10 @@ function withoutBoardCommands({ liveTasks, ...phase }: PhaseState): PhaseState {
 
 const isOpenGate = (line: string) => line.startsWith("- [ ]") && gateItemText(line) !== undefined;
 
-export const OFF_CLOUD = "its file says cloud: false";
-
 // Its commits name tasks by their ids on the board, and it can't go and get what is missing here.
-export function cloudPhaseObjection(spec: string, { id, done, liveTasks, cloud }: PhaseState): string | undefined {
-  if (cloud === false) return OFF_CLOUD;
+export function cloudPhaseObjection(spec: string, phase: PhaseState): string | undefined {
+  const { id, done, liveTasks } = phase, refusal = whyNoWorker(spec, phase, { place: "cloud", by: "named" });
+  if (refusal) return refusalText(refusal);
   if (!liveTasks) return `${spec} is not on the board, so its tasks have no ids a cloud worker could name`;
   if (!liveTasks.lines?.length) return `the tasks of phase ${id} can't be read here`;
   return done ? `phase ${id} has nothing left to build` : undefined;

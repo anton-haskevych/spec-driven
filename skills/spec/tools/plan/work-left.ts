@@ -1,7 +1,7 @@
-import type { WorkKind } from "../core/work-kind";
+import { phaseWork, type WorkKind } from "../core/work-kind";
 import type { PhaseMark, JoinedReads } from "../graph/nodes";
 import type { PrDoc } from "./docs/pr-doc";
-import { phaseStage, phaseWork, type PhaseStage } from "./phase-stage";
+import { phaseStage, type PhaseStage } from "./phase-stage";
 import type { PlanSource } from "./read-plans";
 
 export type DisplaySource = JoinedReads & Partial<Pick<PlanSource, "joined" | "prs">>;

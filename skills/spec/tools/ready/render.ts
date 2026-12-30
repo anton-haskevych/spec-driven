@@ -1,4 +1,4 @@
-import { phaseWork } from "../plan/phase-stage";
+import { phaseWork } from "../core/work-kind";
 import { readyLabel } from "../plan/work-left";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";

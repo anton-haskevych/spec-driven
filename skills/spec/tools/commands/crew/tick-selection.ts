@@ -16,6 +16,7 @@ import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
+import { whyNoWorker } from "../../ready/who-runs";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, placedPicks, workKey, type AwaitedWork, type PassedOver, type Pick as Work } from "../../crew/pick";
@@ -109,7 +110,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const passedOver = (work: Work, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
+  const passedOver = (work: Work, dropped: PassedOver) => { why(work, describePassedOver(work, dropped, holds, world, run.spec)); };
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
     && (!world.nodes || canContinue(world, relaunch) || eligible.ready.some(row => row.spec === relaunch.spec
@@ -122,7 +123,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const joined = () => new Set([...new Set(eligible.ready.map(row => row.spec))].filter(spec => world.plans?.joined(spec)));
   const board = "overseen" in scope && { active, joined: joined(), handoffs: world.handoffs };
   const offers = held || runner === undefined ? undefined : { ...eligible, busy, awaited, ...(board && { board }),
-    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner };
+    continuations: relaunches, accept: available, ...(target && { passedOver, isNamed: true }), unanswered: run.unanswered, slots, me: runner };
   const queue = offers && (places ? placedPicks(offers, places) : eligiblePicks(offers));
   const selection = queue ? firstPicks(queue, places ? places.hasRoom : slots) : [];
   if (target && !selection.length && !reasons.length) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
@@ -216,6 +217,6 @@ function canContinue(world: TickWorld, work: Work) {
   const state = world.states.get(work.spec);
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
   if (world.ready.some(row => row.spec === work.spec && row.next === "review")) return false;
-  return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))
+  return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && !whyNoWorker(work.spec, p, { place: "here", by: "named" })))
     && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
 }

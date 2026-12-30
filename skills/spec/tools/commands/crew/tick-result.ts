@@ -1,4 +1,5 @@
 import { questionLine, type QuestionRow } from "../../questions/list";
+import { directCommand } from "../../crew/scope";
 import type { Report } from "./tick-world";
 
 export type SchedulingResult = {
@@ -19,7 +20,7 @@ export type SchedulingResult = {
 export const unavailable = (message: string) => ({ kind: "unavailable", message } as const);
 
 function prompt(row: QuestionRow, crew: string | undefined) {
-  const command = `crew direct${crew === undefined ? "" : ` --spec ${crew}`} question answer ${row.spec} ${row.id}`;
+  const command = `${directCommand(crew)}question answer ${row.spec} ${row.id}`;
   const line = row.kind === "gate"
     ? `Question: ${questionLine(row)} · answer: ${command} "<their words>" --their-words`
     : `Decide: ${questionLine(row)} · yours (oversee-crew §5): ${command} "<decision>, because <why>"`;

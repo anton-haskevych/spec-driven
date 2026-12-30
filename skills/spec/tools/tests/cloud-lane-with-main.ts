@@ -29,7 +29,7 @@ test("a dirty lane is refused, and one that conflicts with main starts with the 
   expect(await it.launch()).toContain("unsaved edits");
   folder.commitAll("local prerequisite");
   const local = folder.git("rev-parse", "HEAD");
-  const deployed = { owner: undefined, base: undefined, edges: phaseEdges(), progress: undefined, producers: [{ spec: "beta", id: "1", until: "deployed" as const, met: true, merges: undefined, deployed: "2026-12-01" }] };
+  const deployed = { owner: undefined, base: undefined, work: "code" as const, edges: phaseEdges(), progress: undefined, producers: [{ spec: "beta", id: "1", until: "deployed" as const, met: true, merges: undefined, deployed: "2026-12-01" }] };
   expect(prepareCloudBranch(gitAt(folder.dir, isolatedRunner), lane, { shared: integration, main: "main" }, ["refs/spec-claims/alpha/2", ""], deployed)).toMatchObject({ ok: false, reason: expect.stringContaining("Conflicts in prerequisite") });
   expect([folder.git("rev-parse", "HEAD"), it.remote(lane)]).toEqual([local, published]);
   const result = await it.launch();

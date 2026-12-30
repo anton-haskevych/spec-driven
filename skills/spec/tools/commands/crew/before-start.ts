@@ -7,6 +7,7 @@ import { existingSpecBranches, specBranchRefusal } from "../../crew/spec-branch-
 import { inFlightOverlaps } from "../../graph/overlap";
 import { readySet } from "../../ready/ready-set";
 import { neighborsOf } from "../../ready/neighbors";
+import { startsByItself } from "../../ready/who-runs";
 import type { selectionWorld } from "./tick-ports";
 
 // What a crew would run into, for whoever looks before it starts.
@@ -37,6 +38,6 @@ export function firstConflict(world: ReturnType<typeof selectionWorld>, spec: st
   }
   const state = world.states.get(spec);
   if (!state || world.ready.some(row => row.spec === spec)) return;
-  const blocked = readySet(state, world.nodes).waiting.find(w => w.phase.code);
+  const blocked = readySet(state, world.nodes).waiting.find(w => startsByItself(spec, w.phase));
   if (blocked) return blocked.phase.id + " " + blocked.reasons.join(", ");
 }

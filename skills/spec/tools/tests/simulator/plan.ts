@@ -15,7 +15,7 @@ export const PROJECT = "crm";
 export interface Phase {
   spec: string;
   id: string;
-  // Phases of one PR group share a folder.
+  // Code phases of one PR group share a folder. Setup and checks have one each.
   group: string;
   work?: WorkKind;
   needs: string[];
@@ -44,8 +44,13 @@ export const editsIn = (plan: readonly Phase[], cwd: string) => plan.filter(({ e
 
 export const titleOf = ({ spec, id }: Pick<Phase, "spec" | "id">) => `${spec} execute ${id}`;
 export const sitterTitle = (spec: string) => `${spec} babysit default`;
-export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Worker, "spec" | "kind" | "target">) =>
-  `/trees/${spec}-${kind === "babysit" ? "final" : plan.find((each) => each.spec === spec && each.id === target)?.group}`;
+export const placeNameOf = ({ id, group, work }: Phase) => work === "setup" || work === "check" ? `work-${id}` : group;
+// Written apart from the table that the crews ask.
+export const isForCrews = ({ work = "code" }: Phase) => work !== "design" && work !== "ask";
+export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Worker, "spec" | "kind" | "target">) => {
+  const phase = plan.find((each) => each.spec === spec && each.id === target);
+  return `/trees/${spec}-${kind === "babysit" ? "final" : phase && placeNameOf(phase)}`;
+};
 
 // All that this crew could start now, asked the way the tick asks today. Cut to the slots, what waits for a person would
 // keep the phases after it out.
@@ -60,7 +65,7 @@ export function queueOf(plan: readonly Phase[], crews: Crews, run: CrewRun, plac
   const held = phasesHeldByQuestions(plan.filter(({ asked }) => asked).map(({ spec, id }) => ({ spec, phase: id })), states);
   const scope = scopeOf({ run, crews }, layouts);
   const ready = [...states].flatMap(([spec, state]) => !inScope(spec, scope) ? [] : readySet(state, nodes).ready
-    .filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id, edges }) => readyRow({ spec, phase: id, target: { newWorktree: spec + "-" + edges.pr } })));
+    .filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id }) => readyRow({ spec, phase: id, target: { newWorktree: folderOf(plan, { spec, kind: "execute", target: id }).slice("/trees/".length) } })));
   const active = crews.workers.filter(worker => occupies(worker) && worker.kind === "execute")
     .map(w => ({ spec: w.spec, phase: w.target, cwd: w.cwd }));
   const busy = new Set(active.map(work => workKey(work, states, layouts)));

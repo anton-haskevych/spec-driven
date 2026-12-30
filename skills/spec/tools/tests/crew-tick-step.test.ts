@@ -36,7 +36,7 @@ describe("picks for free slots", () => {
     expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
   });
 
-  test("skips prep rows, busy trees, worktree-only rows, task phases, specs with a worker and unanswered questions", () => {
+  test("skips prep rows, busy trees, worktree-only rows, phases without a kind, specs with a worker and unanswered questions", () => {
     const ready = [
       readyRow({ spec: "p", next: "prep" }),
       readyRow({ spec: "busy", phase: "1", treeBusy: "after busy 0 (s)" }),
@@ -119,9 +119,10 @@ describe.each([["one shared branch", { cutFrom: "c0ffee", shipAlone: [] }], ["a 
     expect(offer("1", "7", "/1")).toEqual(["lane"]);
   });
 
-  test("a check beside it is passed over for its kind alone, and nobody takes the same phase twice", () => {
-    expect(offer("9", "7")).toEqual(["task phase"]);
-    expect(offer("7", "1")).toEqual(["task phase"]);
+  test("a check runs beside it, and beside code of its spec, and nobody takes the same phase twice", () => {
+    expect(offer("9", "7")).toEqual(["9"]);
+    expect(offer("7", "1")).toEqual(["7"]);
+    expect(offer("7", "2")).toEqual(["lane"]);
     expect(offer("7", "7", "/elsewhere")).toEqual(["lane"]);
   });
 

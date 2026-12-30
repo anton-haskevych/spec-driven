@@ -26,7 +26,7 @@ interface Filling {
 export function* fillingChoices({ plan, store, cloud, crews, run, moves, now: clock, hostHere }: Filling): Generator<Choice> {
   const { stoodDown, movesToCloud } = closedWork({ ok: true, value: crews.workers }, []);
   const isTheirs = (work: Work) => stoodDown(work) !== undefined || movesToCloud(work) !== undefined;
-  const stayOf = ({ spec, phase }: Work) => plan.find((each) => each.spec === spec && each.id === phase)?.offCloud ? { why: "its file says cloud: false" }
+  const stayOf = ({ spec, phase }: Work) => plan.some((each) => each.spec === spec && each.id === phase && (each.offCloud || (each.work ?? "code") !== "code")) ? { why: "the cloud doesn't take it" }
     : stayAfter(crews.workers.filter((worker) => worker.kind === "execute" && worker.spec === spec && worker.target === phase));
   const room = (now: Crews): Room => {
     const own = now.runs.find(({ id }) => id === run.id)!;

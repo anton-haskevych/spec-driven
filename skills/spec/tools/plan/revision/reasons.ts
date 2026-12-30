@@ -1,4 +1,5 @@
 import { parseRef, phasesInRef } from "../../core/phase-ref";
+import { phaseWork } from "../../core/work-kind";
 import type { PhaseDoc } from "../docs/phase-doc";
 import type { Plans } from "./transfer";
 
@@ -10,15 +11,11 @@ function singlePhase(plans: Plans, owner: string, ref: string) {
   if (ids.length === 1) return plan.phases.find(p => p.id === ids[0]);
 }
 
-function kind(phase: PhaseDoc) {
-  return phase.work ?? (phase.code ? "code" : undefined);
-}
-
 function equivalent(plans: Plans, owner: string, ref: string, target: string) {
   if (ref === target) return true;
   const old = singlePhase(plans, owner, ref);
   const next = singlePhase(plans, owner, target);
-  return old && next && old.code === next.code && kind(old) === kind(next) && old.gate === next.gate;
+  return old && next && old.code === next.code && phaseWork(old) === phaseWork(next) && old.gate === next.gate;
 }
 
 export function reconcileReasons(plans: Plans, name: string, phase: PhaseDoc, redirects: ReadonlyMap<string, string[]>, original: PhaseDoc["why"]) {
