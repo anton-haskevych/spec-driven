@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "e9542cd6-750d-4b19-a68e-84f6a7a36dbf"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-30T01:34:13-08:00",
+  "spec": "saves-and-starts-never-get-stuck",
+  "branch": "main",
+  "title": "prep saves-and-starts-never-get-stuck",
+  "ahead": 11,
+  "edited": 15
+}
