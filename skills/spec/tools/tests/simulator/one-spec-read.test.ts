@@ -122,7 +122,7 @@ test("one spec opens the same documents among a thousand specs as among ten", ()
     const texts = textsInHub(db, "p", "sub/"), opened: string[] = [];
     const counted = { ...texts,
       read(paths: readonly string[]) { opened.push(...paths); return texts.read(paths); },
-      holding(...asked: Parameters<typeof texts.holding>) { const found = texts.holding(...asked); opened.push(...found.map(({ path }) => path)); return found; } };
+      holding(...asked: Parameters<typeof texts.holding>) { const found = texts.holding(...asked); opened.push(...found.keys()); return found; } };
     const nodes = specsAround(["pay"], specIndex(counted, plans, [], () => undefined), plans);
     expect([...nodes.keys()].toSorted()).toEqual(["d", "e", "f", "pay"]);
     return opened.toSorted();

@@ -13,6 +13,8 @@ export interface EditedHere {
 
 // What a spec's facts are read from. The rest of its folder can be large.
 const SPEC_FILE = /^((?:[^/]+\/)?docs\/specs\/[^/]+)\/(?:[^/]+\.md|revision\.json|(?:phases|in-flight)\/.+\.md)$/;
+// The same for Git, which looks at every file that it is asked about.
+const READ_FROM_SPEC = ["*.md", "revision.json", "phases/**", "in-flight/**"];
 // These change a spec that main already has when somebody adds them.
 const ADDED_LATER = ["progress.md", "code-map.md", "revision.json"];
 // A commit is read this deep from the root of the repository (committed-files.ts).
@@ -28,7 +30,7 @@ export function editedHere(git: Git, projectDir: string, { commit, prefix, paths
   const roots = new Set([...onDisk, ...paths.flatMap(path => /^((?:[^/]+\/)?docs\/specs)\//.exec(path)?.[1] ?? [])]);
   if (!roots.size) return { files: new Map(), late: () => undefined };
   // Both names of a moved file count, or the old one would come back from main.
-  const diff = git.run(["--no-optional-locks", "diff", "--name-only", "--no-renames", "--no-relative", "-z", "--merge-base", commit, "--", ...[...roots].map(root => ":(literal)" + root)]);
+  const diff = git.run(["--no-optional-locks", "diff", "--name-only", "--no-renames", "--no-relative", "-z", "--merge-base", commit, "--", ...[...roots].flatMap(root => READ_FROM_SPEC.map(files => `:(glob)${root}/*/${files}`))]);
   if (diff.code !== 0) return undefined;
   const changed = new Set(diff.stdout.split("\0").filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length)).filter(path => SPEC_FILE.test(path)));
   const isNew = (path: string) => !known.has(path) && !changed.has(path);

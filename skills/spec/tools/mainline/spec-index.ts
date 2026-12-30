@@ -1,10 +1,11 @@
 import { type AnySpec, type ReadSpecFile, type SpecDocs } from "../core/spec-docs";
 import { findable, SPEC_ROOT_FILE, type SpecFolder } from "../core/spec-folders";
+import { onDemand } from "../core/on-demand";
 import { otherSpecs, type SpecIndex } from "../graph/around";
-import { BANNER_START } from "../plan/banner";
+import { BANNER_START, hasBoardBanner } from "../plan/banner";
 import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
-import type { DocTexts, Found } from "./doc-texts";
+import type { DocTexts } from "./doc-texts";
 
 export interface IndexedSpecs extends SpecIndex {
   // Every spec with the documents that say what it is, without its phases.
@@ -17,21 +18,19 @@ interface Folder { path: string; files: string[] }
 
 const SPEC_FILE = /^((?:[^/]+\/)?docs\/specs\/[^/]+)\/(.+)$/;
 const TOP_ROOT = "docs/specs/";
-const BOARD_PHASE = /^specs\/([^/]+)\/phases\//;
 
 // `own`: specs that are read whole from this checkout. `late`: a file that nobody listed, asked for by a plan that names it.
 export function specIndex(texts: DocTexts, plans: PlanSource, own: readonly SpecFolder[], late: (path: string) => string | undefined): IndexedSpecs {
   const folders = foldersOf(texts.paths());
   const here = new Map(own.map(spec => [spec.name, spec]));
   const names = new Set([...folders.keys(), ...here.keys()]);
-  const nameAt = ({ path }: Found) => {
-    const [, folder = ""] = SPEC_FILE.exec(path) ?? [];
-    const name = findable(folder);
-    return name !== undefined && folders.get(name)?.path === folder ? name : undefined;
-  };
-  const found = (part: Parameters<DocTexts["holding"]>[0], words: readonly string[], fits: (text: string) => boolean) =>
-    texts.holding(part, words).filter(({ text }) => fits(text)).flatMap(hit => nameAt(hit) ?? []);
-  let waits: Map<string, string[]> | undefined;
+  const { onBoard, waiters } = onDemandBoard(plans, names);
+  // The specs whose files of this kind fit, of those that hold one of the words.
+  function found(kind: (file: string) => boolean, words: readonly string[], fits: (text: string) => boolean, among: (name: string) => boolean = () => true): string[] {
+    const owners = new Map([...folders].filter(([name]) => among(name))
+      .flatMap(([name, { path, files }]) => files.filter(kind).map((file): [string, string] => [path + "/" + file, name])));
+    return [...texts.holding([...owners.keys()], words)].flatMap(([path, text]) => fits(text) ? [owners.get(path)!] : []);
+  }
 
   function docsFor(name: string, folder: Folder, bodies: ReadonlyMap<string, string>): SpecDocs {
     const read: ReadSpecFile = path => {
@@ -53,17 +52,17 @@ export function specIndex(texts: DocTexts, plans: PlanSource, own: readonly Spec
     open: (wanted): AnySpec[] => [...wanted.flatMap(name => here.get(name) ?? []),
       ...opened(wanted.filter(name => !here.has(name)), (name, file) => !file.startsWith("phases/") || !plans.isJoined(name))],
     pointingAt(targets) {
-      const named = namedIn(targets);
-      waits ??= boardWaiters(plans, names);
+      const named = namedIn(targets), inFrontmatter = (text: string) => named(frontmatterOf(text));
       return [...new Set([
-        ...found("guide", targets, named),
-        ...found("phase", targets, named).filter(name => !plans.isJoined(name)),
-        ...targets.flatMap(target => waits!.get(target) ?? []),
+        ...found(file => file === SPEC_ROOT_FILE, targets, inFrontmatter),
+        // The board has the waits of a plan that is on it.
+        ...found(file => file.startsWith("phases/"), targets, inFrontmatter, name => !onBoard(name)),
+        ...targets.flatMap(target => waiters().get(target) ?? []),
       ])];
     },
-    sharing: paths => found("map", paths, text => paths.some(path => text.includes("`" + path + "`"))),
+    sharing: paths => found(file => file === "code-map.md", paths, text => paths.some(path => text.includes("`" + path + "`"))),
     guides: () => opened([...folders.keys()], (_, file) => file === SPEC_ROOT_FILE || file === "progress.md"),
-    offBoard: () => found("progress", [BANNER_START], () => true).filter(name => !here.has(name) && !plans.isJoined(name)),
+    offBoard: () => found(file => file === "progress.md", [BANNER_START], hasBoardBanner, name => !here.has(name) && !onBoard(name)),
   };
 }
 
@@ -86,15 +85,22 @@ function foldersOf(paths: readonly string[]): Map<string, Folder> {
   return folders;
 }
 
-function boardWaiters(plans: PlanSource, names: ReadonlySet<string>): Map<string, string[]> {
-  const waiters = new Map<string, string[]>();
+const BOARD_SPEC = /^specs\/([^/]+)\/(?:spec\.json$|phases\/)/;
+
+// Read once, and only when somebody asks who points at a spec.
+function onDemandBoard(plans: PlanSource, names: ReadonlySet<string>) {
   const view = recordViewOf(plans.record);
-  for (const path of view?.paths() ?? []) {
-    const owner = BOARD_PHASE.exec(path)?.[1];
-    if (!owner) continue;
-    for (const target of otherSpecs(edgesOf(view!.doc(path)), names)) waiters.set(target, [...waiters.get(target) ?? [], owner]);
-  }
-  return waiters;
+  const read = onDemand(() => {
+    const waiters = new Map<string, string[]>(), specs = new Set<string>();
+    for (const path of view?.paths() ?? []) {
+      const owner = BOARD_SPEC.exec(path)?.[1];
+      if (!owner) continue;
+      if (path.endsWith("/spec.json")) specs.add(owner);
+      else for (const target of otherSpecs(edgesOf(view!.doc(path)), names)) waiters.set(target, [...waiters.get(target) ?? [], owner]);
+    }
+    return { waiters, specs };
+  });
+  return { onBoard: (name: string) => read().specs.has(name), waiters: () => read().waiters };
 }
 
 const EDGES = new Set(["needs", "needsMerged", "needsDeployed", "sameFilesAs"]);
@@ -102,6 +108,14 @@ const EDGES = new Set(["needs", "needsMerged", "needsDeployed", "sameFilesAs"]);
 function edgesOf(doc: unknown): string[] {
   if (typeof doc !== "object" || doc === null) return [];
   return Object.entries(doc).flatMap(([key, value]) => EDGES.has(key) && Array.isArray(value) ? value.filter(ref => typeof ref === "string") : []);
+}
+
+const FENCE = "---";
+
+// Everything when it has no plain end: searching too much is harmless.
+function frontmatterOf(text: string): string {
+  const end = text.indexOf("\n" + FENCE, FENCE.length);
+  return end < 0 ? text : text.slice(0, end);
 }
 
 const NAME_CHARACTER = /[\w-]/;
