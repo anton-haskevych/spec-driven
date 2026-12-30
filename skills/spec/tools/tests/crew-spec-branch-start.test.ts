@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
+import { branchHistory } from "../crew/branch-history";
 import { askedOrigin } from "../crew/origin-branches";
 import { cutSpecBranch, existingSpecBranches, isSpecBranchName, specBranchRefusal, startPlan, type ExistingBranch, type StartSeen } from "../crew/spec-branch-start";
 import { startSpecBranch } from "../commands/crew/spec-branch";
@@ -119,6 +120,28 @@ describe("existingSpecBranches", () => {
     const found = branchesNow(runner);
     expect(found.ok).toBe(false);
   });
+});
+
+test("after a squash merge the branch may start again, unless it holds a later commit or the merge is not on main", async () => {
+  const id = (name: string) => name.repeat(40), [cut, work, later, merge, elsewhere] = ["a", "b", "c", "d", "e"].map(id) as [string, string, string, string, string];
+  const parents = new Map([[work, cut], [later, work], [merge, cut], [elsewhere, cut]]);
+  const line = (tip: string | undefined): string[] => tip === undefined ? [] : [tip, ...line(parents.get(tip))];
+  const git = gitAt("/nowhere", { run(argv) {
+    const [verb] = argv.slice(1);
+    if (verb === "merge-base") return { code: line(argv.at(-1)).includes(argv.at(-2)!) ? 0 : 1, stdout: "", stderr: "" };
+    if (verb !== "rev-list") return { code: 0, stdout: "", stderr: "" };
+    const [head = "", ...tips] = argv.slice(argv.indexOf("--ignore-missing") + 1).filter((word) => word !== "--not");
+    return { code: 0, stdout: tips.flatMap(line).includes(head) ? "" : head + "\n", stderr: "" };
+  } });
+  const again = async (tip: string, mergeCommit: string) => {
+    const pr = { number: 7, branch: "feat/checkout", state: "MERGED" as const, draft: false, url: "", headRefOid: work, mergeCommit };
+    const origin = { names: () => ({ ok: true as const, value: [] }), tip: () => ({ ok: true as const, value: tip }), prs: async () => ({ ok: true as const, value: [pr] }) };
+    const history = await branchHistory(git, origin, merge, SPEC, [{ branch: "feat/checkout", where: ["origin"] }]);
+    return "reason" in history ? history.reason : history.isolated;
+  };
+  expect(await again(work, merge)).toBe(true);
+  expect(await again(later, merge)).toBe("Unverified work on origin/feat/checkout");
+  expect(await again(work, elsewhere)).toBe("Unverified work on origin/feat/checkout");
 });
 
 describe("cutSpecBranch", () => {
