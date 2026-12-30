@@ -57,7 +57,21 @@
     {
       "id": "4.4",
       "text": "The agent test also stops a setup worker right after a pretend outside change and before its tick; a fresh agent goes on with a note, without one and with an unclear result, and the change happens once",
-      "done": false
+      "done": true,
+      "evidence": "778e8a96695e7048219a34b3b93b11d2ae8f0444 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T12:08:03.884Z",
+      "doneBy": "cloud-f3fd21c4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f3fd21c4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     }
   ]
 }
