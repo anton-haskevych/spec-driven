@@ -24,6 +24,10 @@ Never a card, even when someone promised it or asked for it:
 
 Instead, offer once, in the reply, to do it now or draft it ("I can draft the text to Chasity"), and track nothing. The test: if closing it would mean "we talked" or "they did it", it is not a card.
 
+## A question about cards
+
+Answer from `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>` or `spec.ts card list --json`, save nothing and stop.
+
 ## Capture
 
 For board entries, follow the [card commands and privacy rules](references/tools/board.md#cards).
@@ -80,7 +84,7 @@ Closed items stay for the record; the list view ignores them.
 
 ## Promote
 
-`/spec prep <slug>` or `/spec prep <card-id>` starts a spec from the original request. Board off, it closes the file with `resolution: promoted → docs/specs/<name>/` when the spec folder is created; board on, link the existing card to the new spec (prep.md → Stage 2).
+`/spec prep <slug>` or `/spec prep <card-id>` starts a spec from the original request. Go there as [Changing modes](SKILL.md#changing-modes-in-this-chat) says. Board off, it closes the file with `resolution: promoted → docs/specs/<name>/` when the spec folder is created; board on, link the existing card to the new spec (prep.md → Stage 2).
 
 Keep the original words in the archive and the brief. Continue in the same author session and stop for separate approval of the brief before research.
 
