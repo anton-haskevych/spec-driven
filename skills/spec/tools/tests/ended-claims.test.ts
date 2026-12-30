@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { releaseLeftClaims } from "../commands/crew/release-left";
 import { change } from "../hub/change";
+import { closingsOf } from "../sessions/closings";
 import { legacyClaudeRef } from "../sessions/own";
 import { putClaim } from "./claims-in-hub";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -33,17 +34,24 @@ test("a phase with edits left behind stays taken and is named, until they are go
   expect(f.claimed()).toEqual([]);
 });
 
-test("without a crew it goes back when somebody opens a spec here", async () => {
-  const f = await withTalk();
+test("without a crew it is noted when somebody opens a spec here, and whoever sends gives it back", async () => {
+  const f = await withTalk(), noted = () => valueOf(closingsOf(f.crews.hub, f.crews.project)).map(({ phase }) => phase?.phase), { run } = f.deps.runner, asked: string[] = [];
+  f.deps.runner.run = (argv, options) => {
+    if (argv.join(" ") === "git remote get-url origin") return { code: 0, stdout: "/origin", stderr: "" };
+    if (argv[1] === "symbolic-ref" || argv[1] === "for-each-ref") return { code: argv[1] === "symbolic-ref" ? 1 : 0, stdout: "", stderr: "" };
+    if (/^(?:push|ls-remote|fetch)$/.test(argv[1] ?? "")) asked.push(argv.join(" "));
+    return run(argv, options);
+  };
   await f.open();
-  expect(f.claimed(), "its session still runs").toEqual(["2"]);
+  expect(noted(), "its session still runs").toEqual([]);
   f.talk.close();
   f.git.status = " M src/a.ts\0";
   await f.open();
-  expect(f.claimed()).toEqual(["2"]);
+  expect(noted()).toEqual([]);
   f.git.status = "";
   await f.open();
-  expect([f.claimed(), f.workers().map(({ state }) => state)]).toEqual([[], ["ended"]]);
+  await f.open();
+  expect([noted(), f.workers().map(({ state }) => state), asked]).toEqual([["2"], ["ended"], []]);
 });
 
 test("it stays while a change of that session is not on the board, or the phase would look free and undone", async () => {

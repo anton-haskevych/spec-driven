@@ -9,6 +9,9 @@ import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { stepTo, storeStep } from "../record/confirmed";
 import type { OpenUpkeep } from "../sync/keep-current";
 import { silenceLine } from "../sync/bring-up-to-date";
+import { storeRemoteRefs } from "../sync/remote-refs";
+import { putClaim } from "./claims-in-hub";
+import { claim } from "./factories";
 import { fakeRecord, historyOf, seedRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -36,7 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   quiet.mockRestore();
   valueOf(change(hub, (db) => {
-    for (const table of ["synced", "documents", "claims", "unsent", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
+    for (const table of ["remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
     return { ok: true, value: undefined, events: "bookkeeping" };
   }));
   hub.close();
@@ -44,9 +47,17 @@ afterEach(() => {
 });
 
 function readAt(at: number): void {
-  if (!hub.db.query("SELECT 1 FROM documents").get()) storeBoard();
+  if (!hub.db.query("SELECT 1 FROM documents WHERE project = ?").get(project)) storeBoard();
   valueOf(bookkeeping.markRead(hub, project, { record: at, claims: at, main: at }));
   valueOf(bookkeeping.markTried(hub, project, at));
+  listed({}, at);
+}
+
+// What a round found on origin besides the board.
+function listed(refs: Record<string, string>, at: number): void {
+  const lease = valueOf(bookkeeping.takeLease(hub, "sync", "test", at, 1_000))!;
+  valueOf(storeRemoteRefs(hub, project, new Map(Object.entries(refs)), at, lease));
+  valueOf(bookkeeping.giveBackLease(hub, lease));
 }
 
 function storeBoard(): void {
@@ -127,4 +138,30 @@ test("when a look was started and never said how it went, the next command looks
   expect({ looks: looks.length, waits }).toEqual({ looks: 1, waits: 0 });
   await command(NOW + 61_000, true)("plan", "show", "alpha");
   expect({ looks: looks.length, waits }).toEqual({ looks: 1, waits: 1 });
+});
+
+test("whoever goes on with a phase reads at once who holds it, and that unsaved work of theirs is still on its way", async () => {
+  readAt(NOW - HOUR);
+  putClaim(hub, project, claim({ spec: "alpha", phase: "1", branch: "feat/alpha", claimedAt: new Date(NOW - 5 * HOUR).toISOString() }), { host: "tmac", user: "Taras", sha: "b".repeat(40) });
+  listed({ "refs/heads/feat/alpha": "c".repeat(40), "refs/spec-saved/alpha/1/taras-tmac": "d".repeat(40) }, NOW - HOUR);
+  const pack = await command()("context", "execute", "alpha", "1");
+  expect(pack).toContain("Taras still holds phase 1 on tmac");
+  expect(pack).toContain("Somebody left unsaved work on phase 1, and it is still on its way to this computer.");
+  expect(pack).toContain("Newer ones on origin/feat/alpha could not be read (its newest commit is still on its way to this computer)");
+  expect({ waits, asked }).toEqual({ waits: 0, asked: [] });
+});
+
+test("before a round listed what others left, nobody says that there is nothing", async () => {
+  readAt(NOW - HOUR);
+  valueOf(change(hub, (db) => (db.run("UPDATE synced SET left_at = NULL"), { ok: true, value: undefined, events: "bookkeeping" })));
+  const pack = await command()("context", "execute", "alpha", "1");
+  expect(pack).toContain("Whether somebody left unsaved edits was not checked: origin was not asked yet.");
+  expect({ looks, asked }).toEqual({ looks: [tree.root], asked: [] });
+});
+
+test("a round of an older version doesn't list what others left, so the board is young and a look starts all the same", async () => {
+  readAt(NOW - 5_000);
+  listed({}, NOW - HOUR);
+  await command()("plan", "show", "alpha");
+  expect(looks).toEqual([tree.root]);
 });

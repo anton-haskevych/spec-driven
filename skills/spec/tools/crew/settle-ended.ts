@@ -18,6 +18,7 @@ import { traitsOf } from "./host-traits";
 import type { ProjectCrews } from "./project-crews";
 import { hasItsPlace, holderOf, waitsForBoard } from "./rules/claim-holder";
 import { occupies } from "./rules/crews";
+import { givePhasesBack } from "../sessions/closings";
 import { leaveFolder } from "../sessions/phase-folders";
 import { waitingLine } from "./tick-step";
 import { knownWorker } from "./worker-identity";
@@ -39,10 +40,12 @@ interface Settling {
   // Who releases. Only to tell two of them apart.
   by: string;
   workers: Pick<WorkerPorts, "liveness" | "now">;
+  // Only notes it, and whoever sends gives the claims back. For somebody who doesn't wait for origin.
+  later?: boolean;
 }
 
 // A person's claim stays while their work is only in its folder. That of a crew's worker goes, because its crew goes on there.
-export async function releaseEndedClaims({ crews, root, runner, by, workers }: Settling): Promise<Released> {
+export async function releaseEndedClaims({ crews, root, runner, by, workers, later = false }: Settling): Promise<Released> {
   const { hub, store, project } = crews;
   const result: Released = { done: [], waiting: [], stopped: [] };
   const origin = gitRemotePort(gitAt(root, runner));
@@ -64,6 +67,11 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers }: S
     const lease = holdForRelease(hub, claim, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
     if (!lease.ok) continue;
+    if (later && origin) {
+      bookkeeping.giveBackLease(hub, lease.value);
+      givePhasesBack(hub, crews.commonDir, [claim], undefined, workers.now());
+      continue;
+    }
     try {
       const released = releaseClaim(hub, origin, claim);
       if (released.kind === "stays") result.waiting.push(waitingLine(worker, released.reason));

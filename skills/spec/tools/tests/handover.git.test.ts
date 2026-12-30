@@ -5,7 +5,7 @@ import { claimCommand } from "../commands/claim";
 import { editsCommand } from "../commands/edits";
 import { phaseCommand } from "../commands/phase";
 import { pushCommand } from "../commands/push";
-import { systemOriginReads } from "../context/pick-up";
+import { systemOriginReads } from "../context/on-origin";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
 import { newsOf } from "../sessions/news";
@@ -15,6 +15,7 @@ import { joinedRepo, recordPhase } from "./joined-repo";
 import { phaseDeps } from "./command-deps";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { hubFolder, valueOf } from "./hub-fixture";
+import { seeOthersWork } from "./others-work";
 import { lookHere, sendHere } from "./send-here";
 import { createTree } from "./tree";
 
@@ -60,10 +61,10 @@ function person(name: string, host: string) {
     }),
     tick: here((task: string) => phaseCommand(copy.dir, ["tick", "alpha", "2", task], deps)),
     push: here(() => pushCommand(copy.dir, [], deps)),
-    pack: here((now: number, hint: string, observer: string = session) => contextPack(copy.dir, { mode: "execute", name: "alpha", hint }, { ...systemContextDeps(), runner, env: { CLAUDE_CODE_SESSION_ID: observer }, origin: systemOriginReads(runner, asyncRunner), now: () => new Date(now), readHeld: () => new Map() })),
+    pack: here((now: number, hint: string, observer: string = session) => contextPack(copy.dir, { mode: "execute", name: "alpha", hint }, { ...systemContextDeps(), runner, env: { CLAUDE_CODE_SESSION_ID: observer }, origin: systemOriginReads(runner), now: () => new Date(now), readHeld: () => new Map() })),
     edits: here((action: "restore" | "discard", phase: string = "2") => editsCommand(copy.dir, [action, "alpha", phase], { runner, asyncRunner, env, host })),
     endTurn: here((now: number) => noteTurnEnd(session, { now, host, start: () => {} })),
-    look: here(() => lookHere(copy.dir, runner)),
+    look: here(() => seeOthersWork(copy.dir, runner)),
     send: here(() => sendHere({ commonDir: valueOf(gitCommonDir(gitAt(copy.dir, runner))) }, runner)),
     hears: here(async () => {
       const hub = valueOf(openHub()), news = valueOf(await newsOf(hub, session));
@@ -158,6 +159,7 @@ test("a folder that was deleted and made again gets its edits back, and a commit
   rmSync(vera.dir, { recursive: true });
   repo.git("clone", "-q", repo.origin, vera.dir);
   await vera.claim(now, "take", "alpha", "3");
+  await vera.look();
   expect(await vera.pack(now, "3")).toContain("Your unsaved work on phase 3");
   expect(await vera.edits("restore", "3")).toContain("edits: restored 1 file of Vera into");
   expect(await Bun.file(`${vera.dir}/src/hours.ts`).text()).toBe("three hours of work\n");

@@ -18,7 +18,8 @@ import { planAuthorLine } from "../context/plan-author";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
 import { executePack, resumePack, unpickedPack, type PackInput } from "../context/packs";
-import { pickUp, savedWork, systemOriginReads, type OriginReads, type PickedUp } from "../context/pick-up";
+import { systemOriginReads, type ReadOrigin } from "../context/on-origin";
+import { pickUp, savedWork, type PickedUp } from "../context/pick-up";
 import { neighborhoodReport } from "./graph";
 import { standingShip } from "../graph/spec-fields";
 import type { SpecMeta } from "../core/spec-meta";
@@ -34,7 +35,7 @@ import { existingPlanRefusal } from "../context/existing-plan";
 import { withoutContext } from "../context/without-context";
 import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
-import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
@@ -75,7 +76,8 @@ export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
-  origin?: OriginReads;
+  // Absent for a route that says nothing about other computers.
+  origin?: ReadOrigin;
   env?: Env;
   now?: () => Date;
   worker?: Assignment;
@@ -89,7 +91,7 @@ export function systemContextDeps(runner: Runner = systemRunner): ContextDeps {
     readHeld: (projectDir) => heldByOthers(projectDir, { runner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts, overseerChat), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
-    origin: systemOriginReads(runner, systemAsyncRunner),
+    origin: systemOriginReads(runner),
     env: process.env,
   };
 }
@@ -167,7 +169,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   const origin = CONTINUING_MODES.has(request.mode) && !deps.worker ? deps.origin : undefined;
   const before = { projectDir, runner: deps.runner, plans, state: found, held: heldHere, observer: observerOf(deps), now: deps.now?.() ?? new Date() };
   const picked: PickedUp = !CONTINUING_MODES.has(request.mode) ? { state: found, held: heldHere, lines: [], elsewhere: [] }
-    : await pickUp(before, (state, held) => phaseInView({ state, held, ready: readySet(state, nodes) }, mode === "execute" ? request.hint : undefined), origin);
+    : pickUp(before, (state, held) => phaseInView({ state, held, ready: readySet(state, nodes) }, mode === "execute" ? request.hint : undefined), origin?.(projectDir, before.now));
   const { state, held } = picked;
   const relations = neighborhoodReport(nodes, name, projectDir, specsInFlight(held, name));
   const ready = readySet(state, nodes);
@@ -184,7 +186,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   if (lifecycle?.status === "done" && namedFollowUp(phase, request.hint, plans.joined(name)?.spec.followUps)) lifecycle.stopped = false;
   listen({ spec: state.spec.name, phase: phase.id });
   const startup = deps.worker && await workerStartup(projectDir, deps.runner, deps.worker, plans, state, phase);
-  if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], await deps.origin.copies(projectDir, state.spec.name)).lines);
+  if (deps.worker && deps.origin) common.pickedUp.push(...savedWork(before, [phase], deps.origin(projectDir, before.now)).lines);
   let job: PhaseWorkflow["job"] | undefined;
   const input: Omit<PackInput, "playbooks"> = { ...common, startup: startup?.text, lessons: loadProjectLessons(projectDir),
     ...(deps.worker && { sentFor: deps.worker.sentFor, answerTo: deps.worker.answerTo }),

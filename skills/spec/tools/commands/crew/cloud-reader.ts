@@ -9,8 +9,8 @@ import type { PushedBranch } from "../../crew/rules/cloud-times";
 import type { Worker } from "../../crew/rules/crews";
 import type { Hub } from "../../hub/open";
 import { pushedBranch } from "../../sync/cloud-tips";
-import { fetchWorkerCommits } from "../../sync/fetch";
-import { freshnessOf } from "../../sync/keep-current";
+import { bringCommits } from "../../sync/fetch";
+import { freshnessOf } from "../../sync/freshness";
 
 interface History { id: string; base: string; tip: string }
 type Observations = Map<string, Result<CloudBranch>>;
@@ -51,7 +51,7 @@ function whyUnread(worker: Worker, seen: Result<PushedBranch>, { now, tried }: {
 
 async function readClone(cwd: string, deps: CrewDeps, histories: History[], results: Observations, cache: Map<string, CloudBranch>, mode?: "prepare" | "local") {
   const git = gitAt(cwd, deps.runner);
-  const missing = mode === "local" ? new Set<string>() : await fetchWorkerCommits({ cwd, git, network: deps.asyncRunner }, histories.flatMap(({ base, tip }) => [base, tip]));
+  const missing = mode === "local" ? new Set<string>() : await bringCommits({ cwd, git, network: deps.asyncRunner }, histories.flatMap(({ base, tip }) => [base, tip]));
   for (const { id, base, tip } of histories) {
     const key = JSON.stringify([cwd, base, tip]), known = cache.get(key);
     if (missing.has(base) || missing.has(tip)) results.set(id, { ok: false, reason: "origin did not supply this worker’s commits" });

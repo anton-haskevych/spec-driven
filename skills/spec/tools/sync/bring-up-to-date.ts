@@ -5,7 +5,8 @@ import { gitAt } from "../core/git";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import { inHub, read } from "../hub/open";
 import { projectHere } from "../workspaces/clone-hub";
-import { freshnessOf, openUpkeep, type Freshness, type OpenUpkeep, type Need } from "./keep-current";
+import { freshnessOf, type Freshness } from "./freshness";
+import { openUpkeep, type OpenUpkeep, type Need } from "./keep-current";
 import { lookDied, lookSoon, OLD_FOR_A_READER_MS, type StartLook } from "./look-soon";
 
 // What a command that has to be sure reads is at most this old when it begins.

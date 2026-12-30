@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { backgroundEnv } from "../core/background-env";
 import { bookkeeping } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import { leftDue } from "./rules";
 
 const ENTRY = join(import.meta.dir, "look-main.ts");
 const OLD_MS = 120_000;
@@ -23,7 +24,8 @@ const leaseOf = (project: string) => `look ${project}`;
 export type StartLook = (mainDir: string, does?: LookDoes) => Promise<unknown> | undefined;
 // `settle`: it puts what GitHub decided about the PRs onto the board, and doesn't look. `finish`: this spec is done, and that
 // goes onto the board as well.
-export type LookDoes = { settle: true } | { finish: string };
+// `bring`: it fetches what others left, with these branches.
+export type LookDoes = { settle: true } | { finish: string } | { bring: readonly string[] };
 
 // Nobody here has looked at the remote for so long that this computer probably slept.
 export function wasAway(hub: Hub, project: string, now: number): boolean {
@@ -46,9 +48,9 @@ export function lookDied(db: Database, project: string, now: number): boolean {
 export function lookSoon(hub: Hub, { project, commonDir }: { project: string; commonDir?: string }, now: number, { olderThan = OLD_MS, start = startLook }: { olderThan?: number; start?: StartLook } = {}): Promise<unknown> | undefined {
   const old = now - olderThan;
   const due = read(hub, (db) => {
-    const state = db.query<{ remote: string | null; at: number; isBehind: number }, [string]>(`SELECT remote, ${LAST_LOOK} AS at,
+    const state = db.query<{ remote: string | null; at: number; left: number; problem: string | null; isBehind: number }, [string]>(`SELECT remote, ${LAST_LOOK} AS at, coalesce(left_at, 0) AS left, problem,
       main_tip IS NOT NULL AND docs_tip IS NOT main_tip AS isBehind FROM projects LEFT JOIN synced ON project = id WHERE id = ?`).get(project);
-    if (!state?.remote || (state.at > old && !state.isBehind)) return undefined;
+    if (!state?.remote || (state.at > old && !state.isBehind && !leftDue({ left: state.left, problem: state.problem ?? undefined }, now, olderThan))) return undefined;
     return db.query<{ main: string }, [string, string | null]>("SELECT main_dir AS main FROM clones WHERE project = ?1 ORDER BY common_dir IS ?2 DESC").all(project, commonDir ?? null).find(({ main }) => existsSync(main))?.main;
   });
   if (!due.ok || due.value === undefined) return undefined;
@@ -59,7 +61,7 @@ export function lookSoon(hub: Hub, { project, commonDir }: { project: string; co
 // A test must not leave processes behind.
 export const startLook: StartLook = (mainDir, does) => {
   if (process.env.NODE_ENV === "test") return undefined;
-  const words = does === undefined ? [] : "settle" in does ? ["--settle"] : ["--finish", does.finish];
+  const words = does === undefined ? [] : "settle" in does ? ["--settle"] : "bring" in does ? ["--bring", ...does.bring] : ["--finish", does.finish];
   const look = Bun.spawn([process.execPath, ENTRY, mainDir, ...words], { cwd: import.meta.dir, env: backgroundEnv(), detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   look.unref();
   return look.exited;
