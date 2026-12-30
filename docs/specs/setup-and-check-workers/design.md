@@ -94,6 +94,7 @@ tags 7 held · it is design work, which needs a conversation. Next: tell the use
 **The overseer opens a tab**
 ```
 launch: nothing opened. tags 9 belongs to your crew. Next: crew launch execute tags 9
+launch: nothing opened. tags 9 belongs to your crew, and this crew is paused. When the user wants it to go on: crew resume --spec tags
 ```
 
 **Finished**

@@ -78,7 +78,7 @@ The stop line is made in `commands/crew/no-progress.ts`. For setup and checks it
 
 ## Launch
 
-`launch execute <spec> <phase>` asks whose crew the phase is with the rule `crew launch` has (`commands/crew/launch-worker.ts:39-42`: the spec's own crew unless it is finished, else the board's), moved to a function both call. When the asker is that crew's overseer and a crew may run the phase, it prints the hint and opens nothing. Another rule could name a command that then refuses. A deferred start that is replayed asks again. Everybody else: as today.
+`launch execute <spec> <phase>` asks whose crew the phase is with the rule `crew launch` has: `crewFor` in `crew/project-crews.ts`, the spec's own crew unless it is finished, else the board's. When the asker is that crew's overseer and a crew may run the phase, it prints the hint and opens nothing (`commands/crew/lead-back.ts`). Another rule could name a command that then refuses, so the spec also has to be in the crew's scope and offered to its person. For a paused crew the line says how it goes on. A deferred start that is replayed asks again, and the hint ends it: kept as waiting, it would open a window once the crew is gone. Everybody else: as today.
 
 ## Cloud evidence
 

@@ -3,6 +3,7 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-a-new-board-is-read-late.md` — [phase 5, 6, 7] — A throwaway project needs the hub read again after its first join
 - `gotcha-done-is-not-landed.md` — [phase 2, 3, 6] — A ticked phase without code can still be only on this computer
 - `gotcha-two-ends.md` — [phase 2, 6] — Local workers end in `finish`, only the cloud in `deliverPhase`
 - `gotcha-wrapped-notes.md` — [phase 5, 6, 7] — One wrapped note line loses all notes of the commit
