@@ -13,6 +13,9 @@ Load-bearing files this spec depends on or introduces.
 | `lint/one-way-out.ts` | The lint rule that names the one allowed path | 2 |
 | `lint/exceptions.json` | What may still go around it, with counts | 2 |
 | `skills/spec/tools/core/remote-git.ts` | `RemoteGit`: push, fetch and listRefs, each with a time limit | 2 |
+| `skills/spec/tools/crew/origin-branches.ts` | Where origin's branches are read: asked for a start | 7 |
+| `skills/spec/tools/crew/listed-branches.ts` | The same from the hub, for a preview | 7 |
+| `skills/spec/tools/mainline/default-branch.ts` | The default branch that this computer knows | 7 |
 | `skills/spec/tools/core/local-verbs.ts` | The Git words that stay in this clone, for the type and the rule | 2 |
 | `skills/spec/tools/tests/one-way-out.test.ts` | Follows commands through their helpers | 2 |
 | `skills/spec/tools/mainline/load-specs.ts` | How commands read specs: some with their links, or all | 3 |
