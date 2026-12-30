@@ -1,8 +1,8 @@
 {
   "group": "default",
   "branch": "feat/workflow-procedures",
-  "state": "open",
   "number": 200,
+  "state": "green",
   "headRefOid": "473d099ebf6ca609f1e92c4747e7f1134b623851",
   "delivery": {
     "number": 200,
