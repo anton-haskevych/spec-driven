@@ -12,10 +12,12 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-any-refusal-loses-the-new-phase.md` — [phase 6+] — a refused change names its new phases, whatever the reason
 - `gotcha-planners-are-loaded-by-every-reader.md` — [phase 6+] — a planner may import no Git, files or hub
 - `docs/specs/_ledger/gotcha-a-new-fact-in-the-news-needs-a-new-stamp.md` — [general] — A new fact in the news needs another HEARS stamp
+- `docs/specs/_ledger/gotcha-a-profile-under-git-status-blames-everything.md` — [general] — list the programs first, then switch each fix on and off
 
 ## Principles
 ## Domain
 ## Decisions
+- `decision-waiting-folders-are-read-behind.md` — [phase 6a+] — `turnsLater`, and the look behind reads eight
 - `decision-a-new-plan-is-lost-whole-or-not-at-all.md` — [phase 6a+] — kept by spec name, card made on delivery, a registration names no spec
 - `decision-a-revision-is-saved-as-steps.md` — [phase 6+] — ids instead of positions, the request is the marker, strict binding apart from forgiving applying
 - `decision-what-arrives-last-counts.md` — [phase 5a, 6, 6a] — both are told, nobody is refused
