@@ -1,0 +1,35 @@
+{
+  "id": "7aa",
+  "title": "Claims are taken here first",
+  "outcome": "",
+  "file": "phases/phase-7aa-claims-are-taken-here-first.md",
+  "needs": [],
+  "needsMerged": [
+    "7",
+    "7a"
+  ],
+  "pr": "L",
+  "work": "code",
+  "code": true,
+  "why": {
+    "7": "It moves the same callers behind the ports",
+    "7a": "Its measurements show what a claim costs besides GitHub"
+  },
+  "tasks": [
+    {
+      "id": "7aa.1",
+      "text": "Take and give back a phase in the hub at once and send it to origin in the background, also when GitHub does not answer [D2] [D10]",
+      "done": false
+    },
+    {
+      "id": "7aa.2",
+      "text": "When two computers took the same phase, let the one that reached origin first keep it and tell the other session and its overseer [D10]",
+      "done": false
+    },
+    {
+      "id": "7aa.3",
+      "text": "Keep cloud starts sending the claim, the branch and the plan before they start [D7]",
+      "done": false
+    }
+  ]
+}
