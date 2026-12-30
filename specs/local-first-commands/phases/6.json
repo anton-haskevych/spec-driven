@@ -92,7 +92,21 @@
     {
       "id": "6.7",
       "text": "Prove beside a 2.119.1 crew and sender that a newer sender delivers a saved revision and that edits saved after it still count",
-      "done": false
+      "done": true,
+      "evidence": "3be1fbbf599e98e2649a5ef0181517e205fba6b4 on origin/feat/local-first-commands-pr-f",
+      "doneAt": "2026-12-30T06:23:29.219Z",
+      "doneBy": "2f6202da-2875-4096-b7bd-af1f5a98442f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2f6202da-2875-4096-b7bd-af1f5a98442f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-f"
     },
     {
       "id": "6.10",
