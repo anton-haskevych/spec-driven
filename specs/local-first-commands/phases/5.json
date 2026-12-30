@@ -10,12 +10,12 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "Send the unsent changes a cloud worker needs and start after GitHub has them [D7]",
+      "text": "Send the unsent changes a start depends on, here and in the cloud, instead of holding the phase [D7]",
       "done": false
     },
     {
       "id": "5.2",
-      "text": "Bring the newest main into every cloud worker's branch before it starts [D7]",
+      "text": "Bring the newest main into every cloud worker's branch, and still start when main moves meanwhile or conflicts [D7]",
       "done": false
     }
   ]

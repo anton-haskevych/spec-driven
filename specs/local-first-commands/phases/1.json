@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "Play one crew and six crews with 18 local and cloud workers over 3 and 300 worktrees, and fail when more crews or worktrees mean more searches [D10] [D3]",
+      "text": "Play one crew and six crews with 18 local and cloud workers over 3 and 300 worktrees while main moves, in a test that verify always runs, and fail when more crews or worktrees mean more searches [D10] [D3]",
       "done": false
     },
     {
@@ -20,12 +20,12 @@
     },
     {
       "id": "1.3",
-      "text": "Keep a folder that could not be read as unknown in the hub",
+      "text": "Keep a folder that could not be read as unknown in the hub, and still answer for the others",
       "done": false
     },
     {
       "id": "1.4",
-      "text": "Let crews that need newer facts share one search across processes [D10]",
+      "text": "Read each folder once when several crews look at the same moment [D10]",
       "done": false
     },
     {

@@ -27,6 +27,11 @@
       "id": "2.4",
       "text": "Describe the one allowed path in AGENTS.md in a few lines [D5] [D8]",
       "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Give local Git a type without push and fetch, and remote Git named actions [D5]",
+      "done": false
     }
   ]
 }

@@ -1,0 +1,23 @@
+{
+  "id": "6a",
+  "title": "New plans save here first",
+  "outcome": "",
+  "file": "phases/phase-6a-new-plans-save-here-first.md",
+  "needs": [],
+  "needsMerged": [
+    "6"
+  ],
+  "pr": "I",
+  "work": "code",
+  "code": true,
+  "why": {
+    "6": "The saved change, its delivery and the one place for each kind"
+  },
+  "tasks": [
+    {
+      "id": "7.2",
+      "text": "Save new plans and session documents in the hub first [D2] [D5]",
+      "done": false
+    }
+  ]
+}

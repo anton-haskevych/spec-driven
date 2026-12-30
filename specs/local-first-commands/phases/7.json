@@ -6,7 +6,8 @@
   "needs": [],
   "needsMerged": [
     "2",
-    "6"
+    "6",
+    "6a"
   ],
   "pr": "G",
   "work": "code",
@@ -14,12 +15,7 @@
   "tasks": [
     {
       "id": "7.1",
-      "text": "Give local and remote Git different types and hand commands the local one [D5]",
-      "done": false
-    },
-    {
-      "id": "7.2",
-      "text": "Save new plans and session documents in the hub first [D2] [D5]",
+      "text": "Hand commands the local Git and keep the remote one for sync, publication and the live actions [D5]",
       "done": false
     },
     {
@@ -37,5 +33,10 @@
       "text": "End with a list that holds only approved exceptions [D8]",
       "done": false
     }
-  ]
+  ],
+  "why": {
+    "2": "The Git types and the list of exceptions",
+    "6": "Plan changes that no longer push",
+    "6a": "New plans that no longer push, in the same command files"
+  }
 }

@@ -1,0 +1,27 @@
+{
+  "id": "5a",
+  "title": "Tell instead of block",
+  "outcome": "",
+  "file": "phases/phase-5a-tell-instead-of-block.md",
+  "needs": [],
+  "pr": "H",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.4",
+      "text": "Send without temporary locks",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Let a phase in progress be changed and tell its worker and overseer what changed [D10]",
+      "done": false
+    },
+    {
+      "id": "6.8",
+      "text": "Let overseers message each other freely in the overseer guide [D10]",
+      "done": false
+    }
+  ]
+}

@@ -13,7 +13,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Answer looking commands from the hub and refresh behind them [D2]",
+      "text": "Answer commands that look or save from the hub, context included, and refresh behind them [D2]",
       "done": false
     },
     {
@@ -28,7 +28,7 @@
     },
     {
       "id": "4.4",
-      "text": "Keep showing cloud workers from the last good look when a refresh fails [D7]",
+      "text": "Keep showing cloud workers from the last good look when a refresh fails, and say since when GitHub has not answered [D7]",
       "done": false
     }
   ]

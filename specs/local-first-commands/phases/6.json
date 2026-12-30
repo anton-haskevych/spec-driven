@@ -5,7 +5,8 @@
   "file": "phases/phase-6-save-here-send-later.md",
   "needs": [],
   "needsMerged": [
-    "5"
+    "5",
+    "5a"
   ],
   "pr": "F",
   "work": "code",
@@ -13,43 +14,45 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "Decide a revision from the board alone, without Git or files [D5]",
+      "text": "Decide a revision from the board and the facts its preview checked, without Git or files [D5]",
       "done": false
     },
     {
       "id": "6.2",
-      "text": "Save a revision in the hub and return, deliver it once also after a lost answer [D2]",
+      "text": "Save a revision in the hub and return, apply it once also after a repeated command or a lost answer [D2]",
       "done": false
     },
     {
       "id": "6.3",
-      "text": "Deliver the text of new phases before the board change",
-      "done": false
-    },
-    {
-      "id": "6.4",
-      "text": "Send without temporary locks",
-      "done": false
-    },
-    {
-      "id": "6.5",
-      "text": "Let a phase in progress be changed and tell its worker and overseer what changed [D10]",
+      "text": "Keep the numbers and file names of new phases when the change arrives later",
       "done": false
     },
     {
       "id": "6.6",
-      "text": "Tell an author when a newer edit replaced theirs, with their text",
+      "text": "Tell whoever replaced a change they had not seen, and whoever was replaced, what it said",
       "done": false
     },
     {
       "id": "6.7",
-      "text": "Prove that a 2.119.1 sender leaves the new kind of change alone",
+      "text": "Prove that the later edit still counts when a 2.119.1 sender delivers around a saved revision",
       "done": false
     },
     {
-      "id": "6.8",
-      "text": "Let overseers message each other freely in the overseer guide [D10]",
+      "id": "6.9",
+      "text": "Keep what each kind of saved change needs in one place",
+      "done": false
+    },
+    {
+      "id": "6.10",
+      "text": "Play saved revisions in the simulator with a crash, a lost answer and two people",
       "done": false
     }
+  ],
+  "why": {
+    "5": "Starts that send unsent changes first, because local saves make them normal",
+    "5a": "Revision code without locks and without the refusal of assigned work"
+  },
+  "sameFilesAs": [
+    "3"
   ]
 }

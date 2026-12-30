@@ -13,7 +13,7 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Load a named spec with its links instead of every spec, with the same answer [D2] [D9]",
+      "text": "Load a named spec with its links instead of every spec, with the same answer and no more reads when there are more specs [D2] [D9]",
       "done": false
     },
     {
