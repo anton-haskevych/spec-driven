@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29T19:15:25-08:00
-updated: 2026-12-29T19:15:25-08:00
+updated: 2026-12-29T23:56:48-08:00
 status: draft
 area: [skills, tools]
 domain: [spec-workflow, runtime-integration]
@@ -40,4 +40,4 @@ A competent agent starting with the spec and its normal assignment should be abl
 
 ## Relationship to code
 
-See [repository guidance](../../../AGENTS.md) for current architecture. This plan uses the existing documents, review panel, approval points and entry paths on Claude Code and Codex. It adds no mandatory artifact or user step. The [coordination plan](pr-opening.md) lets a separate crew continue workflow-procedures.
+See [repository guidance](../../../AGENTS.md) for current architecture. This plan uses the existing documents, review panel, approval points and entry paths on Claude Code and Codex. It adds no mandatory artifact or user step. The [coordination plan](pr-opening.md) identifies shared files and the published workflow procedures.

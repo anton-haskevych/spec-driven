@@ -57,6 +57,7 @@ A small copy change may need one sentence. An architectural comparison may need 
 | Authors reconcile the original ask while it is available | A reviewer can spot contradictions but cannot reconstruct a private fact missing from every source | Depend entirely on independent review |
 | Keep the short brief and store technical detail alongside the decision it informs | Product intent survives and implementation evidence remains available | Expand every brief into a technical report |
 | Check identifiable omissions mechanically and assess meaning in review | A reference can prove traceability. It cannot prove that a vague task preserves the requested result | Treat label presence or keyword scores as completeness |
+| Protect the last reference when a saved change reaches the board | Two authors can each remove one of two references in good faith. Neither can see the combined loss at review time | Rely only on author reconciliation, review and diagnostics after the change |
 | Give the existing integration architect the worker perspective | This role already receives the live tasks and waits for every phase | Add a sixth specialist or a new approval |
 | Summarize once and link the source | The phase must stand on its own for the decision. Detailed evidence can be checked when needed | Attach all research to every assignment |
 | Revise current guidance and preserve dated history | Workers get the latest decision and can inspect its basis | Rewrite evidence or append conflicting instructions indefinitely |

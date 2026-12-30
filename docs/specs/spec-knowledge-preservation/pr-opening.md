@@ -12,7 +12,7 @@ Five code phases, one release per PR on `feat/spec-knowledge-preservation-pr-<gr
 | D | A and B | Apply intent and reasoning together during revisions and handoff. |
 | E | B | Use the same guidance in the actual local and remote worker inputs. |
 
-The workflow-procedures crew owns procedure selection and packaging. A owns declaration rules in layout and B owns content in prep, create and templates. Compare both with its phase 4 and B's card guidance with its phase 5. C extends the panel shipped in its phase 1. D owns revision content in update and handoff alongside its phase 5. E owns facts in execution packs, remote briefs and resume alongside its phases 2, 3 and 5.
+The five workflow-procedures changes landed in PRs #196–200. Use their published selection and packaging. A owns declaration and work-kind guidance. B owns authoring, including the seed producer. C extends the shared review prompt. D owns revision and handoff content. E owns facts in execution packs, remote briefs and resume. Check current local-first-commands changes to revision, save and cloud launch before editing those paths.
 
 Cross-spec shared-file references document overlap. The ready calculation checks file conflicts within one plan only. This overseer checks the other crew's current branches before assigning shared edits and coordinates directly with its owner. Give one worker each overlapping section. If another worker is editing the same section, continue independent work and integrate that section after theirs lands. If already merged, start from the published version. Refresh package and release declarations and run the paired caller checks on the combined changes. No phase requires the whole sibling spec to finish.
 

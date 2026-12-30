@@ -11,10 +11,11 @@ code: true
 
 **Files to touch** (relative to `skills/spec/`)
 
-- `references/layout.md` for the declaration convention
+- `references/layout.md` for the declaration convention and `references/{phases,without-code}.md` for a requested recommendation
 - `tools/plan/{requested,apply,entry-tasks,deliverables,file-writer,record-writer}.ts`, `tools/plan/revision/preview.ts`, `tools/commands/plan.ts`
 - `tools/doctor/{file-check,run,task-phases}.ts`, `tools/phases/validate.ts` and the existing task edit callers
-- `tools/tests/{plan-apply,new-spec-plan,doctor-file,doctor-joined,phase-task,plan-revision}.test.ts`
+- `tools/plan/{read-plans,saved-new-plan,plan-intents,ops/change}.ts`, `tools/plan/revision/{decision,save-here,saved-revision,transfer}.ts`
+- `tools/tests/{plan-apply,new-spec-plan,doctor-file,doctor-joined,phase-task,plan-revision,plan-revision-saved}.test.ts`
 
 ## Implementation guidance
 
@@ -22,7 +23,11 @@ Start with the [intent example and compatibility rules](../technical.md#intent-a
 
 Exercise actual board-backed and file-backed inputs, including local pending edits, through the current reader. Check a malformed declaration, duplicate definition, example inside a fence, an approval bearing the only label, a completed task, retirement and an older unlabelled plan. Use the real task text without evidence suffixes. A shared result may have several delivering tasks.
 
-Check initial writes and proposed changes before persisting. A split or move preserving coverage succeeds as a unit. Dropping the final reference fails without touching tasks, unrelated edits or queued writes. Compare the original and proposed sets of uncovered results so repair remains possible. Test a stale preview using current version protections. Do not rely on the author having run doctor first.
+Follow [the save and replay rules](../technical.md#where-the-check-runs). Exercise two edits that each remove a different task covering the same result. After the first lands, the second must preserve the last reference, including on delayed send. Test recovery and retry without duplicates, a guide-only change after preview, a completed replacement skipped at replay, and a successful batched move. Check assembled file drafts separately from managed writes.
+
+Use [the replay cases](../ledger/decision-coverage-replay.md) with a second step that could still land after the promised replacement was skipped. Exercise an individual edit from a checkout older than the known published declaration. Check both full and scoped doctor when a frozen plan lacks a record or one phase cannot be read. Keep the parsing and comparison in focused shared helpers.
+
+Run a standalone comparison with no downstream phase through creation, save and doctor. A design recommendation to keep the current reader can finish with evidence. The same label on an unused routine check must still fail. Keep phase 2's authoring and phase 3's review examples aligned.
 
 Ship the structural check independently. Its guarantee ends at identifiable task coverage. A misleading label can pass, which is why [the review phase](phase-3-review.md) checks meaning.
 
