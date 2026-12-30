@@ -1,3 +1,5 @@
+import { scopeOf } from "../../crew/crew-facts";
+import { inScope } from "../../crew/scope";
 import type { WorkKind } from "../../core/work-kind";
 import { eligiblePicks, firstPicks, placedPicks, workKey, type Pick as Work } from "../../crew/pick";
 import type { Placing } from "../../crew/rules/cloud-places";
@@ -17,6 +19,8 @@ export interface Phase {
   group: string;
   work?: WorkKind;
   needs: string[];
+  needsMerged?: string[];
+  merged?: boolean;
   done: boolean;
   asked: boolean;
   // Edits a dead session left, whose they are and in which folder. A crew goes on with those of its worker, and a person's
@@ -44,18 +48,23 @@ export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Wo
   `/trees/${spec}-${kind === "babysit" ? "final" : plan.find((each) => each.spec === spec && each.id === target)?.group}`;
 
 // What this crew would start next, asked the way the tick asks today.
-export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): string[] => firstPicks(queueOf(plan, crews, run), 6).map(({ phase }) => phase);
+export const wanted = (plan: readonly Phase[], crews: Crews, run: CrewRun): Work[] => firstPicks(queueOf(plan, crews, run), 6);
 
-export function queueOf(plan: readonly Phase[], { workers }: Crews, run: CrewRun, places?: Placing): Iterator<Work, void> {
-  const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, done, work = "code" }) =>
-    phaseState({ id, done, work, code: work === "code", edges: phaseEdges({ declared: true, pr: group, needs }) })) })]));
+export function queueOf(plan: readonly Phase[], crews: Crews, run: CrewRun, places?: Placing): Iterator<Work, void> {
+  const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, needsMerged = [], merged = false, done, work = "code" }) =>
+    phaseState({ id, done, merged, work, code: work === "code", edges: phaseEdges({ declared: true, pr: group, needs, needsMerged }) })) })]));
   const states = new Map([...specs].map(([spec, { state }]) => [spec, state]));
   const nodes = new Map([...specs].map(([spec, { node }]) => [spec, node]));
-  const layouts = new Map([...states].map(([spec, state]) => [spec, specLayout(state, { cutFrom: "c0ffee", shipAlone: [] })]));
+  const layouts = new Map([...states].map(([spec, state]) => [spec, specLayout(state, run.spec ? { cutFrom: "c0ffee", shipAlone: [] } : undefined)]));
   const held = phasesHeldByQuestions(plan.filter(({ asked }) => asked).map(({ spec, id }) => ({ spec, phase: id })), states);
-  const spec = run.spec ?? "";
-  const ready = readySet(states.get(spec)!, nodes).ready.filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id }) => readyRow({ spec, phase: id }));
-  const busy = new Set(workers.filter((worker) => occupies(worker) && worker.kind === "execute").map((worker) => workKey({ spec: worker.spec, phase: worker.target }, states, layouts)));
-  const offers = { ready, states, layouts, busy, awaited: [], unanswered: [], slots: 6, me: "anton" };
+  const scope = scopeOf({ run, crews }, layouts);
+  const ready = [...states].flatMap(([spec, state]) => !inScope(spec, scope) ? [] : readySet(state, nodes).ready
+    .filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id, edges }) => readyRow({ spec, phase: id, target: { newWorktree: spec + "-" + edges.pr } })));
+  const active = crews.workers.filter(worker => occupies(worker) && worker.kind === "execute")
+    .map(w => ({ spec: w.spec, phase: w.target, cwd: w.cwd }));
+  const busy = new Set(active.map(work => workKey(work, states, layouts)));
+  const awaited = active.map(work => ({ ...work, reason: "still running" }));
+  const board = { active, joined: new Set(states.keys()) };
+  const offers = { ready, states, nodes, layouts, busy, awaited, unanswered: [], slots: 6, me: "anton", ...(!run.spec && { board }) };
   return places ? placedPicks(offers, places) : eligiblePicks(offers);
 }

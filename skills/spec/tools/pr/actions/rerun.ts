@@ -13,16 +13,16 @@ import { SHORT_SHA } from "../render";
 import { resolvePr } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { planRerun, rerunLine, type RerunCandidate } from "./rerun-plan";
-import { plansOnDemandAt } from "../../plan/read-plans";
+import type { SpecPlans } from "../../plan/read-plans";
 
 export interface RerunDeps {
   runner: Runner;
   now: () => Date;
 }
 
-export function rerunPr(projectDir: string, target: readonly string[], deps: RerunDeps): string {
+export function rerunPr(projectDir: string, target: readonly string[], deps: RerunDeps, plans: SpecPlans): string {
   const gh = ghClient(projectDir, deps.runner);
-  const resolved = resolvePr(gh, projectDir, target, plansOnDemandAt(projectDir, deps, deps.now()));
+  const resolved = resolvePr(gh, projectDir, target, plans);
   if (!resolved.ok) return `pr rerun: ${resolved.reason}`;
   const { view } = resolved.value;
   if (view.state !== "OPEN") return `pr rerun: #${view.number} is ${view.state.toLowerCase()}`;

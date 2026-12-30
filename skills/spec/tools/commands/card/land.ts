@@ -5,7 +5,7 @@ import type { See } from "../../cards/plans";
 import { boardBase } from "../../plan/board-base";
 import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import { writeRecord, type RecordPlan } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
 import { NO_ORIGIN, refusedLine, writtenReason } from "./send";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { recordPortsOf, seamsOf, systemGitSeams } from "../core/git-seams";
+import { recordPortsOf, senderOf } from "../sync/write-ports";
 import type { Runner } from "../core/run";
 import { recordWorld } from "../plan/record-send";
 import { phaseDeps } from "./command-deps";
@@ -13,18 +13,12 @@ const NO_GIT: Runner = {
   },
 };
 
-describe("seamsOf", () => {
-  test("fills every seam a deps object leaves out with the system one", () => {
-    expect(seamsOf({})).toEqual(systemGitSeams);
-  });
-
-  test("keeps the seams a deps object passes", () => {
-    const recordPorts = () => undefined;
-    expect(seamsOf({ seams: { recordPorts } }).recordPorts).toBe(recordPorts);
-  });
-});
-
 describe("recordPortsOf", () => {
+  test("a changing caller can supply its own sender", () => {
+    const startSender = () => {};
+    expect(senderOf({ seams: { startSender } })).toBe(startSender);
+  });
+
   test("hands back the injected ports without asking git anything", () => {
     const record = fakeRecord();
     const ports = { port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) };

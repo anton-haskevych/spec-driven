@@ -8,16 +8,16 @@ pathIgnorePatterns = ["**/fixtures/**"]
 "import/no-restricted-paths" = ["error", {
   basePath = "./skills/spec/tools",
   zones = [
-    { target = ["commands", "board", "core", "crew", "pr"], from = "plan/revision", except = ["preview.ts", "save.ts", "scope.ts", "view.ts", "history.ts", "priority.ts"], message = "Use a public revision entry." },
+    { target = ["commands", "board", "core", "crew", "pr"], from = "plan/revision", except = ["preview.ts", "save.ts", "view.ts", "history.ts", "priority.ts"], message = "Use a public revision entry." },
     { target = ["commands", "crew", "plan"], from = "pr/actions", except = ["open.ts", "hold.ts", "merge.ts", "rerun.ts"], message = "Use a public PR entry." },
-    { target = ["commands", "pr", "plan"], from = "crew/actions", except = ["carry-cloud.ts", "deliver-cloud.ts", "launch-cloud.ts", "leave-cloud.ts", "look-after.ts", "message.ts", "rotate.ts", "started-chat.ts", "talk-to-cloud.ts", "tell-instructions.ts", "tick.ts", "worker-row.ts"], message = "Use a public crew entry." },
+    { target = ["commands", "pr", "plan"], from = "crew/actions", except = ["carry-cloud.ts", "launch-cloud.ts", "leave-cloud.ts", "look-after.ts", "message.ts", "rotate.ts", "started-chat.ts", "tell-instructions.ts", "tick.ts", "worker-row.ts"], message = "Use a public crew entry." },
     { target = ["pr/actions", "plan/revision"], from = "crew/actions", message = "Do not invoke another workflow. Compose at the entry." },
     { target = ["crew/actions", "plan/revision"], from = "pr/actions", message = "Do not invoke another workflow. Compose at the entry." },
     { target = ["crew/actions", "pr/actions"], from = "plan/revision", message = "Do not invoke another workflow. Compose at the entry." },
     { target = ["**/rules/**", "**/rules.ts", "**/*-rules.ts", "plan/docs/new-tasks.ts", "plan/docs/preferred-groups.ts", "plan/revision/approvals.ts", "core/phase-edges.ts"], from = ["commands", "hooks", "launch", "crew/actions", "pr/actions", "plan/read-plans.ts", "record/read.ts", "record/ref.ts", "sync", "runtime/claude", "runtime/codex"], message = "Pass facts to a pure rule." },
     { target = ["crew/actions", "plan/ops", "plan/revision/decision.ts"], from = ["plan/read-plans.ts", "record/read.ts", "record/ref.ts", "hub/open.ts"], message = "Leave state selection to the caller." },
     { target = ["plan/revision"], from = "plan/send-first.ts", message = "Recheck scoped pending changes without a sender wait." },
-    { target = ["commands/crew/preview-crew.ts", "plan/revision/preview.ts"], from = ["launch", "crew/actions", "commands/crew/launch-worker.ts", "plan/revision/save.ts"], message = "Keep launch and apply out of preview." },
+    { target = ["commands/crew/preview-crew.ts", "plan/revision/preview.ts"], from = ["launch", "crew/actions", "commands/crew/launch-worker.ts", "plan/revision/save.ts", "publish/revision.ts"], message = "Keep launch and apply out of preview." },
   ],
 }]
 
@@ -34,8 +34,8 @@ files = ["skills/spec/tools/**/rules/**/*.ts", "skills/spec/tools/**/rules.ts", 
 no-restricted-globals = ["error", { name = "Bun", message = "Supply a capability." }, { name = "process", message = "Supply a capability." }, { name = "fetch", message = "Supply a capability." }, { name = "setTimeout", message = "Use supervised retry." }]
 no-restricted-syntax = ["error",
   { selector = 'CallExpression[callee.object.name="Date"][callee.property.name="now"], NewExpression[callee.name="Date"][arguments.length=0], CallExpression[callee.object.name="Math"][callee.property.name="random"]', message = "Supply clock and randomness as inputs." },
-  { selector = 'CallExpression[callee.object.name=/^(db|database|sqlite)$/][callee.property.name=/^(query|prepare|exec|run)$/]', message = "Keep SQL inside the store." },
-  { selector = 'CallExpression[callee.object.name="git"]', message = "Keep Git inside the adapter." },
+  { selector = 'CallExpression:is([callee.object.name=/^(db|database|sqlite)$/], [callee.object.property.name="db"])[callee.property.name=/^(query|prepare|exec|run)$/]', message = "Keep SQL inside the store." },
+  { selector = 'CallExpression:is([callee.object.name="git"], [callee.property.name="out"], [arguments.0.elements.0.value="git"]:not([callee.object.name="Bun"]))', message = "Keep Git inside the adapter." },
 ]
 no-restricted-imports = ["error", { patterns = [
   { group = ["**/read-plans", "**/read-plans.ts"], importNames = ["readLocalPlans"], message = "Reserve checkout reads for diagnostics." },
@@ -44,10 +44,21 @@ no-restricted-imports = ["error", { patterns = [
 ] }]
 
 [[lint.overrides]]
-files = ["skills/spec/tools/plan/revision/{decision,save,preview}.ts"]
+files = ["skills/spec/tools/pr/actions/**/*.ts"]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["**/read-plans", "**/read-plans.ts"], allowTypeImports = true, message = "Leave state selection to the caller." },
+] }]
+
+[[lint.overrides]]
+files = ["skills/spec/tools/plan/revision/**/*.ts", "skills/spec/tools/commands/crew/**/*.ts", "skills/spec/tools/pr/actions/**/*.ts"]
+excludeFiles = ["skills/spec/tools/plan/revision/approvals.ts"]
 [lint.overrides.rules]
 no-restricted-syntax = ["error",
-  { selector = 'CallExpression[callee.object.name="JSON"][callee.property.name="stringify"][arguments.0.name="preview"]', message = "Use revisionKey for identity." },
+  { selector = 'CallExpression:is([callee.object.name=/^(db|database|sqlite)$/], [callee.object.property.name="db"])[callee.property.name=/^(query|prepare|exec|run)$/]', message = "Keep SQL inside the store." },
+  { selector = 'CallExpression:is([callee.object.name="git"], [callee.property.name="out"], [arguments.0.elements.0.value="git"])', message = "Keep Git inside the adapter." },
+  { selector = 'CallExpression:is([callee.name="setTimeout"], [callee.object.name="Bun"][callee.property.name=/^(sleep|sleepSync)$/])', message = "Use supervised retry." },
+  { selector = 'CallExpression[callee.object.name="JSON"][callee.property.name="stringify"][arguments.0.name="preview"]:not(FunctionDeclaration[id.name="revisionKey"] CallExpression)', message = "Use revisionKey for identity." },
   { selector = 'CallExpression:is([callee.object.name=/^(summary|report|rendered)$/], [callee.object.property.name=/^(summary|report|rendered)$/])[callee.property.name=/^(startsWith|includes|match|endsWith)$/]', message = "Use typed effects instead of rendered prose." },
 ]
 

@@ -1,3 +1,4 @@
+import { prerequisitesSettled } from "./checks";
 import * as fc from "fast-check";
 import { hasArrived, neverArrived } from "../../crew/rules/cloud-arrivals";
 import { stayAfter } from "../../crew/rules/cloud-places";
@@ -77,7 +78,7 @@ export function unfilled({ store, plan, cloud, origin, jobs, now }: Computer, cr
   const isFresh = (phase: Phase) => !crews.workers.some((worker) => sameWork(worker, { project: PROJECT, kind: "execute", spec: phase.spec, target: phase.id }))
     && !live.some(({ spec, target }) => spec === phase.spec && plan.find((each) => each.spec === spec && each.id === target)?.group === phase.group);
   const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked && !phase.offCloud && !phase.edits && isFresh(phase) && !isClaimed(crews, phase)
-    && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done)));
+    && prerequisitesSettled(phase, plan, crews));
   return lost.length ? [`${crew} has ${own} of ${run.cloudWorkers} in the cloud and leaves ${lost.map(({ id }) => id).join(", ")} waiting`] : [];
 }
 

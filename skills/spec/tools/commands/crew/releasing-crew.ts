@@ -1,5 +1,5 @@
 import { startRefusal } from "../../crew/rules/takeover";
-import { seamsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import type { CrewDeps } from "../../crew/deps";
 import type { CrewFacts } from "../../crew/crew-facts";
 import { type SentFor } from "../../crew/review-launches";
@@ -20,9 +20,8 @@ export function releasingCrew(facts: CrewFacts, { store }: ProjectCrews, by: str
 }
 
 export function whileRunning(deps: CrewDeps, crew: ReleasingCrew): CrewDeps {
-  const seams = seamsOf(deps);
-  return { ...deps, seams: { ...seams, recordPorts(git, start) {
-    const ports = seams.recordPorts(git, start);
+  return { ...deps, seams: { ...deps.seams, recordPorts(git) {
+    const ports = recordPortsOf(git, deps);
     if (!ports) return;
     return { ...ports, port: { ...ports.port, push(commit, lease) {
       const reason = crew.stopped();

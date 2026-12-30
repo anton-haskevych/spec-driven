@@ -4,7 +4,7 @@ import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { KEPT } from "../crew/move/old-folder";
 import type { Worker } from "../crew/rules/crews";
-import { knownWorker } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import type { OldChange } from "./old-changes";
 
 // What the move of claims and unsent changes has to say.

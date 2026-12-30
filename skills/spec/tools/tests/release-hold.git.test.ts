@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync, rmSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
 import { roundFor } from "./after-round";
@@ -17,11 +17,12 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { recordCommand, systemRecordDeps } from "../commands/record";
 import { gitAt } from "../core/git";
-import type { RunOptions, Runner } from "../core/run";
+import type { Runner } from "../core/run";
 import { projectCrews, type ProjectCrews } from "../crew/project-crews";
 import { occupies } from "../crew/rules/crews";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { prDocPath, specDocPath } from "../plan/kinds";
+import { prDocPath } from "../plan/kinds";
+import { readPlansNow } from "../plan/read-plans";
 import { pushGate } from "../plan/push-gate";
 import { openPr } from "../pr/actions/open";
 import { NOW } from "./board-factories";
@@ -30,7 +31,7 @@ import { fakeClock } from "./fake-clock";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { ghPrViewJson } from "./pr-factories";
 import { releaseRequest, sealedRelease } from "./record-factories";
-import { releaseSpec, SESSION, type ReleaseSpec } from "./release-repo";
+import { aroundClaim, writeRequest, mergeRelease, releaseSpec, SESSION, type ReleaseSpec } from "./release-repo";
 import { asyncStubRunner, routeGh, sequencedRunner } from "./stub-runner";
 import { createTree, withSettings, type Tree } from "./tree";
 
@@ -61,19 +62,6 @@ describe("a release holds its spec (real git)", () => {
 
   const placed = () => crews.store.read().workers.filter(occupies);
   const runner: Runner = { run: (argv, options) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
-  // Acts right before, or loses the answer right after, the first push of the claim.
-  const aroundClaim = (spec: string, { before, lost }: { before?: () => void; lost?: true }): Runner => {
-    let first = true;
-    return { run(argv: readonly string[], options?: RunOptions) {
-      const claims = first && argv.includes("push") && argv.some((arg) => arg.includes(`:refs/spec-claims/${spec}/`));
-      if (claims) {
-        first = false;
-        before?.();
-      }
-      const result = runner.run(argv, options);
-      return claims && lost ? { code: 128, stdout: "", stderr: "fatal: the remote end hung up" } : result;
-    } };
-  };
   const deps = (cwd: string, id: string, on: Runner = runner, codex = false): ClaimDeps => {
     const env = codex ? { CODEX_THREAD_ID: id } : { CLAUDE_CODE_SESSION_ID: id };
     return { runner: on, asyncRunner: isolatedAsyncRunner, claudeHome: claude.root, now: NOW, host: "laptop", env,
@@ -83,26 +71,13 @@ describe("a release holds its spec (real git)", () => {
   const originClaim = (spec: string, phase: string) => repo.git("ls-remote", "origin", `refs/spec-claims/${spec}/${phase}`);
   const originTip = (branch: string) => repo.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0];
   const localClaim = (_: WorkingCopy, spec: string, phase: string) => heldInHub(gitAt(repo.dir, isolatedRunner)).some((claim) => claim.spec === spec && claim.phase === phase);
-  // A document written synchronously, from the other clone, as the overseer's machine does it.
-  const request = (work: ReleaseSpec, release: unknown) => {
-    second.git("fetch", "-q", "origin", "+refs/spec-board/record:refs/other-machine");
-    const doc = { ...JSON.parse(second.git("show", `refs/other-machine:${specDocPath(work.spec)}`)), release };
-    second.write("request.json", JSON.stringify(doc));
-    const blob = second.git("hash-object", "-w", "request.json");
-    rmSync(join(second.dir, "request.json"));
-    const index = { env: { GIT_INDEX_FILE: join(second.dir, ".git/request-index") }, cwd: second.dir };
-    const git = (...args: string[]) => isolatedRunner.run(["git", ...args], index).stdout.trim();
-    git("read-tree", "refs/other-machine");
-    git("update-index", "--add", "--cacheinfo", `100644,${blob},${specDocPath(work.spec)}`);
-    const commit = git("commit-tree", git("write-tree"), "-p", "refs/other-machine", "-m", "release");
-    second.git("push", "-q", "origin", `${commit}:refs/spec-board/record`);
-  };
+  const request = (work: ReleaseSpec, release: unknown) => writeRequest(second, work, release);
 
   test.each([["claude", false], ["codex", true]])("%s: a request written before the claim lands leaves nothing of the claim behind", async (host, codex) => {
     const work = await releaseSpec(repo, isolatedRunner, `late-${host}`, { A: { 1: 1 }, B: { 2: 1 } });
     const lane = work.lane("A");
     const tip = originTip(`feat/late-${host}-pr-a`);
-    const racing = aroundClaim(work.spec, { before: () => request(work, asked) });
+    const racing = aroundClaim(runner, work.spec, { before: () => request(work, asked) });
     const cwd = realpathSync(lane.dir);
     const reply = await claimCommand(cwd, ["take", work.spec, "1"], deps(lane.dir, codex ? crypto.randomUUID() : SESSION, racing, codex));
     expect(reply).toStartWith(`claim refused: ${work.spec} phase 1`);
@@ -141,7 +116,7 @@ describe("a release holds its spec (real git)", () => {
     const work = await releaseSpec(repo, isolatedRunner, "lost", { A: { 1: 1 } });
     const lane = work.lane("A");
     // The claim landed, nobody confirmed it, and the claims can't be read either.
-    const gone = aroundClaim("lost", { lost: true });
+    const gone = aroundClaim(runner, "lost", { lost: true });
     const silent: Runner = { run: (argv, options) => (argv.includes("ls-remote") && argv.some((arg) => arg.includes("spec-claims")) ? { code: 128, stdout: "", stderr: "fatal: no answer" } : gone.run(argv, options)) };
     const reply = await take(lane, "lost", "1", SESSION, silent);
     expect(reply).toStartWith("claim refused:");
@@ -155,8 +130,8 @@ describe("a release holds its spec (real git)", () => {
   }, LONG);
 
   const gh = (view: object) => routeGh(sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [view]]]), runner);
-  // The opener itself: `pr open` refuses a spec with open phases before it gets here, until 4a lets a release through.
-  const open = (tree: WorkingCopy, spec: string, view: object) => openPr(tree.dir, { spec, draft: false }, { runner: gh(view), now: () => new Date(), clock: fakeClock(), gate: pushGate(tree.dir, { runner }) });
+  // Exercise the push gate directly even when the command would stop on unfinished phases.
+  const open = (tree: WorkingCopy, spec: string, view: object) => openPr(tree.dir, { spec, draft: false }, { runner: gh(view), now: () => new Date(), clock: fakeClock(), plans: () => readPlansNow(tree.dir, { runner }, new Date()), gate: pushGate(tree.dir, { runner }) });
   // Every command that can move the branch checked out in `tree`.
   const pushesFrom = (tree: WorkingCopy, { spec, deps: at }: ReleaseSpec): Record<string, () => string | Promise<string>> => ({
     push: () => pushReport(tree.dir, [], runner),
@@ -241,12 +216,7 @@ describe("a release holds its spec (real git)", () => {
     const env = { CLAUDE_CODE_SESSION_ID: SESSION };
     expect(await phaseCommand(shared.dir, ["tick", "gap", "2", "2.1"], phaseDeps({ ...work.deps, runner: offline, env }))).toContain("saved here, not sent yet");
 
-    repo.git("fetch", "-q", "origin");
-    const headRefOid = repo.git("rev-parse", `origin/${work.branch}`);
-    repo.git("merge", "-q", "--squash", `origin/${work.branch}`);
-    repo.commitAll("release 42");
-    repo.git("push", "-q", "origin", "main", `:refs/heads/${work.branch}`);
-    const github = gh({ stdout: ghPrViewJson({ number: 42, state: "MERGED", headRefName: work.branch, headRefOid, mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-12-30T10:00:00Z" }) });
+    const github = gh({ stdout: mergeRelease(repo, work, 42) });
     await prMerge(repo.dir, ["42"], { runner: github, now: work.deps.now, env: {} });
 
     expect(await take(work.lane("B"), "gap", "2", SESSION)).toStartWith("claim refused:");

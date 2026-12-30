@@ -2,22 +2,23 @@ import { gitAt } from "../core/git";
 import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import { directWork } from "../commands/crew/direct-crew";
 import { phaseCommand } from "../commands/phase";
 import { planCommand } from "../commands/plan";
 import type { CrewRun } from "../crew/rules/crews";
 import { crewsAt, hubFolder, valueOf } from "./hub-fixture";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
+import type { SpecDoc } from "../plan/docs/spec-doc";
 import { phaseDocPath, questionDocPath, specDocPath } from "../plan/kinds";
-import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
-import { fakeCheckout, joinDeps, phaseDeps } from "./command-deps";
+import { BOARD_LAYOUT, META_PATH } from "../record/layout";
+import { joinDeps, phaseDeps } from "./command-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, OWN } from "./crew-tick-fast";
 import { claim } from "./factories";
 import { docOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { joinedFiles, withSettings } from "./tree";
+import { revisionFixture } from "./revision-fixture";
+import { joinedFiles } from "./tree";
 
 let tree: ReturnType<typeof crewTree>, hub: ReturnType<typeof hubFolder>;
 beforeEach(() => { tree = crewTree(); hub = hubFolder(); });
@@ -33,20 +34,21 @@ const PHASES = [
 const MOVE = { moveTasks: { fromPhase: "11", toPhase: "11a", tasks: ["11.3", "11.4"] } };
 const RETARGET = { setPhase: { phase: "12", fields: { needs: ["11a"] } } };
 
-function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFrom: "main", shipAlone: ["A"] } }) {
-  withSettings(tree);
-  tree.write(".git/HEAD", "");
-  joinedFiles(tree, phases);
+function crew(phases: PhaseDoc[] = PHASES, spec: Partial<SpecDoc> = { specBranch: { cutFrom: "main", shipAlone: ["A"] } }) {
   const root = realpathSync(tree.root);
-  const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
-  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
-    ...(phases.some(p => p.id === "11") && { [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) }) });
+  const checkout = revisionFixture(tree, phases, spec);
+  if (phases.some(p => p.id === "11")) seedRecord(checkout.record, {
+    [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }),
+  });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };
-  const crews = crewsAt(hub.open(), join(root, ".git"));
+  const crews = crewsAt(hub.open(), checkout.commonDir);
   const started = (more: Partial<CrewRun> = {}) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "r", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: OWN, runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: 1, ...more }] } })));
   const direct = (...command: string[]) => directWork(root, ["--spec", "alpha", ...command], crews, deps, args => planCommand(root, args.slice(1), joinDeps(checkout)));
   const revise = (changes: object[]) => direct("plan", "revise", "alpha", "--file", tree.write("changes.json", JSON.stringify({ planVersion: 1, changes })));
-  const apply = (preview: string) => direct("plan", "revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
+  const apply = (preview: string) => {
+    expect(preview).toStartWith("{");
+    return direct("plan", "revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
+  };
   return { ...checkout, root, crews, started, direct, revise, apply, phase: (id: string) => docOf(checkout.record, phaseDocPath("alpha", id)) as PhaseDoc };
 }
 
@@ -210,7 +212,9 @@ test("a revision can split a mixed external release range in either edit order",
   const preview = (changes: object[]) => planCommand(root, ["revise", "alpha", "--file", tree.write("c.json", JSON.stringify({ planVersion: 1, changes })), "--also", "beta"], joinDeps({ runner, seams }));
   expect(await preview([change])).toContain("use needs");
   for (const edits of [[change, explain], [explain, change]]) {
-    const result = JSON.parse(await preview(edits));
+    const response = await preview(edits);
+    expect(response).toStartWith("{");
+    const result = JSON.parse(response);
     expect(result.affected[1].after).toMatchObject(explain.setPhase.fields);
   }
   expect(record.tip).toBe(before);

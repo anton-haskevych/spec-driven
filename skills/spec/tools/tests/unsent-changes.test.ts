@@ -1,3 +1,4 @@
+import { sendUntilNothingIsLeft } from "../sync/sender";
 import { expect, test } from "bun:test";
 import { eventsAfter } from "../hub/events";
 import type { Hub } from "../hub/open";
@@ -162,6 +163,18 @@ test("a commit that left its branch gives its change back, and a rule of the ser
   expect(mac.waiting()).toEqual(["fine"]);
 });
 
+test("a sender that loses the turn during refresh brings no commit and writes nothing", async () => {
+  using home = hubFolder();
+  const record = board(), mac = computer(record, home), before = record.tip;
+  let owns = true;
+  mac.save("mine");
+  mac.ports.refresh = async () => { owns = false; return mac.read(); };
+  mac.ports.bring = () => { throw Error("sent after takeover"); };
+  await sendGroup(mac.ports, () => owns);
+  expect(record.tip).toBe(before);
+  expect(mac.waiting()).toEqual(["mine"]);
+});
+
 test("a change that can't hold is refused when it is saved, against what others here saved before", () => {
   using home = hubFolder();
   const mac = computer(board(), home);
@@ -189,4 +202,30 @@ test("a change that can never fit leaves at once, unless what it goes on from wa
   mac.ports.bring = ({ args }) => (args as { text: string }).text === "commit elsewhere" ? { kind: "waits", reason: "a release is under way" } : { kind: "pushed" };
   await mac.send();
   expect([mac.waiting(), linesOf(record)]).toEqual([["commit elsewhere"], ["theirs"]]);
+});
+
+test("a denied batch stays queued across wakes while unrelated work can leave", async () => {
+  using home = hubFolder();
+  const record = board(), mac = computer(record, home);
+  const saved = mac.save("mine"), before = record.tip;
+  if (saved.kind !== "saved" || !saved.send) throw Error("no turn");
+  const pushes: string[] = [], pauses: number[] = [];
+  const push = record.push;
+  record.push = (sha, lease) => {
+    pushes.push(sha);
+    return push(sha, lease);
+  };
+  record.nextPush = "turned down";
+  await sendUntilNothingIsLeft({ hub: mac.hub, project: PROJECT, pid: process.pid, now: Date.now,
+    send: owns => sendGroup(mac.ports, owns), sendWork: async () => ({ kind: "nothing" }),
+    settleClaims: () => undefined, giveBack: async () => ({ kind: "nothing" }), pause: async ms => { pauses.push(ms); },
+  }, saved.send);
+  expect([record.tip, pushes.length, pauses]).toEqual([before, 1, []]);
+  const restarted = computer(record, home);
+  restarted.save("independent", { to: OTHER });
+  await restarted.send();
+  expect([linesOf(record), linesOf(record, OTHER), pushes.length]).toEqual([[], ["independent"], 2]);
+  expect(valueOf(unsentChanges(mac.hub, PROJECT))).toMatchObject([{ problem: expect.stringContaining("protected ref"), held: false }]);
+  await restarted.send();
+  expect(linesOf(record)).toEqual(["mine"]);
 });

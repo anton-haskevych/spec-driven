@@ -2,7 +2,7 @@ import { runAction } from "../../core/run-action";
 import { carryAll } from "../../crew/actions/carry-cloud";
 import { launch } from "../../crew/actions/launch";
 import { askToLeave } from "../../crew/actions/leave-cloud";
-import type { LookAfterPorts } from "../../crew/actions/look-after";
+import type { TickPorts } from "../../crew/actions/tick";
 import { lookAfterAll, take } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { admit, lastOn } from "../../crew/rules/slots";
@@ -17,7 +17,7 @@ interface Around {
   jobs: Processes;
   cloud: CloudWorld;
   reached: Set<string>;
-  ports(self: Process): LookAfterPorts;
+  ports(self: Process): TickPorts["workers"];
   settleClaims(self: Process): Promise<void>;
   // The rows of those that a person asked for.
   named: Set<string>;
@@ -37,9 +37,11 @@ export function overseerAsks({ store, plan, jobs, cloud, reached, ports, settleC
       await lookAfterAll({ by, store, workers });
       await settleClaims(self);
       const seen = store.read(), run = seen.runs.find(({ id }) => id === runId)!, free = wanted(plan, seen, run);
-      const target = typeof which === "string" ? free.find((id) => id === which) : free[which % Math.max(1, free.length)];
-      if (target === undefined || seen.claims.some((claim) => claim.spec === run.spec && claim.phase === target)) return;
-      const work = { project: PROJECT, kind: "execute", spec: run.spec!, target } as const, id = newId();
+      const choice = typeof which === "string" ? free.find(({ phase }) => phase === which) : free[which % Math.max(1, free.length)];
+      if (!choice) return;
+      const { spec, phase: target } = choice;
+      if (seen.claims.some((claim) => claim.spec === spec && claim.phase === target)) return;
+      const work = { project: PROJECT, kind: "execute", spec, target } as const, id = newId();
       const taken = take(store, (crews) => admit(crews, by, { ...work, id, run: runId, host: "claude", title: titleOf({ spec: work.spec, id: target }), sender: self.id, previous: lastOn(seen, work), named: true, ...(inCloud && { cloud: true as const, profile: { home: "/claude" } }) }, now()));
       named.add(id);
       if (taken.kind === "admitted") await runAction(workerRow(store, by, id), launch(workers));

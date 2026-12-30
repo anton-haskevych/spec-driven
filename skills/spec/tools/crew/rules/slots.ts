@@ -1,7 +1,7 @@
 import { MACHINE_WORKERS } from "../machine";
 import type { Result } from "../../core/result";
 import { cloudId } from "../../runtime/identity";
-import { heldDestination, moveProblem } from "./cloud-destination";
+import { heldDestination, moveProblem, retryProblem } from "./cloud-destination";
 import { changedRefill } from "./refill";
 import { cloudRun, type CloudRun } from "./cloud-run";
 import { claimedBy, clashWith, fullCrew, nameOf, occupies, releasing, sameWork, takesSlot, withWorker, type Crews, type Waiting, type Work, type Worker } from "./crews";
@@ -16,6 +16,7 @@ export interface Start extends Pick<Worker, "id" | "project" | "host" | "kind" |
   // Who was on it last when it was chosen. Somebody since then may have finished it or asked something.
   previous: string | undefined;
   named?: true;
+  retryOf?: string;
   profile?: CloudRun["profile"];
   cloud?: true | "filled";
 }
@@ -32,15 +33,17 @@ export type Admission =
 
 const EVERY_SLOT = "every slot is taken or promised to a crew that asked first";
 
-export function admit(crews: Crews, by: string, { previous, cloud, profile, named, ...start }: Start, now: number): Admission {
+export function admit(crews: Crews, by: string, { previous, cloud, profile, named, retryOf, ...start }: Start, now: number): Admission {
   const run = crews.runs.find(({ id }) => id === start.run);
   const session = cloudId(start.id);
-  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: { ...cloudRun(start, session, cloud === "filled")!, ...(profile && { profile }) } }) };
+  const worker: Worker = { ...start, state: "starting", madeAt: now, ...(cloud && { session, cloud: { ...cloudRun(start, session, cloud === "filled")!, ...(retryOf && { retryOf }), ...(profile && { profile }) } }) };
+  const prior = crews.workers.findLast(row => sameWork(row, start));
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
     ?? moveProblem(crews, start, profile)
     ?? (run && changedRefill(run, worker))
+    ?? (!named && prior ? retryProblem(prior, worker, retryOf) : undefined)
     ?? (!named && heldDestination(crews.workers.filter(row => sameWork(row, start))) ? "waiting for a deliberate retry or return" : undefined)
-    ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
+    ?? (prior?.id !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, worker));
   if (refused) return { kind: "refused", reason: refused };
   if (!takesSlot(worker)) return { kind: "admitted", crews: withWorker(crews, worker), worker };
   const queue = advanceQueue(crews.queue, line(crews, now), { crew: start.run, target: start.target });

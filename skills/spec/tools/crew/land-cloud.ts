@@ -1,14 +1,16 @@
 import { distanceFrom, fastForward } from "../core/fast-forward";
-import type { Git } from "../core/git";
+import { activeBranch, originUrl, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { NETWORK } from "../core/remote-push";
+import { leasePush, NETWORK } from "../core/remote-push";
 import { pushBranch, SAVE, type PushGate } from "../publish/push";
-import type { Brought } from "./actions/deliver-cloud";
+import type { Brought } from "./actions/carry-cloud";
+import { changedCheckout, changedRefs } from "./prepare-cloud-branch";
 import { contains } from "./read-landed-work";
 
 // The phase's branch, on origin and in its folder, takes what a cloud worker pushed. Never by force.
 
 export interface PhaseBranch {
+  landed?: { tip: string; branch: string; origin: string };
   branch: string;
   main: string;
   gate: PushGate;
@@ -22,7 +24,7 @@ export type Landed = Exclude<Brought, { kind: "done" }> | { kind: "done"; behind
 const waits = (reason: string) => ({ kind: "waits", reason } as const);
 
 export function landOnPhaseBranch(git: Git, tip: string, at: PhaseBranch): Landed {
-  const { branch } = at, open = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  const { branch } = at, open = activeBranch(git);
   if (!open.ok || open.value !== branch) return waits(`its folder has ${open.ok ? open.value : "no branch"} open instead of ${branch}`);
   const there = published(git, branch);
   if (!there.ok) return waits(there.reason);
@@ -40,10 +42,30 @@ export function landOnPhaseBranch(git: Git, tip: string, at: PhaseBranch): Lande
   return { kind: "done", ...(!moved.ok && !isAt(git, branch) && { behind: moved.inTheWay.length ? `edits in the way: ${moved.inTheWay.join(", ")}` : moved.reason }) };
 }
 
+export function stillLanded(git: Git, tip: string, { branch, landed }: PhaseBranch): boolean {
+  if (!landed || landed.tip !== tip || landed.branch !== branch || changedCheckout(git, branch, tip)) return false;
+  const origin = originUrl(git);
+  const push = git.out(["remote", "get-url", "--push", "--all", "origin"]);
+  return origin.ok && push.ok && origin.value === landed.origin && push.value === origin.value
+    && !changedRefs(git, new Map([["refs/heads/" + branch, tip]]));
+}
+
 // Whether the folder is exactly where origin is.
 export function isAt(git: Git, branch: string): boolean {
   const distance = distanceFrom(git, "HEAD", `refs/remotes/origin/${branch}`);
   return distance.ok && distance.value.ahead === 0 && distance.value.behind === 0;
+}
+
+export function restoreCheckout(git: Git, cwd: string, branch: string) {
+  return git.out(["worktree", "add", "-q", "--force", cwd, branch], NETWORK).ok;
+}
+
+export function deleteCloudBranch(git: Git, ref: string, at: string): Result<void> {
+  const removed = leasePush(git, ref, at, `:${ref}`);
+  if (removed.kind === "pushed") return { ok: true, value: undefined };
+  const listed = git.out(["ls-remote", "origin", ref], NETWORK);
+  if (!listed.ok) return listed;
+  return listed.value ? { ok: false, reason: "the worker branch still exists. Check its latest push before closing" } : { ok: true, value: undefined };
 }
 
 function published(git: Git, branch: string): Result<string> {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { cloudPorts as productionPorts } from "../commands/crew/cloud-ports";
-import { workerWorld } from "../commands/crew/crew-workers";
+import { workerWorld } from "../commands/crew/worker-observation";
 import { planning } from "../plan/intents";
 import { tickPlan } from "../plan/ops/tick";
 import { phaseDocPath } from "../plan/kinds";
@@ -11,7 +11,8 @@ import { runAction } from "../core/run-action";
 import { launch } from "../crew/actions/launch";
 import { workerRow } from "../crew/actions/worker-row";
 import { carryAll } from "../crew/actions/carry-cloud";
-import { workerPorts, knownWorker } from "../crew/worker-ports";
+import { workerPorts } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
 import { cloudHost } from "../runtime/claude/cloud-host";
 import { codexCloudHost } from "../runtime/codex/cloud-host";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -24,8 +25,7 @@ test("a stale clone never repeats a tick and another session's pending work cann
   const f = await inCloud();
   try {
     const { crews, deps, record } = f, { id: run, overseer: by } = f.runs()[0]!;
-    const tracking = record.tracking, git = deps.runner.run;
-    deps.runner.run = (args, opts) => args.join(" ") === "git remote get-url origin" ? { code: 0, stdout: "/origin", stderr: "" } : git(args, opts);
+    const tracking = record.tracking;
     const confirmed = (both: boolean) => seedRecord(record, {
       [phaseDocPath("alpha", "1")]: phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2", done: both })] }),
     });
@@ -34,8 +34,8 @@ test("a stale clone never repeats a tick and another session's pending work cann
     expect(fakeChanges(record).save({ command: "tick", args: other }, tickPlan(other), planning).kind).toBe("saved");
     const ports = productionPorts({ crews, deps, run, by: by! }, { ...workerPorts(workerWorld(crews, deps)), me: by! });
     const events: string[] = [];
-    ports.readBranch = async () => ({ ok: true, value: { tip: "c1", commits: [{ sha: "c1", subject: "done", body: "tests passed",
-      notes: [{ name: "Spec-Task", value: "1.1" }, { name: "Spec-State", value: "done" }] }] } });
+    ports.readBranches = async () => new Map([[f.row().id, { ok: true, value: { tip: "c1", commits: [{ sha: "c1", subject: "done", body: "tests passed",
+      notes: [{ name: "Spec-Task", value: "1.1" }, { name: "Spec-State", value: "done" }] }] } }]]);
     ports.land = async () => { events.push("land"); return { kind: "done" }; };
     ports.tick = async () => { events.push("tick"); return undefined; };
     ports.deliver = async () => { events.push("deliver"); return { kind: "done" }; };

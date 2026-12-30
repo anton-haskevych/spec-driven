@@ -5,9 +5,9 @@ import { runAction } from "../core/run-action";
 import { lookAfterAll } from "../crew/actions/tick";
 import { tell } from "../crew/actions/message";
 import { workerRow } from "../crew/actions/worker-row";
-import type { LookAfterPorts } from "../crew/actions/look-after";
 import type { CrewRun, Worker } from "../crew/rules/crews";
-import { knownWorker, workerPorts } from "../crew/worker-ports";
+import { knownWorker } from "../crew/worker-identity";
+import { workerPorts } from "../crew/worker-ports";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import { claudeHostOf, CREW_NOW, fastCrewDeps, stoppedCodex, type Agent, type CrewDepsOverrides } from "./crew-fake-deps";
 import { crewsInMemory } from "./simulator/crews-in-memory";
@@ -27,9 +27,7 @@ function crewWith(row: Worker, agents: Agent[], more: CrewDepsOverrides = {}) {
   const deps = fastCrewDeps("/crm", { agents: () => ({ ok: true, value: agents }), gitAnswers: git, ...more });
   const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
   const ports = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => ["1.1"] });
-  const unused = () => { throw Error("nothing is started here"); };
-  const workers: LookAfterPorts = Object.assign(ports, { place: unused, request: unused, instructionsFor: unused });
-  return { store, ports: workers, look: () => lookAfterAll({ store, by: "nobody", workers }), saved: () => store.read().workers[0]! };
+  return { store, ports, look: () => lookAfterAll({ store, by: "nobody", workers: ports }), saved: () => store.read().workers[0]! };
 }
 
 test("a worker that finished gives its place back, with what it left in its branch and on the board", async () => {

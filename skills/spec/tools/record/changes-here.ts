@@ -72,10 +72,22 @@ function takeReplacements(on: ChangesPlace["on"], project: string, spec?: string
   return result.ok ? result.value : [];
 }
 
-export function changesAt({ project, commonDir, on, start, pause, isThere }: ChangesPlace): ChangesHere {
-  const waiting = () => on((hub): Result<readonly UnsentChange[]> => unsentChanges(hub, project));
+function changeReads(project: string, on: ChangesPlace["on"]) {
   return {
-    waiting,
+    waiting: () => on((hub): Result<readonly UnsentChange[]> => unsentChanges(hub, project)),
+    displaced: () => on((hub): Result<readonly DisplacedChange[]> => displacedChanges(hub, project)),
+  };
+}
+
+export function changesToRead(git: Git) {
+  const here = projectHere(git);
+  return here && changeReads(here.project, inHub);
+}
+
+export function changesAt({ project, commonDir, on, start, pause, isThere }: ChangesPlace): ChangesHere {
+  const { waiting, displaced } = changeReads(project, on);
+  return {
+    waiting, displaced,
     replacements: spec => takeReplacements(on, project, spec),
     save(change, plan, planning, saving) {
       const saved = on((hub) => ({ ok: true, value: saveChange({ hub, project, commonDir, ...planning }, { ...change, ...saving }, plan) }));
@@ -89,7 +101,6 @@ export function changesAt({ project, commonDir, on, start, pause, isThere }: Cha
       return { ...rest, ...(starts.length && { send: async () => { for (const each of starts) await start(each); } }) };
     },
     giveUp: (id) => void on((hub) => giveUp(hub, [{ id }])),
-    displaced: () => on((hub): Result<readonly DisplacedChange[]> => displacedChanges(hub, project)),
     markShown: (ids, session) => void on((hub) => ids.length ? markShown(hub, ids, session) : { ok: true, value: undefined }),
     settle: (ids) => void on((hub) => ids.length ? settle(hub, ids) : { ok: true, value: undefined }),
     async letLeave(these) {
@@ -102,7 +113,7 @@ export function changesAt({ project, commonDir, on, start, pause, isThere }: Cha
       for (;;) {
         const now = waiting(), left = now.ok ? now.value.filter(these) : [];
         // One that waits for something on the board stays however long anybody looks.
-        if (!left.some(({ held }) => !held) || Date.now() >= began + LEAVE_MS || isSilent()) return left;
+        if (!left.some(({ held, deniedAt }) => !held && !deniedAt) || Date.now() >= began + LEAVE_MS || isSilent()) return left;
         await pause(LOOK_AGAIN_MS);
       }
     },
@@ -127,7 +138,7 @@ export function changesHere(git: Git, start: ChangesPlace["start"]): ChangesHere
 }
 
 // Empty for a clone without an origin.
-export const waitingHere = (git: Git): Result<readonly UnsentChange[]> => changesHere(git, () => {})?.waiting() ?? { ok: true, value: [] };
+export const waitingHere = (git: Git): Result<readonly UnsentChange[]> => changesToRead(git)?.waiting() ?? { ok: true, value: [] };
 
 // For whoever shows the board: a hub that can't be read hides nothing it could show.
 export function unsentHere(git: Git): readonly UnsentChange[] {

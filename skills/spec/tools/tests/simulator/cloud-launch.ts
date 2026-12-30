@@ -43,11 +43,11 @@ export function cloudPlaces(self: Process, { cloud, plan, store, now, isOffline,
       const isClaimed = crews.claims.some(({ spec, phase }) => spec === worker.spec && phase === worker.target);
       const lower = worker.cloud?.filled ? cloud.isLimitNear ? "the limit is near" : isHeld(others, worker, now()) ? "one before it never began there" : fullCloud(crews, run, 0) : undefined;
       if (lower) return lower;
-      return !isClaimed && wanted(plan, others, run).includes(worker.target) ? undefined : `${nameOf(worker)} is not free any more`;
+      return !isClaimed && wanted(plan, others, run).some(w => w.spec === worker.spec && w.phase === worker.target) ? undefined : `${nameOf(worker)} is not free any more`;
     },
     claim: async (worker) => await atOrigin(`claim ${worker.title}`, () => claimFor(worker, cloud.phaseOf(worker))) ? { ok: true, value: undefined } : NO_ANSWER,
     async publish(worker) {
-      const base = await atOrigin(`publish the branch of ${worker.title}`, () => cloud.branches.get(laneOf(cloud.phaseOf(worker))));
+      const base = await atOrigin(`publish the branch of ${worker.title}`, () => cloud.prepare(worker));
       return base === undefined ? NO_ANSWER : { ok: true, value: base };
     },
     brief: async ({ title, cwd = "" }) => ({ ok: true, value: { title, cwd, prompt: title } }),

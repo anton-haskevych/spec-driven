@@ -79,9 +79,9 @@ export function changeRotation(crews: Crews, from: Rotation, to: Rotation): Resu
 // Undefined: nobody can tell yet, and there is time left.
 export function afterStartOf(rotation: Rotation, fate: StartFate, now: number): Rotation | undefined {
   switch (fate.kind) {
-    case "arrived": return { ...rotation, stage: "started", session: fate.start.id };
-    case "never": return cancelled(rotation, fate.reason);
-    case "unknown": return isLate(rotation, now) ? cancelled(rotation, `nobody can tell whether it started (${fate.reason})`) : undefined;
+    case "confirmed": return { ...rotation, stage: "started", session: fate.start.id };
+    case "denied": case "never": return cancelled(rotation, fate.reason);
+    case "outstanding": case "unknown": return isLate(rotation, now) ? cancelled(rotation, `nobody can tell whether it started (${fate.reason})`) : undefined;
   }
 }
 

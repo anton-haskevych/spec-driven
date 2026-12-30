@@ -30,12 +30,12 @@ describe("deployWaits", () => {
     expect(deployWaits([alpha.state], nodes)).toEqual([]);
   });
 
-  test("never waits on a whole spec: finishing it counts as deployed", () => {
+  test("a closed spec still identifies the code waiting for deployment", () => {
     const alpha = specFixture("alpha", { phases: [needsDeployed("1", ["beta"])] });
-    const beta = specFixture("beta", { status: "done" });
+    const beta = specFixture("beta", { status: "done", phases: [phaseState({ id: "7", done: true })] });
     const { nodes } = boardInputs([alpha, beta]);
 
-    expect(deployWaits([alpha.state], nodes)).toEqual([]);
+    expect(deployWaits([alpha.state], nodes)).toEqual([{ waiter: "alpha#1", target: "beta#7" }]);
   });
 });
 

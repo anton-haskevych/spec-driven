@@ -4,6 +4,7 @@ import { gitAt } from "../core/git";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Runner } from "../core/run";
 import { bookkeeping, change } from "../hub/change";
+import { pendingDocumentWork } from "../hub/document-tables";
 import { isHeld, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { pushGate } from "../plan/push-gate";
@@ -80,14 +81,7 @@ function clean(hub: Hub, job: DocumentSave, runner: Runner) {
     git = gitAt(root, runner);
   checkDestination(git, capture.scope);
   if (job.cleanup === "tidy") {
-    const waiting = requireValue(
-      read(
-        hub,
-        db =>
-          jobsIn(db, project, spec).some(row => !row.landed) ||
-          db.query("SELECT 1 FROM document_starts WHERE project=? AND spec=? AND result IS NULL").get(project, spec),
-      ),
-    );
+    const waiting = requireValue(read(hub, db => pendingDocumentWork(db, project, spec)));
     if (waiting) return;
     tidyLater(root, spec, runner);
   }

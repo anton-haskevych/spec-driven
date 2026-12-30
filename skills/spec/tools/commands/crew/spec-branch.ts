@@ -1,5 +1,5 @@
 import { versionProblem, type WaitingStart } from "../../launch/document-starts";
-import { NETWORK } from "../../core/remote-push";
+import { contains } from "../../crew/read-landed-work";
 import { systemAsyncRunner } from "../../core/run";
 import { branchHistory, type BranchHistory } from "../../crew/branch-history";
 import { specBranchRefusal, type ExistingBranch } from "../../crew/spec-branch-start";
@@ -13,7 +13,7 @@ import { openRecordView } from "../../record/view";
 import { previewJoin } from "../join";
 import { JOIN_MAX_OPS, newSpecPlan } from "../../plan/new-spec";
 import { gitAt, type Git } from "../../core/git";
-import { recordPortsOf } from "../../core/git-seams";
+import { recordPortsOf } from "../../sync/write-ports";
 import { defaultBranch } from "../../core/run";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
 import { boardGraph, type BoardGraph } from "../../ready/board-graph";
@@ -40,8 +40,6 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   if (!base.ok) return refused(base.reason);
   const problem = waiting && versionProblem(waiting.versions, projectDir, deps.runner, base.value.tip);
   if (problem) return refused(problem);
-  const existing = existingSpecBranches(git, spec);
-  if (!existing.ok) return refused(existing.reason);
   const current = port.fetchTip();
   if ("reason" in current) return refused(current.reason);
   const view = openRecordView(port, current);
@@ -50,6 +48,8 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   // Someone asked for a release, here or on another machine. Whoever starts a crew carries on with it: after its merge
   // there is no shared branch until crew continue publishes the next one.
   if (prior?.spec.release) return { ok: true, lines: [`Release of ${spec} · asked for by ${prior.spec.release.askedBy} at ${prior.spec.release.askedAt}. This run carries on with it: crew tick`] };
+  const existing = prior?.spec.specBranch ? { ok: true as const, value: [] } : existingSpecBranches(git, spec);
+  if (!existing.ok) return refused(existing.reason);
   const history = prior?.spec.specBranch ? undefined :
     await branchHistory(git, projectDir, systemAsyncRunner, base.value.tip, spec, existing.value);
   if (history && "reason" in history) return refused(history.reason);
@@ -97,14 +97,13 @@ async function ensurePlan(
 function cutLine(git: Git, spec: string, branch: string, seen: StartSeen) {
   const head = deliveryBranch(spec, seen);
   if (seen.kind === "taken-over") {
-    const listed = git.run(["ls-remote", "--exit-code", "--heads", "origin", head], NETWORK);
-    if (listed.code === 0) {
-      const pinned = pinDefault(git, head, NETWORK);
-      if (!pinned.ok || git.run(["merge-base", "--is-ancestor", seen.cutFrom, pinned.value]).code !== 0)
+    const pinned = pinDefault(git, head);
+    if (pinned.ok) {
+      if (contains(git, pinned.value, seen.cutFrom) !== true)
         return { ok: false, line: "Cannot verify the existing spec branch against its recorded base." };
       return { ok: true, line: `Spec branch: ${head} (spec-branch mode already on)` };
     }
-    if (listed.code !== 2) return { ok: false, line: "Cannot verify the spec branch on origin." };
+    if (!pinned.absent) return { ok: false, line: "Cannot verify the spec branch on origin." };
     if (seen.release) return { ok: false, line: `${head} is gone while a release is under way. Check its PR before a branch is cut again.` };
   }
   const cut = cutSpecBranch(git, spec, seen.cutFrom, seen.isolated);

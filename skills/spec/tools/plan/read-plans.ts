@@ -3,7 +3,7 @@ import { findSpecs } from "../core/spec-folders";
 import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
 import { gitAt, type Git } from "../core/git";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import type { SpecState } from "../core/spec-state";
@@ -79,9 +79,9 @@ export interface PlanReadDeps extends Seamed {
   runner: Runner;
 }
 
-export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort }): PlanSource {
-  const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
-  const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
+export function readPlans(port: RecordReadPort | undefined, options: RecordReadOptions): PlanSource {
+  if (!port) return FILES_ONLY;
+  const read = readRecord(port, options);
   if (read.kind !== "read" || !read.unsent?.length) return planSourceOf(read);
   const applied: (typeof read.unsent)[number][] = [];
   const view = withUnsent(read.view, read.unsent, planning.planners, planning.validate, (change) => applied.push(change));
@@ -125,8 +125,9 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
 }
 
 // For a command that looks at every spec more than once and writes nothing: each folder is read once.
-export function keepingStates(plans: PlanSource): PlanSource {
+export function keepingStates(plans: PlanSource, observed?: Iterable<SpecState<AnySpec>>): PlanSource {
   const kept = new Map<string | AnySpec, SpecState<AnySpec>>();
+  for (const state of observed ?? []) kept.set(state.spec.dir ?? state.spec, state);
   return { ...plans, state(spec, read) {
     if (read) return plans.state(spec, read);
     const key = spec.dir ?? spec;
@@ -136,22 +137,22 @@ export function keepingStates(plans: PlanSource): PlanSource {
   } };
 }
 
-// Through the command's seams: a checkout they give no record port reads its files only.
-export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions): PlanSource {
-  const ports = recordPortsOf(git, deps);
-  return ports ? readPlans(git, { ...options, read: ports.read }) : FILES_ONLY;
+export function originPlans(git: Git, deps: Seamed, now: Date): PlanSource {
+  return readPlans(gitRecordReadPort(git, deps), { from: "origin", now });
 }
 
-// A command in a checkout whose settings turn the board on reads what every session here shares.
+function projectPlans(projectDir: string, deps: PlanReadDeps, now: Date, from: "origin" | "hub") {
+  const port = gitRecordReadPort(gitAt(projectDir, deps.runner), deps);
+  if (!port) return FILES_ONLY;
+  return readPlans(port, { from: loadSettings(projectDir, deps.runner).board.record ? from : "clone", now });
+}
+
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  const git = gitAt(projectDir, deps.runner), ports = recordPortsOf(git, deps);
-  if (!ports) return FILES_ONLY;
-  return readPlans(git, { from: loadSettings(projectDir, deps.runner).board.record ? "hub" : "clone", now, read: ports.read });
+  return projectPlans(projectDir, deps, now, "hub");
 }
 
-// As origin has them right now, for what a release or a pull request is decided by.
 export function readPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir, deps.runner).board.record ? "origin" : "clone", now });
+  return projectPlans(projectDir, deps, now, "origin");
 }
 
 export function publishedPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
@@ -174,7 +175,7 @@ export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date):
 
 // Hooks and the doctor never fetch: they read what the last fetch left.
 export function readLocalPlans(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: "clone", now });
+  return readPlans(gitRecordReadPort(gitAt(projectDir, deps.runner), deps), { from: "clone", now });
 }
 
 function recordFieldsOf({ status, owner, focus, ship, specBranch }: SpecDoc): RecordFields {

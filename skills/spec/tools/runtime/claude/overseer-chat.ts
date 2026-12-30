@@ -5,7 +5,7 @@ import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { defaultClaudeHome } from "../../sessions/live";
 import { endOfAnswer, queuedId, type OverseerChat, type PersonMessage } from "../overseer-chat";
-import { shellQuote } from "./launch";
+import { shellQuote } from "../../launch/command-line";
 
 // `<home>/projects/<folder>/<session>.jsonl`, one row per line. The session can have worked in several folders.
 export function claudeChat(home: string): OverseerChat {

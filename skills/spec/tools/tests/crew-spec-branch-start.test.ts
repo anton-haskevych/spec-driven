@@ -146,9 +146,40 @@ describe("startSpecBranch", () => {
     const before = port.tip;
     port.offline = offline;
     const started = await startSpecBranch("/nowhere", { runner, env: {}, now: () => new Date("2026-12-23T08:00:00Z"), seams: { recordPorts: () => ({ port, read: fakeRecordReadPort(port), changes: fakeChanges(port) }) } }, SPEC, []);
+    if (spec.specBranch || spec.release) {
+      const probes = runner.calls.filter(args => args[1] === "ls-remote").map(args => args.at(-1));
+      expect(probes).toEqual(["refs/heads/main", ...spec.release ? [] : ["refs/heads/feat/" + SPEC]]);
+    }
     return { started, wrote: port.tip !== before };
   }
   const push = ["git", "push", "--porcelain", "--no-verify", `--force-with-lease=refs/heads/feat/${SPEC}:`, "origin", `${MAIN}:refs/heads/feat/${SPEC}`];
+
+  test.each([0, 1, 128])("restart uses only the exact published cut and requires ancestry (exit %i)", async code => {
+    const head = "feat/" + SPEC, tip = "d".repeat(40);
+    const result = await start({
+      spec: { specBranch: { cutFrom: MAIN, shipAlone: [] } },
+      answers: [
+        [["git", "ls-remote", "--heads", "origin"], { code: 128 }],
+        ...publishedBranch(head, tip),
+        [["git", "--no-replace-objects", "merge-base", "--is-ancestor", MAIN, tip], { code }],
+      ],
+    });
+    expect(result).toMatchObject({ started: { ok: code === 0, lines: [expect.stringContaining(code ? "recorded base" : "already on")] }, wrote: false });
+  });
+
+  test.each([{ code: 128 }, { stdout: "malformed" }, { stdout: "" }])("only confirmed absence permits a new cut (%j)", async reply => {
+    const head = "feat/" + SPEC;
+    const missing = reply.stdout === "";
+    const result = await start({
+      spec: { specBranch: { cutFrom: MAIN, shipAlone: [] } },
+      answers: [
+        [["git", "ls-remote", "--refs", "origin", "refs/heads/" + head], reply],
+        ...publishedBranch(head, MAIN),
+        ...missing ? [[push, { stdout: `*\t${MAIN}:refs/heads/${head}\t[new branch]\nDone\n` }] as const] : [],
+      ],
+    });
+    expect(result).toMatchObject({ started: { ok: missing }, wrote: false });
+  });
 
   test("writes the mode and cuts the branch", async () => {
     expect(await start({ answers: [[push, { stdout: `*\t${MAIN}:refs/heads/feat/${SPEC}\t[new branch]\nDone\n` }]] })).toEqual({ started: { ok: true, lines: [`Spec branch: feat/${SPEC} cut from main bbbbbbb`] }, wrote: true });

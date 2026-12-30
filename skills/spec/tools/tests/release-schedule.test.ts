@@ -75,7 +75,7 @@ describe("what a tick says about releases", () => {
 test("an empty crew wakes when the merge is proven or the check is recorded", () => {
   const facts = (phases: PhaseDoc[]) => boardFacts(planned(phases, ["A"]).plans, { specs: new Set([SPEC]), producers: new Map(), excluded: new Set() });
   expect(facts([build, check]).has("alpha 11 merge")).toBe(false);
-  expect(facts([{ ...build, merges }, check]).get("alpha 11 merge")).toBe("verified");
+  expect(facts([{ ...build, merges }, check]).has("alpha 11 merge")).toBe(true);
   const added = { ...build, merges, tasks: [...build.tasks, task({ id: "11.3" })] };
   expect(facts([added, check]).has("alpha 11 merge")).toBe(false);
 });
@@ -189,4 +189,15 @@ test.each([true, false])("a surviving crew keeps its inspected ship-alone choice
     expect(f.placed).toEqual(["1"]);
     expect(f.sent()).toBe(1);
   } finally { f.cleanup(); }
+});
+
+test("only a new merge of the required producer wakes its consumer", () => {
+  const waits = (id: string, mergedSha: string) => {
+    const producer = { ...build, merges: [{ ...merges[0]!, mergedSha }] };
+    return boardFacts(planned([producer, check], ["A"]).plans, {
+      specs: new Set(["beta"]), producers: new Map([[SPEC, new Set([id])]]), excluded: new Set(),
+    });
+  };
+  expect(waits("11a", "c")).toEqual(waits("11a", "d"));
+  expect(waits("11", "c")).not.toEqual(waits("11", "d"));
 });

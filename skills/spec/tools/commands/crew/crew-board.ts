@@ -1,6 +1,7 @@
+import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import { gitAt } from "../../core/git";
 import { localHeads } from "../../plan/merge-proof";
-import { waitingForDocuments } from "../../hub/document-tables";
+import { pendingDocumentWork } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
 import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
@@ -21,7 +22,7 @@ import { changeRun } from "../../crew/rules/starting";
 import { finish } from "../../crew/rules/takeover";
 import { remember } from "../../crew/run-notes";
 import { inScope, scopeWorld, type CrewScope } from "../../crew/scope";
-import type { Seen } from "../../crew/worker-ports";
+import type { Seen } from "../../crew/worker-observer";
 import { launchTitle } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
@@ -56,7 +57,7 @@ export interface CrewPass {
   inspected?: string;
 }
 
-type Picked = Work & { move?: MovePick["move"]; filled?: boolean };
+type Picked = Work & { facts?: StartFacts; move?: MovePick["move"]; filled?: boolean };
 
 const TRY_AGAIN_MS = 5 * 60_000;
 
@@ -86,6 +87,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   const { root, crews, deps, boards, by, background } = pass;
   const { runner } = deps;
   const picks = new Map<string, Picked>();
+  let releaseTried = false;
   let decided: Decided | undefined;
   let problem: string | undefined;
 
@@ -95,10 +97,10 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return loaded.ok && !problem ? loaded.value : undefined;
   }
 
-  // A release the user asked for goes first. It can change the board this tick decides from.
   async function afterRelease(world: TickWorld, facts: CrewFacts): Promise<TickWorld | undefined> {
     const { run } = facts;
-    if (!releaseIn(world, run.spec)) return world;
+    if (releaseTried || !releaseIn(world, run.spec)) return world;
+    releaseTried = true;
     const step = await guardedWrite(() => releaseTurn({ root, spec: run.spec, crew: () => releasingCrew(factsOf(crews, run.id), crews, by), deps, world, running: run.state === "running", background }));
     if (!step.ok) { problem = step.reason; return; }
     report.done.push(...step.value.done);
@@ -174,7 +176,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const binding = pick.filled && decided ? refillDestination(decided.facts.run) : pick.move?.worker.moveToCloud?.destination;
     const host = cloud ? binding?.host ?? "claude" : appOf(by);
     const profile = pick.move ? { home: binding?.home ?? deps.claudeHome, source: pick.move.worker.id } : binding && { home: binding.home };
-    picks.set(rowKey(pick), pick);
+    picks.set(rowKey(pick), { ...pick, facts: decided && startFacts(decided.world, pick) });
     return { project: crews.project, host, ...(profile && { profile }), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase), ...(cloud && { cloud }) };
   }
 
@@ -182,7 +184,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { spec } = run;
     const isOut = (rows: Pick<Crews, "workers">) => workersOfRun(rows, run).some(occupies);
     if (spec === undefined || releaseIn(world, spec) || isOut(crews.store.read()) || questions.some(({ answer }) => answer === undefined)) return false;
-    if (waitingForDocuments(crews.hub.db, crews.project, spec)) return false;
+    if (pendingDocumentWork(crews.hub.db, crews.project, spec)) return false;
     const missing = completionProblem(spec, { ...world, unlanded }, root, deps);
     if (missing && missing !== "unfinished phase") report.forYou.push(`${spec} held · ${missing}`);
     if (missing) return false;
@@ -191,12 +193,11 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return saved.ok;
   }
 
-  // Only the overseer's own tick says that a plan was read. A background one holds what changed.
   function inspect(facts: CrewFacts, world: TickWorld, { holds }: AtWork) {
     const { run } = facts;
     if (run.spec === undefined) return { unread: [] };
     let seen = inspectionOf(facts);
-    if (!background) {
+    if (!background && !decided) {
       const { note, problem: stale } = recordInspection(seen, world, run.spec, holds, pass.inspected);
       if (stale) report.forYou.push(stale);
       const saved: Result<void> = note === seen.note ? { ok: true, value: undefined } : remember(crews.hub, by, run.id, { plan: note });
@@ -207,14 +208,14 @@ export function crewBoard(pass: CrewPass, report: Report) {
 
   const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: (worker) => ({ hold: false, notes: notesFor(pickOf(worker)), ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
-    async objection(worker) {
+    async objection(worker, remember) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
-      const { world, at } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
+      const { world } = decided, missing = pick.move && (moveProblem(crews.store.read(), worker, worker.cloud?.profile) ?? unavailable(worker.host, deps) ?? missingSetup(root, deps));
       const against = pick.filled ? againstFilling(worker) : missing;
       if (against) return against;
-      return secondLook({ root, crews, deps, since: at, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
+      return secondLook({ root, crews, deps, remember, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+        picked: { facts: pick.facts, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }), ...(pick.move && { toCloud: true }) } } }) }, worker);
     },
   };
   // Its folder took a while. The number can be lower by now, the week's limit near, or somebody never arrived.

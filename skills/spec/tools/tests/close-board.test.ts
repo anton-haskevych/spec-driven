@@ -6,8 +6,15 @@ import { expect, test } from "bun:test";
 import { cardDocPath } from "../cards/paths";
 import { pendingFor } from "../close/board";
 import type { UnsentChange } from "../record/unsent";
-import { viewOf } from "./fake-record";
-import { cardDoc, joinedDocs, phaseDoc, releaseRequest, sealedRelease, task } from "./record-factories";
+import { gitAt } from "../core/git";
+import { afterSender, type Continuation } from "../commands/crew/continuation-plan";
+import { prDocPath } from "../plan/kinds";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { createTree, withSettings } from "./tree";
+import { fakeCheckout } from "./command-deps";
+import { crewDepsOn } from "./crew-fake-deps";
+import { fakeChanges, seedRecord, viewOf } from "./fake-record";
+import { cardDoc, joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, task } from "./record-factories";
 
 const view = viewOf({
   [cardDocPath("c1")]: cardDoc({ id: "c1", coveredBy: ["alpha#2"] }),
@@ -67,4 +74,45 @@ test("clearing the queue is insufficient without the expected task and evidence,
     expect(completionProblem(plan, [], [kept])?.text).toContain("rejected");
     expect(completionProblem(plan, [], [{ ...kept, args: JSON.stringify({ spec: "checkout", task: "1.1" }) }])?.action).toBe("inspect");
   }
+});
+
+test("denied publication needs inspection until the destination moves", () => {
+  const row = { ...saved(8, "tickWork", tick), deniedAt: "tip", problem: "protected board" };
+  const at = (sha: string) => viewOf(joinedDocs("checkout", [phaseDoc()]), { kind: "at", sha });
+  expect(publication([row], "checkout", at("tip"))).toMatchObject({ kind: "blocked", hold: { action: "inspect", text: expect.stringContaining("protected board") } });
+  expect(publication([row], "checkout", at("peer")).kind).toBe("pending");
+});
+
+test("a drained sender cannot credit the worker until origin shows the promised evidence", async () => {
+  const tree = createTree();
+  try {
+    withSettings(tree);
+    const { runner, seams, record } = fakeCheckout({ commonDir: tree.root + "/.git" });
+    const spec = "checkout";
+    const board = (done: boolean) => seedRecord(record, {
+      [META_PATH]: { layout: BOARD_LAYOUT },
+      ...joinedDocs(spec, [phaseDoc({ tasks: [task(done ? { done, evidence } : {})] })], { layout: RECORD_LAYOUT }),
+      [prDocPath(spec, "default")]: prDoc({ group: "default", branch: "feat/checkout" }),
+    });
+    board(false);
+    const unrelated = saved(7, "tick", { ...tick, spec: "other" });
+    let pending = [unrelated, saved(8, "tickWork", tick)];
+    const waits: number[][] = [];
+    const run: Continuation = {
+      spec, root: tree.root, git: gitAt(tree.root, runner), deps: crewDepsOn(runner, { seams }),
+      crew: { runner: "anton", stopped: () => undefined, sentFor: () => false },
+      expected: [], exempt: new Set(),
+      changes: { ...fakeChanges(record), waiting: () => ({ ok: true, value: pending }),
+        async letLeave(selected) {
+          waits.push(pending.filter(selected).map(row => row.id));
+          pending = pending.filter(row => !selected(row));
+          return [];
+        } },
+    };
+    expect(await afterSender(run)).toMatchObject({ kind: "held", action: "inspect", text: expect.stringContaining("1.1") });
+    const tip = board(true);
+    expect(await afterSender(run)).toMatchObject({ kind: "ready", tip });
+    expect(waits).toEqual([[8]]);
+    expect(pending).toEqual([unrelated]);
+  } finally { tree.cleanup(); }
 });

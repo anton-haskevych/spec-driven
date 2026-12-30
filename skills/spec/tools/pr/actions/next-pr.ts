@@ -1,3 +1,4 @@
+import { gitAncestry } from "../../plan/git-ancestry";
 import type { Git } from "../../core/git";
 import { phasesToShip, unprovenShipped } from "../../plan/delivery-history";
 import type { PrDoc } from "../../plan/docs/pr-doc";
@@ -26,6 +27,6 @@ export function nextPrProblem(git: Git, ended: PrView, { spec, branch, base, pha
   const unproven = own.filter((phase) => unprovenShipped(phase, docs, closedAt)).map(({ id }) => id);
   if (unproven.length > 0)
     return `nothing proves that PR #${number} carried phase ${unproven.join(", ")}, and a new PR would hide it. Give the new work a PR group of its own: phase set ${spec} ${left.map(({ id }) => id).join("|")} --pr <group>`;
-  if (git.run(["merge-base", "--is-ancestor", mergeCommit, "HEAD"]).code !== 0) return `${branch} lacks the merge of PR #${number}. Merge origin/${base} into it, then run pr open again`;
+  if (!gitAncestry(git)(mergeCommit, "HEAD")) return `${branch} lacks the merge of PR #${number}. Merge origin/${base} into it, then run pr open again`;
   return undefined;
 }

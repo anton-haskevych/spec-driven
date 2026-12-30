@@ -2,9 +2,9 @@ import { projectChanged } from "../core/command-change";
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
 import { previewPaths } from "../core/preview-paths";
-import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
+import { NETWORK, NOTHING_ELSE, PUSH_WITH_HOOKS, reply } from "../core/remote-push";
 import type { Result } from "../core/result";
-import type { RunOptions, RunResult } from "../core/run";
+import type { RunOptions } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
 
 export interface Pushed {
@@ -48,9 +48,6 @@ export interface PushOptions {
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
 export const SAVE: Omit<PushOptions, "gate"> = { network: NETWORK, verify: false };
 
-const STOPPED_LOCALLY = /failed to push some refs/;
-const FATAL = /^fatal:/m;
-
 export function pathsOutsideSpecDocs(paths: readonly string[]): string[] {
   return [...new Set(paths.filter((path) => path && !isSpecDocPath(path)))];
 }
@@ -73,7 +70,9 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const onDefault = branch.value === defaultBranch ? codeOnDefaultBranch(git, defaultBranch, unpushed) : undefined;
   if (onDefault) return { kind: "refused", reason: onDefault };
 
-  const commits = countCommits(git, ["--first-parent", unpushed]);
+  const counted = countCommits(git, ["--first-parent", unpushed]);
+  if (!counted.ok) return { kind: "refused", reason: counted.reason };
+  const commits = counted.value;
   const upstream = git.out(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   const setUpstream = !upstream.ok || upstream.value !== `origin/${branch.value}`;
   const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : []), ...(options.commit ? NOTHING_ELSE : [])];
@@ -86,12 +85,17 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const hold = options.gate(branch.value, head.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason, hold };
   const result = git.run(["push", "--porcelain", ...flags, "origin", `${head.value}:${ref}`], options.network ?? PUSH_WITH_HOOKS);
+  const outcome = reply(result, ref);
+  if (outcome.kind !== "confirmed") {
+    const reason = outcome.kind === "conflict" ? gitFailureReason(result.stderr) || "branch moved" : outcome.reason;
+    return { kind: outcome.kind === "unknown" ? "offline" : "rejected", branch: branch.value, reason: "git push failed: " + reason };
+  }
   // Git only sets it for a branch that is pushed by its name.
-  if (result.code === 0 && setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
-  if (result.code === 0 && commits) projectChanged();
-  if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
-  const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
-  return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };
+  if (setUpstream) git.run(["branch", "-q", `--set-upstream-to=origin/${branch.value}`]);
+  if (commits) projectChanged();
+  const behind = countCommits(git, [`HEAD..${remoteBase}`]);
+  return behind.ok ? { kind: "pushed", branch: branch.value, commits, behind: behind.value }
+    : { kind: "offline", branch: branch.value, reason: behind.reason };
 }
 
 function checkedOut(git: Git): Result<string> {
@@ -118,13 +122,6 @@ export function pushResult(push: BranchPush): Result<Pushed> {
   return { ok: true, value: { branch: push.branch, commits: push.commits, behind: push.behind } };
 }
 
-// A ref origin answered for, or a push stopped before it left (a pre-push hook): git says "failed to push"
-// with no fatal error. Anything else never reached origin.
-function answeredNo(result: RunResult, ref: string): boolean {
-  if (pushOutcome(result, ref).kind !== "offline") return true;
-  return STOPPED_LOCALLY.test(result.stderr) && !FATAL.test(result.stderr);
-}
-
 export function codeOnDefaultBranch(git: Git, defaultBranch: string, unpushed: string): string | undefined {
   const log = git.run(["log", "--name-only", "--no-renames", "-z", "--format=", unpushed]);
   if (log.code !== 0) return `can't read ${defaultBranch}'s unpushed commits (${gitFailureReason(log.stderr) || `exit ${log.code}`}) — not pushing to ${defaultBranch}`;
@@ -133,7 +130,9 @@ export function codeOnDefaultBranch(git: Git, defaultBranch: string, unpushed: s
   return `${defaultBranch} has unpushed changes outside docs/specs (${previewPaths(outside)}) — not pushing code to ${defaultBranch}; ask the user`;
 }
 
-export function countCommits(git: Git, range: readonly string[]): number {
+export function countCommits(git: Git, range: readonly string[]): Result<number> {
   const counted = git.out(["rev-list", "--count", ...range]);
-  return counted.ok ? Number(counted.value) : 0;
+  if (!counted.ok) return counted;
+  const value = Number(counted.value);
+  return /^\d+$/.test(counted.value) && Number.isSafeInteger(value) ? { ok: true, value } : { ok: false, reason: "cannot count commits" };
 }

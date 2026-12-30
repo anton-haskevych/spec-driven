@@ -1,3 +1,4 @@
+import { recordPortsOf } from "../sync/write-ports";
 import { cardDocPath } from "../cards/paths";
 import { cardDoc } from "./record-factories";
 import { cloudSteps } from "../commands/crew/cloud-steps";
@@ -7,7 +8,7 @@ import { valueOf } from "./hub-fixture";
 import { crewAtWork } from "./release-crew";
 import { SESSION } from "./release-repo";
 import { gitAt } from "../core/git";
-import { systemGitSeams, type GitSeams } from "../core/git-seams";
+import type { GitSeams } from "../core/git-seams";
 import { changesHere } from "../record/changes-here";
 import { planning } from "../plan/intents";
 import { tickPlan } from "../plan/ops/tick";
@@ -28,7 +29,7 @@ import type { ReleaseSpec, Lanes } from "./release-repo";
 interface Releases {
   merge(number: number, branch: string, how: string[]): Runner;
   crews: ProjectCrews;
-  proceed(runner: Runner, seams?: Partial<GitSeams>): Promise<string>;
+  proceed(runner: Runner, seams?: Partial<GitSeams>, codex?: boolean): Promise<string>;
   finish(group: string, id: string): Promise<void>;
 }
 
@@ -122,18 +123,24 @@ async function lastTask({ getRepo, start, releasesOf, nextBranch }: Replay) {
   });
 }
 
+function loseContinuationReply(gh: Runner) {
+  let attempts = 0;
+  const lost: Runner = { run(argv, options) {
+    if (argv[0] === "gh" && argv.includes("create")) throw Error("unexpected PR creation");
+    const result = gh.run(argv, options);
+    if (!argv.includes("--atomic") || !argv.includes("push")) return result;
+    attempts++;
+    return { code: 1, stdout: "", stderr: "lost reply" };
+  } };
+  return { runner: lost, attempts: () => attempts };
+}
+
 async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const repo = getRepo();
   const work = await start("delayed", { A: { 1: 1 }, B: { 2: 1 } });
   const prs = await releasesOf(work, ["A", "B"]);
   const lane = work.lane("B");
-  const shipped = await work.build("A", "1.1");
-  await prs.finish("A", "1");
-  const gh = prs.merge(19, work.branch, ["--squash"]);
-  const delivery = { number: 19, head: repo.git("rev-parse", "origin/" + work.branch), phases: [{ id: "1", tasks: ["1.1"], commits: [shipped] }] };
-  await work.write([{ op: "update", path: prDocPath(work.spec, "default"), patch: { number: 19, state: "open", delivery } }]);
-  await prMerge(repo.dir, ["19"], { runner: gh, now: work.deps.now, env: {} });
-  await lookHere(repo.dir, isolatedRunner);
+  const gh = await mergeFirstRelease(repo, work, prs);
   const sha = work.commit(lane, "src/delayed/2.1.ts");
   lane.git("push", "-q", "origin", "HEAD");
   const evidence = sha + " on origin/feat/delayed-pr-b";
@@ -141,14 +148,15 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
   const changes = changesHere(gitAt(repo.dir, isolatedRunner), () => {})!;
   const saved = changes.save({ command: "tick", args }, tickPlan(args), planning);
   if (saved.kind !== "saved") throw Error(JSON.stringify(saved));
-  const attempt = (during: () => Promise<void>) => prs.proceed(gh, { recordPorts(git, startSender) {
-    const ports = systemGitSeams.recordPorts(git, startSender)!;
+  const lost = loseContinuationReply(gh);
+  const attempt = (during: () => Promise<void>, codex = false) => prs.proceed(lost.runner, { recordPorts(git) {
+    const ports = recordPortsOf(git, {})!;
     return { ...ports, changes: { ...changes, async letLeave(these) {
       expect(valueOf(changes.waiting()).filter(these).map(row => row.id)).toEqual([saved.id]);
       await during();
       return valueOf(changes.waiting()).filter(these);
     } } };
-  } });
+  } }, codex);
   valueOf(noteWaiting(prs.crews.hub, [{ id: saved.id, reason: "remote offline" }]));
   const pending = await attempt(async () => {});
   expect(pending).toContain("board change #" + saved.id);
@@ -162,11 +170,24 @@ async function delayed({ getRepo, start, releasesOf, nextBranch }: Replay) {
     runs: rows.runs.map(run => run.spec === work.spec ? { ...run, state: paused ? "paused" as const : "running" as const } : run) } })));
   expect(await attempt(async () => { state(true); })).toContain("paused");
   state(false);
-  expect(await attempt(async () => { crewAtWork(prs.crews, work.spec, SESSION); })).toMatch(/finished|took this crew over/);
+  expect(await attempt(async () => { crewAtWork(prs.crews, work.spec, "codex-" + SESSION); })).toMatch(/finished|took this crew over/);
   expect(repo.git("ls-remote", "origin", "refs/heads/crew/delayed-*")).toBe("");
-  const reply = await attempt(() => sendHere({ commonDir: prs.crews.commonDir }, isolatedRunner));
+  const reply = await attempt(() => sendHere({ commonDir: prs.crews.commonDir }, isolatedRunner), true);
+  expect(lost.attempts()).toBe(1);
+  expect(repo.git("ls-remote", "origin", "refs/heads/crew/delayed-*").split("\n")).toHaveLength(1);
   expect(nextBranch(reply)).toStartWith("crew/delayed-");
   expect(work.phase("2")).toMatchObject({ pr: "B", tasks: [{ done: true, evidence }] });
   await work.mergeBack("B", "2");
   expect(work.delivers(nextBranch(reply))).toEqual(["src/delayed/2.1.ts"]);
+}
+
+async function mergeFirstRelease(repo: TestRepo, work: ReleaseSpec, prs: Releases) {
+  const shipped = await work.build("A", "1.1");
+  await prs.finish("A", "1");
+  const gh = prs.merge(19, work.branch, ["--squash"]);
+  const delivery = { number: 19, head: repo.git("rev-parse", "origin/" + work.branch), phases: [{ id: "1", tasks: ["1.1"], commits: [shipped] }] };
+  await work.write([{ op: "update", path: prDocPath(work.spec, "default"), patch: { number: 19, state: "open", delivery } }]);
+  await prMerge(repo.dir, ["19"], { runner: gh, now: work.deps.now, env: {} });
+  await lookHere(repo.dir, isolatedRunner);
+  return gh;
 }

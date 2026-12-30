@@ -1,25 +1,24 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { RunOptions, RunResult, Runner } from "../core/run";
-import { holdPr, withHowToReview } from "../pr/actions/hold";
+import type { RunResult } from "../core/run";
+import { stubRunner, type CannedRuns } from "./stub-runner";
+import { withHowToReview } from "../pr/actions/hold";
 import { HOLD_LABEL } from "../pr/checks/rollup";
 import { ghWrites } from "../pr/actions/gh-writes";
 import { prCommand } from "../commands/pr";
-import { PR_HOLD_USAGE } from "../commands/pr/hold";
+import { prHold, PR_HOLD_USAGE } from "../commands/pr/hold";
 import { ghPrViewJson, phasedSpecFiles } from "./pr-factories";
 import { createTree, type Tree } from "./tree";
 
-type Canned = ReadonlyArray<readonly [prefix: readonly string[], reply: Partial<RunResult>]>;
-
-function recorder(canned: Canned): Runner & { calls: { argv: string[]; stdin?: string }[] } {
+function recorder(canned: CannedRuns) {
+  const runner = stubRunner(canned);
   const calls: { argv: string[]; stdin?: string }[] = [];
   return {
     calls,
-    run(argv, options?: RunOptions) {
-      calls.push({ argv: [...argv], ...(options?.stdin === undefined ? {} : { stdin: options.stdin }) });
-      const match = canned.find(([prefix]) => prefix.every((part, index) => argv[index] === part));
-      return match ? { code: 0, stdout: "", stderr: "", ...match[1] } : { code: 1, stdout: "", stderr: "no canned result" };
+    run(argv: readonly string[], options?: { stdin?: string }) {
+      if (argv[0] === "gh") calls.push({ argv: [...argv], ...options?.stdin !== undefined && { stdin: options.stdin } });
+      return runner.run(argv, options);
     },
   };
 }
@@ -82,19 +81,19 @@ describe("holdPr", () => {
 
   test("labels the PR and writes How to review, with a heading added when the file has none", () => {
     const { runner, file } = setup();
-    expect(holdPr(tree.root, { target: ["921"], howToReview: file }, { runner })).toBe("Held: #921 · label hold-for-review · How to review in the PR");
+    expect(prHold(tree.root, ["921", "--how-to-review", file], { runner })).toBe("Held: #921 · label hold-for-review · How to review in the PR");
     expect(runner.calls.find((call) => call.argv.includes("--body-file"))?.stdin).toBe(`- Invoices go out\n\n${SECTION}`);
   });
 
   test("a PR that isn't open is refused before anything is written", () => {
     const { runner, file } = setup("MERGED");
-    expect(holdPr(tree.root, { target: ["921"], howToReview: file }, { runner })).toBe("pr hold: #921 is merged");
+    expect(prHold(tree.root, ["921", "--how-to-review", file], { runner })).toBe("pr hold: #921 is merged");
     expect(runner.calls.some((call) => call.argv[2] === "edit" || call.argv[1] === "label")).toBe(false);
   });
 
   test("a body that can't be read leaves the PR untouched", () => {
     const { runner, file } = setup("OPEN", { code: 1, stderr: "HTTP 502\n" });
-    expect(holdPr(tree.root, { target: ["921"], howToReview: file }, { runner })).toBe("pr hold: HTTP 502");
+    expect(prHold(tree.root, ["921", "--how-to-review", file], { runner })).toBe("pr hold: HTTP 502");
     expect(runner.calls.some((call) => call.argv[2] === "edit")).toBe(false);
   });
 
@@ -115,7 +114,7 @@ describe("holdPr", () => {
       [["gh", "label"], {}],
       [["gh", "pr", "edit"], {}],
     ]);
-    holdPr(tree.root, { target: ["921"], howToReview: file }, { runner });
+    prHold(tree.root, ["921", "--how-to-review", file], { runner });
     const body = runner.calls.find((call) => call.argv.includes("--body-file"))?.stdin;
     expect(body).toBe("## How to review\n1. pnpm dev:all\n\n### Phase 1 — Schema\nOutcome: Invoices go out\n");
   });

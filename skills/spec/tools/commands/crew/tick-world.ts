@@ -12,6 +12,7 @@ import type { LiveSession } from "../../sessions/live";
 // The board and GitHub as one tick reads them, and what it tells.
 
 export interface TickWorld {
+  incomplete?: BoardInputs["incomplete"];
   previousCut?: import("../../plan/docs/spec-doc").SpecBranch;
   gap?: import("../../plan/previous-delivery").DeliveryGap;
   knownClaims?: BoardInputs["knownClaims"];
@@ -40,7 +41,7 @@ export interface TickBoards {
 }
 
 // `after`: it confirms a look from then, so it is refused when nobody could read the remote since.
-export type ObserveBoard = (after?: number) => Promise<Result<BoardInputs>>;
+export type ObserveBoard = (after?: number, refresh?: true, spec?: string) => Promise<Result<BoardInputs>>;
 
 export interface Report {
   done: string[];

@@ -1,7 +1,6 @@
 import { parseArgs } from "node:util";
-import { fullCommit } from "../../core/commit";
-import { gitAt, runnerName, type Git } from "../../core/git";
-import { NETWORK } from "../../core/remote-push";
+import { commitsOn } from "../../crew/read-branch-changes";
+import { gitAt, runnerName } from "../../core/git";
 import { isoTimestamp } from "../../core/schedule";
 import { SPEC_NAME } from "../../core/spec-folders";
 import { readReleaseSituation } from "../../crew/read-release-situation";
@@ -21,7 +20,7 @@ export const releaseAsAsked = (at: Advance, { stop: stops, attribute: given }: O
 async function ask(at: Advance): Promise<string> {
   const { root, spec, deps } = at;
   const git = gitAt(root, deps.runner);
-  const { release, plan, docs } = readRelease(root, git, {}, spec);
+  const { release, plan, docs } = readRelease(root, git, deps, spec);
   if (release === "unread") return "crew release: origin didn't answer. Nothing was asked for";
   if (!plan) return `crew release: ${spec} is not on the board`;
   const open = docs.find(({ group, number, state }) => group === DEFAULT_PR_GROUP && number !== undefined && !["merged", "closed"].includes(state));
@@ -62,7 +61,7 @@ async function stop({ root, spec, crew, deps }: Advance): Promise<string> {
 async function attribute(at: Advance, { commits, by }: { commits: string; by: string }): Promise<string> {
   const { root, spec, deps } = at;
   const git = gitAt(root, deps.runner);
-  const { plan } = readRelease(root, git, {}, spec);
+  const { plan } = readRelease(root, git, deps, spec);
   const cut = plan?.spec.specBranch;
   if (!cut) return `crew release: ${spec} has no shared branch`;
   const listed = commitsOn(git, deliveryBranch(spec, cut), commits);
@@ -70,16 +69,6 @@ async function attribute(at: Advance, { commits, by }: { commits: string; by: st
   const problem = await writeRelease(root, deps, attributeCommits(spec, cut.cutFrom, listed, by.toLowerCase() === "pr" ? "sitter" : { phase: by }));
   if (problem) return `crew release: ${problem}`;
   return [`Release of ${spec} · ${listed.length} commit${listed.length === 1 ? " belongs" : "s belong"} to ${by.toLowerCase() === "pr" ? "its PR" : `phase ${by}`}`, await report(at)].join("\n");
-}
-
-// Full ids, all of them on the branch as origin has it. A range follows the branch's own line.
-function commitsOn(git: Git, branch: string, named: string): string[] | string {
-  const fetched = git.out(["fetch", "-q", "--no-tags", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK);
-  if (!fetched.ok) return `can't read ${branch} (${fetched.reason})`;
-  const listed = git.out(named.includes("..") ? ["rev-list", "--first-parent", named] : ["rev-parse", "--verify", "-q", `${named}^{commit}`]);
-  const commits = listed.ok ? listed.value.split("\n").filter(Boolean) : [];
-  const stray = commits.find((commit) => !fullCommit(commit) || git.run(["merge-base", "--is-ancestor", commit, `refs/remotes/origin/${branch}`]).code !== 0);
-  return commits.length === 0 || stray ? `${stray ?? named} is not on ${branch}` : commits;
 }
 
 export interface ReleaseAsked {

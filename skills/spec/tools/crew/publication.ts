@@ -9,7 +9,7 @@ import { pushGateOn } from "../plan/push-hold";
 import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { phaseCommandName } from "../record/change-words";
 import type { DisplacedChange } from "../record/displaced";
-import { nextGroup } from "../record/next-group";
+import { deniedOn, nextGroup } from "../record/next-group";
 import { replay } from "../record/replay";
 import type { UnsentChange } from "../record/unsent";
 import type { RecordView } from "../record/view";
@@ -29,6 +29,7 @@ export function publication(rows: readonly UnsentChange[], spec: string, view: R
     const applies = affectsSpec(row, spec, view);
     if (applies === undefined) return blocked(`Can't identify the spec for board change #${row.id}${errorOf(row)}. Inspect record status.`);
     if (!applies) continue;
+    if (deniedOn(row, view)) return blocked("Board change #" + row.id + " was denied" + errorOf(row) + ". Inspect record status.");
     const check = replay(row, planners);
     if (check.kind !== "ready") {
       const why = check.kind === "unknown" ? "unsupported " + row.command : check.reason;

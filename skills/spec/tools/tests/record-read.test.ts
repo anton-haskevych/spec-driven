@@ -17,6 +17,14 @@ describe("readRecord", () => {
     expect(record.fetchedAt).toEqual(NOW);
   });
 
+  test.each([1, 2, 3])("a read retries a tracking race only within its budget (%i busy replies)", busy => {
+    const record = fakeRecord();
+    seedRecord(record, { [PHASE]: { id: "1" } });
+    record.busyFetches = busy;
+    expect(readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW })).toMatchObject({ kind: "read", live: busy < 3 });
+    expect(record.fetches).toBe(Math.min(3, busy + 1));
+  });
+
   test("no record on origin reads nothing", () => {
     expect(readRecord(fakeRecordReadPort(fakeRecord()), { from: "origin", now: NOW })).toEqual({ kind: "none" });
   });

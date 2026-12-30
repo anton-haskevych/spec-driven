@@ -19,7 +19,7 @@ import { seedRecord } from "./fake-record";
 import { fakeRemote } from "./fake-remote";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { phaseDoc, sessionDoc, task } from "./record-factories";
-import { publishedBranch, stubRunner } from "./stub-runner";
+import { publishedBranch, STUB_ORIGIN, stubRunner } from "./stub-runner";
 import { createTree } from "./tree";
 
 const now = new Date("2026-12-23T18:00:00Z");
@@ -45,6 +45,7 @@ function delivery(when: string, clear = false) {
 function historyRunner(dir: string, signs: Signs) {
   const copy = savedMessage({ spec, phase }, { person: holder.user, host: holder.host, session: signs.copySession ?? actor.ref.id, at: signs.copy ?? old, cwd: "/there", files: 2, commits: 0, leftOut: [] });
   const stub = stubRunner([...publishedBranch(branch, tip),
+    [["git", "remote", "get-url", "origin"], { stdout: STUB_ORIGIN }],
     [["git", "cat-file", "--batch"], { stdout: signs.history?.blobs ?? "" }],
     [["git", "fetch"], {}], [["git", "log", "-1", "--format=%B"], { stdout: copy }],
     [["git", "ls-remote", "origin"], { stdout: signs.copy ? "saved\trefs/spec-saved/alpha/1/key" : "" }],

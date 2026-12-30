@@ -1,5 +1,5 @@
 import { authorName, gitAt, type Git } from "../core/git";
-import { recordPortsOf, seamsOf } from "../core/git-seams";
+import { recordPortsOf, senderOf } from "../sync/write-ports";
 import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { boardBase } from "../plan/board-base";
 import { validateRecordDoc } from "../plan/kinds";
@@ -99,6 +99,6 @@ async function noteEnd(git: Git, { ref, host, who }: SessionActor & { who: strin
     return noted.ok ? { ok: true, value: takeSendingWhenLeft(hub, project, Date.now()) } : noted;
   });
   if (!turn.ok) return turn.reason;
-  if (turn.value) await seamsOf(deps).startSender({ project, commonDir, turn: turn.value });
+  if (turn.value) await senderOf(deps)({ project, commonDir, turn: turn.value });
   return undefined;
 }

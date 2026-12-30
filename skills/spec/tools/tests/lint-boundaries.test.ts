@@ -48,6 +48,14 @@ const modules = {
 };
 
 test.each([
+  ["pr/actions/open.ts", 'export { readPlansAt as look } from "../../plan/read-plans";', "state selection"],
+  ["commands/crew/cloud-ports.ts", 'gitAt(root, runner).out(["ls-remote"]);', "Git"],
+  ["pr/actions/open.ts", 'git.run(["rev-parse", "HEAD"]);', "Git"],
+  ["plan/revision/save.ts", 'runner.run(["git", "push"]);', "Git"],
+  ["plan/revision/decision.ts", 'hub.db.query("SELECT *");', "SQL"],
+  ["crew/actions/message.ts", 'hub.db.prepare("SELECT *");', "SQL"],
+  ["plan/revision/save.ts", 'await Bun.sleep(20);', "retry"],
+  ["commands/crew/cloud-ports.ts", 'setTimeout(again, 1);', "retry"],
   ["commands/pr.ts", 'export { body } from "../pr/actions/pr-text";', "public PR"],
   ["commands/crew.ts", 'export { start } from "../crew/actions/start-session";', "public crew"],
   ["commands/plan.ts", 'export { decide } from "../plan/revision/decision";', "public revision"],

@@ -18,9 +18,17 @@ describe("pushOutcome", () => {
     expect(pushOutcome(result(1, `${to}!\tabc:${REF}\t[remote rejected] (failed to update ref)\nDone\n`), REF)).toEqual({ kind: "refused" });
   });
 
-  test("no line for the ref means origin was never reached", () => {
+  test("no line for the ref leaves the push unconfirmed", () => {
     const outcome = pushOutcome(result(128, "", "fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host\n"), REF);
     expect(outcome).toEqual({ kind: "offline", reason: "fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host" });
+  });
+
+  test("only a definite answer for one destination settles a leased write", () => {
+    const row = "=\tabc:" + REF + "\t[up to date]\n";
+    expect(pushOutcome(result(1, row), REF).kind).toBe("pushed");
+    expect(pushOutcome(result(0, row), REF, "refused").kind).toBe("refused");
+    expect(pushOutcome(result(0, row + row), REF).kind).toBe("offline");
+    expect(pushOutcome(result(1, "!\tabc:" + REF + "\t[remote failure] (no status)"), REF).kind).toBe("offline");
   });
 
   test("a line for another ref does not count", () => {

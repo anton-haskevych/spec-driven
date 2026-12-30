@@ -2,6 +2,7 @@ import { gitCommonDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import { bookkeeping, type FolderRow } from "../hub/change";
 import { read, type Hub } from "../hub/open";
+import type { Lease } from "../hub/lease";
 import { fromHub, tellHub } from "./clone-hub";
 import type { FolderFacts } from "./folders";
 
@@ -11,9 +12,19 @@ export function knownFolders(git: Git): ReadonlyMap<string, FolderFacts> {
   return (common.ok && fromHub(git, (hub) => foldersIn(hub, common.value))) || new Map();
 }
 
-export function rememberFolders(git: Git, folders: ReadonlyMap<string, FolderFacts>): void {
+// A zero-duration lease orders overlapping scans without making one wait for another.
+export function beginFolderScan(git: Git, now: number): Lease | undefined {
   const common = gitCommonDir(git);
-  if (common.ok) tellHub(git, (hub) => bookkeeping.rememberFolders(hub, common.value, [...folders].map(([path, facts]) => rowOf(path, facts))));
+  if (!common.ok) return;
+  return fromHub(git, hub => {
+    const turn = bookkeeping.takeLease(hub, "folder-scan:" + common.value, hub.id, now, 0);
+    return turn.ok ? turn.value : undefined;
+  });
+}
+
+export function rememberFolders(git: Git, scan: Lease, listed: readonly string[], folders: ReadonlyMap<string, FolderFacts>): void {
+  const common = gitCommonDir(git);
+  if (common.ok) tellHub(git, hub => bookkeeping.rememberFolders(hub, common.value, scan, listed, [...folders].map(([path, facts]) => rowOf(path, facts))));
 }
 
 function foldersIn(hub: Hub, commonDir: string): Map<string, FolderFacts> {

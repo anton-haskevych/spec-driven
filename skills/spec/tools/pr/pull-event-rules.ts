@@ -20,6 +20,9 @@ export function pullNews(before: SeenPull | undefined, now: SeenPull): string | 
   if (now.state !== before?.state) return `${pr} ${now.state === "MERGED" ? "was merged" : now.state === "CLOSED" ? "was closed" : before ? "was reopened" : "is open"}.`;
   // Only its state counts from here on. The list of ended PRs says nothing about reviews and labels.
   if (now.state !== "OPEN") return undefined;
+  if (before.review === "approved" && before.headRefOid && now.headRefOid && now.headRefOid !== before.headRefOid
+    && (now.review === "review-required" || now.reviewIds.join() === before.reviewIds.join()))
+    return `${pr} changed after approval. Check review of the new head before merging.`;
   if (now.review !== before.review) return `${pr} ${now.review ? REVIEWED[now.review] : "needs no review now"}.`;
   if (now.reviewIds.join() !== before.reviewIds.join()) return `${pr} was reviewed again.`;
   if (now.headRefOid !== before.headRefOid) return `${pr} has new commits.`;

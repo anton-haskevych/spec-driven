@@ -33,12 +33,19 @@ test("a process that dies after it wrote the note never writes it over the one o
   expect([at.note(), at.written[1]]).toEqual(["The successor's", at.written[0]]);
 });
 
+test("a sentence resembling an old handoff cannot report commits left on another branch", async () => {
+  const at = phase("Its last commits did not fit the original plan.");
+  await at.step(await at.step(worker));
+  expect(at.note()).not.toContain("original plan");
+  expect(at.note()).toContain("origin/" + branch);
+});
+
 test("as long as something waits for the network it writes nothing again, and then it ends and says what was displaced", async () => {
   const at = phase();
   let row = await at.step(await at.step(worker));
   for (let tick = 0; tick < 3; tick++) row = await at.step(row);
   expect([at.written.length, row.state, at.told, at.note()?.split(`origin/${branch}`).length]).toEqual([1, "started", [], 2]);
   at.sent();
-  expect(await at.step(row)).toMatchObject({ state: "ended", cloud: { stayed: TIP } });
+  expect(await at.step(row)).toMatchObject({ state: "ended", closing: { stoodDown: true }, cloud: { stayed: TIP } });
   expect(at.told).toEqual(["told"]);
 });

@@ -1,3 +1,5 @@
+import type { CardDoc } from "../cards/card-doc";
+import { cardDocPath } from "../cards/paths";
 import { gitAt } from "../core/git";
 import { phaseDocPath } from "../plan/kinds";
 import type { SpecDoc } from "../plan/docs/spec-doc";
@@ -12,7 +14,7 @@ export { ALPHA_PHASES };
 export const STUB = JOINED_STUB;
 
 // Spec `alpha` on the board with the switch on, on a real origin.
-export function joinedRepo(prefix: string, phases: readonly PhaseDoc[] = ALPHA_PHASES, spec: Partial<SpecDoc> = {}): TestRepo {
+export function joinedRepo(prefix: string, phases: readonly PhaseDoc[] = ALPHA_PHASES, spec: Partial<SpecDoc> = {}, card?: CardDoc): TestRepo {
   const repo = repoWithOrigin(prefix);
   withSettings(repo);
   joinedFiles(repo, phases);
@@ -21,6 +23,7 @@ export function joinedRepo(prefix: string, phases: readonly PhaseDoc[] = ALPHA_P
   const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
   if (!port) throw new Error("no origin");
   const docs = Object.entries(joinedDocs("alpha", phases, { status: "active", ...spec })).map(([path, doc]) => ({ path, text: serializeDoc(doc) }));
+  if (card) docs.push({ path: cardDocPath(card.id), text: serializeDoc(card) });
   const commit = port.commit({ kind: "absent" }, docs, "record: join alpha");
   if (!commit.ok) throw new Error(commit.reason);
   port.push(commit.value, { kind: "absent" });

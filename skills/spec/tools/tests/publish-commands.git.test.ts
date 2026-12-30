@@ -109,7 +109,7 @@ describe("push and publish-docs commands (real git)", () => {
     repo.commitAll("tick");
 
     expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toBe(
-      ["Remote: pushed feat (+1) · behind main 1", "publish-docs: diverged on main in docs/specs/a/progress.md; docs not on main — run spec.ts resolve-docs"].join("\n"),
+      ["Remote: pushed feat (+1) · behind main 1", "publish-docs: diverged on main in docs/specs/a/progress.md; docs not on main — run spec.ts resolve-docs a"].join("\n"),
     );
   });
 

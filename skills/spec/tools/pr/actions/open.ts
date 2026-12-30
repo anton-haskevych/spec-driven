@@ -1,5 +1,5 @@
 import { relative } from "node:path";
-import { gitAt, type Git } from "../../core/git";
+import { activeBranch, headCommit, gitAt, type Git } from "../../core/git";
 import { resolveSpec } from "../../core/spec-folders";
 import { defaultBranch, type Runner } from "../../core/run";
 import type { Result } from "../../core/result";
@@ -16,7 +16,7 @@ import { ghWrites } from "./gh-writes";
 import { nextPrProblem } from "./next-pr";
 import { prBody, prTitle } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
-import { readPlansNow } from "../../plan/read-plans";
+import type { SpecPlans } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr, isFiledClosedPr, type PrObserved } from "../../plan/pr-sync";
@@ -38,6 +38,7 @@ export interface OpenDeps {
   now: () => Date;
   env?: Env;
   gate: PushGate;
+  plans(): SpecPlans;
   // What keeps the final PR of a spec with open phases from being opened. Asked only for such a PR.
   unfinished?: (spec: string) => string[] | undefined;
   // A release somebody asked for. Undefined: nobody did, and the final PR waits for every phase.
@@ -59,7 +60,7 @@ const SHORT_SHA = 7;
 export async function openPr(projectDir: string, request: OpenRequest, deps: OpenDeps): Promise<string> {
   const spec = resolveSpec(projectDir, request.spec);
   if (typeof spec === "string") return `pr open: ${spec}`;
-  const plans = readPlansNow(projectDir, deps, deps.now());
+  const plans = deps.plans();
   let joined = plans.joined(spec.name);
   let docs = plans.prs(spec.name);
   const state = plans.state(spec);
@@ -83,7 +84,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
     const notes: string[] = [];
     if (joined && ended.state === "MERGED") {
       notes.push(...await recordPr(projectDir, joined, prObservedOf(ended), "pr open", recordDeps(deps)));
-      const now = readPlansNow(projectDir, deps, deps.now());
+      const now = deps.plans();
       [joined, docs] = [now.joined(spec.name), now.prs(spec.name)];
     }
     const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });
@@ -177,7 +178,7 @@ function newTasks(plan: JoinedPlan | undefined): Map<string, string[]> {
 }
 
 async function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, { runner, gate }: OpenDeps, release?: SealedOpening): Promise<Result<{ number: number; url: string; head: string }>> {
-  const current = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  const current = activeBranch(git);
   if (current.ok && current.value !== branch) return { ok: false, reason: `this tree is on ${current.value}, not ${branch} — run it in that branch's tree` };
   const base = defaultBranch(projectDir, runner);
   if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh did not answer)" };
@@ -186,7 +187,7 @@ async function createPr(projectDir: string, git: Git, branch: string, spec: Spec
     const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { gate, beforePush }));
     if (!pushed.ok) return { ok: false, reason: `push failed — ${pushed.reason}` };
   }
-  const head = git.out(["rev-parse", "HEAD"]);
+  const head = headCommit(git);
   const refusal = publicationRefusal(projectDir, runner);
   if (refusal) return { ok: false, reason: `branch pushed, PR creation stopped — ${refusal}` };
   const changed = await release?.problem();

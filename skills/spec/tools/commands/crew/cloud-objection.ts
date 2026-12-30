@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { gitAt } from "../../core/git";
+import { originUrl, gitAt } from "../../core/git";
 import { defaultBranch } from "../../core/run";
 import type { PhaseState } from "../../core/spec-state";
 import { cloudPhaseObjection } from "../../crew/cloud-brief";
@@ -33,7 +33,7 @@ type Going = Parameters<typeof briefFor>[2];
 // Asked for every phase that is to go there, also one that is still being built here.
 export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, phase?: PhaseState): string | undefined {
   const { branch = "" } = going, main = defaultBranch(root, deps.runner);
-  if (!gitAt(root, deps.runner).out(["remote", "get-url", "origin"]).ok || !main) return "this project has no origin that a cloud worker could push to";
+  if (!originUrl(gitAt(root, deps.runner)).ok || !main) return "this project has no origin that a cloud worker could push to";
   const closed = closedBranch(hub, project, branch, main);
   if (closed) return closed;
   if (phase) return cloudPhaseObjection(going.spec, phase);
@@ -48,6 +48,6 @@ export function cloudObjection({ root, crews, deps, request: { spec, target }, s
   const trees = loadWorkspaces(gitAt(root, deps.runner));
   if (!trees.ok) return trees.reason;
   const folder = tree ?? trees.value.find((each) => each.branch === branch)?.path;
-  const why = (folder && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, phase);
+  const why = (folder && existsSync(folder) && unseenInCloud(folder, deps.runner)) || blockedThere(root, crews, deps, { spec, target, branch }, phase);
   return why ? `${spec} ${target} can't go to the cloud: ${why}` : undefined;
 }

@@ -1,3 +1,6 @@
+import { releaseAsAsked } from "../commands/crew/release";
+import { readReleaseSituation } from "../crew/read-release-situation";
+import { crewDepsOn } from "./crew-fake-deps";
 import { describe, expect, test } from "bun:test";
 import { mayPush, mayStart, type ReleaseReading, type Start } from "../crew/rules/release-hold";
 import { readSpecDoc } from "../plan/docs/spec-doc";
@@ -8,11 +11,12 @@ import { pushBranch, SAVE, type PushHold } from "../publish/push";
 import { send } from "../publish/save-send";
 import type { Save } from "../publish/save-attempt";
 import { gitAt } from "../core/git";
-import { stage } from "../plan/revision/publication";
+import { checkout } from "../publish/revision-checkout";
+import { stage } from "../publish/revision";
 import { fakeCheckout } from "./command-deps";
 import { seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, specDoc } from "./record-factories";
-import { stubRunner } from "./stub-runner";
+import { publishedBranch, STUB_ORIGIN, stubRunner } from "./stub-runner";
 
 const asked = releaseRequest({ finish: ["4"] });
 const sealed = releaseRequest({ finish: ["4"], pr: 42, sealed: sealedRelease() });
@@ -72,6 +76,31 @@ describe("who may push", () => {
     expect(board({ specBranch: { cutFrom: CUT, shipAlone: [] } })("feat/checkout")).toBeUndefined();
   });
 
+  test("attribution refuses a commit outside the exact advertised head even if tracking moves", async () => {
+    const head = "c".repeat(40), stray = "d".repeat(40);
+    const { runner, seams, record } = fakeCheckout({ commonDir: "/fake/.git", answers: [
+      ...publishedBranch("feat/checkout", head),
+      [["git", "rev-parse", "--verify", "-q", stray + "^{commit}"], { stdout: stray }],
+      [["git", "--no-replace-objects", "merge-base", "--is-ancestor", stray, head], { code: 1 }],
+    ] });
+    const before = seedRecord(record, joinedDocs("checkout", [phaseDoc()], { specBranch: { cutFrom: CUT, shipAlone: [] } }));
+    record.observed = { tip: before };
+    const result = await releaseAsAsked({ root: "/fake", spec: "checkout", deps: crewDepsOn(runner, { seams }),
+      crew: () => { throw Error("unexpected release"); } }, { stop: false, attribute: { commits: stray, by: "pr" } });
+    expect(result).toContain(stray + " is not on feat/checkout");
+    expect(record.tip).toBe(before);
+  });
+
+  test("a scheduling pass uses the supplied release observation once, even without a PR", async () => {
+    const { runner, seams, record } = fakeCheckout({ commonDir: "/fake/.git", answers: [
+      [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}],
+    ] });
+    record.observed = { tip: seedRecord(record, joinedDocs("checkout", [phaseDoc()], { release: asked })) };
+    const result = await readReleaseSituation(import.meta.dir, "checkout", crewDepsOn(runner, { seams }), { sentFor: () => false, stuck: new Map() });
+    expect(result).toMatchObject({ ok: true, value: { situation: { release: asked, pr: { kind: "none" } } } });
+    expect(record.fetches).toBe(1);
+  });
+
   test("a cold checkout cannot drop a known seal on a failed read", () => {
     const checkout = fakeCheckout({ commonDir: "/fake/.git" });
     const { record, runner } = checkout;
@@ -90,7 +119,13 @@ describe("who may push", () => {
 
 describe("a closed branch gets no push", () => {
   const HEAD = "a".repeat(40);
-  const git = () => stubRunner([[["git", "symbolic-ref"], { stdout: "feat/checkout" }], [["git", "branch"], { stdout: "feat/checkout" }], [["git", "remote"], { stdout: "origin" }], [["git", "rev-parse"], { stdout: HEAD }], [["git"], {}]]);
+  const git = () => stubRunner([
+    [["git", "symbolic-ref"], { stdout: "feat/checkout" }], [["git", "branch"], { stdout: "feat/checkout" }],
+    [["git", "remote", "get-url"], { stdout: STUB_ORIGIN }],
+    [["git", "config", "--get-all", "remote.origin.url"], { stdout: STUB_ORIGIN }],
+    [["git", "rev-list", "--count"], { stdout: "1" }],
+    [["git", "remote"], { stdout: "origin" }], [["git", "rev-parse"], { stdout: HEAD }], [["git"], {}],
+  ]);
   const held: PushHold = { reason: "PR #42 is open" };
 
   test("from the current branch; without an answer it counts as offline", () => {
@@ -113,7 +148,9 @@ describe("a closed branch gets no push", () => {
   });
 
   test("from a plan revision with files", () => {
-    expect(() => stage(gitAt("/w", git()), { branch: "feat/checkout", head: HEAD, remote: true }, [{ path: "docs/specs/checkout/x.md", text: "x" }], "k", () => held)).toThrow("PR #42");
+    const runner = git(), repo = gitAt("/w", runner), base = checkout(repo);
+    expect(() => stage(repo, base, [{ path: "docs/specs/checkout/x.md", text: "x" }], "k", () => held)).toThrow("PR #42");
+    expect(runner.calls.some(([, verb]) => verb === "push" || verb === "commit-tree")).toBeFalse();
   });
 });
 

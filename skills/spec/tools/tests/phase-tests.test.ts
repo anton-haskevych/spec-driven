@@ -36,7 +36,8 @@ test("verification keeps architecture and the simulator with empty, config-only 
   const root = "skills/spec/tools/tests/";
   const suite = (name: string) => root + name + ".test.ts";
   const required = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "host-decisions",
-    "contributor-hooks", "contributor-checks", "phase-tests", "simulator/crew"].map(suite);
+    "contributor-hooks", "contributor-checks", "phase-tests",
+    "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch", "simulator/crew"].map(suite);
   const smoke = ["playbook", "settings"].map(suite);
   const unrelated = suite("save");
   const index = { tests: new Set([...required, ...smoke, unrelated]), reverse: new Map() };

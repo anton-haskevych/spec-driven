@@ -5,18 +5,19 @@ import { checkRelease } from "../../crew/read-release-contents";
 import { unfinishedReleaseLines } from "../../crew/release-lines";
 import { sealedOpening } from "../../crew/open-sealed-release";
 import { pushGate } from "../../plan/push-gate";
+import { readPlansNow } from "../../plan/read-plans";
 import { openPr, type OpenDeps } from "../../pr/actions/open";
 
 export const PR_OPEN_USAGE = "pr open <spec-name> [<group>] [--draft]";
 
-type PrOpenDeps = Omit<OpenDeps, "gate" | "unfinished" | "release">;
+type PrOpenDeps = Omit<OpenDeps, "plans" | "gate" | "unfinished" | "release">;
 
 const systemDeps: PrOpenDeps = { runner: systemRunner, clock: systemClock, now: () => new Date(), env: process.env };
 
 export async function prOpen(projectDir: string, args: readonly string[], deps: PrOpenDeps = systemDeps): Promise<string> {
   const parsed = parseOpenArgs(args);
   if (!parsed) return `usage: ${PR_OPEN_USAGE}`;
-  return openPr(projectDir, parsed, { ...deps, gate: pushGate(projectDir, deps), release: (spec) => sealedOpening(projectDir, spec, deps), unfinished: (spec) => {
+  return openPr(projectDir, parsed, { ...deps, plans: () => readPlansNow(projectDir, deps, deps.now()), gate: pushGate(projectDir, deps), release: (spec) => sealedOpening(projectDir, spec, deps), unfinished: (spec) => {
     const check = checkRelease(projectDir, spec, deps, { sends: true });
     return check && check.open.length > 0 ? unfinishedReleaseLines(check) : undefined;
   } });

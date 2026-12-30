@@ -1,6 +1,7 @@
-import { crewBoards, tickCrew } from "../commands/crew/tick-crew";
+import { recordPortsOf } from "../sync/write-ports";
+import { crewBoards } from "../commands/crew/observe-board";
+import { tickCrew } from "../commands/crew/tick-crew";
 import type { Runner } from "../core/run";
-import { systemGitSeams } from "../core/git-seams";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDocPath, questionDocPath } from "../plan/kinds";
@@ -93,8 +94,8 @@ describe("one request ships what is finished (real git)", () => {
     expect(launched).toEqual([]);
     const args = { spec: "whole", task: "2.1", phase: "2", evidence: "a".repeat(40) + " on origin/feat/whole-pr-b", tree: "B", at: "2026-12-31T00:00:00Z" };
     const pending = { command: "tick", args, marker: "late", id: 38, commonDir: here.crews.commonDir, madeAt: 0, held: false, problem: "remote offline" };
-    const waiting = await tickCrew(here.root, ["--spec", "whole"], here.crews, { ...here.deps, seams: { recordPorts(git, start) {
-      const ports = systemGitSeams.recordPorts(git, start)!;
+    const waiting = await tickCrew(here.root, ["--spec", "whole"], here.crews, { ...here.deps, seams: { recordPorts(git) {
+      const ports = recordPortsOf(git, {})!;
       return { ...ports, changes: { ...ports.changes!, waiting: () => ({ ok: true, value: [pending] }),
         letLeave: async selected => [pending].filter(selected) } };
     } } });

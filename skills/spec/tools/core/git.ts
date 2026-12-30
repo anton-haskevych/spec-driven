@@ -20,6 +20,12 @@ export function gitAt(cwd: string, runner: Runner): Git {
   };
 }
 
+export const activeBranch = (git: Git) => git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+export const branchOrEmpty = (git: Git) => git.out(["branch", "--show-current"]);
+export const headCommit = (git: Git) => git.out(["rev-parse", "HEAD"]);
+export const originUrl = (git: Git) => git.out(["remote", "get-url", "origin"]);
+export const committedText = (git: Git, base: string, file: string) => git.out(["show", `${base}:./${file}`]);
+
 export function firstLine(text: string): string {
   return text.trim().split("\n")[0] ?? "";
 }

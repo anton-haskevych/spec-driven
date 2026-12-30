@@ -18,7 +18,7 @@ import { observePrs, type PrReading } from "../pr/observe";
 import { unsentHere } from "../record/changes-here";
 import type { CrewDeps } from "./deps";
 import { workersOf } from "./read-workers";
-import { checkRelease } from "./read-release-contents";
+import { checkReleaseAt } from "./read-release-contents";
 import { occupies } from "./rules/crews";
 import { reviewAt, type SentFor } from "./review-launches";
 import { leadsTo, type PrSeen, type ReleaseSituation } from "./rules/release-step";
@@ -41,14 +41,14 @@ export interface ReleaseLook {
 // Everything the next step depends on, read fresh. Undefined: nobody asked for a release.
 export async function readReleaseSituation(projectDir: string, spec: string, deps: CrewDeps, { sentFor, stuck }: ReleaseLook): Promise<Result<ReleaseNow | undefined>> {
   const git = gitAt(projectDir, deps.runner);
-  const { release, plan, docs } = readRelease(projectDir, git, {}, spec);
+  const { release, plan, docs, plans } = readRelease(projectDir, git, deps, spec);
   if (release === "unread") return { ok: false, reason: "origin didn't answer" };
-  if (!release || !plan) return { ok: true, value: undefined };
+  if (!release || !plan || !plans) return { ok: true, value: undefined };
   const sitter = finalPrWorker(git, spec);
   if (!sitter.ok) return sitter;
   const moves = { pushes: plan.spec.specBranch?.pushes ?? [], attributed: plan.spec.specBranch?.attributed ?? [] };
   const { seen, observed } = await readPr({ projectDir, git, deps, plan, docs, release, moves, sentFor });
-  const check = seen.kind === "none" ? checkRelease(projectDir, spec, deps) : undefined;
+  const check = seen.kind === "none" ? checkReleaseAt(projectDir, spec, deps, plans) : undefined;
   return { ok: true, value: {
     plan, ...(observed && { observed }), ...(check?.pinned && { pinned: check.pinned }),
     situation: { release, pr: seen, ...moves, unsent: unsentPush(git, spec), sitter: sitter.value, stuck, ...(check?.pinned && { tip: check.pinned.head }), ...(check && { contents: check.contents }) },

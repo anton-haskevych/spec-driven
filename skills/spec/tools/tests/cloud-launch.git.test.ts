@@ -20,10 +20,10 @@ import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, movedPhase, phase } from "./cloud-lane";
+import "./dependent-cloud";
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
 const SETTINGS = (more: string) => `---\ndocs: main\nboard:\n  record: on\n${more}---\n`;
-
 for (const codex of [true, false]) test(`${codex ? "Codex overseer" : "Claude override"} uses only Codex Cloud and keeps its own claim`, async () => {
   using it = cloudLane(false, codex);
   const { thread, calls } = captureCodex(it);

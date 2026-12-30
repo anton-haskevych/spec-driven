@@ -15,17 +15,17 @@ import { validateRecordDoc } from "../plan/kinds";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
 import { stampedBy } from "../sessions/facts";
-import { recordPortsOf } from "../core/git-seams";
+import { recordPortsOf } from "../sync/write-ports";
 import type { RecordPort } from "../record/ref";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan } from "../plan/new-spec";
 import { systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
-import { readPlansAt } from "../plan/read-plans";
+import { observePlans } from "./crew/observe-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
 import { saveRevision } from "../plan/revision/save";
-import { extraSpecs } from "../plan/revision/scope";
+import { revisionOptions } from "../plan/revision-scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
 
@@ -33,19 +33,23 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
-  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, (plans, nodes) => planReadiness(projectDir, spec, deps, plans, undefined, nodes));
+  if (action === "show" && spec) {
+    const observed = await observePlans(projectDir, deps, [spec]);
+    const { board, plans } = observed;
+    const inputs = board.ok ? board.value.inputs : undefined;
+    const main = inputs && new Map([...inputs.states].map(([name, state]) => [name, { ...inputs.nodes.get(name)!, spec: state.spec }]));
+    return showPlan(projectDir, spec, args.slice(2), deps, { plans, main, claims: inputs?.knownClaims }, nodes => planReadiness(projectDir, spec, observed, undefined, nodes));
+  }
   if (action === "revise" && spec && flag === "--file" && file) {
-    const apply = extra.at(-1) === "--apply";
-    if (apply) extra.pop();
-    const also = extraSpecs(extra);
+    const { apply, also } = revisionOptions(extra);
     if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
     try {
       if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
-      const plans = readPlansAt(projectDir, deps, deps.now());
-      const { after, preview } = prepareRevision(projectDir, spec, draft.value, deps, also, plans);
-      const readiness = await planReadiness(projectDir, spec, deps, plans, after);
+      const observed = await observePlans(projectDir, deps, [spec, ...also]);
+      const { after, preview, nodes } = prepareRevision(projectDir, spec, draft.value, deps, also, observed.plans);
+      const readiness = await planReadiness(projectDir, spec, observed, after, nodes);
       return JSON.stringify({ ...preview, readiness });
     }
     catch (error) { return apply ? "plan: " + String(error) + ". Preserve the preview and check publication." : refused(String(error)); }
@@ -96,7 +100,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   }
   const created = `plan: ${folder.name} is on the board (${countsOf(planned.phases)}) · progress.md written`;
   const after = new Map([[folder.name, { spec, phases: planned.phases }]]);
-  const readiness = await planReadiness(projectDir, folder.name, deps, undefined, after);
+  const readiness = await planReadiness(projectDir, folder.name, await observePlans(projectDir, deps, [folder.name]), after);
   return created + "\n" + readiness;
 }
 

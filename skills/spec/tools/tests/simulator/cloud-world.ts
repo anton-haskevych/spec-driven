@@ -24,6 +24,7 @@ export const tasksOf = ({ id }: Pick<Phase, "id">) => [`${id}.1`, `${id}.2`];
 export const laneOf = ({ spec, group }: Pick<Phase, "spec" | "group">) => `feat/${spec}-${group}`;
 
 export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worker[], violations: string[], now: () => number) {
+  const writes: { worker: string; tip: string; destination: string }[] = [];
   const lines = new Map<string, Line>();
   // Which commits each commit has, itself included.
   const holds = new Map<string, ReadonlySet<string>>([[BASE, new Set([BASE])]]);
@@ -161,17 +162,35 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
         if (tip !== undefined && saved.get(cloud!.branch)?.tip !== tip) saved.set(cloud!.branch, { tip, since: readAt });
       }
     },
-    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act,
+    unreadable: new Set<string>(),
+    pulls: new Map<string, import("../../pr/pull-event-rules").SeenPull>(),
+    shared: new Set<string>(),
+    merge(worker: Worker, destination: string) {
+      branches.set("main", commit(branches.get("main") ?? BASE, branches.get(destination)!));
+      phaseOf(worker).merged = true;
+    },
+    prepare(worker: Worker) {
+      const phase = phaseOf(worker), lane = laneOf(phase), head = branches.get(lane), main = branches.get("main");
+      if (phase.needsMerged?.length && head && main && !has(head, main)) branches.set(lane, commit(head, main));
+      return branches.get(lane);
+    },
+    plan, branches, violations, questions, has, phaseOf, isDone, lineOf, act, push,
     // Which process is at a worker, by its turn and in truth.
     turns: new Map<string, string>(),
     delivering: new Map<string, string>(),
     // By worker and commit.
-    delivered: new Set<string>(),
+    observations: [] as string[][],
+    writes,
+    snapshots: new Set<string>(),
+    sharedPushes: [] as string[],
+    get delivered() { return new Set(writes.map(({ worker, tip }) => worker + " " + tip)); },
     notes: new Map<string, string>(),
+    tickAttempts: [] as string[],
     ticks: () => ticks,
     unsent: () => ticks.filter(({ at }) => at === "here").map((tick) => ({ ...tick, held: false })),
     // The board as this computer shows it, also with what is only saved here.
     tick(tick: Tick) {
+      this.tickAttempts.push(tick.task);
       const phase = phaseOf({ spec: tick.spec, target: tick.phase });
       if (!isDone(phase, tick.task)) ticks.push(tick);
       phase.done = tasksOf(phase).every((task) => isDone(phase, task));
@@ -181,7 +200,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
       ticks = ticks.filter((each) => each !== tick);
       phaseOf({ spec: tick.spec, target: tick.phase }).done = false;
     },
-    laneMoves(row: Worker) { const lane = laneOf(phaseOf(row)); branches.set(lane, commit(branches.get(lane)!)); },
+    advance(branch: string) { branches.set(branch, commit(branches.get(branch)!)); },
+    laneMoves(row: Worker) { this.advance(laneOf(phaseOf(row))); },
     goesWrong(row: Worker, what: Wrong) { const tip = lineOf(row).commits.at(-1)?.sha; if (tip) lineOf(row).wrong = { tip, what }; },
   };
 }

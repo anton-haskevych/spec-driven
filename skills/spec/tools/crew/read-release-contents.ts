@@ -1,5 +1,5 @@
 import { fetchClaims } from "../claims/remote";
-import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { headCommit, gitAt, gitCommonDir, type Git } from "../core/git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -11,7 +11,7 @@ import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { taskCommit } from "../plan/docs/task-evidence";
-import { readPlansNow, type PlanReadDeps } from "../plan/read-plans";
+import { readPlansNow, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
@@ -48,7 +48,10 @@ interface Source {
 // What a PR from the spec's shared branch would carry right now. It reads and fetches only.
 // Undefined for a spec that ships without a shared branch. `sends`: this folder's HEAD is what the PR would be opened from.
 export function checkRelease(projectDir: string, spec: string, deps: PlanReadDeps & { now: () => Date }, { sends = false } = {}): ReleaseCheck | undefined {
-  const plans = readPlansNow(projectDir, deps, deps.now());
+  return checkReleaseAt(projectDir, spec, deps, readPlansNow(projectDir, deps, deps.now()), sends);
+}
+
+export function checkReleaseAt(projectDir: string, spec: string, deps: PlanReadDeps, plans: PlanSource, sends = false): ReleaseCheck | undefined {
   const published = plans.published ?? plans;
   const folder = resolveSpec(projectDir, spec);
   const plan = published.joined(spec);
@@ -64,7 +67,7 @@ export function checkRelease(projectDir: string, spec: string, deps: PlanReadDep
   if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; it is sent by itself, then check again` } };
   const tips = pinTips(git, defaultBranch(projectDir, deps.runner), check.branch, spec);
   if (!tips.ok) return { ...check, contents: { kind: "reconcile", reason: tips.reason } };
-  const here = sends ? git.out(["rev-parse", "HEAD"]) : undefined;
+  const here = sends ? headCommit(git) : undefined;
   if (here && (!here.ok || here.value !== tips.value.head)) return { ...check, contents: { kind: "reconcile", reason: `this folder is not at ${check.branch} on origin; push or update it first` } };
   const facts = readFacts({ git, plan, layout, phases, docs: published.prs(spec) ?? [] }, tips.value);
   const pinned = { ...tips.value, planVersion: plan.spec.planVersion };

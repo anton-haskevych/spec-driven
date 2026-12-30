@@ -185,7 +185,7 @@ export const withCloud: Playing<CloudEvent> = { apply: applyCloud, wrong, calm, 
 
 // Without them a green run says nothing.
 export const CLOUD_MOMENTS = [
-  "two ticks wanted the same worker", "a process died while it carried", "a landing was found done", "the board did not keep a tick", "a delivery was made again",
+  "two ticks wanted the same worker", "a process died while it carried", "a landing was found done", "the board did not keep a tick",
   "a launch died after its claim", "a cloud start was found by its first push", "a cloud start never arrived", "a closed launch pushed",
   "a question is on the board", "the board did not keep a question", "an answer was sent again", "a worker acted on its answer", "a quiet worker was closed", "a stopped worker left", "a phase was brought back", "a phase moved to the cloud",
   "a person was asked", "a message was lost and said again", "the last commits stayed on their own branch",

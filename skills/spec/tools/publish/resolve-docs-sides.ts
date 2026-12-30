@@ -3,7 +3,7 @@ import { commitOnto, entriesAt, withoutPaths } from "./commit-onto";
 import { codeOnDefaultBranch, countCommits } from "./push";
 import { remoteLine } from "./render";
 import type { DocsSide } from "./resolve-docs";
-import { mergeIntoCheckout } from "./save";
+import { mergeIntoCheckout } from "./snapshot-checkout";
 import { changedPaths, checkOnlyDocs, requireValue } from "./save-scope";
 import { advertised, send, trackBranch } from "./save-send";
 import { buildSnapshot } from "./snapshot";
@@ -28,11 +28,11 @@ export function branchSide(git: Git, branch: string, defaultBranch: string, spec
       }
       mergeIntoCheckout(save, state.merge);
       const expected = advertised(git, branch);
-      const commits = countCommits(git, ["--first-parent", (expected || state.source) + ".." + state.merge]);
+      const commits = requireValue(countCommits(git, ["--first-parent", (expected || state.source) + ".." + state.merge]));
       if (send(save, { step: "catch-up", branch, expected, commit: state.merge, paths }, state.merge) === "race")
         throw Error("branch changed during catch-up");
       trackBranch(git, branch);
-      const line = remoteLine({ branch, commits, behind: countCommits(git, [state.merge + ".." + main]) }, defaultBranch, main);
+      const line = remoteLine({ branch, commits, behind: requireValue(countCommits(git, [state.merge + ".." + main])) }, defaultBranch, main);
       return { checkout: branch, lines: [line] };
     },
   };

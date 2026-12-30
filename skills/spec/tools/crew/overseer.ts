@@ -1,3 +1,4 @@
+import { codexThread } from "../runtime/identity";
 import type { LiveSession } from "../sessions/live";
 
 export type App = "Claude" | "Codex";
@@ -10,8 +11,8 @@ export type OverseerVerdict =
 export function whoseRun(recorded: string | undefined, sessions: readonly LiveSession[], ownId: string | undefined): OverseerVerdict {
   if (!recorded) return { kind: "own" };
   const unknown = (problem: string, unseen?: true): OverseerVerdict => ({ kind: "other", id: recorded, problem, unseen });
-  const native = recorded.startsWith("codex-");
-  if (ownId && native !== ownId.startsWith("codex-"))
+  const native = codexThread(recorded) !== undefined;
+  if (ownId && native !== (codexThread(ownId) !== undefined))
     return { kind: "other", id: recorded, otherApp: native ? "Codex" : "Claude" };
   let holder = sessions.find(s => s.sessionId === recorded);
   if (!holder && recorded === ownId) return { kind: "own" };

@@ -56,8 +56,8 @@ interface Found {
 }
 
 // Changes nothing, so whoever only looks may ask it too.
-export async function lookInFiles(clone: Clone, { claudeHome, self, judge, now }: MovePorts): Promise<Found> {
-  const files = oldCrewFiles(clone.commonDir);
+export async function lookInFiles(clone: Clone, { claudeHome, self, judge, now }: Pick<MovePorts, "claudeHome" | "self" | "judge" | "now">,
+  files = oldCrewFiles(clone.commonDir)): Promise<Found> {
   const old = crewsInFiles({ ...clone, files, claudeHome, at: now() });
   const judged = await judge(old.workers.flatMap(({ worker, from }) => from === "history" ? [] : [worker]));
   const running = old.workers.flatMap(({ worker, from }): OlderWorker[] => {

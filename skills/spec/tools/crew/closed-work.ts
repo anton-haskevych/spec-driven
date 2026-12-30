@@ -3,7 +3,7 @@ import { rowKey } from "../core/row-key";
 import { attemptsWithoutProgress, TRIES } from "./attempts";
 import type { UnlandedPhase } from "./landed-work";
 import type { Pick } from "./pick";
-import { heldDestination, latestOnPhase } from "./rules/cloud-destination";
+import { heldDestination, interruptedLaunch, latestOnPhase } from "./rules/cloud-destination";
 import { neverArrived } from "./rules/cloud-arrivals";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
 
@@ -55,7 +55,7 @@ function moving(workers: readonly Worker[], worker: Worker | undefined): Moving 
   if (!worker?.moveToCloud || occupies(worker)) return undefined;
   const after = worker.moveToCloud.after ?? worker.id;
   const since = workers.slice(workers.findLastIndex(row => row.id === after) + 1);
-  return { worker, notes: worker.moveToCloud.notes, isHeld: since.some((other) => sameWork(other, worker) && other.cloud && other.sentAt !== undefined) };
+  return { worker, notes: worker.moveToCloud.notes, isHeld: since.some((other) => sameWork(other, worker) && other.cloud && !other.cloud.superseded && !interruptedLaunch(other)) };
 }
 
 export function lastEnded(workers: readonly Worker[], work: Pick): Worker | undefined {

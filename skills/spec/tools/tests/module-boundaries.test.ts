@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createTree } from "./tree";
-import { loadedBy, pureRules, shipped, shippedAt, tools } from "./module-graph";
-import { importScanner, runtimeImports } from "./real-git/scan";
+import { loadedBy, pureRules, shipped, shippedAt, tools, writtenImports } from "./module-graph";
+import { importScanner } from "./real-git/scan";
 
 const scanner = importScanner(tools);
 
@@ -30,6 +30,8 @@ test("a helper cannot hide editing with a folded import, or launch with require"
     tree.write("launch/start.ts", "export const launch = 1;");
     tree.write("facts.ts", "export type Fact = string;");
     const root = realpathSync(tree.root);
+    const direct = writtenImports(join(root, "helper.ts"));
+    expect(direct).toContain(relative(tools, join(root, "plan/ops/edit.ts")));
     const reached = loadedBy(realpathSync(rule)).map(module => relative(root, module.file));
     expect(reached).not.toContain("facts.ts");
     expect(reached.filter(isEffect).sort()).toEqual(["launch/start.ts", "plan/ops/edit.ts"]);
@@ -38,15 +40,15 @@ test("a helper cannot hide editing with a folded import, or launch with require"
 
 const actions = /^(crew|pr)\/actions\//;
 const revision = /^plan\/revision\/(?!history\.|priority\.)/;
-const launch = /^(launch\/(?!title\.)|crew\/(actions\/launch|launch-ports|worker-ports)|commands\/crew\/(launch|crew-workers))/;
+const launch = /^(launch\/(?!title\.)|crew\/(actions\/launch|launch-ports|worker-ports)|commands\/crew\/(launch|crew-launcher|crew-workers))/;
 
 function isEffect(path: string) {
   return actions.test(path) || revision.test(path) || launch.test(path)
     || /^(commands|hooks|plan\/ops|hub|sync|publish|record|runtime\/(claude|codex))\//.test(path);
 }
 
-function reaches(entry: string, forbidden: (path: string) => boolean, imports?: string[]) {
-  return loadedBy(entry, imports).map(({ file }) => relative(tools, file)).filter(forbidden)
+function reaches(entry: string, forbidden: (path: string) => boolean) {
+  return loadedBy(entry).map(({ file }) => relative(tools, file)).filter(forbidden)
     .map(path => relative(tools, entry) + " loads " + path);
 }
 
@@ -63,12 +65,8 @@ test("workflows cannot reach one another through a helper", () => {
 });
 
 test("previews cannot reach launch or apply through a helper", () => {
-  const execution = (path: string) => launch.test(path) || path === "plan/revision/save.ts";
+  const execution = (path: string) => launch.test(path) || path === "plan/revision/save.ts" || path === "publish/revision.ts";
   expect(reaches(join(tools, "plan/revision/preview.ts"), execution)).toEqual([]);
-  const entry = join(tools, "commands/crew/preview-crew.ts");
-  const source = readFileSync(entry, "utf8");
-  // Phase 6 splits observation from worker construction. Retire this one import with seenNow.
-  const observation = 'import { seenNow } from "./crew-workers";';
-  expect(source).toContain(observation);
-  expect(reaches(entry, execution, runtimeImports(entry, source.replace(observation, "")))).toEqual([]);
+  for (const entry of ["preview-crew", "proposed-readiness"])
+    expect(reaches(join(tools, "commands/crew/" + entry + ".ts"), execution)).toEqual([]);
 });

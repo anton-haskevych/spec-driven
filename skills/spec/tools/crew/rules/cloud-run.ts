@@ -42,6 +42,8 @@ export interface CloudRun {
   // Its crew chose it by itself, up to the number a person gave. Nobody named it.
   filled?: true;
   superseded?: true;
+  interrupted?: "sender" | "workspace";
+  retryOf?: string;
   // Native address, separate from the claim. A turn identifies one issued client, even on a retry.
   turn?: string;
   waitingFor?: string;
@@ -51,6 +53,8 @@ export interface CloudRun {
   base?: string;
   // Its newest commit that is on the phase's branch, with its tasks ticked.
   carried?: string;
+  // Integrated and confirmed. Its deletion lease still has to settle before the claim can leave.
+  delivered?: string;
   returned?: readonly Returned[];
   // Of the last message it was sent. Numbers never start again: it takes one that it knows for something it did already.
   lastNumber?: number;
