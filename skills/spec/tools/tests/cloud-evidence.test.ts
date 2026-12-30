@@ -92,6 +92,18 @@ test.each(["code", "setup"] as const)("a phase that is %s by now takes nothing o
   for (const words of ["shows\nMarch", "The import ran."]) expect(note).toContain(words);
 });
 
+test("a change that was noted reaches whoever goes on, whatever the worker said after it", async () => {
+  const it = await checking();
+  it.board("setup", "1.1", "1.2");
+  it.row({ launch: { work: "setup" }, cloud: { ...it.f.row().cloud!, leaves: { by: 0, why: "silent" } } });
+  it.commits.push(MARCH, says("a222222", "Creating the account a@example.com. Check: the list of accounts."), says("a333333", "Still here."));
+  await it.carry();
+  expect(it.f.row().state).toBe("ended");
+  const note = it.ports.noteNow(it.f.row()).text;
+  for (const words of ["Creating the account a@example.com", "Still here."]) expect(note).toContain(words);
+  expect(note, "it stands at its task").not.toContain("March");
+});
+
 test("the kind is asked again between landing and the tick, and before the delivery", async () => {
   const it = await checking(), { land } = it.ports;
   it.commits.push(MARCH);

@@ -20,11 +20,13 @@ import { keepUnsaid } from "../../crew/run-notes";
 import { bookkeeping } from "../../hub/change";
 import type { LaunchWorld } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
-import { cloudKey, type Worker } from "../../crew/rules/crews";
+import { neededCodeIn } from "../../crew/needed-code";
+import { cloudKey, wasBegunBefore, type Worker } from "../../crew/rules/crews";
 import { previousDelivery } from "../../plan/previous-delivery";
 import { readPlansAt, publishedPlansNow, type PlanSource } from "../../plan/read-plans";
 import { assignedPlace } from "../../pr/groups";
 import { layoutIn } from "../../pr/load-layout";
+import { workTreeName } from "../../trees/naming";
 import { phaseBranchOf } from "./in-its-name";
 
 // What a cloud launch does with this computer's Git, board and hub.
@@ -77,7 +79,7 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
   const own = claims.value.find(c => c.spec === worker.spec && c.phase === worker.target && c.session === worker.session);
   if (!own?.sha) return refuse("the cloud worker's claim is missing");
   const claim: [string, string] = [claimRef(worker.spec, worker.target), own.sha];
-  const result = prepareCloudBranch(git, at.branch, { ...(shared && { shared }), main: at.main }, claim, facts);
+  const result = prepareCloudBranch(git, at.branch, { ...(shared && { shared }), sharedMayBeGone: at.branch === workTreeName(worker.spec, worker.target).branch, main: at.main }, claim, facts);
   if (!result.ok) return result;
   const { head } = result.value;
   const pushed = push(git, { ...at, gate(branch, leaving) {
@@ -110,7 +112,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
     },
     async brief(worker, instructions) {
       const { cwd = root, title } = worker;
-      const text = briefFor(cwd, root, deps, worker, { notes: toldTo(worker).notes, instructions }, prepared.get(worker.id));
+      const text = briefFor(cwd, root, deps, worker, { notes: toldTo(worker).notes, instructions, begunBefore: wasBegunBefore(crews.store.read(), worker) }, prepared.get(worker.id));
       return text.ok ? { ok: true, value: { cwd: mainFolder(worker) ?? root, title, prompt: text.value } } : text;
     },
     async cut(worker, { branch, base }) {
@@ -135,7 +137,7 @@ export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, obje
 type Briefed = Pick<Worker, "spec" | "target" | "branch" | "cloud"> & Partial<Pick<Worker, "host">>;
 
 // Also asked before anything is taken, to hear whether it refuses.
-export function briefFor(tree: string, root: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions">, prepared?: Prepared): Result<string> {
+export function briefFor(tree: string, root: string, deps: CrewDeps, { spec, target, branch = "", cloud, host = "claude" }: Briefed, said: Pick<CloudAssignment, "notes" | "instructions" | "begunBefore">, prepared?: Prepared): Result<string> {
   const folder = resolveSpec(tree, spec), source = readPlansAt(tree, deps, deps.now());
   const plans = source.published ?? source;
   if (typeof folder === "string") return refuse(folder);
@@ -152,5 +154,5 @@ export function briefFor(tree: string, root: string, deps: CrewDeps, { spec, tar
   const sharedBranch = lane ?? main;
   if (!phase || !sharedBranch) return refuse(phase ? "nobody can tell the default branch" : `phase ${target} is not in ${spec}`);
   return cloudBrief(tree, { provider: deps.hosts[cloudKey(host)].instructions, state, phase, assignment: { branch: cloud?.branch ?? "", phaseBranch: branch, sharedBranch,
-    ...(base && { base }), ...(prepared?.conflicts && main && { unmerged: { main, files: prepared.conflicts } }), ...said } });
+    ...(base && { base }), ...(prepared?.conflicts && main && { unmerged: { main, files: prepared.conflicts } }), ...said, notes: [...said.notes, ...neededCodeIn(tree, gitAt(tree, deps.runner), plans, { spec, phase: target })] } });
 }

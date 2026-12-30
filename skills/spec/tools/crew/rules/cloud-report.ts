@@ -42,6 +42,8 @@ export interface CloudReport {
   answerConfirmed?: boolean;
   // The last words, for whoever goes on.
   lastBody?: string;
+  // Every text of setup and checks that is no evidence. A change outside Git can be noted in any of them.
+  noted?: string;
   // What the worker should hear about. None of it changes the rest.
   problems: string[];
   // Its newest commit says "done", and that doesn't hold.
@@ -74,13 +76,19 @@ export function readReport(commits: readonly CloudCommit[], at: CloudQuestion): 
   const done = doneAtTip(commits.at(-1), tasks, at);
   const session = said.find(({ name, value }) => name === "spec-session" && value)?.value;
   const lastBody = commits.map(words).findLast((each) => each !== undefined);
+  const noted = closesWithEvidence(at.work) ? textsBeside(tasks, commits) : undefined;
   return {
     tasks: [...tasks.values()],
     state: done?.state ?? parkedOn(said, isConfirmed, at) ?? { kind: "working" },
-    ...(session && { session }), acknowledged, ...(at.answered && { answerConfirmed }), ...(lastBody && { lastBody }),
+    ...(session && { session }), acknowledged, ...(at.answered && { answerConfirmed }), ...(lastBody && { lastBody }), ...(noted && { noted }),
     problems: [...startProblems(commits), ...commits.flatMap((commit, index) => unreadNotes(commit, commits.slice(index))), ...wrong, ...(done?.problems ?? [])],
     ...(done?.problems.length && { doneTooEarly: true as const }),
   };
+}
+
+function textsBeside(tasks: ReadonlyMap<string, FinishedTask>, commits: readonly CloudCommit[]): string {
+  const evidence = new Set([...tasks.values()].map(({ sha }) => sha));
+  return commits.flatMap((commit) => evidence.has(commit.sha) ? [] : words(commit) ?? []).join("\n\n");
 }
 
 type Said = CloudNote & { commit: CloudCommit };

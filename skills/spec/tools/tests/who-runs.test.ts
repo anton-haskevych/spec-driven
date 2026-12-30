@@ -10,18 +10,20 @@ const asked = (work: WorkKind | undefined, place: WorkerPlace, by: StartedBy, ex
 };
 const kindsThatRun = (place: WorkerPlace, by: StartedBy, extra?: Parameters<typeof phaseState>[0]) => [...WORK_KINDS, undefined].filter((work) => asked(work, place, by, extra) === undefined);
 
-test("code, setup and checks start here by themselves, and only code goes to the cloud, also when named", () => {
+test("code, setup and checks start here by themselves, code and checks also in the cloud, setup there only when named", () => {
   expect(kindsThatRun("here", "itself")).toEqual(["code", "setup", "check"]);
   expect(kindsThatRun("here", "named")).toEqual(["code", "setup", "check"]);
-  expect(kindsThatRun("cloud", "itself")).toEqual(["code"]);
-  expect(kindsThatRun("cloud", "named")).toEqual(["code"]);
+  expect(kindsThatRun("cloud", "itself")).toEqual(["code", "check"]);
+  expect(kindsThatRun("cloud", "named")).toEqual(["code", "setup", "check"]);
   expect(kindsThatRun("cloud", "named", { cloud: false })).toEqual([]);
 });
 
 test.each(["needsMerged", "needsDeployed"] as const)("setup and checks with %s start only when named, code by itself", (wait) => {
   const edges = phaseEdges({ [wait]: ["1"] });
-  expect(kindsThatRun("here", "itself", { edges })).toEqual(["code"]);
-  expect(kindsThatRun("here", "named", { edges })).toEqual(["code", "setup", "check"]);
+  for (const place of ["here", "cloud"] as const) {
+    expect(kindsThatRun(place, "itself", { edges })).toEqual(["code"]);
+    expect(kindsThatRun(place, "named", { edges })).toEqual(["code", "setup", "check"]);
+  }
   expect(asked("check", "here", "itself", { edges })).toEndWith("Next: crew launch execute tags 9");
 });
 
@@ -29,5 +31,5 @@ test("a refusal says what to do next", () => {
   expect(asked(undefined, "here", "named")).toBe("its kind is missing, so nobody knows who can do it. Next: read the phase, then crew direct --spec tags phase set tags 9 --work <setup|check|ask>. Use ask if a person has to do it");
   expect(asked("ask", "here", "named")).toBe("it is an ask, which a person answers. Next: put it to the user in Needs you");
   expect(asked("design", "here", "named")).toBe("it is design work, which needs a conversation. Next: tell the user it is ready");
-  expect(asked("setup", "cloud", "named")).toBe("the cloud takes no setup phase yet. Next: crew launch execute tags 9, without --cloud");
+  expect(asked("setup", "cloud", "itself")).toBe("it is setup, which goes to the cloud only when somebody names it. Next: crew launch execute tags 9 --cloud");
 });

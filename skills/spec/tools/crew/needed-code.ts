@@ -1,10 +1,26 @@
 import { headCommit, type Git } from "../core/git";
 import { parseRef, phasesInRef } from "../core/phase-ref";
+import { findSpecs } from "../core/spec-folders";
 import { waitsOf } from "../core/phase-needs";
 import type { PhaseState, SpecState } from "../core/spec-state";
+import type { PlanSource } from "../plan/read-plans";
+import { specLayout } from "../pr/groups";
 import { hasLanded } from "./landed-work";
 import { destinationOf, phaseCommits, reachedOn, releasedHeads, type LandedWorld } from "./read-landed-work";
 import type { Pick } from "./pick";
+
+export const neededCodeIn = (tree: string, git: Git, plans: PlanSource, work: Pick): string[] => neededCodeNotes(git, planWorld(plans, tree, work.spec, work.phase), work);
+
+// The plans of this spec and of those its phase waits for, as this folder shows them.
+function planWorld(plans: PlanSource, tree: string, spec: string, phase: string): LandedWorld {
+  const stateOf = (name: string) => findSpecs(tree, name).slice(0, 1).map((folder) => [name, plans.state(folder)] as const);
+  const own = stateOf(spec), state = own[0]?.[1], target = state?.phases.find(({ id }) => id === phase);
+  const others = new Set(state && target ? neededWork(state, target).map((need) => need.spec) : []);
+  others.delete(spec);
+  const states = new Map([...own, ...[...others].flatMap(stateOf)]);
+  return { plans, states, layouts: new Map([...states].map(([name, state]) => [name, specLayout(state, plans.joined(name)?.spec.specBranch)])),
+    phaseTasks: (name, id) => plans.joined(name)?.phases.find((each) => each.id === id)?.tasks };
+}
 
 // Finished code that a setup or check phase needs and that its folder lacks: it is in a PR that is still open. The start goes
 // on, because most of this work looks at something outside the folder.

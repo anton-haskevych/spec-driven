@@ -209,8 +209,8 @@ type Back = Extract<Brought, { kind: "back" }>;
 
 // What it saw and nobody ticked would else stay in a commit that the next one never reads.
 function lastWords({ report, open }: CloudSeen): string {
-  const { lastBody, tasks } = report;
-  return [lastBody, ...tasks.flatMap(({ id, saw }) => saw !== undefined && open.has(id) && saw !== lastBody ? [`${id}: ${saw}`] : [])].filter(Boolean).join("\n\n");
+  const { lastBody, noted, tasks } = report;
+  return [noted ?? lastBody, ...tasks.flatMap(({ id, saw }) => saw !== undefined && open.has(id) && saw !== lastBody ? [`${id}: ${saw}`] : [])].filter(Boolean).join("\n\n");
 }
 
 // The branch first. The board takes a tick only for a commit that is on it.

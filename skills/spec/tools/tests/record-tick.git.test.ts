@@ -217,25 +217,28 @@ describe("a cloud worker's commits come home (real git)", () => {
     expect(JSON.parse(repo.git("show", "refs/spec-board-remote/record:specs/alpha/questions/q2.json"))).toMatchObject({ kind: "gate", about: "alpha#3:3.2", question: GATE, askedBy: "cloud-3c2b3c4d" });
   }, REAL_GIT_MS);
 
-  test("the example commits of cloud-worker.md say what they are there for", () => {
-    const rules = readFileSync(join(import.meta.dir, "../../cloud-worker.md"), "utf8");
-    const [start = "", finished = "", parked = "", confirmed = "", done = "", ...others] = [...rules.matchAll(/```text\n(.*?)```/gs)].map(([, message = ""]) =>
+  test.each([["code", "cloud-worker-code.md"], ["check", "cloud-worker-without-code.md"]] as const)("the example commits for %s say what they are there for", (work, own) => {
+    const examples = (name: string) => [...readFileSync(join(import.meta.dir, "../..", name), "utf8").matchAll(/```text\n(.*?)```/gs)].map(([, message = ""]) =>
       message.replace("<session id>", "cse_01").replace("<task id>", "2.3").replaceAll("<phase>", "2"));
-    expect(others).toEqual([]);
+    const [start = "", parked = "", confirmed = "", ...others] = examples("cloud-worker.md");
+    const done = examples(own), last = done.pop()!, finished = done.pop()!;
+    // Work without code also has the note before an outside change.
+    expect([others, done.length]).toEqual([[], work === "check" ? 1 : 0]);
     const base = worker.git("rev-parse", "HEAD");
-    worker.git("checkout", "-q", "-B", "cloud/alpha-2-examples");
+    worker.git("checkout", "-q", "-B", `cloud/alpha-2-${work}`);
     const phases = [phaseDoc({ id: "2", tasks: [task({ id: "2.3" }), task({ id: "2.4", text: "Gate: design agreed with Anton", gate: true })] })];
     const after = (message: string, answered?: { sha: string; number: number }) => {
       const sha = says(message);
       const commits = readCloudBranch(gitAt(worker.dir, isolatedRunner), { base, tip: sha });
       if (!commits.ok) throw new Error(commits.reason);
-      return { sha, report: readReport(commits.value, { phase: "2", phases, answered }) };
+      return { sha, report: readReport(commits.value, { phase: "2", work, phases, answered }) };
     };
     expect(after(start).report).toMatchObject({ session: "cse_01", state: { kind: "working" }, problems: [] });
+    for (const note of done) expect(after(note).report).toMatchObject({ tasks: [], noted: expect.stringContaining("To check:"), problems: [] });
     expect(after(finished).report).toMatchObject({ tasks: [{ id: "2.3" }], problems: [] });
     const asked = after(parked);
     expect(asked.report).toMatchObject({ state: { kind: "parked", question: expect.stringContaining("Recommended: yes") }, problems: [] });
     expect(after(confirmed, { sha: asked.sha, number: 1 }).report).toMatchObject({ state: { kind: "working" }, acknowledged: 1, problems: [] });
-    expect(after(done, { sha: asked.sha, number: 1 }).report).toMatchObject({ state: { kind: "done", checks: expect.stringContaining("312 tests pass") }, problems: [] });
+    expect(after(last, { sha: asked.sha, number: 1 }).report).toMatchObject({ state: { kind: "done", checks: expect.stringContaining("Say if wrong:") }, problems: [] });
   }, REAL_GIT_MS);
 });

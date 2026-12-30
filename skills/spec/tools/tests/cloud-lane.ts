@@ -23,6 +23,7 @@ import { lookHere, sendHere, sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
 
 export const integration = "feat/alpha", lane = "feat/alpha-pr-c";
+export const ownLane = "work/alpha/2";
 export const phase = "docs/specs/alpha/phases/phase-2.md";
 
 // `work`: phase 2 is that instead of code, and phase 3 builds on it.
@@ -135,7 +136,7 @@ export function cloudLane(lostReply = false, codex = false, apart?: Apart) {
   const messages: string[] = [];
   const cloud = cloudOn({}, { run: async argv => {
     const worker = rows().at(-1)!;
-    sent.push({ prompt: argv.at(-1)!, phase: remote(lane), cloud: remote(worker.cloud!.branch), shared: remote(integration), owner: claims()[0]?.session });
+    sent.push({ prompt: argv.at(-1)!, phase: remote(apart ? ownLane : lane), cloud: remote(worker.cloud!.branch), shared: repo.git("--git-dir", repo.origin, "for-each-ref", "--format=%(objectname)", "refs/heads/" + integration), owner: claims()[0]?.session });
     return lostReply ? { text: "", end: "too long" } : { text: "View: https://claude.ai/code/session_Lane\n", end: "enough" };
   } }, { run: async args => {
     messages.push(args[2]!);
@@ -151,7 +152,7 @@ export function cloudLane(lostReply = false, codex = false, apart?: Apart) {
   return { repo, root, shared, crews, rows, claims, remote, sent, deps, messages,
     local: () => launchWorker(root, ["execute", "alpha", "2"], crews, deps),
     launch: (...extra: string[]) => launchWorker(root, ["execute", "alpha", "2", "--cloud", ...extra], crews, deps),
-    fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),
+    fill: (cloudWorkers = 1) => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers })) } }))),
     async tick(from = root) {
       await lookHere(from, runner);
       await sendHere(crews, runner);

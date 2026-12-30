@@ -73,5 +73,5 @@ export function stayLine(waiting: ReturnType<Placing["waiting"]>, { workers, spe
   if (!waiting.length) return undefined;
   const list = waiting.map(({ work, why }) => `${work.spec} ${work.phase} (${why})`).join(", ");
   return workers > 0 ? `Waits for a worker here, because the crew doesn't send it to the cloud by itself: ${list}`
-    : `Needs you: this crew has no workers here, and it doesn't send these to the cloud by itself: ${list}. To build them here: crew start${spec === undefined ? "" : ` --spec ${spec}`} --workers 1`;
+    : `Needs you: this crew has no workers here, and it doesn't send these to the cloud by itself: ${list}. To run them here: crew start${spec === undefined ? "" : ` --spec ${spec}`} --workers 1`;
 }
