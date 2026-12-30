@@ -103,5 +103,19 @@
       },
       "doneIn": "local-first-commands-pr-c"
     }
+  ],
+  "merges": [
+    {
+      "number": 206,
+      "head": "032fcc4d868d781fe7fb69f473b2a12942f7d084",
+      "mergedSha": "0b765872efd5647ba79980fe536cffd3e9966b47",
+      "tasks": [
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5"
+      ]
+    }
   ]
 }
