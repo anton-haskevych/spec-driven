@@ -9,6 +9,9 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/pr/phase-place.ts` | `placeOf`: branch, folder, base and phases of one place | 1 |
 | `skills/spec/tools/trees/own-tree-facts.ts` | Whether a finished setup or check folder still has something that is nowhere else | 1 |
 | `skills/spec/tools/ready/who-runs.ts` | Who runs a kind, here and in the cloud, and the reason when nobody does | 2 |
+| `skills/spec/tools/crew/own-place-landed.ts` | Whether a finished setup or check phase arrived | 2 |
+| `skills/spec/tools/crew/finished-line.ts` | What the overseer hears at its end, with the files that stay | 2 |
+| `skills/spec/tools/crew/needed-code.ts` | Needed code that the folder lacks, for the brief | 2 |
 | `skills/spec/cloud-worker-code.md`, `skills/spec/cloud-worker-without-code.md` | What a cloud worker is told for its kind of work | 7 |
 
 ## Existing files touched
