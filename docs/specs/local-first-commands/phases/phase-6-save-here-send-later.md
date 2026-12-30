@@ -7,7 +7,7 @@ code: true
 
 **Goal:** A plan change is saved in the hub, returns at once and is delivered in the background. Nothing gets lost or applied twice.
 
-**Outcome:** Changing a plan takes about a second instead of minutes. The team sees it within minutes.
+**Outcome:** Changing a plan takes under a second instead of minutes. The team sees it within minutes.
 
 **Files to touch:**
 - `skills/spec/tools/plan/revision/replay.ts` (new) and the rest of the folder
