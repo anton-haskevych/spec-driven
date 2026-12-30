@@ -1,7 +1,7 @@
 {
   "id": "6",
   "title": "Plan changes save here first",
-  "outcome": "Changing a plan takes about a second instead of minutes. If it touches work in progress, the worker and overseer are told and decide. The team sees it within minutes.",
+  "outcome": "Changing a plan takes under a second instead of minutes. The team sees it within minutes.",
   "file": "phases/phase-6-save-here-send-later.md",
   "needs": [],
   "needsMerged": [
