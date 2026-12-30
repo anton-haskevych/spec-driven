@@ -1,6 +1,7 @@
 import { notesForPhase } from "../core/in-flight";
 import { lastPark, parkOf } from "../core/park";
 import type { WorkflowEntry } from "./overview";
+import { chooseJob, type ExecuteJob, type LaunchPurpose } from "./execute-job";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { ReadySet } from "../ready/ready-set";
 import { renderReadySet } from "../ready/render";
@@ -34,7 +35,12 @@ export interface PackInput extends WorkflowEntry {
   lifecycle?: { status: string; stopped: boolean };
   stale?: string;
   managedPhase?: string;
+  // The phase can go on, with this job.
+  onJob?(job: ExecuteJob): void;
   startup?: string;
+  // Of an assigned worker, also when its setup stopped.
+  sentFor?: LaunchPurpose;
+  answerTo?(question: string): string | undefined;
   // Who worked on this before, whose claims could not be checked, and where newer documents come from.
   pickedUp?: readonly string[];
 }
@@ -109,18 +115,22 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
   const holder = input.held.get(state.spec.name + "#" + phase.id);
   const handoffs = worker ? { text: "Other handoffs are available in the saved result if scope expands.", stopped: false }
     : inFlightBlock(state.spec.dir, own, notes.filter(note => !own.includes(note)));
-  if (input.onWorkflow && status === "ready" && !handoffs.stopped && !input.lifecycle?.stopped && !input.stale
-    && !parkOf(notes, phase.id) && hasRequiredInputs(input, phase, references)) {
-    input.onWorkflow("execute");
+  const choice = chooseJob({ phase, ready: status === "ready", ...(worker && { sentFor: input.sentFor ?? {} }) });
+  const conflict = choice && "conflict" in choice ? choice.conflict : undefined;
+  const park = parkOf(notes, phase.id), answer = park && input.answerTo?.(park.question);
+  if (choice && "job" in choice && !handoffs.stopped && !input.lifecycle?.stopped && !input.stale
+    && (!park || answer !== undefined) && hasRequiredInputs(input, phase, references)) {
+    input.onJob?.(choice.job);
   }
   return [
     `${DELIVERY_CHECK} Resolve required gaps before acting.`,
+    ...optionalLine(conflict),
     ...lifecycleLine(input),
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
     ...optionalLine(status === "ready" ? undefined : worker && phase.done
-      ? `All tasks of phase ${phase.id} are done. Do only what your brief asks for, such as the merge back or a review. Without that, stop.` : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
+      ? finishedLine(phase.id, input.sentFor) : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
     ...pickedUpBlock(input),
-    ...parkLine(state, phase.id, worker),
+    ...(answer === undefined ? parkLine(state, phase.id, worker) : [`Saved answer to this phase's open question: "${answer}". Record it with phase unpark before anything else, then build on it.`]),
     ...staleLine(input.stale),
     ...optionalLine(input.settings),
     ...(phase.code ? [] : [EVIDENCE_NOTE]),
@@ -141,6 +151,11 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     handoffs.text,
     `### Doctor\n${doctor}`,
   ].join("\n\n");
+}
+
+function finishedLine(id: string, { review }: LaunchPurpose = {}): string {
+  const sent = review && ` This worker was ${review}.`;
+  return `All tasks of phase ${id} are done.${sent ?? ""} Do only what your brief asks for, such as the merge back or a review. Without that, stop.`;
 }
 
 // No phase could be picked. The work somebody else holds is then what the reader wants to know about.

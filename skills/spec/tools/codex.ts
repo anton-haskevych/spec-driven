@@ -5,6 +5,7 @@ import { reachOf } from "./commands/crew/arriving-worker";
 import { executionDeps } from "./commands/crew/runtime";
 import type { Env } from "./core/env";
 import { findProjectDir } from "./core/spec-folders";
+import type { Workflow } from "./context/overview";
 import { runningPlugin, type CrewDeps } from "./crew/deps";
 import { printsUsage, runForSession } from "./dispatch";
 import { withInstructions } from "./runtime/codex/entry";
@@ -24,9 +25,9 @@ export async function runCodexCommand(argv: readonly string[], project: string, 
   deps ??= executionDeps();
   if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
   if (!isBare) return withCurrentReviewers(await run(command, project, deps, { hold }), command, { project, root, host: "codex" });
-  let mode: string | undefined;
-  const said = await run(command, project, deps, { hold, onWorkflow(selected) { mode = selected; } });
-  return mode ? withInstructions(said, { mode, project, root }) : said;
+  let mode: string | undefined, workflow: Workflow | undefined;
+  const said = await run(command, project, deps, { hold, onWorkflow(selected, chosen) { mode = selected; workflow = chosen; } });
+  return mode ? withInstructions(said, { mode, project, root, workflow }) : said;
 }
 
 // Without a known session no phase and no crew could tell whose command this is.

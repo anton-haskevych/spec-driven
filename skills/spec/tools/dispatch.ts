@@ -7,6 +7,8 @@ import { withUpkeepNotice } from "./plan/upkeep-notice";
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import { crewAction } from "./crew/crew-actions";
+import { sentElsewhere } from "./crew/assignment";
+import type { Worker } from "./crew/rules/crews";
 import type { CrewDeps } from "./crew/deps";
 import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
@@ -69,6 +71,10 @@ export interface CommandDeps extends CrewsAtHand, Dispatched, WorkflowEntry {
 
 const always = () => true;
 
+const sentElsewhereLine = ({ spec, target, state }: Worker) => state === "ended"
+  ? `Stop: this session worked for a crew on ${spec} ${target}, and that launch is over. Change nothing and hand off.`
+  : `Stop: a crew sent this session for ${spec} ${target}. Ask for exactly that: execute ${spec} ${target}.`;
+
 export const COMMANDS: Record<string, Command> = {
   doctor: { usage: DOCTOR_USAGE, run: (dir, args) => doctorCommand(dir, args) },
   context: {
@@ -77,11 +83,13 @@ export const COMMANDS: Record<string, Command> = {
     async run(dir, args, given) {
       const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
       const isPersons = !assignment && CONTINUING_MODES.has(request.mode);
+      const own = ownSessionId(given.deps?.env ?? process.env);
+      const sent = request.mode === "execute" && !assignment && own ? sentElsewhere(given.crews?.store.read().workers ?? [], own, request) : undefined;
       if (isPersons) await releaseLeftClaims(dir, given);
-      const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: given.onWorkflow, ...(assignment && { worker: assignment }) });
+      const pack = await contextPack(dir, request, { ...systemContextDeps(), onWorkflow: sent ? undefined : given.onWorkflow, ...(assignment && { worker: assignment }) });
       const project = given.crews?.project ?? (given.deps && request.name && projectHere(gitAt(dir,given.deps.runner))?.project);
       const notices = project && request.name ? documentNotice(project,request.name) : [];
-      const text = [pack, ...pack && isPersons ? keptForPerson(dir,given) : [], ...notices].join("\n");
+      const text = [...sent ? [sentElsewhereLine(sent)] : [], pack, ...pack && isPersons ? keptForPerson(dir,given) : [], ...notices].join("\n");
       return !assignment && pack.includes("</spec-pack>") ? withUpkeepNotice(text, dir, given.deps ?? executionDeps()) : text;
     },
   },

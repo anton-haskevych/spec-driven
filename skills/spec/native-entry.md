@@ -13,7 +13,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts <skill-name> "<request>"
 bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 ```
 
-- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For a review it holds the whole procedure.
+- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For a review and for a phase it holds the whole procedure of that job.
 - **Then type commands.** Wherever a mode file says `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts X`, run `codex.ts X`. Every command of `spec.ts` works, with the same rules and the same answers. Read the answer even on exit zero.
 - **Keep the request in front when you babysit**, exactly as it was given: `codex.ts spec "babysit <spec> <group> hold" -- pr merge <n>`. The word `hold` in it stops a merge.
 - **A package revision** (`sha256:…`) that you were given goes after the request, or into `--revision`. Another package than that refuses. Without one, leave it out.
@@ -70,7 +70,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <assi
 
 If startup says the start isn't confirmed yet, check again in a moment. Follow the verified request:
 
-- **Phase** (`execute`) follows [Crew worker](execute.md#crew-worker) with `codex.ts <command>`. Wait for every helper and terminal you started before handoff. Leave the PR to the overseer.
+- **Phase** (`execute`) follows the procedure in the answer, [worker rules](references/worker.md) first, with `codex.ts <command>`. It fits what you were sent for: code, only the merge back, or a review's corrections. An answer without one is a stop: hand off what it says. Wait for every helper and terminal you started before handoff. Leave the PR to the overseer.
 - **PR group** (`babysit`) follows [babysit.md](babysit.md). For every operation keep `codex.ts spec "<request>" <revision> -- <command>` including any `hold`. On a verified wake use the supplied continuation prefix, which may name a newer package.
 
 A message that resumes or steers you grants no new approval. Keep the original thread, folder, assignment and hold.
