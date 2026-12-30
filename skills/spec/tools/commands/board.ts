@@ -8,7 +8,7 @@ import { displayBoard } from "./display-board";
 import { LANES, renderBoard, type Lane } from "../board/render";
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
-import { systemAsyncRunner, systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
 
 export const BOARD_USAGE = "board [focus|flight|ready|noCode|blocked|you] [--who <name|me>] [--for <name|me> [--keep <spec>]] [--json] [--local]";
@@ -30,8 +30,8 @@ export interface BoardArgs {
   local: boolean;
 }
 
-export function systemBoardDeps(): BoardDeps {
-  return { codexReader: codexSessions, runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), now: new Date(), env: process.env };
+export function systemBoardDeps(runner: Runner = systemRunner): BoardDeps {
+  return { codexReader: codexSessions, runner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), now: new Date(), env: process.env };
 }
 
 export async function boardCommand(projectDir: string, args: readonly string[], deps: BoardDeps = systemBoardDeps()): Promise<string> {

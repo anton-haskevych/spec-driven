@@ -34,7 +34,7 @@ import { existingPlanRefusal } from "../context/existing-plan";
 import { withoutContext } from "../context/without-context";
 import type { PhaseWorkflow, WorkflowEntry } from "../context/overview";
 import { specsInPlay } from "../context/infer-spec";
-import { systemAsyncRunner, systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { claimEvidence } from "../crew/claim-evidence";
 import { systemCrewDeps } from "../crew/deps";
@@ -83,13 +83,13 @@ export interface ContextDeps extends PlanReadDeps, WorkflowEntry {
   sentWithHold?: boolean;
 }
 
-export function systemContextDeps(): ContextDeps {
+export function systemContextDeps(runner: Runner = systemRunner): ContextDeps {
   return {
-    runner: systemRunner,
-    readHeld: (projectDir) => heldByOthers(projectDir, { runner: systemRunner, claudeHome: defaultClaudeHome(), env: process.env,
+    runner,
+    readHeld: (projectDir) => heldByOthers(projectDir, { runner, claudeHome: defaultClaudeHome(), env: process.env,
       evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts, overseerChat), commonDir, claims) }),
     readClaimsHere: systemClaimsHere,
-    origin: systemOriginReads(systemRunner, systemAsyncRunner),
+    origin: systemOriginReads(runner, systemAsyncRunner),
     env: process.env,
   };
 }

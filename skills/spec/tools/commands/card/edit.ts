@@ -21,7 +21,7 @@ export async function updateCard(projectDir: string, args: readonly string[], de
   const flags = cardFlags(args);
   const id = flags?.positionals[0];
   if (!flags || flags.positionals.length !== 1 || !id) return `usage: ${usage}`;
-  const fields = fieldsOf(flags, loadSettings(projectDir).board.people);
+  const fields = fieldsOf(flags, loadSettings(projectDir, deps.runner).board.people);
   if (typeof fields === "string") return refusedLine("update", fields);
   const { work } = flags.values;
   if (work !== undefined && !isCardWork(work)) return refusedLine("update", workRefusal(work));

@@ -98,7 +98,7 @@ function unpublished(root: string, spec: string, { plans, base }: BoardInputs): 
 }
 
 function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: Reads): CrewRun {
-  const { workers, babysitters } = loadSettings(root).crew;
+  const { workers, babysitters } = loadSettings(root, deps.runner).crew;
   return { id: "not started", project, commonDir, spec, runner: boardMe(root, deps.runner) ?? "", state: "running", workers, babysitters, startedAt: deps.now().getTime() };
 }
 
