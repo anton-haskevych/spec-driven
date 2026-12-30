@@ -8,6 +8,9 @@ Load-bearing files this spec depends on or introduces.
 |------|------|-------|
 | `lint/one-way-out.ts` | The lint rule that names the one allowed path | 2 |
 | `lint/exceptions.json` | What may still go around it, with counts | 2 |
+| `skills/spec/tools/core/remote-git.ts` | `RemoteGit`: push, fetch and listRefs, each with a time limit | 2 |
+| `skills/spec/tools/core/local-verbs.ts` | The Git words that stay in this clone, for the type and the rule | 2 |
+| `skills/spec/tools/tests/one-way-out.test.ts` | Follows commands through their helpers | 2 |
 | `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
 | `skills/spec/tools/commands/crew/send-before-start.ts` | Sends what a start depends on | 5 |
 | `skills/spec/tools/plan/revision/replay.ts` | A saved revision becomes a plan change again | 6 |
