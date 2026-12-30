@@ -1,6 +1,6 @@
 # Exercise · phase 2, real authors on both hosts
 
-Fixture `public-catalog`, isolated copies, one run each, so these are single observations and no rates. Claude Code with its default model through the real plugin entry. Codex `gpt-6.3-astra` read `SKILL.md` from the copy, because no plugin was installed there. No board: the projects had no remote. No run opened a path in this repository.
+Fixture `public-catalog`, isolated copies, one run each, so these are single observations and no rates. Claude Code with its default model through the real plugin entry. Codex `gpt-6.3-astra` read `SKILL.md` from the copy, because no plugin was installed there. No board: the projects had no remote. No run opened a path in this repository. The person's global instructions loaded in every run, the control included. They say nothing about the catalog.
 
 Facts by number as in the fixture's `expected.md`. “Spec” means anywhere in the written files, “phase” means that the phase that needs it says so itself.
 
