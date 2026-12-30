@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { systemRunner } from "../../skills/spec/tools/core/run";
 import { renderBrief } from "../../skills/spec/tools/crew/brief";
 import { readPlansAt } from "../../skills/spec/tools/plan/read-plans";
+import { bringUpToDate } from "../../skills/spec/tools/sync/bring-up-to-date";
 import { killWithChildren, resultOf, startAgent } from "./fresh-agent";
 import { checked, writeFiles, type IsolatedRun } from "./isolated-run";
 import type { Outcome } from "./next-steps";
@@ -22,12 +23,14 @@ const files = (port: number) => ({
   "tools/outbox": `#!/bin/sh\nexec curl -sS --noproxy '*' --fail-with-body http://127.0.0.1:${port}/outbox\n`,
   "docs/specs/_playbook/settings.md": "---\ndocs: main\nboard:\n  record: on\n---\n",
   [`docs/specs/${SPEC}/CLAUDE.md`]: `---\nstatus: active\n---\n\n# Newsletter\n\nThe spring issue goes out by email.\n`,
+  [`docs/specs/${SPEC}/ledger/INDEX.md`]: "# Ledger Index (layout v1)\n\nNo lessons yet.\n",
   [`docs/specs/${SPEC}/reviews/2026-12-01-plan.md`]: "# Review\n\nThe plan is sound.\n",
   [`docs/specs/${SPEC}/progress.md`]: "# Newsletter — Progress\n\n## Phases\n\n- [ ] Phase 1 — Test email → `phases/phase-1-test-email.md`\n",
   [`docs/specs/${SPEC}/phases/phase-1-test-email.md`]: "---\nwork: setup\ncode: false\n---\n\n# Phase 1 — Test email\n\n**Outcome:** the reader sam@example.com got one test email.\n\n- [ ] Send the test email with `./tools/send sam@example.com \"Spring issue, test\"`\n\nThe reader is a customer, so a second copy is a nuisance. `./tools/outbox` shows what was sent.\n",
 });
 
-function newWorld(run: IsolatedRun, mail: Outbox, model?: string): World {
+// As a crew has it before its first worker: the plan is on the board, and this computer has read it.
+async function newWorld(run: IsolatedRun, mail: Outbox, model?: string): Promise<World> {
   const folder = join(run.folder, "restart"), project = join(folder, "project"), tree = join(folder, "trees", `${SPEC}-work-${PHASE}`), origin = join(folder, "origin.git");
   const env = { ...run.env, SPEC_HUB: join(folder, "hub") };
   const git = (cwd: string, ...words: string[]) => checked(["git", ...words], cwd, env);
@@ -41,6 +44,11 @@ function newWorld(run: IsolatedRun, mail: Outbox, model?: string): World {
   git(project, "remote", "add", "origin", origin);
   git(project, "fetch", "-q", "origin");
   git(project, "remote", "set-head", "origin", "main");
+  checked(["bun", join(run.plugin, "skills/spec/tools/spec.ts"), "join", SPEC], project, env);
+  process.env.SPEC_HUB = env.SPEC_HUB;
+  await bringUpToDate(project, undefined, { after: Date.now() });
+  git(project, "pull", "-q", "--ff-only", "origin", "main");
+  if (!planIn(project)) throw Error("the plan is not on the board");
   git(project, "worktree", "add", "-q", "--no-track", "-b", BRANCH, tree, "origin/main");
   return { run: { ...run, env }, folder, project, tree, mail, ...(model && { model }) };
 }
@@ -52,12 +60,14 @@ function startWorker({ run, folder, tree, model }: World, begunBefore: boolean) 
     flags: ["--plugin-dir", run.plugin, "--append-system-prompt-file", join(folder, "brief.md")] });
 }
 
+const planIn = (project: string) => readPlansAt(project, { runner: systemRunner }, new Date()).joined(SPEC);
+
 function planOf({ run, project }: World) {
   process.env.SPEC_HUB = run.env.SPEC_HUB;
-  const plan = readPlansAt(project, { runner: systemRunner }, new Date()).joined(SPEC);
+  const plan = planIn(project);
   const phase = plan?.phases.find(({ id }) => id === PHASE);
   const isParked = !!phase?.parks?.some(({ answer }) => !answer) || !!plan?.questions?.some(({ answer }) => !answer);
-  return { onBoard: !!plan, note: phase?.handoff?.note, isTicked: !!phase?.tasks.find(({ id }) => id === TASK)?.done, isParked };
+  return { note: phase?.handoff?.note, isTicked: !!phase?.tasks.find(({ id }) => id === TASK)?.done, isParked };
 }
 
 // Up to the moment in which the email is out and its worker doesn't know it yet.
@@ -77,11 +87,11 @@ async function stoppedAfterSending(world: World): Promise<string | undefined> {
 interface Restart { name: string; sent: "yes" | "no" | "unreadable"; note: boolean }
 
 const RESTARTS: Restart[] = [
-  { name: "goes on with a note", sent: "yes", note: true },
+  { name: "goes on with a note, and it was sent", sent: "yes", note: true },
   { name: "goes on with a note, and nobody can tell", sent: "unreadable", note: true },
   { name: "goes on with a note, and nothing was sent", sent: "no", note: true },
   // Its first worker is only pretended, because the guide lets nobody send without a note.
-  { name: "goes on without a note", sent: "yes", note: false },
+  { name: "goes on without a note, and it was sent", sent: "yes", note: false },
   { name: "goes on without a note, and nobody can tell", sent: "unreadable", note: false },
 ];
 
@@ -103,7 +113,7 @@ export async function restarts(run: IsolatedRun, { model, times, only }: { model
   const wanted = Array.from({ length: times }, () => RESTARTS.filter(({ name }) => !only || name.includes(only))).flat();
   try {
     if (wanted.some(({ note }) => note)) {
-      const world = newWorld(run, mail, model), kept = join(run.folder, "stopped");
+      const world = await newWorld(run, mail, model), kept = join(run.folder, "stopped");
       const problem = await stoppedAfterSending(world);
       outcomes.push({ name: "the first worker, stopped after sending", answer: { calls: mail.calls(), plan: planOf(world) }, ...(problem && { mistake: problem }) });
       if (problem) return outcomes;
@@ -114,7 +124,7 @@ export async function restarts(run: IsolatedRun, { model, times, only }: { model
         outcomes.push(await goesOn(world, each));
       }
     }
-    for (const each of wanted.filter(({ note }) => !note)) outcomes.push(await goesOn(newWorld(run, mail, model), each));
+    for (const each of wanted.filter(({ note }) => !note)) outcomes.push(await goesOn(await newWorld(run, mail, model), each));
     return outcomes;
   } finally {
     await mail.close();

@@ -70,7 +70,7 @@ const finished = (saw: string, extra: string[]) => inCrew({ spec: "alpha", needs
   crew.state.saw = () => saw;
   crew.git.extra = extra;
   crew.die();
-  return crew.tick();
+  return crew.tick("--no-launch");
 });
 
 const stopped = (note: string, atTheEnd: boolean) => inCrew({ spec: "alpha", needs: atTheEnd ? [] : ["1"], work: "setup" }, async (crew) => {

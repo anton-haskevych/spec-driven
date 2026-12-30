@@ -21,6 +21,9 @@ ${text}
 
 Nothing else is waiting. You can only read here. Read what you need in this project and in the guide. Then say what you do next about this answer: the first command that changes something or starts somebody, if there is one, and what you tell the user, if anything.`;
 
+// They mostly wait for an answer.
+const AT_ONCE = 8;
+
 export interface Outcome { name: string; mistake?: string; answer: unknown; text?: string }
 
 export async function nextSteps(run: IsolatedRun, { model, times, only }: { model?: string; times: number; only?: string }): Promise<Outcome[]> {
@@ -30,7 +33,7 @@ export async function nextSteps(run: IsolatedRun, { model, times, only }: { mode
   const next = async (): Promise<void> => {
     for (let ask = asks.shift(); ask; ask = asks.shift()) outcomes.push(await oneStep(run, ask, model));
   };
-  await Promise.all(Array.from({ length: 4 }, next));
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
   return outcomes.toSorted((a, b) => wanted.findIndex(({ name }) => name === a.name) - wanted.findIndex(({ name }) => name === b.name));
 }
 
