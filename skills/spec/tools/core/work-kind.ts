@@ -7,6 +7,11 @@ export function isWorkKind(value: unknown): value is WorkKind {
 
 export const isCode = (kind: WorkKind): boolean => kind === "code";
 
+// Work that ships nothing has a branch and folder of its own. Design and asks stay where the next code phase finds them.
+const WORKS_APART: Record<WorkKind, boolean> = { design: false, code: false, setup: true, check: true, ask: false };
+
+export const worksApart = ({ work }: { work?: WorkKind }): boolean => work !== undefined && WORKS_APART[work];
+
 export function readWork(work: unknown, code: boolean): { work?: WorkKind; code: boolean } {
   return isWorkKind(work) ? { work, code: isCode(work) } : { code };
 }

@@ -2,8 +2,11 @@ import { laneOf } from "./lane";
 export { laneOf } from "./lane";
 import type { Result } from "../core/result";
 import type { PhaseState, SpecState } from "../core/spec-state";
+import { worksApart } from "../core/work-kind";
 import { deliveryBranch, prBranch } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP, isFinalPrGroup } from "../plan/docs/default-pr-group";
+import { waitsForRelease } from "../plan/docs/release-checks";
+import { workTreeName, type TreeName } from "../trees/naming";
 import { shipsAloneIn } from "../plan/docs/spec-branch-rules";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 
@@ -48,6 +51,11 @@ export interface GroupLayout {
   phases: PhaseState[];
 }
 
+// Where a setup or check phase works. It never ships, so no group and no PR knows it.
+export interface OwnPlace extends TreeName {
+  base: GroupBase;
+}
+
 // The one answer to "which branch, which base, ships alone?" (ledger: principle-one-spec-layout).
 // In spec-branch mode every lane is cut from feat/<spec>, which group `default` names and the final PR ships.
 export interface SpecLayout {
@@ -56,6 +64,8 @@ export interface SpecLayout {
   groups: Map<string, GroupLayout>;
   // Open code phases with no pr: in a spec that has groups: they have no lane.
   ungrouped: PhaseState[];
+  // By phase id, finished ones too: their folders still have to go.
+  ownPlaces: ReadonlyMap<string, OwnPlace>;
   finalPr?: { head: string; phases: PhaseState[] };
 }
 
@@ -67,7 +77,7 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
   const ungrouped = named.length === 0 ? [] : state.phases.filter((phase) => phase.code && !phase.done && phase.edges.pr === undefined);
   if (!specBranch || named.length === 0) {
     const groups = new Map(prGroups(state).map((group) => [group.name ?? DEFAULT_PR_GROUP, layoutOf(spec, group.name ?? DEFAULT_PR_GROUP, DEFAULT_BASE, false, group.phases)]));
-    return { spec, mode: "per-group", groups, ungrouped };
+    return { spec, mode: "per-group", groups, ungrouped, ownPlaces: ownPlacesOf(state, DEFAULT_BASE) };
   }
   const head = deliveryBranch(spec, specBranch);
   const groups = new Map(
@@ -79,7 +89,13 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
   );
   const lanePhases = [...groups.values()].filter((group) => !group.shipsAlone).flatMap((group) => group.phases);
   const finalPr = { head, phases: state.phases.filter((phase) => lanePhases.includes(phase)) };
-  return { spec, mode: "spec-branch", groups, ungrouped, finalPr };
+  return { spec, mode: "spec-branch", groups, ungrouped, ownPlaces: ownPlacesOf(state, { kind: "spec-branch", branch: head }), finalPr };
+}
+
+// What waits for a merge or a deployment looks at what is on the default branch by then.
+function ownPlacesOf(state: SpecState, shared: GroupBase): SpecLayout["ownPlaces"] {
+  return new Map(state.phases.filter(worksApart).map((phase) =>
+    [phase.id, { ...workTreeName(state.spec.name, phase.id), base: waitsForRelease(phase.edges) ? DEFAULT_BASE : shared }]));
 }
 
 // The one group-to-branch lookup: `default` is feat/<spec>, never treeName's feat/<spec>-pr-default.
@@ -106,10 +122,15 @@ export function laneSpecBranch(layout: SpecLayout, branch: string): string | und
 // The branch a group's new tree is cut from: feat/<spec> for a lane and for the final PR itself (whose tree only ever
 // takes over origin/feat/<spec>), else the default branch.
 export function baseBranchOf(layout: SpecLayout | undefined, group: string | undefined, defaultBranch: string): string {
-  if (layout?.finalPr && isFinalPrGroup(layout, group)) return layout.finalPr.head;
-  const base = layout?.groups.get(group ?? DEFAULT_PR_GROUP)?.base;
-  return base?.kind === "spec-branch" ? base.branch : defaultBranch;
+  return branchOfBase(groupBase(layout, group), defaultBranch);
 }
+
+export function groupBase(layout: SpecLayout | undefined, group: string | undefined): GroupBase {
+  if (layout?.finalPr && isFinalPrGroup(layout, group)) return { kind: "spec-branch", branch: layout.finalPr.head };
+  return layout?.groups.get(group ?? DEFAULT_PR_GROUP)?.base ?? DEFAULT_BASE;
+}
+
+export const branchOfBase = (base: GroupBase, defaultBranch: string): string => base.kind === "spec-branch" ? base.branch : defaultBranch;
 
 function layoutOf(spec: string, group: string, base: GroupBase, shipsAlone: boolean, phases: PhaseState[]): GroupLayout {
   return { branch: prBranch(spec, group), base, shipsAlone, phases };

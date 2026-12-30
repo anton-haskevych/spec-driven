@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import type { PhaseEdges } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { baseBranchOf, branchOf, groupBranch, laneOf, phasesOnBranch, pickGroup, specLayout } from "../pr/groups";
+import type { WorkKind } from "../core/work-kind";
+import { baseBranchOf, branchOf, groupBranch, laneOf, phasesOnBranch, pickGroup, specLayout, type SpecLayout } from "../pr/groups";
 import { isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { prTreeName } from "../plan/docs/pr-doc";
+import { placeOf } from "../pr/phase-place";
 import { phaseEdges, phaseState } from "./factories";
 
 function spec(phases: PhaseState[]): SpecState {
@@ -148,5 +151,37 @@ describe("prTreeName", () => {
   test("default is the spec's own tree, never feat/<spec>-pr-default", () => {
     expect(prTreeName("x", "default")).toEqual({ branch: "feat/x", folder: "x" });
     expect(prTreeName("x", "B")).toEqual({ branch: "feat/x-pr-b", folder: "x-pr-b" });
+  });
+});
+
+describe("placeOf", () => {
+  const waiting = (id: string, work: WorkKind, edges: Partial<PhaseEdges>) => phaseState({ id, code: false, work, edges: phaseEdges({ declared: true, ...edges }) });
+  const phases = [grouped("1", undefined), grouped("2", undefined, { code: false }), grouped("3", undefined, { code: false, work: "ask" }), grouped("4", "A"),
+    waiting("7", "setup", {}), waiting("9.10", "check", { needsMerged: ["1"] }), waiting("2b-pre", "check", { needsDeployed: ["1"] }),
+    { ...waiting("8", "setup", { pr: "A" }), done: true }];
+  const state = spec(phases);
+  const placed = (id: string, layout?: SpecLayout) => {
+    const { name, base, phases: sharing } = placeOf(state, layout, phases.find((phase) => phase.id === id)!);
+    return [name.branch, name.folder, base.kind === "default" ? "main" : base.branch, sharing.join(" ")];
+  };
+
+  test.each([
+    ["a spec without a shared branch", specLayout(state), "main"],
+    ["a spec with one", specLayout(state, { cutFrom: "abc", shipAlone: [] }), "feat/x"],
+    ["a spec whose shared branch was cut again", specLayout(state, { cutFrom: "a".repeat(40), shipAlone: [], isolated: true }), "crew/x-aaaaaaaaaaaa"],
+  ])("in %s setup and checks have a place each, and code keeps its own without them", (_name, layout, shared) => {
+    expect(placed("7", layout)).toEqual(["work/x/7", "x-work-7", shared, "7"]);
+    expect(placed("9.10", layout)).toEqual(["work/x/9.10", "x-work-9.10", "main", "9.10"]);
+    expect(placed("2b-pre", layout)).toEqual(["work/x/2b-pre", "x-work-2b-pre", "main", "2b-pre"]);
+    expect(placed("8", layout)).toEqual(["work/x/8", "x-work-8", shared, "8"]);
+    expect(placed("1", layout)).toEqual(["feat/x", "x", "main", "1 2 3"]);
+    expect(placed("4", layout)).toEqual(["feat/x-pr-a", "x-pr-a", shared, "4"]);
+    // Nothing that ships knows them.
+    expect([...layout.groups.values()].flatMap((group) => ids(group.phases)!).filter((id) => !["1", "4"].includes(id))).toEqual([]);
+  });
+
+  test("a phase that the layout doesn't know yet never falls back to the spec's branch", () => {
+    expect(placed("7", specLayout(spec([])))).toEqual(["work/x/7", "x-work-7", "main", "7"]);
+    expect(placed("7", undefined)).toEqual(["work/x/7", "x-work-7", "main", "7"]);
   });
 });
