@@ -19,7 +19,7 @@ import { hubFolder, valueOf } from "./hub-fixture";
 import { ALPHA_PHASES, joinedRepo, recordPhase } from "./joined-repo";
 import { sendsHere } from "./send-here";
 import { cannedGh } from "./stub-runner";
-import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, movedPhase, phase } from "./cloud-lane";
+import { arrival, captureCodex, changeAtCut, cloudLane, existingLane, integration, lane, mainMovesWhileRead, movedPhase, phase } from "./cloud-lane";
 import "./dependent-cloud";
 const REAL_GIT_MS = 30_000, LANE = "feat/alpha";
 const SAID = "Created cloud session: alpha\nView: https://claude.ai/code/session_01AbC?from=cli&m=0\n";
@@ -64,16 +64,29 @@ for (const recreate of [false, true]) test(`a ${recreate ? "recreated" : "reused
   expect(it.sent).toMatchObject([{ cloud: base, phase: base, shared }]);
   expect(it.remote(integration)).toBe(shared);
 }, REAL_GIT_MS);
-test("a dirty or conflicting lane stays recoverable without moving either published branch", async () => {
+test("a dirty lane is refused, and one that conflicts with main starts with the merge left to its worker", async () => {
   using it = cloudLane();
   const folder = existingLane(it), shared = it.remote(integration), published = it.remote(lane);
   folder.write("prerequisite", "local");
   expect(await it.launch()).toContain("unsaved edits");
   folder.commitAll("local prerequisite");
-  const local = folder.git("rev-parse", "HEAD");
-  expect(await it.launch()).toContain("Conflicts in prerequisite");
-  expect([folder.git("status", "--porcelain"), folder.git("rev-parse", "HEAD"), it.remote(lane), it.remote(integration)]).toEqual(["", local, published, shared]);
-  expect([it.sent, it.claims()]).toEqual([[], []]);
+  const local = folder.git("rev-parse", "HEAD"), result = await it.launch();
+  expect(it.sent, result).toHaveLength(1);
+  const { cloud: base, prompt } = it.sent[0]!;
+  for (const tip of [local, published, shared]) expect(it.repo.git("merge-base", tip, base)).toBe(tip);
+  expect(it.repo.git("merge-base", it.remote("main"), base)).not.toBe(it.remote("main"));
+  expect([it.repo.git("show", base + ":prerequisite"), folder.git("status", "--porcelain"), it.remote(integration)]).toEqual(["local", "", shared]);
+  for (const part of ["Merge main first", "`prerequisite`", "build on the new prerequisite"]) expect(prompt).toContain(part);
+}, REAL_GIT_MS);
+
+test("main can move while it is read and again before the cut", async () => {
+  using it = cloudLane();
+  const read = mainMovesWhileRead(it);
+  changeAtCut(it, "main");
+  const result = await it.launch();
+  expect(it.sent, result).toHaveLength(1);
+  expect(it.repo.git("merge-base", read(), it.sent[0]!.cloud)).toBe(read());
+  expect(it.remote("main")).not.toBe(read());
 }, REAL_GIT_MS);
 
 for (const change of ["owner", "integration", "unreadable"] as const) test(`cloud dispatch stops on a late change: ${change}`, async () => {
@@ -87,13 +100,14 @@ for (const change of ["owner", "integration", "unreadable"] as const) test(`clou
   if (change === "owner") expect(it.repo.git("--git-dir", it.repo.origin, "log", "-1", "--format=%B", "refs/spec-claims/alpha/2")).toContain("new-owner");
 }, REAL_GIT_MS);
 
-test("missing phase text in a committed lane prevents dispatch", async () => {
+test("a phase whose text is not in the lane starts with the text of this computer", async () => {
   using it = cloudLane();
   const folder = it.repo.addWorktree("existing", lane);
   folder.git("rm", "-q", phase);
   folder.commitAll("remove phase text");
-  expect(await it.launch()).toContain("can't be read");
-  expect([it.sent, it.claims()]).toEqual([[], []]);
+  it.repo.write(phase, "# Phase 2\n\n**Goal:** written here and not published.\n");
+  const result = await it.launch();
+  expect(it.sent, result).toMatchObject([{ prompt: expect.stringContaining("written here and not published") }]);
 }, REAL_GIT_MS);
 
 test("deliberate retry after withdrawal keeps one claim and reconciles a lost reply on its own branch", async () => {
@@ -205,10 +219,11 @@ describe("a phase goes to Claude's cloud (real git)", () => {
     terminal = async () => ({ text: SAID, end: "enough" });
     folder.write("src/begun.ts", "begun\n");
     folder.commitAll("begun here");
-    const base = folder.git("rev-parse", "HEAD");
+    const begun = folder.git("rev-parse", "HEAD");
     repo.git("-C", seat, "reset", "-q", "--hard", "main");
     expect(await launchWorker(seat, ["execute", "alpha", "2", "--cloud", "--note", "Look in src/b.ts"], crews, deps)).toBe("In the cloud: alpha 2 · Claude Code (cloud) · https://claude.ai/code/session_01AbC\nWeekly Claude limit: not known");
-    const row = cloudRows().at(-1)!, branch = row.cloud!.branch;
+    const row = cloudRows().at(-1)!, branch = row.cloud!.branch, base = folder.git("rev-parse", "HEAD");
+    for (const tip of [begun, repo.git("rev-parse", "main")]) expect(repo.git("merge-base", tip, base)).toBe(tip);
     expect(row).toMatchObject({ state: "started", host: "claude", cwd: realpathSync(folder.dir), branch: LANE, cloud: { base, session: "session_01AbC" } });
     expect(row.slot).toBeUndefined();
     expect(valueOf(claimsOf(crews.hub, crews.project))).toMatchObject([{ spec: "alpha", phase: "2", session: row.session, cwd: row.cwd }]);

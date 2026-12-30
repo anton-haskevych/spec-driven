@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { takeCommand } from "../commands/take-claim";
 import { gitAt } from "../core/git";
 import { readPlansAt } from "../plan/read-plans";
+import { placeWorker } from "../crew/prepare-worker";
 import { phaseProgress } from "../crew/worker-progress";
 import { joinedCheckout } from "./command-deps";
 import { crewInHub } from "./crew-in-hub";
@@ -48,5 +49,21 @@ test.each(["reopen", "other task", "checkout", "review"])("the first assigned cl
     if (change === "review") expect(outcome).toContain("review");
     if (change === "checkout") expect(outcome).toContain("checkout changed");
     if (change === "reopen") expect(outcome).toContain("needs beta#1");
+  } finally { f.cleanup(); }
+});
+
+test("a worker is sent with the phase as its claim finds it on the board, whatever is unsent", async () => {
+  const f = await crewInHub();
+  try {
+    const { seams, runner } = joinedCheckout(f.tree, [phaseDoc({ pr: "A" })]);
+    const ports = seams.recordPorts!(gitAt(f.root, runner))!;
+    const unsent = { id: 1, command: "park", args: { spec: "alpha", phase: "1", question: "Which one?", at: "2026-12-29T00:00:00Z" }, commonDir: f.common, marker: "m1", madeAt: 0, held: false };
+    const deps = { ...f.deps, runner, seams: { recordPorts: () => ({ ...ports, read: { ...ports.read, unsent: () => [unsent] } }) } };
+    const { run } = runner;
+    runner.run = (args, options) => args.join(" ") === "git rev-parse HEAD" ? f.deps.runner.run(args, options) : run(args, options);
+    const plans = readPlansAt(f.root, deps, f.deps.now());
+    expect(phaseProgress(plans, "alpha", "1")).not.toBe(phaseProgress(plans.published!, "alpha", "1"));
+    const placed = await placeWorker(deps, { kind: "execute", spec: "alpha", target: "1", host: "claude", runner: "anton" }, async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha-pr-a", path: f.root } }));
+    expect(placed).toMatchObject({ ok: true, value: { progress: phaseProgress(plans.published!, "alpha", "1") } });
   } finally { f.cleanup(); }
 });

@@ -49,8 +49,8 @@ function freeCheckout(root: string, runner: Runner, state: SpecState, { branch, 
 async function verified(root: string, runner: Runner, worker: Assignment, plans: PlanSource, state: SpecState, phase: PhaseState) {
   const name = state.spec.name;
   if (!worker.ofSpecCrew || worker.cwd !== root || worker.phase !== phase.id || worker.spec !== name
-    || !worker.progress || plans.record.kind !== "read" || !plans.record.live || plans.pending
-    || worker.progress !== phaseProgress(plans, name, phase.id)) return false;
+    || !worker.progress || plans.record.kind !== "read" || !plans.record.live
+    || worker.progress !== phaseProgress(plans.published ?? plans, name, phase.id)) return false;
   const spec = plans.joined(name)?.spec;
   if (!spec?.specBranch || !isOffered(spec.owner, worker.person)) return false;
   const layout = specLayout(state, spec.specBranch);

@@ -45,9 +45,12 @@ export function publication(rows: readonly UnsentChange[], spec: string, view: R
   if (!first) return { kind: "clear", exempt };
   const tick = tickOf(first);
   const what = tick ? "task " + tick.task : first.command;
-  const text = `unpublished board change #${first.id} (${what})${errorOf(first)}`;
+  const text = `unpublished board change #${first.id} (${what})${errorOf(first)}. It is sent by itself`;
   return { kind: "pending", changes, hold: { action: "wait", text } };
 }
+
+// Those that nobody can simply send, for whoever only looks.
+export const stuckOn = (rows: readonly UnsentChange[], view: RecordView) => rows.filter(row => row.held || deniedOn(row, view));
 
 function releaseWaits(rows: UnsentChange[], spec: string, view: RecordView) {
   const exempt = new Set<string>();

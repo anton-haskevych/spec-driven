@@ -3,7 +3,6 @@ import { ownerOf } from "../core/people";
 import type { SpecNode } from "../graph/nodes";
 import type { PlanSource } from "../plan/read-plans";
 import { requirements } from "../ready/refs";
-import { shareFiles } from "../ready/ready-set";
 import { phaseProgress } from "./worker-progress";
 
 interface World {
@@ -28,9 +27,8 @@ export function startFacts(world: World, { spec, phase }: { spec: string; phase:
       return { spec, id, until, met, merges, deployed };
     });
   });
-  const shared = state.phases.filter(p => shareFiles(target, p)).map(p => p.id);
   const progress = plans && phaseProgress(plans, spec, phase);
-  return { owner: ownerOf(node.meta), base: node.specBranch, edges: target.edges, progress, shared, producers };
+  return { owner: ownerOf(node.meta), base: node.specBranch, edges: target.edges, progress, producers };
 }
 
 export type StartFacts = NonNullable<ReturnType<typeof startFacts>>;
