@@ -14,5 +14,5 @@ B starts once A is on main. Phase 5 has no code and can run at any time. Bump th
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] Group A: the agent test of phase 4, once
+- [ ] Group A: the agent test of phase 4, once: `bun scripts/agent-test.ts --model <the overseers' model>`. Again only when a message or a guide it follows changed
 - [ ] Group B: `bun test ./skills/spec/tools/tests/cloud-launch.git.test.ts`, because the way home is Git
