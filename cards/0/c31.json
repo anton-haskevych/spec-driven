@@ -1,11 +1,16 @@
 {
   "id": "c31",
   "title": "Owner Split Spec",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [],
   "coveredBy": [
     "owner-split"
   ],
-  "createdAt": "2026-12-26T09:16:35-08:00"
+  "createdAt": "2026-12-26T09:16:35-08:00",
+  "closed": {
+    "at": "2026-12-30T02:11:06-08:00",
+    "by": "anton-haskevych",
+    "why": "owner-split done: PR #31 on main, all 4 phases ticked"
+  }
 }
