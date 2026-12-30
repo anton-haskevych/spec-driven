@@ -40,7 +40,21 @@
     {
       "id": "5a.1",
       "text": "Save a plan change also when nobody can tell who works on its phases",
-      "done": false
+      "done": true,
+      "evidence": "f14ef0309871508dbcf8f2969886422e1104223f on origin/feat/local-first-commands-pr-h",
+      "doneAt": "2026-12-30T04:16:13.347Z",
+      "doneBy": "6e04a727-883c-43b0-9bfc-052edd6e4d06",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "6e04a727-883c-43b0-9bfc-052edd6e4d06"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-h"
     }
   ]
 }
