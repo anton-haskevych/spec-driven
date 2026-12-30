@@ -44,7 +44,7 @@ import { docsOf, type AnySpec } from "../core/spec-docs";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-// `local`: only what this clone has, without the hub or sessions.
+// `local`: only what this clone has, and what is remembered of its folders. It asks no sessions and saves nothing.
 // `names`: only what these specs need. `readNow`: which folders are read whatever is remembered of them.
 export interface BoardRequest { local: boolean; ownSessionId?: string; names?: readonly string[]; readNow: ReadNow }
 

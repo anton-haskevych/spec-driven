@@ -37,6 +37,7 @@ describe("prune checks every process of a resumed Claude session", () => {
     home.write("spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
     home.write(`sessions/${newer.pid}.json`, JSON.stringify({ ...newer, cwd: join(root, "main") }));
     published = withCommits({ run: (argv, options) => git.run(argv, options) });
+    published.write(head, "docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     published.write(head, "docs/specs/parked/CLAUDE.md", "# Parked");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }]))
       published.write(head, "docs/specs/parked/" + file, text);

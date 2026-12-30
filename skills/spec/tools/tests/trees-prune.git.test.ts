@@ -44,6 +44,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     claude = createTree("spec-trees-prune-claude-");
     elsewhere = realpathSync(mkdtempSync(join(tmpdir(), "spec-trees-prune-elsewhere-")));
     recordTreeRoot(repo, realpathSync(repo.root));
+    repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     repo.write("docs/specs/ff/CLAUDE.md", "# Tool");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Built", true]] }]))
       repo.write("docs/specs/ff/" + file, text);
@@ -178,6 +179,7 @@ describe("trees prune --auto --wait (the background run)", () => {
     claude = createTree("spec-trees-prune-auto-claude-");
     recordTreeRoot(repo, join(realpathSync(repo.root), "trees"));
     repo.write("README.md", "tracked");
+    repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
     for (const spec of ["ff", "dirty", "squashed", "fresh"]) {
       repo.write("docs/specs/" + spec + "/CLAUDE.md", "# Tool");
       for (const [file, text] of specFiles([{ id: "1", done: spec !== "fresh", tasks: [["Delivered", true]] }]))

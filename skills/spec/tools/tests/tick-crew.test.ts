@@ -203,7 +203,7 @@ test("a delivered crew stays while a worker is out or a question is open", async
 
 test("a crew with room for two makes both folders at the same time", async () => {
   const f = crew = await crewInHub({ workers: 2 });
-  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec, target: { newWorktree: spec } }));
   f.extra.nodes = undefined;
   const bothAsked = Promise.withResolvers<void>();
   let asked = 0;
@@ -288,7 +288,7 @@ test("the last words of a worker that got nowhere are passed on", async () => {
 test("work that can't be prepared gives its slot to the next, and a start without an answer keeps it", async () => {
   const f = crew = await crewInHub({});
   const asked: string[] = [];
-  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec, target: { newWorktree: spec } }));
   f.extra.nodes = undefined;
   f.deps.place = async (spec) => { asked.push(spec); return { ok: false, reason: "disk full" }; };
   await f.tick();
