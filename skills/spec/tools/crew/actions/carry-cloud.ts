@@ -3,6 +3,7 @@ import type { Result } from "../../core/result";
 import { runAction, type Action, type Answer, type Gate, type Ran } from "../../core/run-action";
 import type { PhaseDoc } from "../../plan/docs/phase-doc";
 import { openTasks, readReport, reportFor, type CloudCommit, type CloudReport } from "../rules/cloud-report";
+import { changedKind, isClosedWith, type KindOf } from "../rules/cloud-evidence";
 import { isLeavingDue, nextCloudStep, type CloudSeen, type CloudStep } from "../rules/cloud-step";
 import type { CloudRun, Leaving } from "../rules/cloud-run";
 import { hadSecondChance, isUnheard, silenceOf, type PushedBranch } from "../rules/cloud-times";
@@ -25,7 +26,7 @@ export interface CloudBranch {
   commits: readonly CloudCommit[];
 }
 
-type Phases = readonly Pick<PhaseDoc, "id" | "tasks">[];
+type Phases = readonly (Pick<PhaseDoc, "id" | "tasks"> & KindOf)[];
 
 export interface CarryPorts extends TalkPorts, DeliveryPorts {
   // One process at a time for each worker. Undefined: another one is at it.
@@ -176,12 +177,17 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
     return step.kind === "deliver" ? confirmed?.kind === "deliver" && confirmed.tip === step.tip : confirmed?.kind !== "land";
   };
   const talking: Talking = { ports, worker, gate, boundary: seen.tip, confirmed: seen.confirmed, isLastChance: seen.isLastChance };
-  const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, answerConfirmed: seen.report.answerConfirmed, ...(seen.tip !== undefined && { tip: seen.tip }), ...(seen.report.lastBody !== undefined && { words: seen.report.lastBody }) }, landed);
+  const words = lastWords(seen);
+  const leave = (why: Leaving["why"], landed = isLanded) => handOver(ports, worker, { why, answerConfirmed: seen.report.answerConfirmed, ...(seen.tip !== undefined && { tip: seen.tip }), ...(words && { words }) }, landed);
   const { leaves } = worker.cloud ?? {}, isOverdue = leaves !== undefined && leaves.by + LANDS_WITHIN_MS <= ports.now();
   const orBack = (answer: Answer<Worker> | Back, tip: string) => !carrying.owns(worker) ? wait("the cloud assignment changed")
     : answer.kind === "back" ? turnBack(talking, { about: answer.about, text: answer.text, tip })
     // What doesn't get home stays on its own branch, and its note says so.
     : answer.kind === "wait" && isOverdue ? leave(leaves!.why, () => true) : answer;
+  // Before anything of it moves. What is delivered already only has to end.
+  const isMoving = step.kind === "land" || (step.kind === "deliver" && worker.cloud?.delivered !== step.tip);
+  const changed = isMoving ? changedKind(worker, ports.phases(worker)) : undefined;
+  if (changed && isMoving) return orBack(wait(changed), step.tip);
   switch (step.kind) {
     case "land": return orBack(await land(carrying, worker, step.tip, seen), step.tip);
     case "deliver": return orBack(await deliver(ports, worker, step.tip, isLanded, () => carrying.owns(worker)), step.tip);
@@ -201,6 +207,12 @@ async function take(carrying: Carrying, worker: Worker, { step, seen }: { step: 
 
 type Back = Extract<Brought, { kind: "back" }>;
 
+// What it saw and nobody ticked would else stay in a commit that the next one never reads.
+function lastWords({ report, open }: CloudSeen): string {
+  const { lastBody, tasks } = report;
+  return [lastBody, ...tasks.flatMap(({ id, saw }) => saw !== undefined && open.has(id) && saw !== lastBody ? [`${id}: ${saw}`] : [])].filter(Boolean).join("\n\n");
+}
+
 // The branch first. The board takes a tick only for a commit that is on it.
 async function land({ ports, owns }: Carrying, worker: Worker, tip: string, { report, open }: CloudSeen): Promise<Answer<Worker> | Back> {
   const { cloud, target } = worker, landed = await ports.land(worker, tip);
@@ -210,15 +222,27 @@ async function land({ ports, owns }: Carrying, worker: Worker, tip: string, { re
   for (const task of report.tasks) {
     if (!open.has(task.id) && !others.has(task.id)) continue;
     if (!owns(worker)) return wait("the cloud assignment changed");
+    const changed = changedKind(worker, ports.phases(worker));
+    if (changed) return wait(changed);
     const why = await ports.tick(worker, task);
     if (why && open.has(task.id)) return wait(`${task.id} could not be ticked (${why})`);
     if (why) ports.report(worker, `${task.id} is in another phase now and was not ticked (${why})`);
   }
   if (!cloud || cloud.carried === tip) return wait("the board did not keep a tick of it, so it was made again");
+  tellWhatCameLate(ports, worker, report);
   const carried = { ...cloud, carried: tip };
   if (cloud.waitingFor && report.state.kind === "parked" && report.state.sha === tip) {
     delete carried.waitingFor;
     carried.resolvedAt = ports.now();
   }
   return next({ ...worker, cloud: carried });
+}
+
+// Its task was closed before, and the board keeps that. Said right before the row notes that this commit is home.
+function tellWhatCameLate(ports: CarryPorts, worker: Worker, { tasks }: CloudReport): void {
+  const own = ports.phases(worker)?.find(({ id }) => id === worker.target)?.tasks ?? [];
+  for (const { id, sha, saw, isNew } of tasks) {
+    const closed = own.find((task) => task.id === id && task.done);
+    if (saw !== undefined && isNew && closed && !isClosedWith(closed, sha)) ports.report(worker, `${id} was closed before, and the board keeps that. What the worker said since (${sha.slice(0, 7)}): ${saw.replace(/\s+/g, " ")}`);
+  }
 }

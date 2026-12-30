@@ -1,5 +1,6 @@
 import { SETTINGS_FILE, loadSettings } from "../../playbook/settings";
 import { isoDay, isoTimestamp } from "../../core/schedule";
+import { evidenceLine } from "../../crew/rules/cloud-evidence";
 import { passedGates } from "../../crew/rules/cloud-question";
 import type { Worker } from "../../crew/rules/crews";
 import type { CarryPorts, QuestionNow } from "../../crew/actions/carry-cloud";
@@ -42,7 +43,8 @@ export function cloudBoard({ deps, planOf, boardSeen, changes, writerFor, mainFo
   };
   return {
     phases: (worker) => planOf(worker)?.phases,
-    tick: async (worker, { id, sha }) => refusalOf(await writerFor(worker).tick({ phase: worker.target, selector: id, commit: sha })),
+    tick: async (worker, { id, sha, saw }) => refusalOf(await writerFor(worker).tick({ phase: worker.target, selector: id,
+      ...(saw === undefined ? { commit: sha } : { evidence: evidenceLine({ saw, sha }, isoDay(deps.now())) }) })),
     async passGates(worker) {
       for (const { task, isApproved } of gatesOf(worker).passed) {
         const evidence = isApproved ? {} : { evidence: `self-approved per ${SETTINGS_FILE} crew.self-approve, ${isoDay(deps.now())}` };

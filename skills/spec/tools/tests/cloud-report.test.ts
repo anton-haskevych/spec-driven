@@ -112,3 +112,53 @@ test("the session, the newest confirmed message and the last words", () => {
   expect(report([commit("a1", ["Spec-Ack: 3"], "Half of the reader is done."), commit("a2", ["Spec-Ack: 2"])]))
     .toMatchObject({ session: "session_01", acknowledged: 3, lastBody: "Half of the reader is done." });
 });
+
+describe("setup and checks", () => {
+  const cloud = { branch: "work", base: "base" }, saw = (sha: string, text: string, ...notes: string[]) => commit(sha, notes, text);
+  const read = (commits: CloudCommit[], work: "check" | "code" | "unsaved" = "check") => readReport([start, ...commits], { phase: "2", phases, cloud, ...(work !== "unsaved" && { work }) });
+  const march = saw("a1", "The page shows March.", "Spec-Evidence: 2.1"), april = saw("a2", "It shows April now.", "Spec-Evidence: 2.1");
+
+  test("the newest commit that names a task says what was seen, and all of them named is done", () => {
+    expect(read([march, april])).toMatchObject({ tasks: [{ id: "2.1", sha: "a2", saw: "It shows April now." }], problems: [] });
+    const both = read([march, saw("a3", "The import ran.", "Spec-Evidence: 2.2", "Spec-State: done")]);
+    expect(both).toMatchObject({ tasks: [{ id: "2.1" }, { id: "2.2", saw: "The import ran." }], state: { kind: "done" }, problems: [] });
+  });
+
+  const wrong: [string, CloudCommit, string][] = [
+    ["a commit without text", saw("w1", "", "Spec-Evidence: 2.1"), "2.1"],
+    ["two tasks in one note", saw("w1", "Both work.", "Spec-Evidence: 2.1, 2.2"), "one task"],
+    ["two notes in one commit", saw("w1", "Both work.", "Spec-Evidence: 2.1", "Spec-Evidence: 2.2"), "one task"],
+    ["words in the note", saw("w1", "It works.", "Spec-Evidence: 2.1 shows March"), "one task"],
+    ["a question", saw("w1", "Which page?", "Spec-Evidence: 2.1", "Spec-State: parked"), "question"],
+    ["the note for code", saw("w1", "It works.", "Spec-Task: 2.1"), "Spec-Evidence"],
+    ["a task that moved to another phase", saw("w1", "It works.", "Spec-Evidence: 2.7"), "2.7"],
+    ["an approval", saw("w1", "It works.", "Spec-Evidence: 2.3"), "2.3"],
+  ];
+  test.each(wrong)("%s closes nothing and says what to write", (_, one, named) => {
+    const { tasks, problems } = read([one]);
+    expect(tasks).toEqual([]);
+    expect(problems.length).toBeGreaterThan(0);
+    for (const problem of problems) expect(problem).toContain(named);
+  });
+
+  test("a later note that counts settles a mistake about the same task only", () => {
+    const [bare, words] = [wrong[0]![1], wrong[3]![1]];
+    expect(read([bare, words, march]).problems).toEqual([]);
+    expect(read([bare, saw("a3", "The import ran.", "Spec-Evidence: 2.2")]).problems).toHaveLength(1);
+    expect(read([march, bare])).toMatchObject({ tasks: [{ id: "2.1", sha: "a1" }], problems: [expect.stringContaining("2.1")] });
+  });
+
+  test("a task that is done is no news, wherever it is now", () => {
+    expect(read([saw("a1", "It works.", "Spec-Evidence: 1.9")]).problems).toEqual([]);
+  });
+
+  test("code is never closed with what was seen, also when nobody saved the kind", () => {
+    for (const work of ["code", "unsaved"] as const) expect(read([march], work)).toMatchObject({ tasks: [], problems: [expect.stringContaining("Spec-Task")] });
+  });
+
+  test("only what was pushed after its work was last brought home is new", () => {
+    const at = { phase: "2", phases, work: "check" as const, cloud: { ...cloud, carried: "a1" } };
+    expect(readReport([start, march], at).tasks[0]?.isNew).toBeFalsy();
+    expect(readReport([start, march, april], at).tasks[0]?.isNew).toBeTrue();
+  });
+});

@@ -3,7 +3,7 @@ import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { CloudCommit } from "./rules/cloud-report";
 
-const NOTES = "%(trailers:key=Spec-Session,key=Spec-Task,key=Spec-State,key=Spec-Ack,unfold,separator=%x1f)";
+const NOTES = "%(trailers:key=Spec-Session,key=Spec-Task,key=Spec-Evidence,key=Spec-State,key=Spec-Ack,unfold,separator=%x1f)";
 
 // The commits of a cloud worker's own line, oldest first. What a merge brought in is somebody else's work and stays out.
 // A failure says nothing about the worker: its branch was not read.
