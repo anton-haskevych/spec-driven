@@ -16,6 +16,7 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/tests/simulator/outside-changes.ts` | Outside changes, notes and checks of restarted setup in the simulator | 3 |
 | `skills/spec/tools/commands/crew/lead-back.ts` | Leads an overseer from `launch execute` back to its crew | 4 |
 | `scripts/agent-test.ts`, `scripts/agent-test/` | Fresh agents answer the new messages and go on after a killed worker. Run by hand | 4 |
+| `skills/spec/tools/crew/rules/cloud-evidence.ts` | What a cloud worker saw as one line of evidence, and whether its phase still has the kind | 6 |
 | `skills/spec/cloud-worker-code.md`, `skills/spec/cloud-worker-without-code.md` | What a cloud worker is told for its kind of work | 7 |
 
 ## Existing files touched

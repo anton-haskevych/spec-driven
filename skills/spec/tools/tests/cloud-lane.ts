@@ -25,9 +25,13 @@ import { cannedGh } from "./stub-runner";
 export const integration = "feat/alpha", lane = "feat/alpha-pr-c";
 export const phase = "docs/specs/alpha/phases/phase-2.md";
 
-function staleIntegration() {
-  const repo = joinedRepo("spec-cloud-lane-", [phaseDoc({ id: "2", pr: "C" })],
-    { layout: 5, specBranch: { cutFrom: "a".repeat(40), shipAlone: [] } }, cardDoc({ coveredBy: ["alpha"] }));
+// `work`: phase 2 is that instead of code, and phase 3 builds on it.
+export interface Apart { work: "setup" | "check"; hasShared: boolean }
+
+function staleIntegration(apart?: Apart) {
+  const phases = apart ? [phaseDoc({ id: "2", work: apart.work, code: false }), phaseDoc({ id: "3", pr: "C", needs: ["2"] })] : [phaseDoc({ id: "2", pr: "C" })];
+  const repo = joinedRepo("spec-cloud-lane-", phases,
+    { layout: 5, ...(apart?.hasShared !== false && { specBranch: { cutFrom: "a".repeat(40), shipAlone: [] } }) }, cardDoc({ coveredBy: ["alpha"] }));
   repo.git("rm", "-q", phase);
   repo.write("docs/specs/alpha/reviews/approved.md", "# Review\n");
   repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\ncloud:\n  ready: setup.sh\n---\n");
@@ -112,8 +116,8 @@ export function arrival(it: ReturnType<typeof cloudLane>, branch: string) {
   };
 }
 
-export function cloudLane(lostReply = false, codex = false) {
-  const { repo, shared } = staleIntegration();
+export function cloudLane(lostReply = false, codex = false, apart?: Apart) {
+  const { repo, shared } = staleIntegration(apart);
   const home = hubFolder(), saved = process.env.SPEC_HUB;
   process.env.SPEC_HUB = home.root;
   const root = realpathSync(repo.dir), claudeHome = join(repo.root, "claude");
@@ -144,7 +148,7 @@ export function cloudLane(lostReply = false, codex = false) {
   const deps = Object.assign(crewDepsOn(runner, { ...world, now: () => new Date(), env: codex ? { CODEX_THREAD_ID: "lead", CODEX_HOME: repo.root } : { CLAUDE_CODE_SESSION_ID: run.overseer, CODEX_HOME: repo.root },
     place: (spec, target, options) => placeTree({ spec, phase: target, ...options }, placeDepsFor(root, { ...world, env: {}, home: repo.root })) }), { seams: sendsHere(runner) });
   deps.hosts = { ...deps.hosts, "claude-cloud": cloud };
-  return { repo, shared, crews, rows, claims, remote, sent, deps, messages,
+  return { repo, root, shared, crews, rows, claims, remote, sent, deps, messages,
     local: () => launchWorker(root, ["execute", "alpha", "2"], crews, deps),
     launch: (...extra: string[]) => launchWorker(root, ["execute", "alpha", "2", "--cloud", ...extra], crews, deps),
     fill: () => valueOf(crews.store.change(all => ({ ok: true, value: { ...all, runs: all.runs.map(r => ({ ...r, cloudWorkers: 1 })) } }))),

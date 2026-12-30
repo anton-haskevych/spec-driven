@@ -97,6 +97,9 @@ Co-Authored-By: <provider attribution>
 - `Spec-Task` on such a phase, or `Spec-Evidence` on a code phase, is a problem that names the right note.
 - The newest commit that names a task wins, because here the text is the evidence. `finishedTasks` keeps the first today. One that comes after the tick changes nothing on the board, and the overseer is shown its text.
 - Only for tasks of the worker's own phase, and only while the phase still has the kind in `launch.work`.
+- `changedKind` compares the kind before the branch lands, before each tick and before delivery. Until the overseer sets the kind back or brings the worker back, nothing of it moves. Its evidence then goes into the hand-off note.
+- A question (`Spec-State: parked`) carries no evidence, because its text is the question. A later note that counts settles earlier mistakes about the same task.
+- Text that begins like a commit gets `Seen: ` in front (`ledger/gotcha-evidence-that-begins-like-a-commit.md`).
 - The text becomes one line before the tick, because evidence is shown inside a task's line.
 - The crew ticks with `--evidence "<text> · cloud worker, <day>, commit <sha7>"`. The day makes it evidence for `hasEvidence`. The full commit form stays reserved for code (`plan/ops/tick.ts`).
 - `record-tick.ts` and `ops/tick.ts` keep their rules.
