@@ -1,5 +1,23 @@
 {
   "group": "J",
   "branch": "feat/local-first-commands-pr-j",
-  "state": "not-opened"
+  "state": "open",
+  "number": 201,
+  "headRefOid": "a4fe7031fbe9734d4dbaa726263c5eed3c9503d4",
+  "delivery": {
+    "number": 201,
+    "base": "main",
+    "head": "a4fe7031fbe9734d4dbaa726263c5eed3c9503d4",
+    "phases": [
+      {
+        "id": "4a",
+        "tasks": [
+          "6.9"
+        ],
+        "commits": [
+          "c2907965e98c8d11e13fcb32f16088ec951cf115"
+        ]
+      }
+    ]
+  }
 }
