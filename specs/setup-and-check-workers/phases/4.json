@@ -52,7 +52,21 @@
     {
       "id": "4.3",
       "text": "The test ran once on the release candidate, and messages that misled an agent are corrected",
-      "done": false
+      "done": true,
+      "evidence": "f3acdef89e30cd033baf130c67f60fa02b672d68 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T12:12:01.050Z",
+      "doneBy": "cloud-f3fd21c4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-f3fd21c4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "4.4",
