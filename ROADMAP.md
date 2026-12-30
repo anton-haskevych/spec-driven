@@ -1,5 +1,7 @@
 # spec-driven — Cross-Spec Roadmap (v2.21 → v2.27)
 
+> **History, up to 2.104.0 (2026-12-23).** Planned work is on the board: `/spec list`. What later releases changed is in the [merged PRs](https://github.com/anton-haskevych/spec-driven/pulls?q=is%3Apr+is%3Amerged) and in `docs/specs/`.
+
 Source: research across 30 recent CRM Dance specs plus counts over all 265
 (2026-09-23). Visual plan: https://claude.ai/artifact/LnumkQcRdkxDYsk4Lu9dvR
 
@@ -144,7 +146,7 @@ the ability to filter on its life cycle."
 
 | Version | Change | Status |
 |---|---|---|
-| 2.49.0 | **Lifecycle notes.** `status:` stays the stage; an abandoned spec says how it ended (another spec's `supersedes:` shows as "superseded by", else `dropped: "<why>"`), and `stale: "<what is out of date>"` flags an open spec whose text drifted. `list stale` / `list abandoned` filter on it, the table marks ⚠ stale and how abandoned specs ended, `--json` carries `stale`, `dropped`, `supersededBy`. The board turns a stale spec's ready work into one `review` row (FOCUS shows ⚠ stale); packs print `Stale:`, execute proposes a review first, and the review that re-plans deletes the line. The doctor checks both notes | in PR |
+| 2.49.0 | **Lifecycle notes.** `status:` stays the stage; an abandoned spec says how it ended (another spec's `supersedes:` shows as "superseded by", else `dropped: "<why>"`), and `stale: "<what is out of date>"` flags an open spec whose text drifted. `list stale` / `list abandoned` filter on it, the table marks ⚠ stale and how abandoned specs ended, `--json` carries `stale`, `dropped`, `supersededBy`. The board turns a stale spec's ready work into one `review` row (FOCUS shows ⚠ stale); packs print `Stale:`, execute proposes a review first, and the review that re-plans deletes the line. The doctor checks both notes | shipped |
 
 ## Owner split (2.50)
 
@@ -153,7 +155,7 @@ work plus shared work, and be able to ask what the other is doing.
 
 | Version | Change | Status |
 |---|---|---|
-| 2.50.0 | **Owners, assigned and read everywhere.** `spec.ts owner <spec> <name \| me \| none>` writes `owner:` on a spec's `CLAUDE.md` on main, only on someone's word; no owner means shared. "Me" is the git `user.name` (`runnerName`), fail-closed when unset. `crew launch` and `crew tick` start only the runner's or shared specs, and a launch of someone else's spec is refused naming the branch that holds its unmerged work. *Next sessions* and execute's top ready row read `board ready --for me`; plain `board` marks owned rows `(owner)` and hides nothing. `board --who <name\|me>` opens with that person's section: specs they own, what they have claimed or opened, and their PRs | in PR |
+| 2.50.0 | **Owners, assigned and read everywhere.** `spec.ts owner <spec> <name \| me \| none>` writes `owner:` on a spec's `CLAUDE.md` on main, only on someone's word; no owner means shared. "Me" is the git `user.name` (`runnerName`), fail-closed when unset. `crew launch` and `crew tick` start only the runner's or shared specs, and a launch of someone else's spec is refused naming the branch that holds its unmerged work. *Next sessions* and execute's top ready row read `board ready --for me`; plain `board` marks owned rows `(owner)` and hides nothing. `board --who <name\|me>` opens with that person's section: specs they own, what they have claimed or opened, and their PRs | shipped |
 
 ## Live board (2.53–2.60)
 
@@ -188,7 +190,7 @@ Born from the overnight CRM run on `migration-reconciliation-rules` (2026-11-17)
 |---|---|---|
 | 2.62.0 | **See the build order before any worker starts.** `ready <spec> --order` prints a spec's open phases in batches that can run side by side, its longest chain, its lanes (PR groups, ship-alone ones marked), groups that may need to ship alone, phases with no lane, same-files pairs and what waits on other specs; a `needs` cycle prints in place of the order. Underneath, `specLayout` and `branchOf` become the one answer to a group's branch, base and ship-alone, and the record's `specBranch` is read (never from `CLAUDE.md`). Read-only | shipped |
 | 2.63.0 | **One overseer per spec, its lanes side by side.** `/spec oversee-crew <spec>` runs one spec from its own run file (`crew overseer|start|tick --spec`); the whole-board crew leaves an overseen spec alone, a run ends `finished` once nothing is left, and a plan change by anyone else tells the overseer. A machine-wide limit of 6 execute workers holds across overseers. `crew start --spec` turns spec-branch mode on in one record write and cuts `feat/<spec>`: each lane (PR group) gets its own tree cut from it and its own worker, a need on another lane waits for that lane's close-out, and `merge-back <spec> [--push]` merges the spec branch and main into a lane, gated, then lease-pushes it to `feat/<spec>`. Close-out proves a lane's work by the record's commit being in `feat/<spec>` (no more false "not pushed" or "Crew line missing": the Crew line falls back to the `[handoff]` commit), and prune removes lane trees `feat/<spec>` already holds | shipped |
-| 2.64.0 | **Point an overseer at a spec and it ships it.** Once every lane phase is done the tick prints `PR moment: <spec> final PR`, and the babysitter of group `default` opens the one final PR from `feat/<spec>`, carries it in the spec's ship mode (`ship:`, else `pr.ship`, else hold for review: never a question), and lists each phase with its commits in *How to review*; its merge, by the babysitter or on GitHub, marks every lane merged and ends spec-branch mode. A ship-alone group PRs to main from its own tree. `oversee-crew.md` → *One spec* runs it end to end (order, lanes, ship-alone picks under *Say if wrong*, takeover), and a lane worker's brief names its spec branch and merge-back steps | in PR |
+| 2.64.0 | **Point an overseer at a spec and it ships it.** Once every lane phase is done the tick prints `PR moment: <spec> final PR`, and the babysitter of group `default` opens the one final PR from `feat/<spec>`, carries it in the spec's ship mode (`ship:`, else `pr.ship`, else hold for review: never a question), and lists each phase with its commits in *How to review*; its merge, by the babysitter or on GitHub, marks every lane merged and ends spec-branch mode. A ship-alone group PRs to main from its own tree. `oversee-crew.md` → *One spec* runs it end to end (order, lanes, ship-alone picks under *Say if wrong*, takeover), and a lane worker's brief names its spec branch and merge-back steps | shipped |
 
 ## Safe to close (2.69)
 
@@ -196,7 +198,7 @@ Born from "is it on main? can I close?", asked in 40+ sessions and true about ha
 
 | Version | Change | Status |
 |---|---|---|
-| 2.69.0 | **Every session ends with one close sentence.** `spec.ts close-check <spec>` reads what this spec and this session still hold that isn't on its way to main and prints one of four sentences (safe, in a PR, on a branch whose PR opens later, or `Not yet: <the one thing>`); every mode that writes sends its docs (*Send to origin*) and ends with it. A docs conflict with main is no longer left for the next session: `spec.ts resolve-docs [<spec>] [--push]` resolves it in a throwaway tree at origin's tip and lease-pushes to main, up to 3 rounds. The plugin's first every-session hooks (`hooks/hooks.json`) record the spec docs a session writes and, at Stop, ask once to commit and push the ones not on a remote. A context-budget hook inside `/spec` says at 500K tokens to finish the unit and hand off, again from 700K. The doctor checks ledger rows against `superseded-by:`, and `parseJson` moves to `core/json.ts` | in PR |
+| 2.69.0 | **Every session ends with one close sentence.** `spec.ts close-check <spec>` reads what this spec and this session still hold that isn't on its way to main and prints one of four sentences (safe, in a PR, on a branch whose PR opens later, or `Not yet: <the one thing>`); every mode that writes sends its docs (*Send to origin*) and ends with it. A docs conflict with main is no longer left for the next session: `spec.ts resolve-docs [<spec>] [--push]` resolves it in a throwaway tree at origin's tip and lease-pushes to main, up to 3 rounds. The plugin's first every-session hooks (`hooks/hooks.json`) record the spec docs a session writes and, at Stop, ask once to commit and push the ones not on a remote. A context-budget hook inside `/spec` says at 500K tokens to finish the unit and hand off, again from 700K. The doctor checks ledger rows against `superseded-by:`, and `parseJson` moves to `core/json.ts` | shipped |
 
 ## Cloud workers (2.104–)
 
@@ -204,7 +206,7 @@ A crew's workers can run in Claude's cloud as well as on this computer, only whe
 
 | Version | Change | Status |
 |---|---|---|
-| 2.104.0 | **Two more skills come with the plugin.** `proof-showcase` runs a change in the real app, screenshots each step, checks what the server received and publishes one page with a verdict per claim; without a browser tool it says so and marks what is on screen as not proven. `widen-then-cut` names the real change behind a fix, feature or redesign and how far it reaches, then cuts the plan back; its full loop uses `persona-council` and it stays out of a running `/spec` mode. Both work in Claude Code and Codex, so everyone with the plugin and every cloud session gets them | in PR |
+| 2.104.0 | **Two more skills come with the plugin.** `proof-showcase` runs a change in the real app, screenshots each step, checks what the server received and publishes one page with a verdict per claim; without a browser tool it says so and marks what is on screen as not proven. `widen-then-cut` names the real change behind a fix, feature or redesign and how far it reaches, then cuts the plan back; its full loop uses `persona-council` and it stays out of a running `/spec` mode. Both work in Claude Code and Codex, so everyone with the plugin and every cloud session gets them | shipped |
 
 ## Adoption
 
