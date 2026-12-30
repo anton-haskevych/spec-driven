@@ -6,6 +6,10 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/workspaces/shared-look.ts` | Who reads which folder in a look, and what is remembered after it | 1 |
+| `skills/spec/tools/workspaces/remembered-scan.ts` | The folders as earlier looks found them. An unread one stays unknown | 1 |
+| `skills/spec/tools/workspaces/history.ts` | One question to Git about the commits of all folders | 1 |
+| `skills/spec/tools/tests/many-folders.ts` | A made-up clone with any number of folders that counts every Git command | 1 |
 | `lint/one-way-out.ts` | The lint rule that names the one allowed path | 2 |
 | `lint/exceptions.json` | What may still go around it, with counts | 2 |
 | `skills/spec/tools/record/change-kinds.ts` | One row for each kind of saved change | 4a |
@@ -17,7 +21,7 @@ Load-bearing files this spec depends on or introduces.
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `skills/spec/tools/board/folder-look.ts` | Decides which worktrees a look reads | |
+| `skills/spec/tools/board/folder-look.ts` | `readNow` says which folders are read whatever is remembered. Only `all` may decide a start | |
 | `skills/spec/tools/workspaces/folders.ts` | Paths and Git questions per worktree | |
 | `skills/spec/tools/commands/crew/observe-board.ts` | How a crew looks at the board | |
 | `skills/spec/tools/graph/nodes.ts` | Loads every spec | |

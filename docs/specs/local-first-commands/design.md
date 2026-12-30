@@ -78,6 +78,7 @@ This does not lower the load of the workers' own builds and tests.
 | Where fast answers come from | The hub that exists | A local server | Every session already shares the file. A server has to be kept alive. Anton first suggested one. Reopen it if a sync started on demand can't keep up |
 | Who searches worktrees | One search per project, its result in the hub | Each process, as today | Cost stops growing with the number of crews |
 | Trusting remembered folders | For looking only. Starting work checks again | Remembered facts everywhere | #191 chose fresh checks because old facts can hide a finished task or start a second worker |
+| A folder nobody could read | Unknown for everybody, tried again once a minute. A crew that waits for it looks again by itself | Read by each crew each time | One slow folder cost every look 10 s, and a quiet crew never came back to it |
 | Clashing edits | What arrives last counts, both are told | Refuse the second | No clash is known to have happened. Anton prefers telling to blocking |
 | Locks during a plan change | None | Keep them in the background | Same reason. They also cost one LFS request each |
 | Files of a new phase | Written here and published like any document, as `phase add` does | Delivered before the board change, or together as today | The file starts as an empty template, so nobody waits for anything. One delivery fewer, and the board push needs no hooks |
