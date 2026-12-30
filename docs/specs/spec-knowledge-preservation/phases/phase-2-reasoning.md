@@ -12,7 +12,7 @@ code: true
 **Files to touch** (relative to `skills/spec/`)
 
 - `card.md`, `prep.md`, `create.md`, `references/{spin-off,templates,writing}.md`
-- `tools/tests/{skill-wiring,workflow-parity}.test.ts`, `tools/tests/instructions.ts` and the active planning delivery tests where applicable
+- `tools/tests/{workflow-parity,public-catalog}.test.ts` and `tools/tests/fixtures/public-catalog/`
 
 ## Implementation guidance
 
