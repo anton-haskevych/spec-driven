@@ -35,7 +35,8 @@ candidate. Older specs ask for full, fast or wide Git suites. Those lines no lon
 
 `bun run verify` runs `bun check`, `bun lint`, `bun run unused` (Knip), the Codex startup check and focused `bun test`. It runs six test files at a time and should finish
 within ten seconds. If it takes longer, say so and name the slowest file. It selects edited unit tests, otherwise
-direct unit test callers of changed files, otherwise the playbook and settings smoke tests. It includes
+direct unit test callers of changed files, otherwise the playbook and settings smoke tests. A few files add the tests that
+broke unseen after them (`ALSO` in `scripts/phase-tests.ts`). It includes
 uncommitted and untracked changes. Every selection also runs runtime and module boundaries, configured lint examples,
 host decisions, contributor checks, both project hook replays and the selector test, even for configuration-only edits.
 Package imports, workflow and crew guides, both revision entries, overlapping edits, delayed handoff and cloud batch reads also run on every selection.

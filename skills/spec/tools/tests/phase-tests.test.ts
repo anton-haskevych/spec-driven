@@ -54,3 +54,11 @@ test("a changed or deleted part of the review procedure always runs its delivery
   for (const path of ["skills/spec/review.md", "skills/spec/references/specialists.md", "skills/persona-council/SKILL.md"])
     for (const changed of [[path], [path, save]]) expect(phaseTests(changed, index), path).toContain(delivery);
 });
+
+test("a new entry, a changed pack or a changed landing runs the tests that notice it, also next to an edited test", () => {
+  const suite = (name: string) => `skills/spec/tools/tests/${name}.test.ts`;
+  const save = suite("save"), index = { tests: new Set([save]), reverse: new Map() };
+  const cases = { "knip.jsonc": ["codex-recovery-assets"], "skills/spec/tools/runtime/package/candidate.ts": ["codex-recovery-assets"],
+    "skills/spec/tools/commands/context.ts": ["context-inference", "context-pickup"], "skills/spec/tools/core/land-on-main.ts": ["published-coverage"] };
+  for (const [path, names] of Object.entries(cases)) expect(phaseTests([path, save], index), path).toEqual(expect.arrayContaining(names.map(suite)));
+});

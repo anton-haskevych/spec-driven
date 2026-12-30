@@ -44,17 +44,25 @@ const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundarie
   "contributor-checks", "contributor-hooks", "phase-tests",
   "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch"];
 
+// Tests that broke unseen: they don't import what changed, or another edited test took their place.
+const ALSO: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^knip\.jsonc$|\/runtime\/package\/candidate\.ts$/, ["codex-recovery-assets"]],
+  [/\/commands\/context\.ts$/, ["context-inference", "context-pickup"]],
+  [/\/core\/land-on-main\.ts$/, ["published-coverage"]],
+];
+
 export function phaseTests(changed: string[], index: TestIndex) {
   const selected = focusedTests(changed, index);
   if (!selected.length) selected.push(TESTS + "playbook.test.ts", TESTS + "settings.test.ts");
-  const mandatory = ARCHITECTURE.map(name => TESTS + name + ".test.ts");
+  const also = ALSO.filter(([path]) => changed.some(file => path.test(file))).flatMap(([, names]) => names);
+  const mandatory = [...ARCHITECTURE, ...also].map(name => TESTS + name + ".test.ts");
   const simulator = [...index.tests].filter(path => path.startsWith(TESTS + "simulator/"));
   return [...new Set([...mandatory, ...simulator, ...selected])];
 }
 
 if (import.meta.main) {
   const base = process.env.VERIFY_BASE || (await $`git merge-base HEAD origin/main`.quiet().nothrow()).text().trim() || "HEAD";
-  const diff = await $`git diff --name-only -z ${base} -- skills`.quiet();
+  const diff = await $`git diff --name-only -z ${base} -- skills knip.jsonc`.quiet();
   const added = await $`git ls-files --others --exclude-standard -z -- skills`.quiet();
   const changed = (diff.text() + added.text()).split("\0").filter(Boolean);
   const all = phaseTests(changed, indexSources(process.cwd()));
