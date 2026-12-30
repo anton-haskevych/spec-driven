@@ -19,7 +19,6 @@ import { routeGh, stubRunner } from "./stub-runner";
 import { createTree } from "./tree";
 
 // What a Codex session types, through its entry and the dispatcher both apps share.
-
 const THREAD = "c0ffee12-0f75-4623-beeb-95b1e6509824", ME = "codex-" + THREAD;
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const REVISION = "sha256:" + "a".repeat(64);
@@ -125,8 +124,8 @@ test("a babysitter that was told to hold can't merge, whatever its command says"
   const deps: CrewDeps = { ...f.deps, plugin, env: { CODEX_THREAD_ID: "a-person" }, runner: routeGh(gh, f.deps.runner) };
   const merge = (request: string) => runCodexCommand(["spec", request, "--", "pr", "merge", "7"], f.root, deps, (...given) => runForSession(given[0], given[1], given[2], { ...given[3], tell: () => {} }));
   for (const held of ["babysit alpha B hold", "babysit alpha B HOLD", "babysit alpha hold"]) expect(await merge(held), held).toContain("started with hold");
-  expect(gh.calls.filter((argv) => argv[1] !== "pr" || argv[2] !== "view"), "only the PR itself was read").toEqual([]);
-  for (const free of ["babysit alpha A", "babysit hold B"]) expect(await merge(free), free).not.toContain("started with hold");
+  expect(gh.calls.filter((argv) => argv[1] !== "pr" || argv[2] !== "view"), "read more than the PR").toEqual([]);
+  for (const free of ["babysit alpha A", "babysit hold B"]) expect(await merge(free)).not.toContain("started with hold");
 });
 
 test("switching to review validates project roles even after prep supplied delegates", async () => {

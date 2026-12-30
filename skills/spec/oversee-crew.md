@@ -27,7 +27,7 @@ One request covers the crew within its original scope. Fill slots and recover en
 - **A phase runs in the cloud only when the user asks for it**, for that phase or for the crew (§8). A crew request without a number covers all eligible phases as they become ready. Never offer it, also not when every slot is taken or the computer is slow.
 - **It moves the crew to a fresh chat by itself** (§6): when a line that starts with `spec-driven context:` says so, after this conversation was summarized, or when the user wants one. Never tell the user to type a command for it. Rules like these must never live only in a summary.
 
-**Extra instructions from the user.** What they say about the work goes through `crew note` with `"forWorkers": true`, never through `--note` or a message you write yourself. Then those at work are told, and each later start reads it in its brief. `--note` is for a fact about that one launch, such as a known red check. `crew message <id> "<text>" [--spec <spec>]` is for one word about the work at hand ([how it arrives](references/crew/notes.md#a-word-to-one-worker)). A preference grants no permission.
+**Extra instructions from the user.** What they say about the work goes through `crew note` with `"forWorkers": true`, never through `--note` or a message you write yourself. Then those at work are told, and each later start reads it in its brief. `--note` is for a fact about that one launch, such as a known red check. `crew message <id> "<text>" [--spec <spec>]` is for a word about the work at hand, sent once ([how it arrives](references/crew/notes.md#a-word-to-one-worker)). A preference grants no permission.
 
 **Check the work against the instructions before you accept it.** When a worker finished, compare it with `crew instructions <spec> <phase or group>`, before its PR group gets a babysitter and before you report a PR as ready. Something is missing: start the phase's work again with that as a `--note`, or tell the babysitter. That a worker was told proves nothing.
 
@@ -133,7 +133,7 @@ For a cloud event, follow [cloud responses](references/crew/cloud.md) before gen
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 | Any other line | Look it up in [other tick lines](references/crew/other-lines.md#other-tick-lines) before you act on it |
 
-Never delete a file in `spec-board/`, and a folder only on the user's word. `crew check <id>` changes nothing. It says whether that worker still runs, whether its work landed, and what the next tick will say about it.
+Never delete a file in `spec-board/` or stop a process to free a lock, and delete a folder only on the user's word. `crew check <id>` changes nothing. It says whether that worker still runs, whether its work landed, and what the next tick will say about it.
 
 ## 4. The PR moment
 
@@ -143,9 +143,9 @@ One babysitter and one PR per group, and one deploy at a time. Check the work ag
 
 ## 5. Needs you
 
-On `Decide`, `Question`, `… held`, `… waits for an answer`, a session stuck on a prompt, or when the user answers, read [Needs you](references/crew/needs-you.md) whole before you ask, decide or record. Its parts are [worker questions](references/crew/needs-you.md#worker-questions), [asking](references/crew/needs-you.md#asking) and [an answer](references/crew/needs-you.md#an-answer).
+On `Decide`, `Question`, `… held`, `… waits for an answer`, a session stuck on a prompt, a refused launch, a babysitter that stopped to ask, an unset ship mode, or when the user answers, read [Needs you](references/crew/needs-you.md) whole before you ask, decide or record. Its parts are [worker questions](references/crew/needs-you.md#worker-questions), [asking](references/crew/needs-you.md#asking) and [an answer](references/crew/needs-you.md#an-answer).
 
-Decide routine engineering choices yourself. Ask the person for the rest once, in one numbered batch with your recommendation first. Silence approves nothing. An approval is recorded only in their own words.
+Decide routine engineering choices yourself. Ask the person for the rest once, in one numbered batch with your recommendation first. Save a question that is on no board with `crew ask`. Silence approves nothing. An approval is recorded only in their own words.
 
 ## 6. Pause, resume, rotate
 

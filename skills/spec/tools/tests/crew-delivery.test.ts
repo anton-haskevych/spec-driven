@@ -127,7 +127,7 @@ test("words beside the spec leave the name to the reader and never reach a comma
   expect(said).not.toContain("touch");
 });
 
-test("each role's whole procedure fits what Claude shows, with a long briefing", () => {
+test("each role's whole procedure fits what Claude shows, beside a briefing of 3,000 characters", () => {
   const roomForWarnings = 1_000, shown = 30_000;
   for (const [role, briefing] of [["continue", 3_000], ["succeed", 3_000], ["ask", 3_000], ["start", 200]] as const) for (const named of [true, false]) {
     const front = deliverCrew(skill, { crew: { role, named, cloud: true }, pack: "b".repeat(briefing) }, { room: shown - roomForWarnings });

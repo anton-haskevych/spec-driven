@@ -9,7 +9,7 @@ const SPEC_WRITING = new Set(["card", "idea", "prep", "create", "review", "updat
 const CODE_SKILLS = ["explore-waves", "phase-preflight", "persona-council"];
 const WITH_REVIEWERS = new Set(["prep", "review"]);
 // The modes whose guide arrives here in Claude's words, with the skills each one calls.
-const CALLED_SKILLS: Record<string, readonly string[]> = { prep: ["explore-waves"], create: [], review: ["persona-council"], };
+const CALLED_SKILLS: Record<string, readonly string[]> = { prep: ["explore-waves"], create: [], review: ["persona-council"] };
 
 // The answer to a bare request. Claude has just loaded the instructions, with the taxonomy filled in. Here they are named,
 // and the reviewers with their files.

@@ -7,7 +7,7 @@
 
 ## Dead ends
 
-On resume or takeover, run the first normal tick before you change groups or clear a dependency. A recorded release goes first. If the tick names a merged PR and asks for `crew continue`, follow [continuation](one-spec-release.md#continue-a-named-run-after-its-integration-pr-merged). Then, on `Dead end`, on a dependency cycle and after every takeover, look for one as [Dead ends](dead-ends.md) says. A sound plan needs no change and no question.
+On resume or takeover, run the first normal tick before you change groups or clear a dependency. A recorded release goes first. If the tick names a merged PR and asks for `crew continue`, follow [continuation](one-spec-release.md#continue-a-named-run-after-its-integration-pr-merged) before anything else, also when the last box just closed or a cloud worker still has the lane. Then, on `Dead end`, on a dependency cycle and after every takeover or resume, look for one as [Dead ends](dead-ends.md) says. A sound plan needs no change and no question.
 
 ## Ship mode never waits
 
