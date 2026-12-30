@@ -1,6 +1,6 @@
 # Write an approved plan
 
-Follow [create §6](../create.md#6-write). For a board plan read [With the board on](#with-the-board-on) before writing phase files. It replaces `progress.md` and comes last, once every other file is there. For a plan in files write all of them and skip that section. Preserve prep work. When the files and any board plan are ready, return to [After writing](../create.md#after-writing).
+Follow [create §6](../create.md#6-write). For a board plan read [With the board on](#with-the-board-on) before writing phase files. It replaces `progress.md` and comes last, once every other file is there. For a plan in files write all of them, skip that section and [check them together](tools/checks.md#check-edited-files-together) once `progress.md` is there. Before that the check sees no phases. Preserve prep work. When the files and any board plan are ready, return to [After writing](../create.md#after-writing).
 
 #### `docs/specs/<name>/CLAUDE.md`
 
@@ -25,11 +25,16 @@ related:
 
 # [Feature Name] Spec
 
+## Requested deliverables
+
+- [D1] <a result the user asked for, in their words with its conditions. Keep prep's labels. Leave the section out when the plan is just the one thing they asked for>
+
 ## Files
 
 | File | Purpose |
 |------|---------|
 | `product-brief.md` | Business intent from prep (present when prep ran) |
+| `seed.md` | Where the spec came from (only when another spec started it) |
 | `design.md` | Product & UX spec — wireframes, copy, decisions |
 | `technical.md` | API contracts, architecture, data models |
 | `progress.md` | Thin index of phases (checkboxes + pointers) |
@@ -55,7 +60,7 @@ Cover purpose, problem, audience, decisions table from *Decide*, core flow, scre
 
 #### `docs/specs/<name>/technical.md`
 
-Describe API contracts (endpoints and request/response shapes), data models, schema changes, architecture (file tree, routing, state management), constants (copy, config, enums) and integrations.
+Describe API contracts (endpoints and request/response shapes), data models, schema changes, architecture (file tree, routing, state management), constants (copy, config, enums) and integrations. Where they matter, add what was measured (source, date, conditions, how sure), limits and exactly what each covers, options still open and what would change the decision.
 
 #### `docs/specs/<name>/progress.md`
 
@@ -164,6 +169,8 @@ gate: <design on design or outward on setup, only with an approval task>
 
 ## Implementation guidance
 
+<the opening paragraph, see below>
+
 <prose: how to approach this phase, how the files relate, any phase-specific nuances,
 reasoning behind the planned approach>
 
@@ -177,6 +184,14 @@ reasoning behind the planned approach>
 
 <gotchas or context that only matter for this phase — anything forward-propagating
 will move to the ledger during execution>
+```
+
+##### The opening paragraph
+
+The first paragraph of *Implementation guidance* has to do when the reader has nothing else. Say what to decide or build and who it helps, which limits apply to what, which evidence counts and how old it is, what would change the decision, and who uses the result. Name an idea nobody agreed to as a proposal. Link evidence the reader must open and say why. Mark other links as background. Leave out what doesn't apply. A small change needs a sentence.
+
+```markdown
+Choose the parser for supplier price lists, because two shops showed last month's prices for a day. The 2-second limit covers the upload page only, a nightly import may take longer. The [failed files](../technical.md#failed-files) are from March, before suppliers added currencies, so test new ones too. The streaming parser is a proposal. Keep the current one if it reads all of them. Phase 3 builds its error messages on your list of failures. Background: [parser survey](../research/2026-04-02-wave-1-parsers.md).
 ```
 
 #### `docs/specs/<name>/phases/phase-<N>-<slug>/plan.md` (folder shape)

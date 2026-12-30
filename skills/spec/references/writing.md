@@ -38,6 +38,7 @@
 
   Prep's overlap check is a `## Neighbors` section inside the wave snapshot, not a file of its own.
 - **Written once, immutable, never deleted.** The file is the source of record. Do not edit after writing.
+- **What a phase needs from research** stands in the phase in short, with a link to the exact section and the reason to open it. Without that a worker treats research as background and may skip it.
 - **Extraction step:** after writing a review/research file, distilled actionable findings are copied into the ledger as separate entries; the report itself stays untouched. Review extraction is autonomous — findings are applied to the spec + ledger and committed without prompts (see [review](../review.md)); research extraction may be offered interactively.
 
 ## Handoff brain-dump redirection
