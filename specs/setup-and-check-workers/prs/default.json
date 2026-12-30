@@ -1,8 +1,8 @@
 {
   "group": "default",
   "branch": "feat/setup-and-check-workers",
-  "state": "open",
   "number": 221,
+  "state": "merged",
   "headRefOid": "b1a2617e6090bd44af80affe55d6b51122b95d5b",
   "delivery": {
     "number": 221,
@@ -35,5 +35,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-30",
+  "mergedSha": "add5f2ca7b114a512c97f2991c65a6af58e60c3a",
+  "method": "squash"
 }

@@ -1,5 +1,9 @@
 {
   "group": "B",
   "branch": "feat/setup-and-check-workers-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 221,
+  "mergedAt": "2026-12-30",
+  "mergedSha": "add5f2ca7b114a512c97f2991c65a6af58e60c3a",
+  "method": "squash"
 }
