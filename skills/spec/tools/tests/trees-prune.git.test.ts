@@ -243,56 +243,61 @@ describe("trees prune --auto --wait (the background run)", () => {
     expect(output).toBe(`Pruned 0 merged trees · 1 folder not a worktree, left alone (leftover) · open sessions unreadable (no ${join(repo.root, "no-claude-home", "sessions")}), every tree kept`);
   });
 
-  test("a finished setup or check folder goes with its spec's others, unless something of it is nowhere else", async () => {
-    const publish = (tree: WorkingCopy, note: string) => { tree.git("fetch", "-q", "origin"); tree.git("push", "-q", "origin", `${note}:refs/heads/main`); };
-    const work = (id: string) => repo.addWorktree("trees/ff-work-" + id, "work/ff/" + id);
-    const folder = (id: string, file: string) => {
-      const tree = work(id);
-      tree.git("reset", "-q", "--hard", "origin/main");
-      tree.write(file, "seen " + id);
-      tree.commitAll("work of " + id);
-      tree.git("push", "-q", "origin", "work/ff/" + id);
-      return tree;
-    };
-    const setup = specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }, ...["2", "3", "4", "5"].map((id) => ({ id, done: id !== "5", edges: "work: setup\ncode: false", tasks: [[`Seen ${id}`, true] as [string, true]] }))]);
-    const main = repo.addWorktree("plan", "plan");
-    main.git("reset", "-q", "--hard", "origin/main");
-    for (const [file, text] of setup) main.write("docs/specs/ff/" + file, text);
-    main.commitAll("setup phases");
-    publish(main, "HEAD");
-    repo.git("fetch", "-q", "origin");
-    folder("2", "docs/specs/ff/research/two.md");
-    folder("3", "scripts/seed.ts");
-    // Somebody else deleted it on origin, and this clone doesn't know.
-    const gone = folder("4", "scripts/other.ts");
-    gone.git("push", "-q", "origin", ":work/ff/4");
-    gone.git("update-ref", "refs/remotes/origin/work/ff/4", "HEAD");
-    folder("5", "scripts/open.ts");
-    const prune = () => treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", "ff"], deps());
-    const left = () => ["2", "3", "4", "5"].filter((id) => existsSync(at("ff-work-" + id)));
+  describe("the folder of a finished setup or check", () => {
+    const ids = ["2", "3", "4", "5"];
+    let main: WorkingCopy, laned: WorkingCopy;
+    const folders = new Map<string, WorkingCopy>();
+    beforeAll(() => {
+      main = repo.addWorktree("plan", "plan");
+      main.git("reset", "-q", "--hard", "origin/main");
+      const phases = ids.map((id) => ({ id, done: id !== "5", edges: "work: setup\ncode: false", tasks: [[`Seen ${id}`, true] as [string, true]] }));
+      for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }, ...phases])) main.write("docs/specs/ff/" + file, text);
+      publish("setup phases");
+      for (const id of ids) folders.set(id, repo.addWorktree("trees/ff-work-" + id, "work/ff/" + id));
+      laned = repo.addWorktree("trees/laned-work-7", "work/laned/7");
+    });
+    const publish = (message: string) => { main.commitAll(message); main.git("push", "-q", "origin", "HEAD:refs/heads/main"); };
+    const commit = (tree: WorkingCopy, file: string) => { tree.write(file, "seen"); tree.commitAll(file); return tree.git("rev-parse", "HEAD"); };
 
-    expect(await prune()).toContain("ff-work-3");
-    expect(left()).toEqual(["2", "4", "5"]);
-    main.write("docs/specs/ff/research/two.md", "seen 2");
-    main.commitAll("documents of 2");
-    publish(main, "HEAD");
-    await prune();
-    expect(left()).toEqual(["4", "5"]);
-  });
+    test("it goes with its spec's others, unless something of it is nowhere else", async () => {
+      const work = (id: string, file: string) => {
+        const tree = folders.get(id)!;
+        tree.git("reset", "-q", "--hard", "origin/main");
+        commit(tree, file);
+        tree.git("push", "-q", "origin", "work/ff/" + id);
+        return tree;
+      };
+      work("2", "docs/specs/ff/research/two.md");
+      work("3", "scripts/seed.ts");
+      work("5", "scripts/open.ts");
+      // Somebody else deleted it on origin, and this clone doesn't know.
+      const gone = work("4", "scripts/other.ts");
+      gone.git("push", "-q", "origin", ":work/ff/4");
+      gone.git("update-ref", "refs/remotes/origin/work/ff/4", "HEAD");
+      const prune = () => treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", "ff"], deps());
+      const left = () => ids.filter((id) => existsSync(at("ff-work-" + id)));
 
-  test("other lanes' documents never keep a folder that was cut from the shared branch, its own do", () => {
-    const branch = "work/laned/7", tree = repo.addWorktree("trees/laned-work-7", branch);
-    const facts = (published: Record<string, string>) => ownTreeFacts(gitAt(repo.dir, runner), { branch, head: tree.git("rev-parse", "HEAD") },
-      { main: repo.git("rev-parse", "origin/main"), shared: "feat/laned", tipOf: (name) => published[name] });
-    const commit = (file: string) => { tree.write(file, "x"); tree.commitAll(file); return tree.git("rev-parse", "HEAD"); };
-    const lanes = commit("docs/specs/laned/lane.md");
-    tree.git("push", "-q", "origin", "HEAD:refs/heads/feat/laned");
-    expect(facts({ "feat/laned": lanes })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
-    const script = commit("scripts/seed.ts");
-    expect(facts({ "feat/laned": lanes }).isOnOrigin).toBeFalse();
-    // Origin deleted the shared branch after its release. This clone still knows what it had.
-    expect(facts({ [branch]: script })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
-    expect(facts({ [branch]: commit("docs/specs/laned/seen.md") })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: true });
+      expect(await prune()).toContain("ff-work-3");
+      expect(left()).toEqual(["2", "4", "5"]);
+      main.write("docs/specs/ff/research/two.md", "seen");
+      publish("documents of 2");
+      await prune();
+      expect(left()).toEqual(["4", "5"]);
+    });
+
+    test("documents of other lanes never keep one that was cut from the shared branch, its own do", () => {
+      const branch = "work/laned/7";
+      const facts = (published: Record<string, string>) => ownTreeFacts(gitAt(repo.dir, runner), { branch, head: laned.git("rev-parse", "HEAD") },
+        { main: repo.git("rev-parse", "origin/main"), shared: "feat/laned", tipOf: (name) => published[name] });
+      const lanes = commit(laned, "docs/specs/laned/lane.md");
+      laned.git("push", "-q", "origin", "HEAD:refs/heads/feat/laned");
+      expect(facts({ "feat/laned": lanes })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
+      const script = commit(laned, "scripts/seed.ts");
+      expect(facts({ "feat/laned": lanes }).isOnOrigin).toBeFalse();
+      // Origin deleted the shared branch after its release. This clone still knows what it had.
+      expect(facts({ [branch]: script })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: false });
+      expect(facts({ [branch]: commit(laned, "docs/specs/laned/seen.md") })).toEqual({ isOnOrigin: true, hasUnpublishedDocs: true });
+    });
   });
 
   describe("a completed lane", () => {
