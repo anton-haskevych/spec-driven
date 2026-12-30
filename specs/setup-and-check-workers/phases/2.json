@@ -96,7 +96,21 @@
     {
       "id": "2.11",
       "text": "Until phase 7 the cloud stays closed to setup and checks: a crew that uses the cloud starts them here, and naming the cloud is refused with the reason",
-      "done": false
+      "done": true,
+      "evidence": "845579eca756cd9d85e6bde944a4a7cf91e6c987 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:16:45.176Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.12",
