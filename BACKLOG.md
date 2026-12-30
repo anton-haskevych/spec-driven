@@ -1,5 +1,7 @@
 # spec-driven — Improvement Backlog
 
+> **History, last changed in October 2026.** New ideas are cards on the board: `/spec idea`, `/spec list`. Ideas below without a DONE mark were not moved there.
+
 Source: working session reconstructing Anton's real per-phase spec workflow (the
 `schedule-highlights` Jun 20–21 transcripts). Goal: codify the workflow he runs by
 hand so he stops driving the loop manually — **done right, no hacks**.

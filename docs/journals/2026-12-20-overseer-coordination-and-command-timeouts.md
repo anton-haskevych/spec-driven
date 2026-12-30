@@ -1,7 +1,7 @@
 ---
 created: 2026-12-20T14:55:15-08:00
-updated: 2026-12-20T15:01:39-08:00
-status: active
+updated: 2026-12-30T02:16:48-08:00
+status: done
 area: [tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
 scope: [bugfix, improvement]
@@ -9,6 +9,18 @@ specs: [overseers-never-stall, fast-reliable-commands]
 ---
 
 # Overseer coordination and command timeouts
+
+## Reconciled 2026-12-30
+
+Checked against main at 2.137.0. Older entries below are history.
+
+- **Fair slots across crews:** fixed. Shipped with `overseers-never-stall` (PRs #125 and #127, released by 2.97.23). Crews stand in one line and a free slot is offered to the next one (`crew/rules/slot-queue.ts`).
+- **Communication guidance:** shipped in 2.97.21 (PR #118), then replaced. `oversee-crew.md` now says that overseers work independently and may write to each other whenever it helps (PR #199).
+- **Slow and interrupted commands:** fixed by `fast-reliable-commands` (PRs #119 to #123). Lost answers from workers are looked up instead of sent again (PR #120). Saves go to this computer first since 2.102.0 (PR #145).
+- **The 3-second version lookup:** still there, but only for talking to Codex's own server (`runtime/codex/daemon.ts`). The publishing code doesn't call it.
+- **Checkout pruned during retirement:** fixed in 2.97.22 (PR #124).
+- **PR status before a fix is pushed:** fixed in 2.97.10 (PR #107).
+- **What made the original lookup slow:** never found.
 
 ## Starting Point
 
