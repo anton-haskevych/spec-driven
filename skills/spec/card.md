@@ -34,10 +34,10 @@ For board entries, follow the [card commands and privacy rules](references/tools
 
 Triggered by `/spec card <text>`, `/spec idea <text>`, or by the user saying "idea: …", "add to the backlog", "jot this down for later" in any session.
 
-A clear request authorizes one capture in the configured store. Preserve the exact words. Ask which text or target the user meant if either is unclear, or if the request could mean an edit, close, drop, archive or promotion. Never use a capture to make one of those choices. Check existing work before saving and stop after reporting the result.
+A clear request authorizes one capture in the configured store. Preserve the exact words, with technical limits and later corrections in order. Quote only what everyone who can read the board or the repository may see. Leave private details out of the quote and say so in your reply. Ask which text or target the user meant if either is unclear, or if the request could mean an edit, close, drop, archive or promotion. Never use a capture to make one of those choices. Check existing work before saving and stop after reporting the result.
 
 0. **Check it is a card** (*What is a card*). If it isn't, say so in one line and offer to do or draft it; write nothing.
-1. **Look for an existing card.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`. Search by title, card number or original file slug, including folded cards and cards linked to a spec. For a board card use `spec.ts card list --json` to check the origin quote and links. Check unmatched files too. Without Bun, skim the titles in `docs/specs/_backlog/`. If the same work already exists, identify it and stop. Preserve its wording and any promise.
+1. **Look for an existing card.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`. Search by title, card number or original file slug, including folded cards and cards linked to a spec. For a board card use `spec.ts card list --json` to check the origin quote and links. Check unmatched files too. Without Bun, skim the titles in `docs/specs/_backlog/`. If the same work already exists, identify it, say what the new words add or correct, and stop. Preserve its wording and any promise.
 2. **Write it down.**
 
    **Board on:** Infer the kind from the requested result when it is clear. Use `design` for a draft or mockup to agree on, `code` for a change to the repository, and `setup` for configuration, data or account work without code. If unclear, ask “Does this need a design, a code change or just setup?” before saving.

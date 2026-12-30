@@ -12,7 +12,7 @@ Use creation for a new plan only. An existing plan changes through [the revision
 
 **Register the session** so the sessions executing this spec see a plan is being written: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register create <name> --title "create <name>"` ([session details](references/tools/sessions.md#sessions)). It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` means that nobody else sees this session, so carry on. Without Bun, skip it.
 
-**Then look for a plan again**, because registration can bring one in: `docs/specs/<name>/progress.md`, and with the board on `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan show <name>`. If either has one, print SKILL.md's refusal for `create` and stop. `phases/` without a plan means that an earlier create stopped while it wrote. Keep those files, confirm the phases with the user and finish at stage 6.
+**Then look for a plan again**, because registration can bring one in: `docs/specs/<name>/progress.md`, and with the board on `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan show <name>`. If either has one, print SKILL.md's refusal for `create` and stop. `phases/` without a plan means that an earlier create stopped while it wrote. Keep those files. Compare them with the stub `CLAUDE.md`, `design.md` and `technical.md`, because phases can be missing. Then confirm the phases with the user and finish at stage 6.
 
 Before saving each set of edits, [check the changed files together](references/tools/checks.md#check-edited-files-together).
 
@@ -27,8 +27,9 @@ Understand the problem space before designing anything.
 **First, check for prep output.** If `docs/specs/<name>/product-brief.md` exists, prep already did the reconnaissance — load it instead of cold-exploring:
 
 - Read `product-brief.md` — the frozen business intent (who/what/why, the real change, out of scope).
+- Read the stub `CLAUDE.md` — the results they asked for, limits and evidence that the brief leaves out. A stub without them: read `seed.md` if there is one.
 - Read every snapshot in `docs/specs/<name>/research/` — verified, file-referenced codebase ground truth from the recon waves.
-- This **is** your Discover. Do not re-run a cold codebase sweep; the waves already located the seam, the reuse, and the blast radius. Trust the brief for the *what/why* and the research for the *how*.
+- This **is** your Discover. Do not re-run a cold codebase sweep. Trust the brief for the *what/why* and the research for the *how*.
 - If this chat hasn't seen the user confirm the brief, show it and wait for that first. If the research leaves the change or its craft open, go back to [prep](prep.md) for the gap.
 - Confirm your understanding back to the user in 2–3 bullets, then move to Decide. The brief and research carry into every later stage — decisions, technical contracts, and phase plans all cite them.
 
@@ -42,25 +43,22 @@ If proceeding cold, ask about:
 - What problem does this solve? Who feels the pain today?
 - Who are the target users?
 - What do they do today without this feature? (workarounds, manual steps)
-- Are there hard constraints? (timeline, tech debt, dependencies, compliance)
+- Are there hard constraints? (timeline, cost, dependencies, compliance) Note what each limit covers and what it doesn't.
+- What has been measured or tried? Note source, date and conditions.
 - Is this a new surface or an extension of something existing?
 
 Look for a card that already asks for this: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words> --json`. Keep its original words, and link it at stage 6.
 
-Search the codebase to understand what exists:
-- `Glob` for related files, components, handlers, models
-- `Grep` for related domain terms
-- `Read` existing specs in `docs/specs/` for context, tone, and conventions
-- `Read` project-level `CLAUDE.md` files to understand architecture, conventions, and stack
+Search the codebase for related files and domain terms. Read the project's `CLAUDE.md` files for architecture and conventions, and existing specs in `docs/specs/` for tone.
 
-Adapt your technical vocabulary to match the project's stack and patterns.
+Adapt your technical vocabulary to match the project's stack and patterns. Keep every result they ask for, technical ones too, and let later corrections replace earlier words.
 
 ### 2. Decide
 
 Walk through key design decisions. For each decision:
 - Present 2-3 options with concrete tradeoffs
 - Ask the user to pick (use AskUserQuestion)
-- Record the decision, what was chosen, why, and the strongest rejected alternative
+- Record the decision, what was chosen, why, and the strongest rejected alternative. An idea nobody agreed to stays a proposal
 
 Build a decisions table:
 
@@ -69,8 +67,6 @@ Build a decisions table:
 |----------|---------------|----------------------|-----|
 | ... | ... | ... | ... |
 ```
-
-Fill in **real** tradeoffs — not placeholder rows.
 
 **Every mechanism-level choice is a decision** — how the feature reads/writes data, schedules work, sends notifications, records metrics, serializes, retries, caches, or where new classes live. For each, the null hypothesis "reuse the existing mechanism X" must appear as a considered alternative (search the codebase for how that concern is solved today before deciding). This applies equally to choices *inherited* from code the spec extends or extracts — "the existing code already does it this way" is provenance, not a decision. A mechanism choice with no rejected alternative is an undecided decision; the review panel's prior-art-reviewer flags these.
 
@@ -119,7 +115,7 @@ For each planned phase, prepare:
 - **Approval** — follow [Phase edges](references/phases.md#phase-edges). Put a `Gate:` task naming the decision and approver in design before implementation or setup before the outward action. Give the phase the matching `gate`. Keep code free of approval tasks.
 - **Shape** — read [archetypes.md](archetypes.md), plus `docs/specs/_playbook/archetypes.md` if the project has one. When a phase follows a known shape (harness-first, guardrail-alone, expand-bake-contract, …), set `shape: <name>` in its frontmatter and apply that shape's edges and traps.
 - **Files to touch** — paths that will be edited or created
-- **Implementation guidance** — prose: how to approach the work, how the files relate, phase-specific nuances
+- **Implementation guidance** — [what a fresh worker needs first](references/templates.md#the-opening-paragraph), then how to approach the work and how the files relate
 - **Sub-checkboxes** — specific, concrete deliverables. In a code phase **each is sized to one TDD commit** (red test → change → green → commit; functional and tested at every step). For other kinds, each action leaves evidence someone can inspect.
 - **Phase-local notes** — gotchas or context that only matter for this phase (forward-propagating notes go to the ledger later)
 
@@ -132,11 +128,7 @@ Order phases by dependency and by any hard safety rule (e.g. close a security ho
 - **Default shape: flat file.** `phases/phase-<N>-<slug>.md`. Use this for phases where a single file holds everything comfortably.
 - **Folder shape at birth.** `phases/phase-<N>-<slug>/plan.md` plus supplementary files — only when complexity is obvious at planning time (multi-tier phases, known sub-plans/wireframes that don't fit inline, fixture/scratch files alongside the plan).
 
-Default to flat file unless the phase clearly warrants a folder.
-
-**Slug rules:** each phase needs a short, unique, descriptive kebab-case slug (e.g., `canonical-schema`, `migration-runner`, `csv-import`). Pick distinct slugs; only ask the user to disambiguate if two are genuinely ambiguous.
-
-No "Phase 1: TBD" — every phase describes a specific deliverable before you write it.
+**Slug rules:** each phase needs a short, unique, descriptive kebab-case slug (e.g., `canonical-schema`, `migration-runner`, `csv-import`).
 
 #### Cut what nobody asked for
 
@@ -147,7 +139,7 @@ Do this once, before you show the design and phases. Read your draft line by lin
    - **Helps.** It makes the result better for the people who use it and holds nobody up. A message counts only if its reader would do something different.
    - **Can't be fixed later.** If it goes wrong once, the damage is done. Name the steps that lead there. What can be fixed on the day it happens has no reason here.
    - **None.**
-2. **Cut** every "none" and whatever exists only for it. Put nothing in its place. Then go through everything the user asked for or agreed to, and restore what is missing or weaker with the smallest change.
+2. **Cut** every "none" and whatever exists only for it. Put nothing in its place. Then compare the phases with everything the user asked for or agreed to, corrections in order. Each result needs a task and evidence that shows it. Restore what is missing or weaker with the smallest change. List what they put off, with the reason.
 
 Tests and other ordinary good work belong to the builder. Leave them off the list. Keep the list and its reasons out of the plan.
 
@@ -157,11 +149,11 @@ Under the plan say in one line what you cut, the most important first: `Left out
 
 Start once the user agreed on the design and the phases. Read the [file templates](references/templates.md) whole now and create the spec folder from them. First run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts settings`: when it says `board record on`, the plan goes on the board's record, not into files; follow [With the board on](references/templates.md#with-the-board-on), its last section, for `progress.md`, the phase files' frontmatter edges and their Deliverables. Every other file is written from its template. Use the taxonomy values from `SKILL.md` — ask the user when you're unsure between two valid values.
 
-**If the folder already exists from prep** (`status: prep` stub + `product-brief.md` + `research/`): do not refuse and do not discard prep's work. Keep `product-brief.md` and `research/` untouched, overwrite the stub `CLAUDE.md` with the full template (this moves the stage from prep to draft; the `status:` value follows SKILL.md → *Stage vs. status*), and scaffold the remaining files. `design.md`'s problem statement should build on `product-brief.md`; `technical.md` and the phase plans should cite the `research/` snapshots as their ground truth.
+**If the folder already exists from prep** (`status: prep` stub + `product-brief.md` + `research/`): do not refuse and do not discard prep's work. Keep `product-brief.md` and `research/` untouched and scaffold the remaining files. Move what the stub keeps for the plan into `design.md`, `technical.md` and the phases that need it, then replace the stub `CLAUDE.md` with the full template, *Requested deliverables* included (this moves the stage from prep to draft; the `status:` value follows SKILL.md → *Stage vs. status*). `design.md`'s problem statement should build on `product-brief.md`; `technical.md` and the phase plans should cite the `research/` snapshots as their ground truth.
 
 **A card already asks for this?** Link it once `CLAUDE.md` is written and before the plan goes on the board: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`, or `card import <slug> --cover <name>` for a card file. One that covers the spec already stays as it is. With the board off, close a card file as [card.md](card.md) says.
 
-Follow the templates to their end, with the board step only when the board is on, including its recovery. Then return here.
+Follow the templates to their end, with the board step only when the board is on, including its recovery. Before the plan is saved, check the written files once against the conversation: each result, limit, piece of evidence and correction. Then return here.
 
 ## After writing
 
@@ -172,9 +164,3 @@ End with SKILL.md → *Next sessions*, with this spec's review at 1 unless the u
 ## Style guide
 
 - Wireframes should be detailed enough to implement from
-- Copy should be final-draft quality, not placeholder
-- Decisions table entries should capture the *why* — the reasoning matters more than the choice
-- Technical sections should be precise — endpoint shapes, field names, types
-- Phase deliverables should be specific enough that checking one off is unambiguous
-- Phase implementation guidance should explain *how files relate* and *the reasoning behind the approach*, not just restate the checklist
-- Adapt tone and depth to the project — a startup MVP spec reads differently from an enterprise feature spec
