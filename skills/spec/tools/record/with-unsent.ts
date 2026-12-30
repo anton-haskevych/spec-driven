@@ -1,5 +1,5 @@
 import type { ChangePlanners } from "./next-group";
-import { planWrites, type Validate } from "./plan-writes";
+import { planSaved, type Validate } from "./plan-writes";
 import type { SavedChange } from "./unsent";
 import { replay } from "./replay";
 import { viewWith, type RecordView } from "./view";
@@ -10,7 +10,7 @@ export function withUnsent<T extends SavedChange>(confirmed: RecordView, unsent:
   return unsent.reduce((visible, change) => {
     const checked = replay(change, planners);
     const planned = checked.kind === "ready" && checked.plan(visible);
-    const written = planned && "ops" in planned ? planWrites(visible, planned.ops, validate) : undefined;
+    const written = planned && "ops" in planned ? planSaved(change, visible, planned.ops, validate) : undefined;
     if (written?.kind !== "planned" || !written.changes.length) return visible;
     applied?.(change);
     return viewWith(visible, written.changes);

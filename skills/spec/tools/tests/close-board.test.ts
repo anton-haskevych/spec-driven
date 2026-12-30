@@ -37,6 +37,12 @@ test("a card change covers a phase by its stored link or by a saved change to th
   expect(pendingFor(changes, "bet", view)).toEqual({ ok: true, value: undefined });
 });
 
+test.each(["card", "cardWork"])("a %s holds what its card covers", (command) => {
+  const work = saved(1, command, { action: "work", id: "c1", fields: {}, work: "design" });
+  expect(pendingFor([work], "alpha", view)).toEqual({ ok: true, value: { n: 1, state: "unsent" } });
+  expect(pendingFor([work], "other", view)).toEqual({ ok: true, value: undefined });
+});
+
 test("a change nobody can place can't be ruled out", () => {
   expect(pendingFor([saved(1, "future", {})], "alpha", view)).toEqual({ ok: false, reason: "can't identify the spec for board change #1" });
 });
