@@ -53,15 +53,8 @@ export interface FolderLook extends Pick<WorkspaceScanResult, "scans" | "counts"
 
 // The folders of this clone, as far as this look has to know them.
 export async function lookAtFolders(request: LookRequest): Promise<Result<FolderLook>> {
-  const { git, asyncRunner, baseSha, now, trees, forceLive, thisHost, sessions, docs, tips, started, names, specRoots: roots } = request;
-  if (started === "all") {
-    const known = knownFolders(git), read = await scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, { names: names ?? [], known, ...(roots && { roots }) });
-    if (!read.ok) return read;
-    // The next look knows it from the start, and doesn't choose work that this check refuses again.
-    const at = now.getTime(), unread = read.value.incomplete.filter(({ kind }) => kind !== "missing");
-    rememberFolders(git, at, new Map(unread.map(({ workspace: { path }, reason }) => [path, { ...(known.get(path) ?? NOTHING_KNOWN), unread: { at, why: reason } }])));
-    return { ok: true, value: { ...read.value, sessionDocs: [...docs] } };
-  }
+  const { git, asyncRunner, baseSha, now, trees, forceLive, thisHost, sessions, docs, tips, started, names } = request;
+  if (started === "all") return readAll(request);
   const paths = trees.map(({ path }) => path);
   const reported = withReportedWork(docs, thisHost, paths);
   // A session writes its document when it writes to the board. Of an app that can't be asked nothing else is known.
@@ -79,6 +72,15 @@ export async function lookAtFolders(request: LookRequest): Promise<Result<Folder
     scans: scan.scans.map(only), incomplete: scan.incomplete.map(only), counts, ...(checks.length && { oldestCheck: Math.min(...checks) }),
     sessionDocs: names ? [...docs] : withLocalWork(docs, reported, folders, ahead),
   } };
+}
+
+async function readAll({ git, asyncRunner, baseSha, now, trees, forceLive, docs, names = [], specRoots: roots }: LookRequest): Promise<Result<FolderLook>> {
+  const known = knownFolders(git), read = await scanListedWorkspaces(asyncRunner, baseSha, forceLive, trees, { names, known, ...(roots && { roots }) });
+  if (!read.ok) return read;
+  // The next look knows it from the start, and doesn't choose work that this check refuses again.
+  const at = now.getTime(), unread = read.value.incomplete.filter(({ kind }) => kind !== "missing");
+  rememberFolders(git, at, new Map(unread.map(({ workspace: { path }, reason }) => [path, { ...(known.get(path) ?? NOTHING_KNOWN), unread: { at, why: reason } }])));
+  return { ok: true, value: { ...read.value, sessionDocs: [...docs] } };
 }
 
 function activityIn(sessions: readonly SeenSession[], paths: readonly string[]): Map<string, Activity> {
