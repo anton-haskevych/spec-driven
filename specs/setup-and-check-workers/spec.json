@@ -20,6 +20,16 @@
     "cutAt": "2026-12-30T10:42:54.718Z",
     "shipAlone": [
       "A"
+    ],
+    "pushes": [
+      {
+        "from": "9305bd9a4eca6a19ec00bd63261e394edcf49236",
+        "to": "64935129127927280bfe4f0197b175b635058e94",
+        "by": {
+          "lane": "B",
+          "phase": "6"
+        }
+      }
     ]
   },
   "ship": "auto"
