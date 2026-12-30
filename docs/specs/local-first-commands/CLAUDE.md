@@ -37,6 +37,8 @@ What Anton asked for on 2026-12-29. Keep every label through planning and revisi
 - The team may see a change late: "Even if he sees it 2 or 3 minutes later, it's not a huge issue."
 - He accepted the keep and cut list ("I kind of agree with your plan, yeah", then "go"). Keep worktree facts in the hub, local saves with later delivery, and separate local and remote access. Claims, cloud starts, merges and releases stay live. No local server, no full copy of GitHub, faster code pushes later. He first suggested a small server himself. The reason for leaving it out is that every session already shares the SQLite file. Reopen it if research shows SQLite with a helper process started on demand cannot keep the mirror fresh.
 
+- Overseers may message each other freely. The agent had proposed "direct messages stay for decisions" (wave 2 snapshot). Anton turned that down on 2026-12-29: "No, no, no, no, it's fine. You're being overly strict." Shared status in the hub is there so nobody has to ask, not to stop anybody from asking.
+
 **Proposed by the agent, open to better evidence:**
 - Refresh when the mirror is over 30 seconds old. The number is a guess.
 - Dropping the temporary claims and the LFS hook from the push of a plan change. What the claims protect must be covered first.
