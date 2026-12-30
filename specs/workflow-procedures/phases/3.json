@@ -52,7 +52,21 @@
     {
       "id": "3.3",
       "text": "Match ordinary and assigned PR monitoring while preserving the hold, group and continuation through wake-up.",
-      "done": false
+      "done": true,
+      "evidence": "4f0ea41e042c91452aa3ffc1b3dff202db80bd01 on origin/feat/workflow-procedures-pr-c",
+      "doneAt": "2026-12-30T03:43:08.503Z",
+      "doneBy": "cloud-03f03df4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-03f03df4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-c"
     },
     {
       "id": "3.4",
