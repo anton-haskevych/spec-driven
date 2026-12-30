@@ -21,5 +21,6 @@
     "shipAlone": [
       "A"
     ]
-  }
+  },
+  "ship": "auto"
 }
