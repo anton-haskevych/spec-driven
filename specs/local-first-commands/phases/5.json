@@ -49,7 +49,21 @@
     {
       "id": "5.3",
       "text": "Start a cloud worker also when the file of its phase is not on GitHub yet, with what the board knows [D7]",
-      "done": false
+      "done": true,
+      "evidence": "c1e9bef60880dd94f1b0bad1433bea8a5b9d5520 on origin/feat/local-first-commands-pr-e",
+      "doneAt": "2026-12-30T04:41:16.670Z",
+      "doneBy": "02033501-c448-4e86-ac6c-ac50ed69ac68",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "02033501-c448-4e86-ac6c-ac50ed69ac68"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-e"
     }
   ],
   "sameFilesAs": [
