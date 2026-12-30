@@ -1,0 +1,28 @@
+{
+  "id": "6",
+  "title": "Crew lanes save the same way",
+  "outcome": "Crew workers are told \"published\" only when their documents arrived.",
+  "file": "phases/phase-6-lanes-save-the-same-way.md",
+  "needs": [],
+  "needsMerged": [
+    "5"
+  ],
+  "pr": "D",
+  "why": {
+    "5": "The save that lanes move to"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "`merge-back --push` sends its documents through the same save and says when they didn't arrive",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "The overseer's landing of lanes and cloud workers uses it too",
+      "done": false
+    }
+  ]
+}

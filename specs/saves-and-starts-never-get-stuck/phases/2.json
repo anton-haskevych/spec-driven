@@ -1,0 +1,32 @@
+{
+  "id": "2",
+  "title": "A \"no\" is checked against GitHub",
+  "outcome": "When two sessions save in the same second, the slower one goes again by itself instead of reporting a refusal.",
+  "file": "phases/phase-2-a-no-is-checked.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "After a \"no\", origin is asked: ours is there, somebody was faster, or it is a real no. Tested with GitHub's own words",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "A real no shows its own reason, never GitHub's security notice",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "The board and claims go again after a race lost on GitHub",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "The background push of a commit is judged the same way",
+      "done": false
+    }
+  ]
+}

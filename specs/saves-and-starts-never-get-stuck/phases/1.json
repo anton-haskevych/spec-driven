@@ -1,0 +1,22 @@
+{
+  "id": "1",
+  "title": "A worker that merged main starts",
+  "outcome": "A worker that got the newest version first starts its phase instead of being sent home.",
+  "file": "phases/phase-1-workers-start.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "A worker whose folder gained a merge of main takes its phase. A wrong branch and a missing required merge still stop it",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "The crew's second look before a start and before waking a worker no longer compares the commit",
+      "done": false
+    }
+  ]
+}

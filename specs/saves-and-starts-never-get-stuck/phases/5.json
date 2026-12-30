@@ -1,0 +1,51 @@
+{
+  "id": "5",
+  "title": "Branch saves keep no notes",
+  "outcome": "A save that was cut short is finished by the next one, whatever the agent did in between, and agents wait less for each save.",
+  "file": "phases/phase-5-branch-saves-keep-no-notes.md",
+  "needs": [
+    "4"
+  ],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "C",
+  "why": {
+    "2": "A lost race has to be told from a real no",
+    "4": "Its table shows for each step that nothing gets stuck"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "The documents changed since the merge base become one commit, with deletions and with several merge bases. No commit subject is searched any more",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "The branch records that commit before anything leaves, without touching a file, and starts over when HEAD moved",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Branch and main leave in one push, each is judged on its own, and a race lost on main goes again",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "A branch that may not move doesn't stop its documents, and what goes to main is checked for keys",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "`push` uses the same way on a branch and on main, and the board still hears of each move",
+      "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "The lines say only what arrived, `close-check` no longer names an unfinished save, and `send.md` says to run it again",
+      "done": false
+    }
+  ]
+}

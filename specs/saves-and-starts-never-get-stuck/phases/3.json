@@ -1,0 +1,43 @@
+{
+  "id": "3",
+  "title": "The queue holds only what needs somebody",
+  "outcome": "A save made on main no longer gets stuck for good, and the agent hears by itself when two people changed the same lines.",
+  "file": "phases/phase-3-queue-holds-what-needs-somebody.md",
+  "needs": [],
+  "needsMerged": [
+    "2"
+  ],
+  "pr": "B",
+  "why": {
+    "2": "A lost race has to be told from a real no"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "A save that failed for a passing reason is tried again. Only a conflict or a rule that says no waits for somebody",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "A newer save takes over a waiting one, and both count as landed together. Closing, giving back and waiting starts go on",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "A queued save learns from main's history whether it landed, without a row in `publications`",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "The session hears by itself that its save needs somebody, in Claude Code and in Codex",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "`publish-docs` on main says \"saved here, not sent yet\", and the guide says what happens next",
+      "done": false
+    }
+  ]
+}

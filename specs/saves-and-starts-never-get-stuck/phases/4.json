@@ -1,0 +1,37 @@
+{
+  "id": "4",
+  "title": "A test interrupts the agent at every step",
+  "outcome": "From now on a new command can't bring stuck saves back without a red check.",
+  "file": "phases/phase-4-interrupted-agent-test.md",
+  "needs": [],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "A runner numbers every outside call and cuts the chosen one: it never arrives, arrives without an answer, or is turned down in GitHub's words",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "An agent commits once and then does only what the last line says, at most three times",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "A row for each command that saves documents. What gets stuck today is marked as an expected failure",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Random histories with a teammate, merges of main, a background push, a slow and a failing project hook, and a second computer on the branch",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "It runs on every pull request with a new seed. A command that can send documents without a row fails the quick gate",
+      "done": false
+    }
+  ]
+}

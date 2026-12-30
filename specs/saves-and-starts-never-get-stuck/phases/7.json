@@ -1,0 +1,38 @@
+{
+  "id": "7",
+  "title": "Conflict fixes keep no notes",
+  "outcome": "An agent can settle a conflict without stopping its other work, as often as it takes.",
+  "file": "phases/phase-7-conflict-fixes-keep-no-notes.md",
+  "needs": [],
+  "needsMerged": [
+    "5"
+  ],
+  "pr": "D",
+  "why": {
+    "5": "The fix builds on the document commit that the branch recorded"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "The side folder's own commits say what is being settled. Commits in the agent's folder during the fix don't matter",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "The settled documents reach main, again when main moved meanwhile, without a limit of rounds",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "The agent's folder gets the result by a real merge when nothing is in the way. If not, the line says so and the next save is right anyway",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "On main a waiting save from the queue is settled the same way",
+      "done": false
+    }
+  ]
+}

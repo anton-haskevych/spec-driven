@@ -1,0 +1,36 @@
+{
+  "id": "8",
+  "title": "The old notes go, and one place sends",
+  "outcome": "The next command somebody writes gets the good behavior without knowing about it.",
+  "file": "phases/phase-8-the-notes-go.md",
+  "needs": [
+    "6",
+    "7"
+  ],
+  "needsMerged": [
+    "3"
+  ],
+  "pr": "D",
+  "why": {
+    "3": "The queue is the last other user of the notes"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "The stored progress and everything only it used is deleted. The table stays for older versions",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "The lint names every file in `publish/` and `sync/` that may push, and flags a new one",
+      "done": false
+    },
+    {
+      "id": "8.3",
+      "text": "Guides, messages, `AGENTS.md` and the lesson about snapshots say how it works now",
+      "done": false
+    }
+  ]
+}
