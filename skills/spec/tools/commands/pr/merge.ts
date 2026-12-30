@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { systemRunner } from "../../core/run";
 import { MERGE_METHODS, type MergeMethod } from "../../playbook/settings";
 import { unsealedMerge } from "../../crew/merge-sealed-release";
-import { isSession, occupies } from "../../crew/rules/crews";
+import { workerOfSession } from "../../crew/assignment";
 import { mergeRefusal } from "../../crew/rules/merging";
 import { ownSessionId } from "../../sessions/own";
 import type { CrewsAtHand } from "../crew/open-crews";
@@ -24,7 +24,7 @@ export const mergeDepsOf = (given: MergeGiven): PrMergeDeps => {
 function mergeForbidden({ crews, deps, hold = false }: MergeGiven): MergeDeps["forbidden"] {
   const session = ownSessionId(deps?.env ?? process.env);
   return (pr) => {
-    const worker = session === undefined ? undefined : crews?.store.read().workers.find((each) => each.project === crews.project && occupies(each) && isSession(each, session));
+    const worker = session === undefined ? undefined : crews && workerOfSession(crews.store.read().workers, crews.project, session);
     return mergeRefusal(worker, { ...pr, hold });
   };
 }

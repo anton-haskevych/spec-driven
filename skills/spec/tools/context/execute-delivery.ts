@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ExecuteJob, PhaseWork } from "./execute-job";
-import { wholeGuide, type Workflow } from "./overview";
+import { wholeGuide, type PhaseWorkflow } from "./overview";
 import { savePack } from "./worker-result";
 
 const PROCEDURES: Record<PhaseWork, readonly string[]> = {
@@ -30,7 +30,7 @@ interface Delivery {
 }
 
 // The procedure is always whole. A pack that doesn't fit beside it stays in a file.
-export function deliverExecution(skill: string, { job, pack, saved }: Workflow, { room = Infinity, host }: { room?: number; host?: string } = {}): Delivery {
+export function deliverExecution(skill: string, { job, pack, saved }: PhaseWorkflow, { room = Infinity, host }: { room?: number; host?: string } = {}): Delivery {
   const files = procedureFiles(job).map(file => join(skill, file));
   const blocks = files.map(wholeGuide);
   const render = (header: string | undefined, how: string) => [header, `Job: ${JOB[job.work]}, ${job.assigned ? "assigned by a crew. Hand back to its overseer" : "started directly"}.`,

@@ -107,7 +107,7 @@ test("the Tools index leads to every operation in the packaged catalog", () => {
 test("decision links lead to the matching command syntax", () => {
   for (const [file, command, topic] of [
     ["prep.md", "session", "sessions"], ["create.md", "session", "sessions"], ["review.md", "session", "sessions"],
-    ["references/start-phase.md", "trees", "trees"], ["references/start-phase.md", "claim", "claims"], ["oversee-crew.md", "trees", "trees"],
+    ["references/start-phase.md", "trees", "trees"], ["references/start-phase.md", "claim", "claims"], ["references/crew/other-lines.md", "trees", "trees"],
     ["list.md", "board", "board"],
   ] as const) {
     const reference = navigation(read(file)).links.find(link => link.endsWith("#" + topic));

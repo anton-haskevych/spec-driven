@@ -139,8 +139,9 @@ test.each([false, true])("a pack that doesn't fit stays whole in its file, and t
   let front = "", raw = "";
   const said = await contextPack(fixture.project, { mode: "execute", name: "checkout", hint: "2" }, contextDeps({ runner, ...(assigned && { worker: sent() }),
     onWorkflow(_, workflow) {
-      raw = workflow!.pack;
-      const delivery = deliverExecution(skill, workflow!, { room: 29_000 });
+      if (!workflow || !("job" in workflow)) return;
+      raw = workflow.pack;
+      const delivery = deliverExecution(skill, workflow, { room: 29_000 });
       front = delivery.front;
       return delivery.pack;
     } }));

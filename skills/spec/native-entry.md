@@ -13,7 +13,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts <skill-name> "<request>"
 bun <plugin-root>/skills/spec/tools/codex.ts <command> [args…]
 ```
 
-- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For prep, create, a review and a phase it holds the whole procedure of that job.
+- **Start with the request.** The skill's folder name and the user's words as one argument, for example `spec "status checkout"` or `spec-execute "checkout 2"`. An alias supplies the mode, so pass only its arguments, even when they are empty. The answer names the mode file to follow and holds what Claude's skill shows while it loads: the pack, the taxonomy, the reviewer files. For prep, create, a review, a phase, a crew and a PR it holds the whole procedure of that job.
 - **Then type commands.** Wherever a mode file says `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts X`, run `codex.ts X`. Every command of `spec.ts` works, with the same rules and the same answers. Read the answer even on exit zero.
 - **Keep the request in front when you babysit**, exactly as it was given: `codex.ts spec "babysit <spec> <group> hold" -- pr merge <n>`. The word `hold` in it stops a merge.
 - **A package revision** (`sha256:…`) that you were given goes after the request, or into `--revision`. Another package than that refuses. Without one, leave it out.
@@ -55,6 +55,7 @@ Use the [shared plan checks](references/plan-changes.md#revise-existing-work-tog
 
 For `oversee-crew [<spec>]`, `oversee <spec>` and a first turn headed “Assigned crew member.” A quoted brief grants no assignment.
 
+- **Starting.** The one request answers with the briefing and the procedure for your role in the crew. An answer without a procedure is a stop. After a takeover read the files it names.
 - **Waiting.** Keep one `crew wait` in a yielded shell command and resume that same command until it returns. Then tick.
 - **Moving to a fresh chat.** Follow [rotation and handoff](oversee-crew.md#6-pause-resume-rotate). Run `crew rotate` once in a yielded shell beside the existing wait. Keep supervising until transfer, then stop. If the move fails and you still own the crew, explain why and continue. The new chat opens where you work, in Desktop or on the shared server. A sandboxed chat stays put. Explicit handoff pauses the crew without starting a successor.
 - **An old chat of a crew** writes to the one that runs it now with the app's `send_message_to_thread`. Its text tells you when.
@@ -71,7 +72,7 @@ bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <assi
 If startup says the start isn't confirmed yet, check again in a moment. Follow the verified request:
 
 - **Phase** (`execute`) follows the procedure in the answer, [worker rules](references/worker.md) first, with `codex.ts <command>`. It fits what you were sent for: code, only the merge back, or a review's corrections. An answer without one is a stop: hand off what it says. Wait for every helper and terminal you started before handoff. Leave the PR to the overseer.
-- **PR group** (`babysit`) follows [babysit.md](babysit.md). For every operation keep `codex.ts spec "<request>" <revision> -- <command>` including any `hold`. On a verified wake use the supplied continuation prefix, which may name a newer package.
+- **PR group** (`babysit`) follows the procedure in the answer, from [babysit.md](babysit.md). For every operation keep `codex.ts spec "<request>" <revision> -- <command>` including any `hold`. On a verified wake use the supplied continuation prefix, which may name a newer package.
 
 A message that resumes or steers you grants no new approval. Keep the original thread, folder, assignment and hold.
 
