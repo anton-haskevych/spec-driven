@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readTextIfExists } from "../core/files";
 import { guideFile, SUB_COMMANDS } from "./request";
 
 export interface WorkflowEntry {
@@ -28,13 +29,32 @@ export function openingOf(markdown: string): string | undefined {
   return paragraphs.slice(0, opening[1] ? 2 : 1).join("\n\n");
 }
 
-export function workflowGuide(skill: string, mode: string): string {
-  if (!SUB_COMMANDS.has(mode)) return "";
-  const file = join(skill, guideFile(mode));
-  const pointer = `Workflow: ${mode}. Follow ${file}.`;
+// The modes whose whole procedure arrives at the start. The others name their guide and open it later.
+const WHOLE_PROCEDURE: Record<string, readonly string[]> = { review: ["review.md", "references/specialists.md"] };
+
+export function withWorkflow(said: string, skill: string, mode: string): string {
+  if (!SUB_COMMANDS.has(mode)) return said;
+  const pointer = `Workflow: ${mode}. Follow ${join(skill, guideFile(mode))}.`;
+  const parts = WHOLE_PROCEDURE[mode]?.map(file => join(skill, file));
+  const answer = parts ? [pointer, deliveryCheck(parts), said, ...parts.map(wholeGuide)] : [pointer, openingIn(skill, mode), said];
+  return answer.filter(Boolean).join("\n\n");
+}
+
+function openingIn(skill: string, mode: string): string | undefined {
   try {
-    return [pointer, openingOf(readFileSync(file, "utf8"))].filter(Boolean).join("\n\n");
+    return openingOf(readFileSync(join(skill, guideFile(mode)), "utf8"));
   } catch {
-    return pointer;
+    return undefined;
   }
+}
+
+function deliveryCheck(files: readonly string[]): string {
+  return `The whole procedure is below, in one \`<procedure>\` block for each of these files:\n${files.map(file => `- ${file}`).join("\n")}
+Work from the blocks and resolve a link from the file its block names. If a notice says that this answer was cut or saved to a file, or a block is incomplete, read both files whole before you register or delegate. A cut in the middle leaves every tag in place.`;
+}
+
+function wholeGuide(file: string): string {
+  const text = readTextIfExists(file)?.trim();
+  if (!text) throw Error(`Stop before registering or delegating. The procedure is incomplete: ${file} is missing or empty. Start a fresh session with the complete plugin.`);
+  return `<procedure file="${file}">\n${text}\n</procedure>`;
 }

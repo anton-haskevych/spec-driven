@@ -24,3 +24,23 @@
 6. `workflow-parity.test.ts` runs on every selection. It checks both entries for the whole procedure, the question, the order of the panel and the total size.
 
 First test: the Codex answer to `review alpha` contains the council question. It fails because only the opening is there.
+
+## After the council on this plan
+
+Three readers looked at the source first and the plan second: whole design and layers (Linus Torvalds), failure modes and proof (flight software), the receiving agent (developer experience). All three keep the plan's shape.
+
+**Adopted**
+
+- Registration always ends with the current reviewers or the refusal, on both hosts. A comparison would hide a list that changed before it, or one that was broken all along.
+- Claude's overrides are checked too. `selectedPersona` already knew the host and nobody asked for Claude. The file moves to `runtime/personas.ts`, because both entries use it.
+- A missing or empty guide throws, so no delegate list follows it.
+- Warnings stand before the guide. Past the limit only the top survives.
+- Closing tags prove nothing about the middle. The check at the top names both files and the notice to look for.
+- The council's word cap, question count and plain version apply to the lead's own words only. Seats are told that they only read.
+- The caller's scope and output contract win over the quality reviewer's own report shape.
+- Repeated scheduling lines leave the delegate list, and the mailbox bullets in review §3 shrink to pay for the additions.
+
+**Not adopted**
+
+- Delegates before the taxonomy. Codex cuts the middle of a long answer, so the end is the safer place.
+- Shortening the opening of `review.md`. Its order is pinned by a test and it is the sender's stop.

@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { guideFile, SUB_COMMANDS } from "../context/request";
-import { openingOf } from "../context/overview";
+import { openingOf, withWorkflow } from "../context/overview";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
 import { parsePhaseTitle } from "../core/phase-title";
@@ -12,6 +12,9 @@ import { parsePhaseLines } from "../core/progress";
 import { inspectCandidate } from "../runtime/package/candidate";
 import { ALIASES, PERSONAS, REVIEWERS } from "../runtime/package/contents";
 import { COMMANDS } from "../dispatch";
+import { runCodexCommand } from "../codex";
+import { crewDepsOn } from "./crew-fake-deps";
+import { stubRunner } from "./stub-runner";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const spec = "docs/specs/codex-runtime-support";
@@ -158,6 +161,31 @@ test("shared review prompts and native reviewer bindings name the same five spec
   });
   expect(prompts.sort()).toEqual([...REVIEWERS].sort());
   expect([...REVIEWERS, "debugger", "deep-research-analyst"].sort()).toEqual([...PERSONAS].sort());
+});
+
+test("a review lead receives the council call, five briefs and completion rules in order", async () => {
+  const deps = crewDepsOn(stubRunner([]), { env: { CODEX_THREAD_ID: "c0ffee12-0f75-4623-beeb-95b1e6509824" } });
+  const answer = await runCodexCommand(["spec-review", "alpha"], root, deps, async (_command, _project, _deps, options) => {
+    options?.onWorkflow?.("review");
+    return "main folder: stale";
+  });
+  const inOrder = ["main folder: stale", "session register review", "`spec-driven:persona-council`",
+    "I want to make sure that this whole spec has clean architecture, clean layers, and no code smells. I want to make sure that it's just built in a proficient, logical way that doesn't have any hidden or untested logic.",
+    "## 8. Report and stop", ...["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"].map((role, at) => `### Agent ${at + 1}: ${role}`),
+    "verdict: sound | fix-then-proceed | rethink", "### Reviewers"];
+  const places = inOrder.map(part => answer.indexOf(part));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+  expect(read("skills/persona-council/SKILL.md")).toMatch(/caller.*question.*word for word/is);
+});
+
+test("Claude shows a longer answer than this only as a preview, so the review procedure stays below it", () => {
+  const limit = 30_000, roomForPathsAndWarnings = 2_000;
+  expect(withWorkflow("", join(root, "skills/spec"), "review").length).toBeLessThan(limit - roomForPathsAndWarnings);
+});
+
+test("the quality reviewer preloads its two skills by names Claude resolves, structure first", () => {
+  expect(frontmatter("agents/code-quality-reviewer.md").data.skills).toEqual(["spec-driven:structural-principles", "spec-driven:code-quality-review"]);
 });
 
 test("canonical agents and support skills retain their names, phases and scope", () => {

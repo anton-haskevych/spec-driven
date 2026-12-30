@@ -1,15 +1,23 @@
 #!/usr/bin/env bun
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import { expandNamedTick } from "./crew/short-command";
 import { findProjectDir } from "./core/spec-folders";
 import { runForSession } from "./dispatch";
-import { workflowGuide } from "./context/overview";
+import { withWorkflow } from "./context/overview";
+import { personaBindings, withCurrentReviewers } from "./runtime/personas";
 import type { CrewDeps } from "./crew/deps";
 
 export async function runClaudeCommand(argv: string[], project: string, deps?: CrewDeps): Promise<string> {
-  if (argv[0] !== "context" || argv[1] !== "-") return runForSession(expandNamedTick(argv), project, deps);
+  const root = realpathSync(join(import.meta.dir, "../../.."));
+  const place = { project, root, host: "claude" } as const;
+  if (argv[0] !== "context" || argv[1] !== "-") return withCurrentReviewers(await runForSession(expandNamedTick(argv), project, deps), argv, place);
   let mode: string | undefined;
   const said = await runForSession(["context", await Bun.stdin.text()], project, deps, { onWorkflow(selected) { mode = selected; } });
-  return [mode && workflowGuide(import.meta.dir + "/..", mode), said].filter(Boolean).join("\n\n");
+  if (mode === undefined) return said;
+  const reviewers = mode === "review" ? personaBindings(place, true) : undefined;
+  if (reviewers && !reviewers.ok) throw Error(reviewers.reason);
+  return [withWorkflow(said, join(root, "skills/spec"), mode), reviewers?.value].filter(Boolean).join("\n\n");
 }
 
 if (import.meta.main) {

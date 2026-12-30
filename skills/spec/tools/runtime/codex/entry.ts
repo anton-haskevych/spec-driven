@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { readTextIfExists } from "../../core/files";
-import { personaBindings } from "./personas";
-import { workflowGuide } from "../../context/overview";
+import { personaBindings } from "../personas";
+import { withWorkflow } from "../../context/overview";
 
 const SPEC_WRITING = new Set(["card", "idea", "prep", "create", "review", "update"]);
 const WITH_REVIEWERS = new Set(["prep", "review"]);
@@ -10,14 +10,23 @@ const WITH_REVIEWERS = new Set(["prep", "review"]);
 // and the reviewers with their files.
 export function withInstructions(said: string, { mode, project, root }: { mode: string; project: string; root: string }): string {
   const skill = join(root, "skills/spec");
-  const reviewers = WITH_REVIEWERS.has(mode) ? personaBindings(project, root, mode === "review") : undefined;
+  const reviewers = WITH_REVIEWERS.has(mode) ? personaBindings({ project, root, host: "codex" }, mode === "review") : undefined;
   if (reviewers && !reviewers.ok) throw Error(reviewers.reason);
   return [
-    mode === "route" ? `Follow ${skill}/SKILL.md → Routing.` : workflowGuide(skill, mode),
-    said,
+    mode === "route" ? `Follow ${skill}/SKILL.md → Routing.\n\n${said}` : withWorkflow(said, skill, mode),
     SPEC_WRITING.has(mode) ? taxonomy(project, skill) : "",
+    mode === "review" ? commandsHere(root) : "",
     reviewers?.value ?? "",
   ].filter(Boolean).join("\n\n");
+}
+
+function commandsHere(root: string): string {
+  return [
+    "### The guide's commands in Codex",
+    `- \`bun \${CLAUDE_SKILL_DIR}/tools/spec.ts X\` → \`bun ${root}/skills/spec/tools/codex.ts X\``,
+    `- \`bash \${CLAUDE_SKILL_DIR}/scripts/X\` → \`bash ${root}/skills/spec/scripts/X\``,
+    `- \`spec-driven:persona-council\` → read ${root}/skills/persona-council/SKILL.md and follow it here`,
+  ].join("\n");
 }
 
 function taxonomy(project: string, skill: string): string {
