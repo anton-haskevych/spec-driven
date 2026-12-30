@@ -32,7 +32,21 @@
     {
       "id": "3.2",
       "text": "For setup and checks only a task finished since the launch counts as progress, by the time the board has for it; a try counts also when its commits or tasks cannot be read",
-      "done": false
+      "done": true,
+      "evidence": "86d9ca17c1e95983651de3a8bc29e55b73ac695b on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:39:52.007Z",
+      "doneBy": "cloud-676ba870",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-676ba870"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "3.3",
