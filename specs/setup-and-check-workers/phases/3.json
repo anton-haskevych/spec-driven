@@ -70,7 +70,21 @@
     {
       "id": "3.4",
       "text": "The simulator interrupts an outside change: the note reaches the next worker and the crew stops after two tries, and it notices when either rule is broken on purpose",
-      "done": false
+      "done": true,
+      "evidence": "39b353f8c400f002d2c64383205acb38ee949a54 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:44:04.363Z",
+      "doneBy": "cloud-676ba870",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-676ba870"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     }
   ]
 }
