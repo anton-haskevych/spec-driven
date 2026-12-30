@@ -71,7 +71,21 @@
     {
       "id": "3.4",
       "text": "Assemble self-contained cloud instructions for supported providers and verify that local ownership stays with the overseer.",
-      "done": false
+      "done": true,
+      "evidence": "3569dcb2b96f7ca4bcce1c37a22d9ee74206c731 on origin/feat/workflow-procedures-pr-c",
+      "doneAt": "2026-12-30T03:43:49.335Z",
+      "doneBy": "cloud-03f03df4",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-03f03df4"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-c"
     }
   ]
 }
