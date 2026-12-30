@@ -68,7 +68,21 @@
     {
       "id": "2.4",
       "text": "Describe the one allowed path in AGENTS.md in a few lines [D5] [D8]",
-      "done": false
+      "done": true,
+      "evidence": "0ac3ed88127dacc14da639c9cf3ad5017d9855c4 on origin/feat/local-first-commands-pr-b",
+      "doneAt": "2026-12-30T04:24:44.520Z",
+      "doneBy": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "eb3eda5a-c618-4dcb-84e2-e53ae53e1c38"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "local-first-commands-pr-b"
     },
     {
       "id": "2.5",
