@@ -7,8 +7,9 @@ interface ChangeKind {
   // What people call it. Changes with the same name are also taken for the same command: a corrected one replaces the
   // earlier one, and "tick" decides how evidence is handled.
   name: string;
-  // What its arguments name: a spec, or a spec and those in `also`. Which specs a card is about, only the board knows.
-  about: "spec" | "card";
+  // What its arguments name: a spec, or a spec and those in `also`. Which specs a card is about, only the board knows. What a
+  // session says about itself changes no spec, though it names one.
+  about: "spec" | "card" | "session";
   // Whether all of it stays on this computer when the board has no place for it. Otherwise its session only hears of it.
   keptWhenDropped: boolean;
   // How many documents it may change, when that is more than usual.
@@ -16,6 +17,8 @@ interface ChangeKind {
   // Versions before it can't send it, and they would send what was saved after it first. While it waits, every later change
   // of its specs is stored in a way they can't read either (`behind`).
   goesFirst?: true;
+  // It brings the plan of its spec. When that finds no place, what was saved for the plan later finds none either.
+  bringsPlan?: true;
 }
 
 export const CHANGE_KINDS = {
@@ -24,6 +27,8 @@ export const CHANGE_KINDS = {
   split: { name: "split", about: "spec", keptWhenDropped: false },
   addPlaced: { name: "add", about: "spec", keptWhenDropped: true, goesFirst: true },
   splitPlaced: { name: "split", about: "spec", keptWhenDropped: true, goesFirst: true },
+  newPlan: { name: "new plan", about: "spec", keptWhenDropped: true, mostOps: 500, goesFirst: true, bringsPlan: true },
+  session: { name: "session", about: "session", keptWhenDropped: false },
   revise: { name: "revise", about: "spec", keptWhenDropped: true, mostOps: 500, goesFirst: true },
   splitWork: { name: "split", about: "spec", keptWhenDropped: false },
   move: { name: "move", about: "spec", keptWhenDropped: false },
@@ -55,22 +60,23 @@ export function kindOf(command: string): ChangeKind | undefined {
   return Object.hasOwn(kinds, command) ? kinds[command] : undefined;
 }
 
-// The specs a change names itself, the main one first. A card change names none.
-export function namedSpecs(args: unknown): string[] {
-  if (!isPlainObject(args) || typeof args.spec !== "string") return [];
+interface Change { command: string; args: unknown }
+
+// The specs a change is about, the main one first. A card change names none. A kind of a newer version is taken for one about
+// its spec.
+export function namedSpecs({ command, args }: Change): string[] {
+  if (kindOf(command)?.about === "session" || !isPlainObject(args) || typeof args.spec !== "string") return [];
   return [args.spec, ...Array.isArray(args.also) ? args.also.filter((each) => typeof each === "string") : []];
 }
 
-export const namesSpec = (args: unknown, spec: string): boolean => namedSpecs(args).includes(spec);
-
-interface Change { command: string; args: unknown }
+export const namesSpec = (change: Change, spec: string): boolean => namedSpecs(change).includes(spec);
 
 const BEHIND = "behindPlanChange";
 
 // How a change is stored while `waiting` ones are there.
 export function asStored(change: Change, waiting: readonly Change[]): Change {
-  const specs = namedSpecs(change.args), [spec] = specs;
-  if (spec === undefined || kindOf(change.command)?.goesFirst || !waiting.some(({ command, args }) => kindOf(command)?.goesFirst && specs.some((each) => namesSpec(args, each)))) return change;
+  const specs = namedSpecs(change), [spec] = specs;
+  if (spec === undefined || kindOf(change.command)?.goesFirst || !waiting.some((earlier) => kindOf(earlier.command)?.goesFirst && specs.some((each) => namesSpec(earlier, each)))) return change;
   return { command: BEHIND, args: { spec, ...change } };
 }
 

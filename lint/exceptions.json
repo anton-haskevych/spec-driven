@@ -11,7 +11,6 @@
     "commands/join.ts": {"remote": 1, "why": "joining reads the plan from origin, until phase 7"},
     "commands/origin-status.ts": {"remote": 4, "why": "shows what is published, asked for by name"},
     "commands/page.ts": {"remote": 1, "process": 1, "why": "opens the browser and asks the page's own server on this computer"},
-    "commands/plan.ts": {"remote": 1, "why": "a new plan without an answer is looked up on origin"},
     "commands/pr/open.ts": {"remote": 1, "why": "opening a PR checks the published plan"},
     "commands/record-export.ts": {"remote": 1, "why": "taking a plan off the board reads it from origin"},
     "core/land-on-ref.ts": {"remote": 1, "why": "lands a change on main or the board"},

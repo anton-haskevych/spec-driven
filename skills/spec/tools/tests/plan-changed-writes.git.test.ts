@@ -12,6 +12,7 @@ import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { bringUpToDate } from "../sync/bring-up-to-date";
+import { endPlan } from "../sessions/stamp";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath, type SessionDoc } from "../sessions/session-doc";
 import { isolatedAsyncRunner, isolatedRunner, type TestRepo } from "./git-repo";
@@ -55,7 +56,7 @@ describe("published plan attribution (real git)", () => {
     expect(await read()).toContain("Board: plan v1");
     const edit = ["task", "alpha", "2", "--edit", "2.3"];
     expect(await phaseCommand(repo.dir, [...edit, "Shared task"], deps("writer"))).toContain("plan v2");
-    expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended; its document is removed");
+    await publish(repo, endPlan({ ref: legacyClaudeRef("writer"), host: hostname(), who: "spec-tests" }, new Date(now)));
     const line = `Last plan change: v2 by spec-tests on ${hostname()} · claude/claude-code · session writer`;
     const ended = await read();
     expect(ended).toContain("2.3 Shared task");

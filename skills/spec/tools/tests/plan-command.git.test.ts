@@ -114,7 +114,7 @@ describe("spec.ts plan apply (real git)", () => {
         return result;
       } },
     });
-    expect(line).toContain("landed on the board");
+    expect(line).toContain("is on the board, but progress.md could not be created");
     expect(line).toContain("Preserve local edits");
     expect(readFileSync(join(repo.dir, progress), "utf8")).toBe("Concurrent work");
     expect(await apply()).toContain("with join beta");

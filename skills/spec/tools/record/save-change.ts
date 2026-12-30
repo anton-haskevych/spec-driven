@@ -32,7 +32,8 @@ export type Saved =
   // `view`: what people see with it.
   | { kind: "saved"; id: number; view: RecordView; send?: Lease; others?: ReturnType<typeof leftToSend> }
   | { kind: "unchanged" }
-  | { kind: "refused"; reason: string }
+  // `noBoard`: there is none to save it on, or nobody here has read it.
+  | { kind: "refused"; reason: string; noBoard?: true }
   | { kind: "invalid"; problems: string[] }
   | Conflict;
 
@@ -65,7 +66,7 @@ function save<Early>({ hub, project, commonDir, planners, validate }: Place, sav
   const result = change<Saved>(hub, (db) => {
     const not = (why: typeof refused) => (refused = why, { ok: false, reason: "" } as const);
     const confirmed = confirmedIn(db, project);
-    if (confirmed.tip.kind === "absent") return not({ kind: "refused", reason: "The board was not read yet. Try again in a moment" });
+    if (confirmed.tip.kind === "absent") return not({ kind: "refused", reason: "The board was not read yet. Try again in a moment", noBoard: true });
     const stop = early?.(db, confirmed);
     if (stop) return not(stop);
     const waiting = unsentIn(db, project), visible = withUnsent(confirmed, waiting, planners, validate);

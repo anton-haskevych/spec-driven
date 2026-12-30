@@ -4,7 +4,6 @@ import type { SpecNodes } from "../graph/around";
 import { loadEverySpec, loadSpecsAround } from "../mainline/load-specs";
 import { loadSettings } from "../playbook/settings";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
-import { recordViewOf } from "../record/read";
 import { backlogIssues } from "./backlog";
 import { cardIssues } from "./cards";
 import { gitattributesIssues } from "./gitattributes";
@@ -36,7 +35,7 @@ export function checkSpecs(projectDir: string, specName: string | undefined, run
   if (specName && specs.length === 0) return undefined;
   const nodes = options.nodes ?? (specName ? loadSpecsAround(projectDir, [specName], plans, runner) : loadEverySpec(projectDir, plans, runner)).nodes;
   const context = doctorContext(projectDir, plans, { ...options, nodes }), { gates } = context;
-  const cards = cardIssues(projectDir, recordViewOf(plans.record), nodes, specName);
+  const cards = cardIssues(projectDir, plans.record, nodes, specName);
   const inSpecs = specs.flatMap((spec) => runDoctor(spec, context));
   return {
     specs: specs.length,

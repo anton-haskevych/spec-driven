@@ -5,6 +5,8 @@ import { waitingForDocuments } from "../hub/document-tables";
 import { change } from "../hub/change";
 import { holding, take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
+import { unsentIn } from "../record/unsent";
+import { crewId } from "../runtime/identity";
 import { leaveFolderIn } from "./phase-folders";
 
 // What sessions that closed still have on the remote. Nobody waits for it: it is noted here, and whoever sends gives it back
@@ -48,8 +50,13 @@ export function givePhasesBack(hub: Hub, commonDir: string, claims: readonly Cla
   });
 }
 
+// What it said about itself and nobody sent yet goes at once, or it would come after the end.
 export function endLater(hub: Hub, closed: Closed, now: number): Result<void> {
-  return change(hub, (db) => (put(db, { ...closed, spec: "", phase: "", head: null, askedAt: now }), { ok: true, value: undefined, events: "bookkeeping" }));
+  return change(hub, (db) => (forgetRegistrations(db, closed), put(db, { ...closed, spec: "", phase: "", head: null, askedAt: now }), { ok: true, value: undefined, events: "bookkeeping" }));
+}
+
+function forgetRegistrations(db: Database, { project, session }: Closed): void {
+  for (const { id, command, actor } of unsentIn(db, project)) if (command === "session" && actor && crewId(actor.ref) === session) db.run("DELETE FROM unsent WHERE id = ?", [id]);
 }
 
 // A second `finish` doesn't know the commits of the first one any more.

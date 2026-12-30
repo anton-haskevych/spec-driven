@@ -3,7 +3,6 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { joinCommand } from "../commands/join";
-import { sessionCommand } from "../commands/session";
 import { recordCommand } from "../commands/record";
 import { phaseCommand } from "../commands/phase";
 import { writeJoinedField } from "../commands/spec-field-write";
@@ -15,6 +14,7 @@ import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { stampedBy } from "../sessions/facts";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
+import { endPlan } from "../sessions/stamp";
 import { fakeCheckout, joinDeps, phaseDeps, recordDeps } from "./command-deps";
 import { valueOf } from "./hub-fixture";
 import { fakeChanges, docOf, seedRecord, viewOf } from "./fake-record";
@@ -69,7 +69,7 @@ test("join from a tree binds imported ticks to the verified writer", async () =>
 test("a future session schema cannot be ended as a known session", async () => {
   const ref = legacyClaudeRef("s1");
   const deps = fixture({ [sessionDocPath(ref)]: { ...sessionDoc({ ref, host: hostname(), who: "spec-tests" }), schemaVersion: 99 } });
-  expect(await sessionCommand(tree.root, ["end"], phaseDeps(deps))).toContain("not ended");
+  expect(await writeRecord(deps.record, endPlan({ ref, host: hostname(), who: "spec-tests" }, now), options)).toMatchObject({ kind: "refused" });
   expect(deps.record.tip).toBe(deps.tip);
 });
 

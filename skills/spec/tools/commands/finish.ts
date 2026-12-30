@@ -97,7 +97,7 @@ async function runStep(step: Step, facts: CloseFacts, { projectDir, given, deps,
       return claimCommand(projectDir, ["release", spec], { ...systemClaimDeps(projectDir, given), ...deps, env, now: deps.now(), later });
     }
     case "end-session": {
-      const line = await endSession(projectDir, deps, { later: true });
+      const line = await endSession(projectDir, deps);
       await given.ended?.();
       return line;
     }

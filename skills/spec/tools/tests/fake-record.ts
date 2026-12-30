@@ -9,9 +9,8 @@ import { unsentChanges } from "../record/unsent";
 import { change } from "../hub/change";
 import { giveBack } from "../hub/lease";
 import { openHub, type Hub } from "../hub/open";
-import { planning } from "../plan/intents";
-import { stampOps } from "../sessions/stamp";
 import { sendGroup } from "../sync/send";
+import { sendPlanning } from "../sync/sender-ports";
 import { valueOf } from "./hub-fixture";
 import { readTold, type RecordCommit } from "../record/event-rules";
 import type { RecordReadPort } from "../record/read";
@@ -106,8 +105,7 @@ export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): Chang
   const start: ChangesPlace["start"] = async ({ turn }) => {
     const hub = valueOf(openHub());
     try {
-      await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bringOlder: async () => new Map(), bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
-        stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
+      await sendGroup({ hub, project, record, history: () => historyOf(record), ...sendPlanning, now: Date.now, bringOlder: async () => new Map(), bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
         refresh: async () => record.offline ? "origin unreachable" : void read(hub) });
       if (turn) change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
     } finally { hub.close(); }

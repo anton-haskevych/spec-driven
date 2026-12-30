@@ -14,8 +14,8 @@ export function publishable(hub: Hub, project: string, allowed: string[], files?
   const pending = unsentChanges(hub, project), claims = claimsOf(hub, project);
   if (!pending.ok || !claims.ok) return;
   const blocked = new Set(claims.value.map(row => row.spec));
-  for (const { args } of pending.value) {
-    for (const spec of namedSpecs(args)) blocked.add(spec);
+  for (const change of pending.value) {
+    for (const spec of namedSpecs(change)) blocked.add(spec);
   }
   return { allowed, blocked, files };
 }

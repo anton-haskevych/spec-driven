@@ -36,16 +36,17 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
   return { ok: true, value: waiting };
 }
 
-export function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
-  const about = kindOf(command)?.about ?? "spec";
+export function affectsSpec(change: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
+  const { args, command } = change, about = kindOf(command)?.about ?? "spec";
   switch (about) {
-    case "spec": return isAbout(args, spec);
+    case "spec": return isAbout(change, spec);
+    case "session": return false;
     case "card": return cardAffectsSpec(args, spec, view);
   }
 }
 
-function isAbout(args: unknown, spec: string): boolean | undefined {
-  const named = namedSpecs(args);
+function isAbout(change: UnsentChange, spec: string): boolean | undefined {
+  const named = namedSpecs(change);
   return !named.length || named.some((each) => !each.trim() || each.trim() !== each) ? undefined : named.includes(spec);
 }
 

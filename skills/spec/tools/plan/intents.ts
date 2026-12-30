@@ -13,7 +13,9 @@ import { phaseStatePlan } from "./ops/change";
 import { noteEditOfOldVersions } from "./ops/phase-state";
 import { PLAN_INTENTS, planIntentPlanner, readNoteIntent, type PlanCommand } from "./plan-intents";
 import { EXPLICIT_STATUS, FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
+import { deliveredNewPlan, readNewPlan, shownNewPlan } from "./saved-new-plan";
 import { readRevision, savedRevisionPlan } from "./revision/saved-revision";
+import { readRegistration, registrationPlan } from "../sessions/registration";
 import { CARD_COMMAND, CARD_WORK_COMMAND, readCardIntent } from "../cards/intents";
 
 function savedTick(args: unknown, actor?: SessionActor) {
@@ -65,6 +67,8 @@ const planCommandPlanners = Object.fromEntries((Object.keys(PLAN_INTENTS) as Pla
 // How every saved change becomes a plan again, to show it and to send it.
 export const changePlanners: PlannerOfEveryKind = {
   ...planCommandPlanners,
+  newPlan: (args) => { const saved = readNewPlan(args); return saved && shownNewPlan(saved); },
+  session: (args, actor) => { const saved = readRegistration(args); return saved && actor && registrationPlan(saved, actor); },
   revise: (args) => { const revision = readRevision(args); return revision && savedRevisionPlan(revision); },
   [EXPLICIT_STATUS]: (args) => {
     const intent = readFieldIntent(args);
@@ -80,7 +84,8 @@ export const changePlanners: PlannerOfEveryKind = {
   tickWork: queuedTick,
 };
 
-export const deliveryPlanners: PlannerOfEveryKind = { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick };
+export const deliveryPlanners: PlannerOfEveryKind = { ...changePlanners, tick: deliveredTick, tickWork: deliveredTick,
+  newPlan: (args) => { const saved = readNewPlan(args); return saved && deliveredNewPlan(saved); } };
 
 // For what versions before 2.109 may have written already. It proves what landed and permits nothing.
 export const plannersOfOldVersions: ChangePlanners = {

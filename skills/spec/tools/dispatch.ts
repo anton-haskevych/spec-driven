@@ -126,10 +126,10 @@ export const COMMANDS: Record<string, Command> = {
   ship: { needs: "hub", usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   finish: { needs: "none", usage: FINISH_USAGE, run: (dir, args, given) => finishCommand(dir, args, given, given.deps) },
   session: {
-    needs: "none",
+    needs: ([action]) => action === "register" ? "hub" : "none",
     usage: SESSION_USAGE,
     async run(dir, args, given) {
-      const said = await sessionCommand(dir, args);
+      const said = await sessionCommand(dir, args, { ...systemPhaseDeps(given.deps?.runner), ...(given.deps && { env: given.deps.env, now: given.deps.now }) });
       if (args[0] === "end") await given.ended?.();
       return said;
     },

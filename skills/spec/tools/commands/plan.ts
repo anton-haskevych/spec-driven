@@ -1,26 +1,25 @@
 import { projectWaits } from "../plan/wait-graph";
 import { loadSpecsAround, wordsIn } from "../mainline/load-specs";
-import { FILES_ONLY } from "../plan/read-plans";
+import { FILES_ONLY, readPlansAt } from "../plan/read-plans";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
-import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
+import { NO_DEFAULT_BRANCH } from "../core/run";
 import { isoTimestamp } from "../core/schedule";
 import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { planApply } from "../plan/apply";
 import { hasBoardBanner, progressStub } from "../plan/banner";
-import { boardBase } from "../plan/board-base";
+import { boardBaseHere } from "../plan/board-base";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import { validateRecordDoc } from "../plan/kinds";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
-import { stampedBy } from "../sessions/facts";
 import { isPlainObject } from "../record/document";
-import { recordPortsOf } from "../sync/write-ports";
-import type { RecordPort } from "../record/ref";
-import { writeRecord, type StoreWrite } from "../record/write";
-import { newSpecPlan } from "../plan/new-spec";
+import type { RecordPlan } from "../record/write";
+import { asSaved, recordWorld, type RecordWorld } from "../plan/record-send";
+import { saveOrBegin, type SavedOrBegun } from "../plan/save-or-begin";
+import { deliveredNewPlan, shownNewPlan, withKnownWaits, type NewPlan } from "../plan/saved-new-plan";
 import { systemJoinDeps, type JoinDeps } from "./join";
 import { planReadiness } from "./crew/proposed-readiness";
 import { observePlans } from "./crew/observe-plans";
@@ -77,51 +76,45 @@ async function applyRevision(projectDir: string, spec: string, preview: unknown,
 }
 
 async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown, deps: JoinDeps): Promise<string> {
-  const branch = defaultBranch(projectDir, deps.runner);
+  const world = recordWorld(projectDir, { ...deps, env: deps.env ?? {} }), { git, defaultBranch: branch, now } = world, { name } = folder;
   if (!branch) return refused(NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written"));
-  const git = gitAt(projectDir, deps.runner);
-  const port = recordPortsOf(git, deps)?.port;
-  if (!port) return refused("This repo has no origin; the board's record lives there.");
-  const base = boardBase(git, branch, "a new plan");
+  if (!world.port) return refused("This repo has no origin; the board's record lives there.");
+  const base = boardBaseHere(git, branch);
   if (!base.ok) return refused(base.reason);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return refused(head.reason);
   // The author normally edits the published prep stub locally. Only a
   // concurrent change on the default branch invalidates that starting point.
   const moved = git.run(["diff", "--quiet", head.value + "..." + base.value.tip, "--", folder.dir]);
-  if (moved.code !== 0) return refused(`Check ${folder.name} on origin/${branch} for concurrent edits before applying the plan.`);
-  const now = deps.now();
-  const stamp = stampedBy(git, deps.env, projectDir, now);
-  const planned = planApply(folder.name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value }, "on-write");
+  if (moved.code !== 0) return refused(`Check ${name} on origin/${branch} for concurrent edits before applying the plan.`);
+  const planned = planApply(name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value }, "on-write");
   if ("problems" in planned) return refused(`The draft has problems: ${planned.problems.join("; ")}.`);
-  const missing = planned.phases.filter((phase) => !existsSync(join(folder.dir, phase.file))).map((phase) => phase.file);
+  const { phases } = planned;
+  const missing = phases.filter((phase) => !existsSync(join(folder.dir, phase.file))).map((phase) => phase.file);
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
-  const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const card = specCardSeed(claudeMd, folder.name, readTextIfExists(join(folder.dir, "product-brief.md")));
-  const files = projectWaits(loadSpecsAround(projectDir, [folder.name], FILES_ONLY, deps.runner, wordsIn(draft)).nodes);
-  const create = newSpecPlan({ ...planned, spec, card }, "plan", files);
-  const written = await writeRecord(confirmedByReading(port), stamp(create), { validate: validateRecordDoc });
-  if (written.kind !== "landed") return writtenRefusal(folder.name, written);
+  const plan = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
+  const there = readPlansAt(projectDir, deps, now).joined(name);
+  // An earlier try saved it and ended before it wrote progress.md.
+  const wasSaved = there !== undefined && isDeepStrictEqual(there.phases, phases);
+  if (there && !wasSaved) return refused(`${name} is already on the board; change its plan with phase add / split / move / set / task.`);
+  const written = wasSaved ? undefined : await savePlan(projectDir, world, { spec: name, plan, phases, card: specCardSeed(claudeMd, name, readTextIfExists(join(folder.dir, "product-brief.md"))) }, draft, deps);
+  if (written && written.kind !== "saved" && written.kind !== "landed") return writtenRefusal(name, written);
   try {
-    writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });
+    writeFileSync(join(folder.dir, "progress.md"), progressStub("", name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });
   } catch (cause) {
-    return `plan: ${folder.name} landed on the board at ${written.tip}, but progress.md could not be created. Preserve local edits and reconcile before publishing. ${cause}`;
+    return `plan: ${name} is on the board, but progress.md could not be created. Preserve local edits and reconcile before publishing. ${cause}`;
   }
-  const created = `plan: ${folder.name} is on the board (${countsOf(planned.phases)}) · progress.md written`;
-  const after = new Map([[folder.name, { spec, phases: planned.phases }]]);
-  const readiness = await planReadiness(projectDir, folder.name, await observePlans(projectDir, deps, [folder.name]), after);
-  return created + "\n" + readiness;
+  const created = `plan: ${name} is on the board (${countsOf(phases)}) · progress.md written`;
+  const after = new Map([[name, { spec: plan, phases }]]);
+  const readiness = await planReadiness(projectDir, name, await observePlans(projectDir, deps, [name]), after);
+  return (written?.kind === "saved" ? asSaved(created) : created) + "\n" + readiness;
 }
 
-// A new plan is never queued. When the answer to its push got lost, origin is asked whether it has this very commit.
-function confirmedByReading(port: RecordPort): RecordPort {
-  return { ...port, push(commit, lease) {
-    const result = port.push(commit, lease);
-    if (result.kind !== "offline") return result;
-    const tip = port.fetchTip();
-    return tip.kind === "at" && tip.sha === commit ? { kind: "pushed" } : result;
-  } };
+function savePlan(projectDir: string, world: RecordWorld, saved: NewPlan, draft: unknown, deps: JoinDeps) {
+  const files = projectWaits(loadSpecsAround(projectDir, [saved.spec], FILES_ONLY, deps.runner, wordsIn(draft)).nodes);
+  const checked = (plan: RecordPlan) => withKnownWaits(plan, saved, files);
+  return saveOrBegin(world, "newPlan", saved, { shown: checked(shownNewPlan(saved)), delivered: checked(deliveredNewPlan(saved)) });
 }
 
 function readDraft(path: string): { ok: true; value: unknown } | { ok: false; reason: string } {
@@ -132,12 +125,14 @@ function readDraft(path: string): { ok: true; value: unknown } | { ok: false; re
   }
 }
 
-function writtenRefusal(spec: string, written: Exclude<StoreWrite, { kind: "landed" }>): string {
-  if (written.kind === "unchanged") return refused(`${spec} is already on the board; change its plan with phase add / split / move / set / task.`);
-  if (written.kind === "offline") return `plan: publication unconfirmed (${written.reason}). Check the board before retrying. No plan was queued.`;
-  if (written.kind === "invalid") return refused(written.problems.join("; "));
-  if (written.kind === "conflict") return refused(`${written.path} is already on the record.`);
-  return refused(written.reason);
+function writtenRefusal(spec: string, written: Exclude<SavedOrBegun, { kind: "saved" | "landed" }>): string {
+  switch (written.kind) {
+    case "unchanged": return refused(`${spec} is already on the board.`);
+    case "offline": return `plan: publication unconfirmed (${written.reason}). This project has no board yet, so nothing was saved here. Check the board before retrying.`;
+    case "invalid": return refused(written.problems.join("; "));
+    case "conflict": return refused(`${written.path} is already on the record.`);
+    case "refused": case "failed": return refused(written.reason);
+  }
 }
 
 function countsOf(phases: readonly PhaseDoc[]): string {
