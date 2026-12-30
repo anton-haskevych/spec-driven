@@ -124,7 +124,7 @@ async function choose({ root, spec, crews, deps, facts, world, inputs }: Preview
   const notRead = uninspected(inspectionOf(facts), world, spec);
   const observedPlans = inputs.plans.published ?? inputs.plans, { record } = observedPlans;
   const { cloud, places, moves, result } = await initialPicks({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, observedPlans, unsent: record.kind === "read" ? stuckOn(record.unsent ?? [], record.view) : undefined,
-    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers);
+    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed }, run, workers, crews.hub);
   const at = (place: Place) => result.picks.filter(pick => (places?.placeOf(pick) ?? "here") === place);
   const eligible = at("here"), inCloud = at("cloud");
   const assigned = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })),

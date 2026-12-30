@@ -141,6 +141,8 @@ export function cloudWorld(plan: readonly Phase[], workers: () => readonly Worke
     // As far as whoever closed it could know: it reads the branch once, and a push after that is a late one.
     lastPushAt: (row: Worker) => { const { last, read } = lineOf(row); return read ? read.last : last; },
     lastRound: ({ cloud }: Worker) => ({ ...saved.get(cloud!.branch), readAt }),
+    // What a round of this computer showed of it, as crew/cloud-sight.ts reads it from the hub.
+    isSeenPushing: ({ cloud }: Worker) => (saved.get(cloud?.branch ?? "")?.tip ?? cloud?.base) !== cloud?.base,
     trouble,
     wrongToStart: ({ id, title, cloud }: Worker) => [
       ...cloud?.base !== undefined && branches.get(cloud.branch) === cloud.base ? [] : [`${title} (${id}) was started without a branch of its own`],

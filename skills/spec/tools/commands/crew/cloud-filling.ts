@@ -12,6 +12,8 @@ import { APP_NAMES } from "../../runtime/identity";
 import { stayAfter, type Placing, type Stay } from "../../crew/rules/cloud-places";
 import { cloudKey, ofCrewInCloud, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { cloudReference } from "../../crew/cloud-observer";
+import { seenPushing } from "../../crew/cloud-sight";
+import type { Hub } from "../../hub/open";
 import type { TickWorld } from "./tick-world";
 
 const NOTHING_NEW_FROM = 90;
@@ -30,7 +32,7 @@ export function refillProblem(run: CrewRun, { hosts }: Deps) {
     return APP_NAMES[key] + " profile is unavailable. Restore the saved profile or change the cloud request.";
 }
 
-export function roomInCloud(workers: readonly Worker[], run: CrewRun, { claudeHome, now, hosts }: Deps, moves: CloudDestination[] = []): CloudRoom {
+export function roomInCloud(workers: readonly Worker[], run: CrewRun, { claudeHome, now, hosts }: Deps, hub: Hub, moves: CloudDestination[] = []): CloudRoom {
   const held = refillProblem(run, { claudeHome, now, hosts });
   if (held) return { free: 0, held };
   const limit = cloudLimit(run);
@@ -43,13 +45,13 @@ export function roomInCloud(workers: readonly Worker[], run: CrewRun, { claudeHo
   if ((host.usage.read(home, at)?.usedPercent ?? 0) >= NOTHING_NEW_FROM) return { free: 0, held: limitLine(host.usage.label) };
   const account = workers.filter(w => w.project === run.project && cloudKey(w.host) === host.name
     && (w.cloud?.profile?.home ?? w.launch?.home ?? claudeHome) === home);
-  const doubt = doubtAboutCloud(account, at);
+  const doubt = doubtAboutCloud(account, at, seenPushing(hub));
   if (!doubt) return { free };
   if (doubt.room) return { free: moves.some(move => move.host === provider && move.home === home) ? 0 : Math.min(free, doubt.room) };
   return { free: 0, held: neverBegan(doubt.dead, cloudReference(host, doubt.dead)) + " · " + APP_NAMES[host.name] };
 }
 
-export const isCloudHeld = (deps: Deps) => ({ run, crews }: CrewFacts): boolean => roomInCloud(crews.workers, run, deps).held !== undefined;
+export const isCloudHeld = (deps: Deps, hub: Hub) => ({ run, crews }: CrewFacts): boolean => roomInCloud(crews.workers, run, deps, hub).held !== undefined;
 
 const limitLine = (label: string) => `${NOTHING_NEW_FROM}% or more of the ${label} is used, so nothing new starts in the cloud by itself. What is ready goes to the workers here`;
 

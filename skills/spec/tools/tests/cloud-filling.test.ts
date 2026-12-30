@@ -81,7 +81,7 @@ test("a pause after the writer check prevents placement, issue and usage refresh
 });
 
 test("from 90% of the week there is no room in the cloud, below it there is", async () => {
-  const f = await withNumber(3, 89), room = () => roomInCloud(f.workers(), f.runs()[0]!, f.deps);
+  const f = await withNumber(3, 89), room = () => roomInCloud(f.workers(), f.runs()[0]!, f.deps, f.crews.hub);
   expect(room()).toEqual({ free: 3 });
   f.uses(90);
   expect(room()).toMatchObject({ free: 0 });
