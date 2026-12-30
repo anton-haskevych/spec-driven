@@ -121,4 +121,4 @@ Only for a session whose first message begins with `You are a cloud worker`. Tha
 
 ## Work without code
 
-Follow [work without code](references/without-code.md) for the selected [work kind](references/layout.md#work-kinds).
+Follow [work without code](references/without-code.md) for the selected [work kind](references/phases.md#work-kinds).

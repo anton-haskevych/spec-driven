@@ -20,7 +20,7 @@ Check whether the solution fits the problem. Examine dependency inversion, swapp
 
 Read the project's CLAUDE.md files. Trace data flows and all callers of the methods being changed. Verify endpoints, handlers and tables against the code and investigate undeclared overlaps in the graph.
 
-Use the refreshed live tasks and [work kinds](layout.md#work-kinds) for each phase, including old no-code work. Give this reviewer the absolute path of that file. Answer three questions with phase and task IDs.
+Use the refreshed live tasks and [work kinds](phases.md#work-kinds) for each phase, including old no-code work. Give this reviewer the absolute path of that file. Answer three questions with phase and task IDs.
 
 1. Does the kind match the result? Identify unsorted work from the actions and evidence.
 2. Is there exactly one kind? Flag mixed tasks and any approval outside design or setup.

@@ -62,13 +62,13 @@ function navigation(markdown: string) {
 
 test("phase authors, reviewers and executors use the same work kinds", () => {
   for (const mode of ["SKILL", "create", "update", "execute", "review", "archetypes"]) {
-    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#work-kinds");
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/phases.md#work-kinds");
   }
 });
 
 test("create and update route dependency edits to the wait decision", () => {
   for (const mode of ["create", "update"]) {
-    expect(navigation(read(mode + ".md")).links, mode).toContain("references/layout.md#which-phase-waits");
+    expect(navigation(read(mode + ".md")).links, mode).toContain("references/phases.md#which-phase-waits");
   }
 });
 

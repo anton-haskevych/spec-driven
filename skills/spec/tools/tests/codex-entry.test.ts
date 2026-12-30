@@ -165,7 +165,7 @@ test("switching to review validates project roles even after prep supplied deleg
     }
     expect(await runCodexCommand(["context", "review", "alpha"], project, deps)).toBe("");
     tree.write(role, "invalid toml");
-    expect(await enter("prep alpha")).toContain("Cannot verify principal-engineer");
+    expect(await enter("prep coupons")).toContain("Cannot verify principal-engineer");
     await expect(enter("review alpha")).rejects.toThrow("Cannot verify principal-engineer");
   } finally { tree.cleanup(); }
 });

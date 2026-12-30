@@ -41,8 +41,8 @@ describe("gitattributesIssues against real git", () => {
   });
 });
 
-test("create.md scaffolds exactly the union rules the doctor checks", () => {
-  const create = readFileSync(join(import.meta.dir, "..", "..", "create.md"), "utf8");
-  const block = /#### `\.gitattributes`[\s\S]*?```gitattributes\n([\s\S]*?)```/.exec(create)?.[1] ?? "";
+test("the templates name exactly the union rules the doctor checks", () => {
+  const templates = readFileSync(join(import.meta.dir, "..", "..", "references", "templates.md"), "utf8");
+  const block = /#### `\.gitattributes`[\s\S]*?```gitattributes\n([\s\S]*?)```/.exec(templates)?.[1] ?? "";
   expect(block.trim().split("\n")).toEqual(UNION_RULES);
 });

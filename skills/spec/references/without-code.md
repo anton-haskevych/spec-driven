@@ -1,6 +1,6 @@
 # Work without code
 
-For a phase whose [work kind](layout.md#work-kinds) is no code. [Start the phase](start-phase.md) first. No recon, preflight, council, TDD or production commits.
+For a phase whose [work kind](phases.md#work-kinds) is no code. [Start the phase](start-phase.md) first. No recon, preflight, council, TDD or production commits.
 
 | Kind | Evidence to record before calling it done |
 |---|---|

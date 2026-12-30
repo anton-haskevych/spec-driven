@@ -42,7 +42,12 @@ export function openingOf(markdown: string): string | undefined {
 
 // The modes whose whole procedure arrives at the start, beside execute, whose job decides it. The others name their guide
 // and open it later.
-const WHOLE_PROCEDURE: Record<string, readonly string[]> = { review: ["review.md", "references/specialists.md"] };
+// Create's templates are missing here: all of it is more than Claude shows, and nobody writes before the phases are agreed.
+const WHOLE_PROCEDURE: Record<string, readonly string[]> = {
+  prep: ["prep.md", "references/send.md"],
+  create: ["create.md", "references/phases.md", "references/send.md"],
+  review: ["review.md", "references/specialists.md"],
+};
 
 export function withWorkflow(said: string, skill: string, mode: string, execution?: string): string {
   if (!SUB_COMMANDS.has(mode)) return said;
@@ -63,7 +68,7 @@ function openingIn(skill: string, mode: string): string | undefined {
 
 function deliveryCheck(files: readonly string[]): string {
   return `The whole procedure is below, in one \`<procedure>\` block for each of these files:\n${files.map(file => `- ${file}`).join("\n")}
-Work from the blocks and resolve a link from the file its block names. If a notice says that this answer was cut or saved to a file, or a block is incomplete, read both files whole before you register or delegate. A cut in the middle leaves every tag in place.`;
+Work from the blocks and resolve a link from the file its block names. If a notice says that this answer was cut or saved to a file, or a block is incomplete, read these files whole before you register or delegate. A cut in the middle leaves every tag in place.`;
 }
 
 export function wholeGuide(file: string): string {
