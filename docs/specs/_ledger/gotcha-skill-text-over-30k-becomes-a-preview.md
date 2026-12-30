@@ -1,10 +1,10 @@
 ---
 kind: gotcha
-paths: [skills/spec/tools/context/overview.ts, skills/spec/review.md, skills/spec/references/specialists.md]
+paths: [skills/spec/tools/context/overview.ts, skills/spec/review.md, skills/spec/references/specialists.md, skills/spec/prep.md, skills/spec/create.md, skills/spec/references/phases.md, skills/spec/references/send.md]
 created: 2026-12-30T03:03:20+00:00
 seen-in: [workflow-procedures]
 ---
 
 # Text a skill loads with `!` arrives whole up to 30,000 characters, above that only its first 2 KB does
 
-Claude Code 2.1.358 saves the rest to a file. Whatever tells the agent to recover has to stand in the first 2 KB. The review procedure uses about 27,500, and `workflow-parity.test.ts` stops it at 28,000. Cut something before you add to it. `${CLAUDE_SKILL_DIR}` in that text stays as written, because only the skill's own file has it filled in.
+Claude Code 2.1.358 saves the rest to a file. Whatever tells the agent to recover has to stand in the first 2 KB. The review procedure uses about 27,500, prep about 26,700 and create about 25,300. `workflow-parity.test.ts` stops each at 28,000. Cut something before you add to it. `${CLAUDE_SKILL_DIR}` in that text stays as written, because only the skill's own file has it filled in.

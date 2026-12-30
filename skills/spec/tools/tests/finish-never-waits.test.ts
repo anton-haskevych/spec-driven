@@ -168,6 +168,47 @@ test("a requested Codex start follows publication once even when the first answe
   expect([issues,finds]).toEqual([1,2]);
 });
 
+test("an author who picks review right after writing gets one reviewer, at once or after publication, with the guidance intact", async () => {
+  const { runner, delivery, reconnect } = documents(folder, HEAD, TIP);
+  const env = { CODEX_THREAD_ID: "019c0000-0000-7000-8000-00000000000a" };
+  const prompts: string[] = [];
+  let lookup: "silent" | "found" = "silent";
+  const deps = { ...executionDeps(), runner, env };
+  deps.hosts = { ...deps.hosts, codex: { ...deps.hosts.codex,
+    async start({ cwd, title, prompt }, gate) {
+      const problem = await gate({ cwd, title, thread: { id: "thread", digest: "first" } }, () => { prompts.push(prompt); });
+      return problem ? { kind: "not-started", reason: problem } : { kind: "uncertain", reason: "lost reply" };
+    },
+    find: async () => lookup === "found" ? { kind: "found", worker: { id: "codex-thread" } } : { kind: "unknown", reason: "offline" },
+  } };
+  const place = async () => { throw Error("a review needs no tree of its own"); };
+  const checkout = (differs: number) => stubRunner([
+    [["git", "--literal-pathspecs", "diff", "--quiet", HEAD, "HEAD", "--", "docs/specs/alpha/"], { code: differs }],
+    [["git", "--literal-pathspecs", "status", "--porcelain", "-z", "--", "docs/specs/alpha/"], {}]]);
+  const guidance = "- Check Sam's $HOME", context = "- The layout's agreed.";
+  const review = (differs: number, from: Record<string, string> = env, words = ["--prompt=" + guidance, "--context=" + context]) =>
+    launchCommand(folder, ["review", "alpha", ...words], { runner: checkout(differs), place, env: from, codex: deps.hosts.codex, project });
+  await run(["publish-docs", "alpha"], tree.root, { deps });
+
+  expect(await review(0, { CLAUDE_CODE_SESSION_ID: SESSION }, [])).toEndWith("'/spec-driven:spec review alpha'");
+  expect(await review(0)).toContain("isn't confirmed. Look at codex://threads/thread");
+  expect(prompts).toHaveLength(1);
+
+  prompts.length = 0;
+  for (let ask = 0; ask < 2; ask++) expect(await review(1)).toContain("waiting for publication");
+  deliverDocuments(hub, project, delivery);
+  const resume = () => resumeStarts(hub, project, { ...deps, place, runner: checkout(0) });
+  await resume();
+  expect(prompts).toEqual([]);
+  reconnect();
+  deliverDocuments(hub, project, delivery);
+  expect(await resume()).toBeTrue();
+  lookup = "found";
+  expect(await resume()).toBeFalse();
+  expect(prompts).toEqual([expect.stringContaining("Request: review alpha\nLead this independent review here.")]);
+  expect(prompts[0]).toEndWith(`User guidance:\n${guidance}\nAuthor context:\n${context}`);
+});
+
 test("a revert before delivery still follows its predecessor, past another plan on hold", async () => {
   const {runner, reverted, revert, path, delivery, reconnect, pushes, contents} = documents(folder,HEAD,TIP);
   const save = (git: typeof runner) => run(["publish-docs","alpha"],tree.root,{deps:{...executionDeps(),runner:git,env:{CLAUDE_CODE_SESSION_ID:SESSION}}});

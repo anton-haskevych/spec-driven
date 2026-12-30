@@ -206,7 +206,7 @@ Without Bun, skip the block.
 
 ### Sending a review
 
-A review row chosen from Next sessions or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened.
+A review row chosen from Next sessions or a direct request to the plan's author authorizes one independent review. The sender stays out of the panel, including when delivery fails. A launch receipt establishes only that the chat opened. A start that waits for publication opens by itself once the plan is published, so report it as waiting and send nothing more.
 
 - **Codex** follows [the native sender instructions](native-entry.md#sending-a-review). Relay the lead's actual result, including missing reports, board discrepancies and publication status. Leave unobserved work unconfirmed.
 - **Claude Code** runs `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` without forwarding flags. Pass on the actual launch line and stop there for that row. Never claim guidance was forwarded. Inspect the original tab on uncertain delivery.

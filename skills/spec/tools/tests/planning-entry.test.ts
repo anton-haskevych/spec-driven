@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { chmodSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexCommand } from "../codex";
 import { contextPack } from "../commands/context";
 import { parseContextRequest } from "../context/request";
-import { runClaudeCommand } from "../spec";
 import { contextDeps } from "./context-fixture";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
@@ -87,6 +86,22 @@ test("Codex can translate each command and skill the planning guides name", asyn
   }
 });
 
-test("Claude typing a command itself is not told how to plan", async () => {
-  expect(await runClaudeCommand(["context", "create", "coupons"], tree.root)).not.toContain("<procedure");
+test("Claude's skill gets the same procedures and the same refusal, and a command typed later gets neither", () => {
+  tree.write("git", "#!/bin/sh\necho 'not a git repository' >&2\nexit 128\n");
+  chmodSync(join(tree.root, "git"), 0o755);
+  tree.spec("alpha", { "progress.md": "- [ ] Phase 1 — Cart → `phases/phase-1.md`\n" });
+  const env = { HOME: tree.root, PATH: tree.root + ":/bin", SPEC_HUB: join(tree.root, "hub") };
+  const answer = (args: string[], request = "") => {
+    const child = Bun.spawnSync([process.execPath, join(root, "skills/spec/tools/spec.ts"), ...args], { cwd: tree.root, env, stdin: Buffer.from(request) });
+    expect(child.exitCode, child.stderr.toString()).toBe(0);
+    return child.stdout.toString();
+  };
+  for (const mode of ["prep", "create"] as const) {
+    const whole = answer(["context", "-"], mode + " coupons\n");
+    for (const part of PARTS[mode]) expect(whole.includes(block(part)), part).toBeTrue();
+    const refused = answer(["context", "-"], mode + " alpha\n");
+    expect(refused).toContain("Spec 'alpha' already exists at docs/specs/alpha/.");
+    expect(refused).not.toMatch(/<procedure|Workflow:/);
+    expect(answer(["context", mode, "alpha"])).not.toMatch(/<procedure|already exists/);
+  }
 });
