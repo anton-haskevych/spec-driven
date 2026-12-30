@@ -80,5 +80,20 @@
     "2": "The Git types and the list of exceptions",
     "6": "Plan changes that no longer push",
     "6a": "plan and session no longer push, so they can get the local Git"
+  },
+  "handoff": {
+    "at": "2026-12-29T23:51:33-08:00",
+    "by": "fbea12e9-7bdb-4745-be1d-c96cdbd32a5d",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-29\n**Active phase:** 7 — The rest behind the ports\n\n## Where things stand\n\n- 7.1, 7.3 and 7.5 are done and committed. `bun run verify` passes (405 tests, 13.5 s).\n- 7.4 is open: nothing of it is started, except the repaired fixture in `tests/landing-decisions.test.ts`.\n- No version bump yet. The PR that ships does it.\n\n## Implicit context\n\n- Red on `origin/main` too, checked on an exported copy: one case each in `arriving-worker`, `observation`, `claude-installation`, `close-plan`, `writer-readiness`, and two in `real-git-allowlist`. `verify` runs none of them.\n\n## Pick up from here\n\n- The council went through the five files case by case (`research/phase-7/2026-12-29-rest-behind-ports-council-plan.md`):\n  - `ship-command.git`: delete.\n  - `owner-command.git`: delete, after two cases in `landing-decisions` (`me` on a spec that spec-tests owns, `none` on one without an owner, both \"already\").\n  - `claims-live.git`: move all four to `gitStub` with `holdInHub`, as `who-works-there.test.ts` does. The last one uses `notARepoRunner`.\n  - `pr-log.git`: delete the worktree case, `git.git.test.ts` has it. Move start, pushed and stopped to `pr-log.test.ts`.\n  - `session-stamp-command.git`: delete the first three. The stamp of `card add` goes to `card-work.test.ts`.\n- Lower `REAL_GIT_CAP` from 74 to 69, and drop the entries in `REPO_BUILD_EXCEPTIONS` and `tests/real-git/test-debt.lock.json`.\n- Then `real-git-allowlist` can join `ARCHITECTURE` in `scripts/phase-tests.ts`. Its two red cases come first: 11 helper modules reach `git-repo.ts`, which the first case of that file already covers through the tests that import them, so that rule can go. `cloud-launch` and `workspaces-scan` build repos outside `beforeAll`.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "fbea12e9-7bdb-4745-be1d-c96cdbd32a5d"
+      },
+      "host": "Antons-Laptop.local"
+    }
   }
 }
