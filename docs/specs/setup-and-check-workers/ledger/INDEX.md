@@ -17,6 +17,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `decision-own-work-is-read-from-the-reflog.md` — [phase 1+] — When a folder may follow its base sideways
 - `decision-a-held-claim-means-not-arrived.md` — [phase 2, 3, 6] — A finished phase whose claim is held is still on its way
 - `decision-a-question-is-no-failed-try.md` — [phase 3, 6, 7] — Asking uses up none of the two tries
-- `decision-cloud-stays-closed-first.md` — [phase 2, 6, 7] — No setup or check in the cloud before phase 7
+- `decision-cloud-stays-closed-first.md` — [phase 2, 6, 7] — No setup or check in the cloud before phase 7 [superseded → decision-a-closed-cloud-worker-can-still-act.md]
+- `decision-a-closed-cloud-worker-can-still-act.md` — [phase 7] — Look at the own branch before an outside change, and setup never goes there by itself
 
 ## Workarounds
