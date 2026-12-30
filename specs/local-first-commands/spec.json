@@ -1,6 +1,6 @@
 {
   "name": "local-first-commands",
-  "planVersion": 14,
+  "planVersion": 15,
   "phases": [
     "1",
     "2",
@@ -11,7 +11,8 @@
     "5a",
     "6",
     "6a",
-    "7"
+    "7",
+    "7a"
   ],
   "joinedAt": "2026-12-29T19:38:22-08:00",
   "joinedFrom": "4e46e89da4ad316673d048b03727b803b4cf0e3e",

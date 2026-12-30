@@ -1,0 +1,28 @@
+{
+  "id": "7a",
+  "title": "Crew commands cost little, also with eight overseers",
+  "outcome": "",
+  "file": "phases/phase-7a-crew-commands-cost-little-also-with-eight-overseers.md",
+  "needs": [],
+  "needsMerged": [
+    "7"
+  ],
+  "pr": "K",
+  "work": "code",
+  "code": true,
+  "why": {
+    "7": "It moves the same callers behind the ports"
+  },
+  "tasks": [
+    {
+      "id": "7a.1",
+      "text": "Measure where crew tick, start, launch, overseer, list and board ready spend wall and processor time in CRM, alone and eight at once, and fix the largest costs first [D10] [D2]",
+      "done": false
+    },
+    {
+      "id": "7a.2",
+      "text": "Show with a count that verify always runs that eight crews at once start no more Git processes than the work needs [D10] [D3]",
+      "done": false
+    }
+  ]
+}
