@@ -36,7 +36,21 @@
     {
       "id": "7.2",
       "text": "A worker without code gets the short text with what phase 5 found, the look after a break, and the note before an outside change, pushed before the change is made",
-      "done": false
+      "done": true,
+      "evidence": "6bb7b6dbfc172f34ab30f724a46c00f4d6b7faf5 on origin/feat/setup-and-check-workers-pr-b",
+      "doneAt": "2026-12-30T12:43:24.982Z",
+      "doneBy": "8cb8e1ca-d971-42d7-b5d9-0039d8ba0704",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "8cb8e1ca-d971-42d7-b5d9-0039d8ba0704"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-b"
     },
     {
       "id": "7.3",
