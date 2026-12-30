@@ -11,7 +11,21 @@
     {
       "id": "1.2",
       "text": "One lookup gives a setup or check phase the branch work/<spec>/<phase>, a folder, a base and the phases that share the place, which is only itself; code phases get what they get today in both layouts",
-      "done": false
+      "done": true,
+      "evidence": "f13e427c7bce13df5460bae4a4f39a723b6dbdb0 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T10:54:15.644Z",
+      "doneBy": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e2e86f2d-c520-4e8f-8c78-e5954c8434d2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "1.3",
