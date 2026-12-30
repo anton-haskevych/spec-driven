@@ -71,7 +71,21 @@
     {
       "id": "4.4",
       "text": "Exercise direct creation and continuation through the actual review choice, including deferred or uncertain sends.",
-      "done": false
+      "done": true,
+      "evidence": "f435bd066dddf6b5e85556d313d6e90ef1b1a940 on origin/feat/workflow-procedures-pr-d",
+      "doneAt": "2026-12-30T03:21:59.688Z",
+      "doneBy": "cloud-7d6cdc1c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-7d6cdc1c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-d"
     }
   ]
 }
