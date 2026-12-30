@@ -14,6 +14,8 @@ Load-bearing files this spec depends on or introduces.
 | `skills/spec/tools/crew/needed-code.ts` | Needed code that the folder lacks, for the brief | 2 |
 | `skills/spec/tools/commands/crew/no-progress.ts` | What the overseer reads about a phase that isn't started again | 3 |
 | `skills/spec/tools/tests/simulator/outside-changes.ts` | Outside changes, notes and checks of restarted setup in the simulator | 3 |
+| `skills/spec/tools/commands/crew/lead-back.ts` | Leads an overseer from `launch execute` back to its crew | 4 |
+| `scripts/agent-test.ts`, `scripts/agent-test/` | Fresh agents answer the new messages and go on after a killed worker. Run by hand | 4 |
 | `skills/spec/cloud-worker-code.md`, `skills/spec/cloud-worker-without-code.md` | What a cloud worker is told for its kind of work | 7 |
 
 ## Existing files touched
