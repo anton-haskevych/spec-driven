@@ -1,7 +1,7 @@
 {
   "id": "5a",
   "title": "Tell instead of block",
-  "outcome": "",
+  "outcome": "Changing a plan stops failing on locks and saves in a few seconds, before the larger change in phase 6. A worker whose phase changed hears it and decides. Low cost.",
   "file": "phases/phase-5a-tell-instead-of-block.md",
   "needs": [],
   "pr": "H",
