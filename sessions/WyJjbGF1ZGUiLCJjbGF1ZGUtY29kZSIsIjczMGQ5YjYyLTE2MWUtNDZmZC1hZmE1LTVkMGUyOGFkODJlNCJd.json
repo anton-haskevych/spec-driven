@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "local-first-commands-pr-k",
   "mode": "execute",
-  "lastWriteAt": "2026-12-30T01:17:30-08:00",
+  "lastWriteAt": "2026-12-30T01:17:41-08:00",
   "spec": "local-first-commands",
   "branch": "feat/local-first-commands-pr-k",
   "planVersion": 18,
-  "ahead": 1,
-  "edited": 0
+  "ahead": 0,
+  "edited": 1
 }
