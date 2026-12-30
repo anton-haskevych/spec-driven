@@ -179,28 +179,29 @@ test("a message that Claude refused uses up its number, because it may have arri
   expect(f.told.map((each) => each.split("\n")[0])).toEqual(["Message 1", "Message 2"]);
 });
 
-// What the look of a tick remembers, with this commit seen by the last round and that one by carrying.
-async function rememberedTip(round: string, carried: string | undefined, row: Partial<Worker>) {
-  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0", carried: "c2" }, ...row }), { hub, project } = f.crews;
+// What the look of a tick remembers that carried c1, when another round saw this commit while it did.
+async function rememberedTip(meanwhile: string, row: Partial<Worker>) {
+  const f = await withCloudWorker({ cloud: { branch: "cloud/alpha-1-1a2b3c4d", session: "session_01Claude", base: "c0", carried: "c1" }, ...row }), { hub, project } = f.crews;
+  const round = (tip: string) => {
+    const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
+    valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip }], f.now(), lease));
+    valueOf(bookkeeping.giveBackLease(hub, lease));
+  };
+  round("c1");
   const { run: git } = f.deps.runner;
   f.deps.runner.run = (argv, options) => {
-    if (argv[1] === "ls-remote" && argv.at(-1)?.startsWith("refs/heads/cloud/")) return { code: carried ? 0 : 128, stdout: carried ? `${carried}\trefs/heads/x` : "", stderr: "no answer" };
-    return argv[1] === "cat-file" ? { code: 0, stdout: "", stderr: "" } : argv[1] === "log" && argv.at(-2)?.startsWith("c0..") ? { code: 0, stdout: `\x1e${argv.at(-2)!.slice(4)}\x1fStart\x1f\x1fSpec-Session: cse_01`, stderr: "" } : git(argv, options);
+    if (argv[1] === "cat-file") return { code: 0, stdout: options?.stdin?.replaceAll("\n", " commit 10\n") ?? "", stderr: "" };
+    if (argv[1] !== "log" || !argv.at(-2)?.startsWith("c0..")) return git(argv, options);
+    round(meanwhile);
+    return { code: 0, stdout: `\x1e${argv.at(-2)!.slice(4)}\x1fStart\x1f\x1fSpec-Session: cse_01`, stderr: "" };
   };
-  const lease = valueOf(bookkeeping.takeLease(hub, "sync", "t", f.now(), 1000))!;
-  valueOf(storeCloudTips(hub, project, [{ branch: "cloud/alpha-1-1a2b3c4d", tip: round }], f.now(), lease));
-  valueOf(bookkeeping.markRead(hub, project, { main: f.now() }));
   await f.tick("--no-launch");
   return lookIn(valueOf(notesOf(hub, f.runs()[0]!.id)).seen)?.tips.get("1a2b3c4d-0000-4000-8000-000000000000");
 }
 
-test("a look remembers the commit it carried, unless an open message can only be settled once a round saw that commit", async () => {
+test("a look remembers the commit it carried, so a later one is news, unless an open message has to be settled by that one", async () => {
   const message = { resume: false, turns: "", boundary: "", input: "d", number: 1 };
-  expect(await rememberedTip("c1", "c2", {})).toBe("c2");
-  expect(await rememberedTip("c1", "c2", { message })).toBeUndefined();
-  expect(await rememberedTip("c2", "c2", { message })).toBe("c2");
-});
-
-test("a branch that could not be read is tried again later, and wakes nobody after every round", async () => {
-  expect(await rememberedTip("c1", undefined, {})).toBe("c1");
+  expect(await rememberedTip("c2", {})).toBe("c1");
+  expect(await rememberedTip("c2", { message })).toBeUndefined();
+  expect(await rememberedTip("c1", { message })).toBe("c1");
 });
