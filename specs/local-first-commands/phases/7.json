@@ -1,7 +1,7 @@
 {
   "id": "7",
   "title": "The rest behind the ports",
-  "outcome": "New plans, cards and sessions save at once too. The code has one clear place for each outside call, and most tests no longer need Git.",
+  "outcome": "The code has one clear place for each outside call, and most tests no longer need Git.",
   "file": "phases/phase-7-rest-behind-ports.md",
   "needs": [],
   "needsMerged": [
