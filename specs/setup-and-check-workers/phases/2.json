@@ -146,7 +146,21 @@
     {
       "id": "2.8",
       "text": "Guides and messages no longer say that crews run code only or \"task phase\"",
-      "done": false
+      "done": true,
+      "evidence": "1fd9b323449770fea47969c9c8a78312d43d9135 on origin/feat/setup-and-check-workers-pr-a",
+      "doneAt": "2026-12-30T11:25:02.443Z",
+      "doneBy": "cloud-eb05f794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-eb05f794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "setup-and-check-workers-pr-a"
     },
     {
       "id": "2.9",
