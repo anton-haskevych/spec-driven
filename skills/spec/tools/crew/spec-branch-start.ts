@@ -1,5 +1,5 @@
 import type { Git } from "../core/git";
-import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
+import { leasePush, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RecordPlan } from "../record/write";
 import { deliveryBranch, prBranch } from "../plan/docs/pr-doc";
@@ -9,6 +9,7 @@ import { specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "
 import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { avoidableLoop, boardGraph, type BoardGraph } from "../ready/board-graph";
 import { loadWorkspaces } from "../workspaces/list";
+import type { OriginBranches } from "./origin-branches";
 
 export type BranchPlace = "origin" | "local branch" | "tree";
 
@@ -68,9 +69,9 @@ export function isSpecBranchName(spec: string, branch: string): boolean {
   return branch === head || branch.startsWith(`${head}-pr-`);
 }
 
-export function existingSpecBranches(git: Git, spec: string): Result<ExistingBranch[]> {
-  const remote = git.out(["ls-remote", "--heads", "origin"], NETWORK);
-  if (!remote.ok) return { ok: false, reason: `can't list origin's branches (${remote.reason})` };
+export function existingSpecBranches(git: Git, origin: Pick<OriginBranches, "names">, spec: string): Result<ExistingBranch[]> {
+  const remote = origin.names();
+  if (!remote.ok) return remote;
   const local = git.out(["for-each-ref", "--format=%(refname:short)", "refs/heads/"]);
   if (!local.ok) return local;
   const trees = loadWorkspaces(git);
@@ -79,7 +80,7 @@ export function existingSpecBranches(git: Git, spec: string): Result<ExistingBra
   const note = (place: BranchPlace) => (branch: string | undefined) => {
     if (branch !== undefined && isSpecBranchName(spec, branch)) found.set(branch, [...(found.get(branch) ?? []), place]);
   };
-  remote.value.split("\n").map((line) => line.split("\trefs/heads/")[1]).forEach(note("origin"));
+  remote.value.forEach(note("origin"));
   local.value.split("\n").forEach(note("local branch"));
   trees.value.map((tree) => tree.branch).forEach(note("tree"));
   return { ok: true, value: [...found].map(([branch, where]) => ({ branch, where })) };

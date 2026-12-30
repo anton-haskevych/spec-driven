@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
+import { askedOrigin } from "../crew/origin-branches";
 import { cutSpecBranch, existingSpecBranches, isSpecBranchName, specBranchRefusal, startPlan, type ExistingBranch, type StartSeen } from "../crew/spec-branch-start";
 import { startSpecBranch } from "../commands/crew/spec-branch";
 import { bannerLine } from "../plan/banner";
@@ -92,13 +94,18 @@ describe("startPlan", () => {
 });
 
 describe("existingSpecBranches", () => {
+  const branchesNow = (runner: Runner) => {
+    const git = gitAt("/nowhere", runner);
+    return existingSpecBranches(git, askedOrigin(git, "/nowhere", { run: async () => { throw Error("no PRs asked for"); } }), SPEC);
+  };
+
   test("gathers the spec's branches from origin, local branches and trees", () => {
     const runner = strictRunner([
       [["git", "ls-remote", "--heads", "origin"], { stdout: `aaa\trefs/heads/main\nbbb\trefs/heads/feat/checkout-pr-a\nccc\trefs/heads/feat/checkout-v2\n` }],
       [["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], { stdout: "main\nfeat/checkout-pr-a\nfeat/checkout\n" }],
       [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: "worktree /nowhere/main\nHEAD aaa\nbranch refs/heads/main\n\nworktree /nowhere/lane\nHEAD bbb\nbranch refs/heads/feat/checkout-pr-a\n\n" }],
     ]);
-    expect(existingSpecBranches(gitAt("/nowhere", runner), SPEC)).toEqual({
+    expect(branchesNow(runner)).toEqual({
       ok: true,
       value: [
         { branch: "feat/checkout-pr-a", where: ["origin", "local branch", "tree"] },
@@ -109,7 +116,7 @@ describe("existingSpecBranches", () => {
 
   test("origin not answering is a refusal, not an empty list", () => {
     const runner = strictRunner([[["git", "ls-remote", "--heads", "origin"], { code: 128, stderr: "fatal: unable to access" }]]);
-    const found = existingSpecBranches(gitAt("/nowhere", runner), SPEC);
+    const found = branchesNow(runner);
     expect(found.ok).toBe(false);
   });
 });

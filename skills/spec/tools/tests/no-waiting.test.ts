@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { branchProblem } from "../commands/crew/before-start";
 import { executionDeps } from "../commands/crew/runtime";
 import { run } from "../dispatch";
 import { bookkeeping, change } from "../hub/change";
@@ -11,9 +12,11 @@ import type { OpenUpkeep } from "../sync/keep-current";
 import { FILES_LAYOUT } from "../mainline/committed-files";
 import { silenceLine } from "../sync/bring-up-to-date";
 import { storeRemoteRefs } from "../sync/remote-refs";
+import { planSourceOf } from "../plan/read-plans";
+import { boardInputs, specFixture } from "./board-factories";
 import { putClaim } from "./claims-in-hub";
 import { claim } from "./factories";
-import { fakeRecord, historyOf, seedRecord } from "./fake-record";
+import { fakeRecord, historyOf, seedRecord, viewOf } from "./fake-record";
 import { valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { gitStub, publishedBranch, STUB_ORIGIN, type CannedRuns } from "./stub-runner";
@@ -199,4 +202,16 @@ test("a round of an older version doesn't list what others left, so the board is
   listed({}, NOW - HOUR);
   await command()("plan", "show", "alpha");
   expect(looks).toEqual([tree.root]);
+});
+
+test("a preview names the branches in the way of a start as a round listed them, and says when none did", async () => {
+  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phaseDoc({ id: "1", pr: "A" })], { layout: RECORD_LAYOUT })) });
+  const git = gitStub({ commonDir: join(tree.root, ".git"), answers: [[["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], { stdout: "main\n" }],
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree ${tree.root}\nHEAD ${MAIN}\nbranch refs/heads/main\n` }], [["git", "cat-file", "-e", "c".repeat(40) + "^{commit}"], { code: 1 }]] });
+  const problem = () => branchProblem(tree.root, "alpha", boardInputs([specFixture("alpha")], { plans, prs: { ok: true, value: [] } }), { runner: git }, []);
+  expect(await problem()).toBe("origin's branches were not listed yet");
+  listed({ "refs/heads/feat/alpha-pr-z": MAIN, "refs/heads/feat/alphabet-pr-a": MAIN }, NOW - HOUR);
+  expect(await problem()).toBe("feat/alpha-pr-z already exists (origin); remove or merge it first");
+  listed({ "refs/heads/feat/alpha": "c".repeat(40) }, NOW);
+  expect(await problem()).toBe("Unverified work on origin/feat/alpha");
 });
