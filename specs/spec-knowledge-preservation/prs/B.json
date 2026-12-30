@@ -1,5 +1,26 @@
 {
   "group": "B",
   "branch": "feat/spec-knowledge-preservation-pr-b",
-  "state": "not-opened"
+  "state": "open",
+  "number": 216,
+  "headRefOid": "4f0d640b300a902d449835bb6e5e77970d5a7678",
+  "delivery": {
+    "number": 216,
+    "base": "main",
+    "head": "4f0d640b300a902d449835bb6e5e77970d5a7678",
+    "phases": [
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4"
+        ],
+        "commits": [
+          "228665aff658005b8d96fb1c97fb6ad00bda543f"
+        ]
+      }
+    ]
+  }
 }
