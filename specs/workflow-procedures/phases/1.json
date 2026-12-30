@@ -30,7 +30,21 @@
     {
       "id": "1.2",
       "text": "Route the direct request, alias and author handoff through the same independent role while keeping senders out of the panel.",
-      "done": false
+      "done": true,
+      "evidence": "4b2bb79d65e2381c5fa4981a79833b94d227ca86 on origin/feat/workflow-procedures-pr-a",
+      "doneAt": "2026-12-30T02:57:39.914Z",
+      "doneBy": "cloud-b6b6a2d6",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "cloud-b6b6a2d6"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "workflow-procedures-pr-a"
     },
     {
       "id": "1.3",
