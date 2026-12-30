@@ -23,12 +23,15 @@ function project(status = "active") {
     [["git", "push"], { stdout: " \tcommit:refs/heads/main\tupdated" }],
     [["git", "symbolic-ref", "--short"], { stdout: "origin/main" }],
     [["git", "rev-parse", "--show-prefix"], {}],
+    // Whoever publishes takes the turn of this project first.
+    [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], { stdout: tree.root }],
   ]));
   withSettings({ write: (path, text) => write(tip, path, text) });
   if (status) write(tip, path, `---\nstatus: ${status}\n---\n# Published`);
   const { seams, record } = fakeCheckout({ commonDir: tree.root });
   seedRecord(record, { "cards/0/c1.json": cardDoc({ id: "c1", status: "done", coveredBy: ["prep"], closed: { by: "A", at: "2026-12-26", why: "sent" } }) });
   const publishing = { run: (...args: Parameters<typeof runner.run>) => {
+    if (args[0].slice(1, 3).join(" ") === "remote get-url") return { code: 0, stdout: tree.root, stderr: "" };
     const result = runner.run(...args);
     if (args[0][1] === "push") write(tip, path, "---\nstatus: active\n---\n# Published");
     return result;
