@@ -1,7 +1,7 @@
 ---
 created: 2026-12-21T22:41:02-08:00
-updated: 2026-12-22T15:47:18-08:00
-status: active
+updated: 2026-12-30T02:16:48-08:00
+status: done
 area: [tools, tests, runtime, crew]
 domain: [spec-workflow, runtime-integration]
 scope: [improvement, refactor]
@@ -10,7 +10,22 @@ specs: [fast-tests, fast-spec-operations, dead-workers-never-block, overseer-con
 
 # Slow Git tests and the move to local-first state
 
-**Where it stands:** no code changed and nothing approved to build. Anton likes SQLite ("Seems really promising") and the Claude/Codex adapter ("would be awesome"). The simulator has been explained twice and not yet confirmed. The open proposal is to start with a fast `/spec list` backed by a local SQLite copy.
+## Reconciled 2026-12-30
+
+Checked against main at 2.137.0. Older entries below are history.
+
+- **Local SQLite state:** shipped by `fast-spec-operations` (2.101.0 and 2.102.0, PRs #144 and #145) and `local-first-commands` (PRs #201 to #217). It is one hub per computer, `~/.spec-driven/hub.sqlite`.
+- **One adapter for Claude and Codex:** shipped in 2.100.0 (PR #143).
+- **Simulator:** shipped in 2.101.0 with `fast-check` (`tests/simulator/`). CI adds new random orders on every run.
+- **Fast `list`:** the board reads from the hub. In a project with 551 specs it takes 0.84 s alone and about 2 s when eight run at once.
+- **Apple's Git wrapper:** skipped in production too (`core/git-process.ts`).
+- **No wide Git sweeps:** now project-wide, in `AGENTS.md` and `_playbook/gates.md`. `bun test` refuses more than three real Git files.
+- **Old and new versions together:** an older version stops changing things once a newer one used the hub (`runtime/write-guard.ts`).
+- **A claim made offline:** taken here at once. The first one to reach origin keeps it, and the other session is told.
+- **Waiting with `overseer-continuity` and `fast-tests`:** settled, both are done.
+- **Packaged-author test that failed on main:** not checked by name.
+
+**Where it stands:** built and released. See below.
 
 Labels used below: **measured** (run on December 21), **December audit** (from the `fast-tests` spec), **estimate** (a guess, not yet tested).
 
