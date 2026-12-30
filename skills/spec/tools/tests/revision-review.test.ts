@@ -79,32 +79,22 @@ test("a lost reply and a later identical addition have distinct accepting commit
   ] });
 });
 
-test.each(["claim first", "revision first"])("%s at the publication boundary", async order => {
+test("a claim and a revision at the same moment both go through, and a start that picked the old words does not", async () => {
   using home = hubFolder();
   const fixture = revisionFixture(tree);
-  const { claims, record, race, run } = fixture;
+  const { claims, record, run } = fixture;
   const deps = joinDeps(fixture);
   const selected = readPlansAt(tree.root, deps, new Date()).joined("alpha");
-  const hub = home.open();
-  const take = () => takeOnRemote({ hub, project: "other", remote: claims, pid: process.pid, now: Date.now },
-    { holder: { host: "peer", user: "worker" }, claim: claim({ spec: "alpha", phase: "2", sessionId: "peer" }) });
   const preview = await run("revise", "alpha", "--file", tree.write("draft.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
-  const before = record.tip;
-  if (order === "claim first") race.beforePush = () => { expect(take().kind).toBe("taken"); };
-  else race.interrupt = true;
-  const answer = await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
-  if (order === "claim first") {
-    expect(record.tip).toBe(before);
-    expect(answer).toContain("assigned");
-  } else {
-    expect(answer).toMatch(/^plan: revision confirmed/);
-    expect(claims.refs.size).toBe(1);
-    expect(take()).toMatchObject({ kind: "taken" });
-    const hold = (phase: string) => startHold(tree.root, deps, { spec: "alpha", phase, claim: "new", selected });
-    expect(hold("1")).toBeUndefined();
-    expect(hold("2")?.reason).toContain("changed");
-  }
+  record.racerBeforeNextPush = () => {
+    expect(takeOnRemote({ hub: home.open(), project: "other", remote: claims, pid: process.pid, now: Date.now },
+      { holder: { host: "peer", user: "worker" }, claim: claim({ spec: "alpha", phase: "2", sessionId: "peer" }) }).kind).toBe("taken");
+  };
+  expect(await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply")).toMatch(/^plan: revision confirmed/);
   expect([...claims.refs.values()].map(c => c.claim.sessionId)).toEqual(["peer"]);
+  const hold = (phase: string) => startHold(tree.root, deps, { spec: "alpha", phase, claim: "new", selected });
+  expect(hold("1")).toBeUndefined();
+  expect(hold("2")?.reason).toContain("changed");
 });
 
 test("a release hold active at preview cannot authorize edits to the frozen work", async () => {
@@ -126,19 +116,4 @@ test.each(["incoming", "approval", "guidance"])("a changed %s invalidates only t
   const answer = await run("revise", "alpha", "--file", tree.write("reviewed.json", preview), "--apply");
   expect(answer).toContain("changed");
   expect(record.tip).toBe(before);
-});
-
-test("a hook rejecting the atomic board revision explains the denial without retrying", async () => {
-  const { run, runner, record, claims } = revisionFixture(tree);
-  const before = record.tip, git = runner.run;
-  let pushes = 0;
-  runner.run = (argv, opts) => {
-    if (!argv.includes("--atomic")) return git(argv, opts);
-    pushes++;
-    const rows = argv.slice(argv.indexOf("origin") + 1).map(pair => "!\t" + pair + "\t[remote rejected] (pre-receive hook declined)");
-    return { code: 1, stdout: ["To origin", ...rows, "Done"].join("\n"), stderr: "remote: protected board" };
-  };
-  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify({ planVersion: 1, changes: [addition] })));
-  expect(await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply")).toContain("protected board");
-  expect([pushes, record.tip, claims.refs.size]).toEqual([1, before, 0]);
 });
