@@ -88,22 +88,23 @@ describe("scanWorkspaces (real git)", () => {
 });
 
 describe("what is remembered of history and the check before a start (real git)", () => {
-  let repo: TestRepo;
+  let repo: TestRepo, apart: WorkingCopy, taken: WorkingCopy, deleting: WorkingCopy;
   beforeAll(() => {
     repo = repoWithOrigin("spec-history-");
     repo.write("web/docs/specs/nested/CLAUDE.md", "# Nested\n");
     repo.write("docs/specs/alpha/CLAUDE.md", "# Alpha\n");
     repo.commitAll("specs");
+    apart = repo.addWorktree("apart", "apart");
+    taken = repo.addWorktree("taken", "taken");
+    deleting = repo.addWorktree("deleting", "deleting");
   });
   afterAll(() => repo.cleanup());
 
   test("main goes forward, takes in part of a branch, and goes back: only a branch with another merge base is asked again", async () => {
     const start = repo.git("rev-parse", "HEAD");
-    const [apart, taken] = ["apart", "taken"].map((name) => {
-      const tree = repo.addWorktree(name, name);
+    for (const [name, tree] of [["apart", apart], ["taken", taken]] as const) {
       for (const n of [1, 2]) { tree.write(`${name}.md`, `${n}`); tree.commitAll(`${name} ${n}`); }
-      return tree;
-    }) as [WorkingCopy, WorkingCopy];
+    }
     repo.write("other.md", "x");
     repo.commitAll("main alone");
     const alone = repo.git("rev-parse", "HEAD");
@@ -120,9 +121,9 @@ describe("what is remembered of history and the check before a start (real git)"
   });
 
   test("a start sees a nested spec whose whole folder was deleted, and one in a new folder", async () => {
-    const tree = repo.addWorktree("deleting", "deleting"), path = realpathSync(tree.dir);
+    const path = realpathSync(deleting.dir);
     rmSync(join(path, "web"), { recursive: true });
-    tree.write("docs/specs/alpha/new/note.md", "x");
+    deleting.write("docs/specs/alpha/new/note.md", "x");
     const [listed] = valueOf(loadWorkspaces(gitAt(repo.dir, isolatedRunner))).filter((each) => each.path === path);
     const scan = async (names: string[], roots: string[]) => valueOf(await scanListedWorkspaces(isolatedAsyncRunner, repo.git("rev-parse", "HEAD"), new Set(), [listed!], { names, known: new Map(), roots })).scans.map(({ specs }) => specs);
     expect(await scan(["alpha", "nested"], ["web/docs/specs"])).toEqual([["alpha", "nested"]]);

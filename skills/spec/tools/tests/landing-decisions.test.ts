@@ -124,6 +124,15 @@ test("refuses a spec that exists only on a branch", async () => {
   expect(record.tip).toBeUndefined();
 });
 
+test("an owner that main already has is left alone, also for me and none", async () => {
+  const { runner, seams, record } = published();
+  const deps = fieldWriteDeps({ runner, seams });
+  expect(await ownerCommand(tree.root, [SPEC, "none"], runner, deps)).toBe(`owner: ${SPEC} already has no owner`);
+  writeMain(dir + "/CLAUDE.md", "---\nstatus: active\nowner: spec-tests\n---\n# Spec\n");
+  expect(await ownerCommand(tree.root, [SPEC, "me"], runner, deps)).toBe(`owner: ${SPEC} is already spec-tests`);
+  expect(record.tip).toBeUndefined();
+});
+
 test("a phase ticked only in the checkout cannot be marked deployed on main", async () => {
   const checkout = published();
   const local = tree.write(dir + "/progress.md", "- [x] Phase 2 — P2 → phases/phase-2.md\n");

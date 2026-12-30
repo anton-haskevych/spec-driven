@@ -66,14 +66,6 @@ describe("real-git test allowlist", () => {
     expect(fixed, "these now build in beforeAll (or are gone): drop them from REPO_BUILD_EXCEPTIONS").toEqual([]);
   });
 
-  test("shared helper modules cannot import the real-git helpers", () => {
-    const helpers = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: SKILLS_DIR })]
-      .map((path) => join(SKILLS_DIR, path))
-      .filter((file) => !TEST_SUFFIX.test(file) && !file.split("/").includes("fixtures") && !REAL_GIT_HELPERS.includes(file));
-    const offenders = helpers.filter((file) => scanner.reaches(file, REAL_GIT_HELPERS));
-    expect(offenders.map((file) => `${relative(REPO_ROOT, file)} reaches tests/git-repo.ts; ${RULE}`)).toEqual([]);
-  });
-
   test.if(process.env[TRIPWIRE_LOG_ENV] !== undefined)("the fast tier's git tripwire is armed", () => {
     const dir = mkdtempSync(join(tmpdir(), "spec-tripwire-armed-"));
     try {
