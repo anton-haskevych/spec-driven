@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
 import { withInstructions } from "../runtime/codex/entry";
-import { workflowGuide } from "../context/overview";
+import { withWorkflow } from "../context/overview";
 import { parseContextRequest, SUB_COMMANDS } from "../context/request";
 import { parseInvocation } from "../runtime/codex/invocation";
 
@@ -77,11 +77,11 @@ test.each(["card", "idea"])("both hosts load the card guide and its opening for 
     expect(parsed.mode).toBe(mode);
     let selected = "";
     await contextPack(root, parsed, contextDeps({ onWorkflow(value) { selected = value; } }));
-    expect(workflowGuide(dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
+    expect(withWorkflow("", dir, selected)).toStartWith("Workflow: " + mode + ". Follow " + file + ".\n\n");
   }
   const opening = readFileSync(file, "utf8").split("## Overview\n\n")[1]!.split("\n\n## ")[0]!;
   const expected = "Workflow: " + mode + ". Follow " + file + ".\n\n" + opening;
-  expect(workflowGuide(dir, mode)).toBe(expected);
+  expect(withWorkflow("", dir, mode)).toBe(expected);
   for (const entry of [parse("spec", mode + " print"), parse("spec-" + mode, "print"), parse("--skill", skill("spec-" + mode), "--request", "print")]) {
     expect(entry.mode).toBe(mode);
     const answer = withInstructions("", { mode: entry.mode!, project: root, root });

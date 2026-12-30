@@ -9,6 +9,7 @@ import { runningPlugin, type CrewDeps } from "./crew/deps";
 import { printsUsage, runForSession } from "./dispatch";
 import { withInstructions } from "./runtime/codex/entry";
 import { parseInvocation } from "./runtime/codex/invocation";
+import { withCurrentReviewers } from "./runtime/personas";
 import { appOf } from "./runtime/identity";
 import { inspectCandidate } from "./runtime/package/candidate";
 import { ownSessionId } from "./sessions/own";
@@ -22,7 +23,7 @@ export async function runCodexCommand(argv: readonly string[], project: string, 
   if (printsUsage(command)) return run(command, project, deps, { hold });
   deps ??= executionDeps();
   if (reachOf(command) !== "nothing") await refuseHelper(session, command, deps);
-  if (!isBare) return run(command, project, deps, { hold });
+  if (!isBare) return withCurrentReviewers(await run(command, project, deps, { hold }), command, { project, root, host: "codex" });
   let mode: string | undefined;
   const said = await run(command, project, deps, { hold, onWorkflow(selected) { mode = selected; } });
   return mode ? withInstructions(said, { mode, project, root }) : said;

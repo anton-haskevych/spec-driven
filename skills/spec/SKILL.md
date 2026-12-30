@@ -90,7 +90,7 @@ After dispatching, **stop**. Do not also evaluate the routing section below.
 
 Read the destination's Overview and continue at the requested step in that guide. Keep the original arguments, user decisions, role and limits. Reuse current inputs, including when prep continues into create or handoff calls update. Never repeat the source request, registration or claim just to change guides.
 
-For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs validated review instructions before registration or delegation. On Codex obtain [missing inputs](native-entry.md#changing-modes) once for the resolved job. Claude uses the loaded taxonomy and the destination's project overrides.
+For review, check authorship first. An author follows [Sending a review](#sending-a-review) and stops. An independent lead needs the whole procedure and its *Reviewers* list before registration or delegation. Without them enter the review once for the resolved spec: on Codex as in [Changing modes](native-entry.md#changing-modes), on Claude by pasting `review <spec>` into the context command at the top of this skill, `spec.ts context -`, which reads it from standard input.
 
 ## Session lifecycle
 

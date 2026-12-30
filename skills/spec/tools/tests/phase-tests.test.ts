@@ -47,3 +47,10 @@ test("verification keeps architecture and the simulator with empty, config-only 
     expect(phaseTests(changed, index).sort(), changed.join(", ")).toEqual(expected);
   }
 });
+
+test("a changed or deleted part of the review procedure always runs its delivery check", () => {
+  const delivery = "skills/spec/tools/tests/workflow-parity.test.ts", save = "skills/spec/tools/tests/save.test.ts";
+  const index = { tests: new Set([delivery, save]), reverse: new Map() };
+  for (const path of ["skills/spec/review.md", "skills/spec/references/specialists.md", "skills/persona-council/SKILL.md"])
+    for (const changed of [[path], [path, save]]) expect(phaseTests(changed, index), path).toContain(delivery);
+});

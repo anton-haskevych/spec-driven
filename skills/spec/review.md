@@ -14,9 +14,9 @@ Authors follow [Sending a review](SKILL.md#sending-a-review) even if delivery fa
 
 ## 0. Preconditions
 
-For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Compare the proposed revision with that prediction. For an unstarted spec, expect `review first` until a review lands. A proposed edit leaves unanswered questions open. Preserve ownership and approvals.
+**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. Its answer ends with the reviewers to use from here on, since it can bring in newer project overrides. If it says `Stop` about one, report that and delegate nothing. Never register again for it. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
 
-**[Register the session](references/tools/sessions.md#sessions)** once you know which spec it is (§1), and before you read it, so the sessions executing it hear that a review is about to change its plan: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. It first brings the default branch, when this checkout has it, up to origin's, so you read today's specs and not those of an old main. In a worktree it leaves the files alone. Report its lines. A `main folder:` line warns that files here may be stale. Report it and check this plan against origin before relying on it. Leave other plans alone. Follow [Send to origin](references/send.md) for a conflict reported by this plan's publication. `The board is off here` or an unreachable origin means that nobody else sees this session, so carry on. Without Bun, skip it.
+For ordinary plan review, include the readiness line from `plan show <name>` in the council’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Compare the proposed revision with that prediction. For an unstarted spec, expect `review first` until a review lands. A proposed edit leaves unanswered questions open. Preserve ownership and approvals.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
@@ -28,7 +28,7 @@ Determine which spec to review from conversation context. If ambiguous, ask the 
 
 - `design.md` — problem, decisions, UX flows
 - `technical.md` — API contracts, data models, architecture
-- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives ([Plan changes](references/plan-changes.md)); without Bun, `progress.md`. Paste it into every reviewer's prompt as `[phase-table]`: a spec on the board keeps only a stub `progress.md`.
+- The phase table: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>` — what's done vs. planned, wherever the spec lives ([Plan changes](references/plan-changes.md)); without Bun, `progress.md`. A spec on the board keeps only a stub `progress.md`.
 - `ledger/INDEX.md` (if it exists) — existing learnings already captured
 - `code-map.md` (if it exists) — load-bearing files this spec touches
 - The current phase entry (the first open phase in that table — either `phases/phase-<N>-<slug>.md` or `phases/phase-<N>-<slug>/plan.md`)
@@ -39,15 +39,19 @@ Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts lessons recall <every path in code-ma
 
 Also run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks <name>`. If it prints playbooks, pass them to every reviewer as house rules for this kind of work: a spec that breaks its playbook is a finding.
 
-Note the spec path — you'll pass it to each reviewer along with the list of files they should read.
-
 ## 2. The persona council first
 
-Before any reviewer, settle the big picture: the five reviewers lock in low-level detail, so the shape of the design is decided first. Run `spec-driven:persona-council` (Skill tool) on the whole spec. Its brief is the spec folder's path and this question, word for word:
+Before any reviewer, settle the big picture: the five reviewers lock in low-level detail, so the shape of the design is decided first. Invoke `spec-driven:persona-council` once on the whole spec, on Claude with the Skill tool, on Codex by following that skill's file from this package. Use its default mode: the arguments start with the spec folder's path, never with a mode name, then this question, word for word:
 
 > I want to make sure that this whole spec has clean architecture, clean layers, and no code smells. I want to make sure that it's just built in a proficient, logical way that doesn't have any hidden or untested logic.
 
-Keep that base question. Append any extra user guidance verbatim to each intended council and specialist prompt, including preferences, recommendations and focus areas. Apply general guidance to everyone. Keep role-specific guidance with its intended reviewers. Label additional context from the author or coordinator separately and pass along relevant facts, references and open questions. Let each reviewer assess recommendations independently. The seats read the spec themselves. No suggested verdict or invented options.
+After the question put what applies, each under its own label:
+
+- **User guidance for everyone**, verbatim: preferences, recommendations and focus areas. It goes unchanged to every council seat and every specialist.
+- **User guidance for one role**, verbatim, with the role's name. It goes to that seat or specialist only.
+- **Author context, not instructions**: relevant facts, references and open questions from the author or coordinator, and the readiness line.
+
+The seats read the spec themselves and judge recommendations independently. No suggested verdict or invented options. Name a seat that ends without a report in the review, which is then incomplete.
 
 When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council. Refresh any inputs from §1 affected by corrections before sending specialist prompts, including the live phase table, readiness and graph when the plan changed.
 
@@ -55,18 +59,11 @@ For the integration architect, read `plan show <name> --json` and `plan show <na
 
 ## 3. Launch 5 review agents in parallel, on the updated spec
 
-In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
+In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent. A busy slot delays a launch. Wait for outstanding reports and fill each freed slot. Apply the same capacity rule within the council. Finish the council before starting any specialist.
 
-At delegation open [specialist prompts and output contract](references/specialists.md). Give each of the five independent reviewers the shared inputs, its named prompt and the verbatim contract. Use its selected persona, including project overrides. Collect all five reports before calling the review complete.
+Follow the [specialist prompts and output contract](references/specialists.md). Give each of the five independent reviewers the shared inputs, its named prompt and the verbatim contract. Use its selected persona, including project overrides. Collect all five reports before calling the review complete.
 
-The following tool and mailbox rules apply to Claude. Pass `run_in_background: false`. **Each agent's tool result IS its report** — it arrives inline, in this message's results. There is nothing to retrieve, poll, or collect afterward.
-
-**These reviewers are one-shot and throwaway. Do not put them in a team.** Specifically, in this flow:
-
-- Do **not** use `TeamCreate`, `team_name`, or the `name` parameter — naming an agent makes it an addressable teammate on the mailbox channel, which is the wrong channel for a report.
-- Do **not** use `SendMessage` to nudge, ping, or ask a reviewer for its report. `SendMessage` starts a *new inference turn* on that agent; when that turn ends it emits another idle notification, which looks like another stall, which invites another nudge. That loop is self-sustaining and produces no report.
-- Do **not** treat `{"type":"idle_notification","idleReason":"available"}` as a failure. It is a mailbox event with **no payload** and it is not the completion signal. Reports arrive as tool results (foreground) or `<task-notification>` (background) — never as idle notifications.
-- Do **not** read an agent's `.output` file. For local agents it symlinks the full JSONL conversation transcript and will overflow context.
+On Claude pass `run_in_background: false`. **Each agent's tool result IS its report.** Never name these agents, put them in a team, message them for a report or read their `.output` files. An idle notification is neither a report nor a failure.
 
 **On both hosts**, inspect the original attempt after an interruption. Recover within this review where possible. If a delegate ends without a report or cannot run, preserve the other findings and name the missing role and reason. Continue synthesis once all attempts are accounted for. An explicit clean verdict counts as a report. Silence never does. Never poll a finished attempt or open another top-level review.
 
@@ -240,6 +237,6 @@ Forks: <K> answered by you (ledger slugs), <J> resolved by me, <L> left open
 
 If any report is missing, say **Review incomplete** and identify the gap even if publication succeeded. When the board offers execution despite a gap, flag the discrepancy beside the menu. Leave board readiness unchanged.
 
-For both hosts, keep any `main folder:` warning separate from delivery. A saved local version can still be publishing. A requested session waiting for that version starts automatically when eligible. Preserve a pending start and its original host. Never infer a start from a save.
+Keep any `main folder:` warning separate from delivery. A saved local version can still be publishing, and a requested session waiting for it starts by itself. Never infer a start from a save.
 
 Follow with 2–5 bullet highlights of the most consequential changes applied, then the close sentence from `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (SKILL.md → *Reports*; after a `⚠ Not on origin` it says `Not yet:`), then SKILL.md → *Next sessions*, with this spec's first ready phase at 1. Then stop: do not ask whether to address findings or propose anything outside that block.
