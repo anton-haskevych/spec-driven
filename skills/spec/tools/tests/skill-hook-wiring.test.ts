@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseFrontmatter } from "../core/frontmatter";
@@ -47,7 +47,7 @@ describe("SKILL.md context injection", () => {
     expect(run([process.execPath, join(SKILL_DIR, "tools/spec.ts"), "context", "review", "checkout"])).toBe("");
     for (const guide of ["review.md", "references/specialists.md"]) expect(text).toContain(readFileSync(join(SKILL_DIR, guide), "utf8").trim());
     expect(text).toContain("- prior-art-reviewer → spec-driven:prior-art-reviewer");
-    const override = join(dir.path, ".claude/agents/prior-art-reviewer.md");
+    const override = join(realpathSync(dir.path), ".claude/agents/prior-art-reviewer.md");
     mkdirSync(dirname(override), { recursive: true });
     writeFileSync(override, "---\nname: prior-art-reviewer\n---\nKnow this shop.");
     expect(run(["/bin/sh", "-c", blocks[0]!])).toContain(`- prior-art-reviewer → prior-art-reviewer (this project's own, ${override})`);
