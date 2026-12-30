@@ -1,0 +1,17 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "a220d6f4-3ab6-4c34-a64e-802c28c20f2a"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-29T18:55:22-08:00",
+  "branch": "main",
+  "ahead": 9,
+  "edited": 14
+}

@@ -1,0 +1,10 @@
+{
+  "id": "c40",
+  "title": "One overseer runs a chosen set of specs, with one dependency chart across them",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [],
+  "note": "Agreed shape, 2026-12-29: one overseer for a named list of specs, not overseers of overseers. One chart and one list of advance approvals with limits. Setup phases an approval covers run without a person. Before a handoff a fresh agent reads the whole chat and fills a fixed form (decisions, promises, questions, findings, next step), and the handoff is refused until each item is saved or done; relates to c14 and overseer-continuity, whose current version already accounts for the person's messages but not for what the overseer itself found or decided. Bug seen in 2.118.11: plan revise and phase set refuse a wait on a spec without phases (unresolved wait), though layout.md allows it.",
+  "createdAt": "2026-12-29T18:55:22-08:00"
+}
