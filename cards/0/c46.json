@@ -1,0 +1,11 @@
+{
+  "id": "c46",
+  "title": "A phase never starts on a branch that already merged",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "fresh-branch-after-merge"
+  ],
+  "createdAt": "2026-12-31T15:45:32-08:00"
+}
