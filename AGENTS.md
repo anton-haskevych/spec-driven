@@ -126,6 +126,8 @@ Before introducing a verification, restriction, approval or prerequisite, answer
 - What already protects against it?
 - What happens when the safeguard itself fails?
 
+Block only on a fact the tool observed directly, and say what clears it. Report a guess and carry on. A check that took renames for lost work stopped four releases in six days, and every one was a false alarm.
+
 Prefer removing unnecessary complexity. A hypothetical edge case alone is insufficient justification for making the normal workflow harder.
 
 ### Design for recovery

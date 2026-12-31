@@ -16,7 +16,7 @@ From then on no new code phase of the spec starts. Setup and checks go on. Runni
 | `… --review <id> …` | A reviewer asked for changes. Add one `--note` per comment and keep `--review`, so this review starts one worker only |
 | `… ended without a push …` | The review's worker stopped without a fix. Read its last words. Still needed: `crew launch babysit <spec> default [hold] --review <id>` with the comments again. Only answered: it is the reviewer's turn |
 | `… it was approved …` | Launch without `hold`. The approval counts for the commit it was given on, so after a later push the PR waits for a new one |
-| `waits for you: …` | Settle what it names. For commits nobody recorded, read them, then `crew release --spec <spec> --attribute <commit or from..to> --by <phase or pr>`. For a merge that threw a change away, compare it with both parents first: the same command says that nothing is lost. When something is, have a worker bring it back instead. A question for the user goes to *Needs you* |
+| `waits for you: …` | Settle what it names. For commits nobody recorded, read them, then `crew release --spec <spec> --attribute <commit or from..to> --by <phase or pr>`. A question for the user goes to *Needs you* |
 | `… crew continue …` | Somebody replaced the branch before the merge. Read what it merged, then run the printed command. Nothing counts as shipped, and that work goes into the next release |
 | `PR #<n> was closed without merging …` | Ask the user once: reopen it on GitHub, or carry on without it (`crew release --spec <spec> --stop`). The branch and its fixes stay, and the next release opens a new PR |
 | `PR #<n> merged … The next branch is ready` | Report the merge and what started |

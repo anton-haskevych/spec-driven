@@ -7,7 +7,7 @@ import { releaseStep, type PrSeen, type ReleaseSituation } from "../crew/rules/r
 import { releaseRequest, sealedRelease } from "./record-factories";
 
 const HEAD = "4ead";
-const eligible: ReleaseContents = { kind: "eligible", phases: sealedRelease().phases, leftOut: ["3"] };
+const eligible: ReleaseContents = { kind: "eligible", phases: sealedRelease().phases, leftOut: ["3"], dropped: [] };
 const blocked = (...by: Extract<ReleaseContents, { kind: "blocked" }>["by"]): ReleaseContents => ({ kind: "blocked", ready: ["1"], by });
 const by = (phase: string, why: "writer" | "unfinished" | "unmerged" | "question") => ({ phase, why, reason: `${why} ${phase}` });
 const fix = (from: string, to: string): BranchPush => ({ from, to, by: "sitter" });
@@ -46,13 +46,12 @@ describe("before the seal", () => {
   });
 
   test.each([
-    ["merge 91125b3900c0 threw away what a commit changed in a.sql", { attribute: { commits: "91125b3900c0", by: "4" } }],
     ["commit 91125b3 changes a.sql: nobody recorded who brought it in", { attribute: { commits: "91125b3", by: "4" } }],
     ["the lanes can't be read", { stop: true }],
   ])("the command that settles \"%s\" runs as printed", (reason, asks) => {
     const situation = asked({ contents: { kind: "reconcile", reason } });
     const [line = ""] = releaseStepLines("alpha", releaseStep(situation), situation).forYou;
-    const printed = /crew release (--spec alpha (?:--stop|--attribute (?:<[^>]+>|\w+) --by <[^>]+>))/.exec(line)?.[1] ?? "";
+    const printed = /crew release (--spec alpha (?:--stop|--attribute <[^>]+> --by <[^>]+>))/.exec(line)?.[1] ?? "";
     const filled = printed.replace("<commit | from..to>", "91125b3").replace(/<[^>]+>/, "4");
     expect(parseRelease(filled.split(" "))).toMatchObject({ spec: "alpha", ...asks });
   });

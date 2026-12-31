@@ -60,7 +60,7 @@ function shared() {
     if (!release) return;
     const from = release;
     const contents = releaseContents({
-      phases, unexplained: [], dropped: [], attributed: new Set(), writers: [...claims].map(([phase, session]) => ({ phase, session })),
+      phases, unexplained: [], dropped: [], writers: [...claims].map(([phase, session]) => ({ phase, session })),
       changes: phases.filter(({ done, shipped }) => done && !shipped).map(({ id, commits }) => ({ commit: commits[0] ?? "", paths: ["a"], owner: { phase: id } })),
     });
     const step = releaseStep({ release, contents, tip: "head", pushes: [], attributed: [], unsent: false, sitter: false, stuck: new Map(),

@@ -24,6 +24,16 @@ describe("one request ships what is finished (real git)", () => {
     const { work, github, launched } = crew;
     const here = crew.at(repo);
     here.run();
+    // Main took the number of a file born on the lane, so the lane's merge renames it.
+    const lane = work.lane("A");
+    work.commit(lane, "src/whole/0012.sql", "create table food;\n");
+    work.commit(repo, "src/whole/0012-main.sql");
+    repo.git("push", "-q", "origin", "main");
+    lane.git("fetch", "-q", "origin");
+    lane.git("merge", "-q", "--no-commit", "--no-ff", "origin/main");
+    lane.git("mv", "src/whole/0012.sql", "src/whole/0013.sql");
+    lane.commitAll("merge main, which took 0012");
+    const rename = lane.git("rev-parse", "HEAD").slice(0, 12);
     await crew.finish("A", "1.1");
     await crew.finish("C", "3.1");
     work.lane("B");
@@ -55,6 +65,7 @@ describe("one request ships what is finished (real git)", () => {
     expect(await here.release()).toContain("#42");
     expect(github.pulls).toHaveLength(1);
     expect(crew.named(0)).toEqual(["1", "3"]);
+    expect(github.pulls[0]?.body).toMatch(new RegExp(`Merge ${rename} .*\\n- .src/whole/0012\\.sql`));
     expect(crew.pr().delivery).toMatchObject({ number: 42, phases: [{ id: "1" }, { id: "3" }] });
     expect(crew.release()?.pr).toBe(42);
 
