@@ -39,8 +39,9 @@ function launchLine(spec: string, step: Extract<ReleaseStep, { kind: "launch" }>
 
 function wayOut(spec: string, { about, uncounted }: Extract<ReleaseStep, { kind: "ask" }>, { sealed, pr }: ReleaseRequest): string {
   if (uncounted) return `Read what it merged. To go on without counting that work as shipped: crew continue --spec ${spec}. It stays in its lanes and goes into the next release`;
-  if (/^commit |nobody recorded/.test(about)) return "Look at the commits, then say whose they are: crew release --attribute <commit | from..to> --by <phase | pr>";
-  return sealed && pr ? "Settle it, or close the PR" : "Settle it and the release goes on by itself, or drop the request: crew release --stop";
+  const release = `crew release --spec ${spec}`;
+  if (/^commit |nobody recorded/.test(about)) return `Look at the commits, then say whose they are: ${release} --attribute <commit | from..to> --by <phase | pr>`;
+  return sealed && pr ? "Settle it, or close the PR" : `Settle it and the release goes on by itself, or drop the request: ${release} --stop`;
 }
 
 function readyLine(contents: ReleaseSituation["contents"]): string {

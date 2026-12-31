@@ -15,7 +15,7 @@ import { isFinalPrGroup } from "../../plan/docs/default-pr-group";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
 import { nextPrProblem } from "./next-pr";
-import { prBody, prTitle } from "./pr-text";
+import { prBody, prTitle, type LeftByMerge } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
 import type { SpecPlans } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
@@ -50,8 +50,8 @@ export interface OpenDeps {
 export interface SealedOpening {
   phases: readonly DeliveredPhase[];
   accepts(head: string): boolean;
-  // The last look before a PR is created. A reason: nothing may be created.
-  problem(): Promise<string | undefined>;
+  // The last look before a PR is created. Refused: nothing may be created. Otherwise what its description tells.
+  lastLook(): Promise<{ refused: string } | { left: readonly LeftByMerge[] }>;
   // Keeps the number with the release. A reason: it isn't kept yet.
   opened(number: number): Promise<string | undefined>;
 }
@@ -191,8 +191,8 @@ async function createPr(projectDir: string, git: Git, branch: string, spec: Spec
   const head = headCommit(git);
   const refusal = publicationRefusal(projectDir, runner);
   if (refusal) return { ok: false, reason: `branch pushed, PR creation stopped — ${refusal}` };
-  const changed = await release?.problem();
-  if (changed) return { ok: false, reason: `nothing opened — ${changed}` };
-  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group, spec.newTasks), draft });
+  const look = await release?.lastLook();
+  if (look && "refused" in look) return { ok: false, reason: `nothing opened — ${look.refused}` };
+  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group, spec.newTasks, look?.left), draft });
   return created.ok ? { ok: true, value: { ...created.value, head: head.ok ? head.value : "" } } : created;
 }

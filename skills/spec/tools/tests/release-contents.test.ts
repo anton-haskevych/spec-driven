@@ -84,8 +84,13 @@ describe("what a release would contain", () => {
   const with3 = (three: ReleasePhase) => facts({ phases: [phase("1"), phase("2"), three] });
 
   test("two finished phases of five ship, and the other three are named as left out", () => {
-    expect(releaseContents(facts())).toEqual({ kind: "eligible", leftOut: ["3", "4", "5"],
+    expect(releaseContents(facts())).toEqual({ kind: "eligible", leftOut: ["3", "4", "5"], dropped: [],
       phases: [{ id: "1", tasks: ["1.1"], commits: ["sha-1"] }, { id: "2", tasks: ["2.1"], commits: ["sha-2"] }] });
+  });
+
+  test("files a merge left as on the default branch are told and hold nothing up", () => {
+    const dropped = [{ merge: "sha-m", paths: ["a.ts"] }, { merge: "sha-n", paths: ["b.ts"] }];
+    expect(releaseContents(facts({ dropped }))).toMatchObject({ kind: "eligible", leftOut: ["3", "4", "5"], dropped });
   });
 
   test("a finished phase that was never merged back is brought in first; a shipped one isn't mentioned", () => {
@@ -111,7 +116,6 @@ describe("what a release would contain", () => {
     ["a change without an owner", facts({ changes: [{ commit: "0123456789", paths: ["x.ts"], owner: { unclear: "nobody recorded who brought it in" } }] }), "0123456 changes x.ts"],
     ["a change for a phase that ships elsewhere", facts({ changes: [{ commit: "0123456789", paths: ["x.ts"], owner: { phase: "9" } }] }), "phase 9"],
     ["a path no commit explains", facts({ unexplained: ["x.ts"] }), "x.ts"],
-    ["a change a merge threw away", facts({ dropped: ["a.ts"] }), "a.ts"],
     ["a PR that already covers it", facts({ known: { number: 42, state: "open" } }), "#42"],
   ])("%s asks for reconciliation and says what", (_, given, names) => {
     expect(releaseContents(given)).toMatchObject({ kind: "reconcile", reason: expect.stringContaining(names) });

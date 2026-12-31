@@ -86,7 +86,7 @@ interface ReleaseFacts {
   phases: (DeliveredPhase & { done: boolean; shipped: boolean; onBranch: "all" | "some" | "none" | { unknown: string }; question?: string })[];
   changes: { commit: string; paths: string[]; owner: { phase: string } | "sitter" | { unclear: string; lane?: string } }[];
   unexplained: string[];   // differing paths without a commit
-  dropped: string[];       // changes a merge threw away
+  dropped: { merge: string; paths: string[] }[];   // left as on main by a merge. Told in the PR, holds nothing up
   writers: { phase: string; session: string }[];   // can still push to the branch
   known?: { number: number; state: string };       // 4a adds the uncertain attempt
 }

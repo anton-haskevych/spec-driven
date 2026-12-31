@@ -37,6 +37,13 @@ describe("prTitle and prBody", () => {
     );
   });
 
+  test("the body names each merge that left files as on the default branch, with all of them", () => {
+    const paths = ["a.sql", "b.ts", "c.ts", "d.ts"];
+    const body = prBody("docs/specs/billing", groupOf(PHASES, "A"), new Map(), [{ merge: "91125b3900c0ffff", paths }]);
+    expect(body).toContain("91125b3900c0 ");
+    for (const path of paths) expect(body).toContain(`- \`${path}\``);
+  });
+
   test("the title names the first phase and counts the rest", () => {
     expect(prTitle("billing", groupOf(PHASES, "A"))).toBe("billing: Invoices (+1 more)");
     expect(prTitle("billing", groupOf(PHASES, "B"))).toBe("billing: Reminders");

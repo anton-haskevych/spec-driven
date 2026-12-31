@@ -112,7 +112,7 @@ export function contentsBeforeMerge(getRepo: () => TestRepo,
     expect(delta.check()).toMatchObject({ kind: "reconcile", reason: expect.stringContaining("src/sitter/by-hand.ts") });
   }, 60_000);
 
-  test("a conflict resolved with another edit in the same file belongs to whoever merged; one that throws work away is noticed", async () => {
+  test("a conflict resolved with another edit in the same file belongs to whoever merged; one that leaves main's file is told, and the release goes on", async () => {
     const eps = await start("resolve", { A: { 1: 1 }, B: { 2: 1 }, C: { 3: 1 } });
     const shared = "src/resolve/shared.ts";
     await eps.close("1.1", eps.commit(eps.lane("A"), shared, "from 1\n"));
@@ -132,8 +132,24 @@ export function contentsBeforeMerge(getRepo: () => TestRepo,
     a.git("checkout", "--theirs", shared);
     a.commitAll("take main's");
     eps.commit(a, "src/resolve/more.ts");
+    const tookMain = a.git("rev-parse", "HEAD^");
     await eps.mergeBack("A", "1");
-    expect(eps.check()).toMatchObject({ kind: "reconcile", reason: expect.stringContaining(shared) });
+    expect(eps.check()).toMatchObject({ kind: "eligible", dropped: [{ merge: tookMain, paths: [shared] }] });
+
+    // The next merge renames a file main never had.
+    const [born, renamed] = ["src/resolve/0012.sql", "src/resolve/0013.sql"];
+    eps.commit(a, born, "create table food;\n");
+    eps.commit(getRepo(), "src/resolve/0012-main.sql");
+    getRepo().git("push", "-q", "origin", "main");
+    a.git("fetch", "-q", "origin");
+    a.git("merge", "-q", "--no-commit", "--no-ff", "origin/main");
+    a.git("mv", born, renamed);
+    a.commitAll("merge main, which took 0012");
+    const rename = a.git("rev-parse", "HEAD");
+    await eps.mergeBack("A", "1");
+    expect(ids(eps.check())).toEqual({ ships: ["1", "2"], leftOut: ["3"] });
+    expect(eps.check()).toMatchObject({ dropped: expect.arrayContaining([{ merge: rename, paths: [born] }, { merge: tookMain, paths: [shared] }]) });
+    expect(eps.delivers()).toContain(renamed);
   }, 60_000);
 
   test("an open question on finished work blocks, one on untouched work doesn't, and shipped work is nothing new", async () => {

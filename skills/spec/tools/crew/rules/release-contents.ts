@@ -1,5 +1,5 @@
 import type { DeliveredPhase } from "../../plan/docs/delivery-doc";
-import type { BranchChange } from "./branch-changes";
+import type { BranchChange, DroppedChange } from "./branch-changes";
 
 export interface ReleasePhase extends DeliveredPhase {
   done: boolean;
@@ -15,9 +15,10 @@ export interface ReleaseFacts {
   // Every phase that ships through this branch, unfinished ones too.
   phases: readonly ReleasePhase[];
   changes: readonly BranchChange[];
-  // Differing paths no commit of the candidate explains, and changes a merge threw away.
+  // Differing paths no commit of the candidate explains.
   unexplained: readonly string[];
-  dropped: readonly string[];
+  // A rename and a removal on purpose look the same in Git's paths, so these are told and hold nothing up.
+  dropped: readonly DroppedChange[];
   // Who can still push to the branch.
   writers: readonly { phase: string; session: string }[];
   known?: { number: number; state: string };
@@ -31,7 +32,7 @@ export interface Blocker {
 }
 
 export type ReleaseContents =
-  | { kind: "eligible"; phases: DeliveredPhase[]; leftOut: string[] }
+  | { kind: "eligible"; phases: DeliveredPhase[]; leftOut: string[]; dropped: readonly DroppedChange[] }
   // `ready`: the phases nothing is wrong with.
   | { kind: "blocked"; ready: string[]; by: Blocker[] }
   | { kind: "nothing-new" }
@@ -51,6 +52,7 @@ export function releaseContents(facts: ReleaseFacts): ReleaseContents {
     kind: "eligible",
     phases: ships.map(({ id, tasks, commits }) => ({ id, tasks, commits })),
     leftOut: phases.filter((phase) => !phase.shipped && !ships.includes(phase)).map(({ id }) => id),
+    dropped: facts.dropped,
   };
 }
 
@@ -68,7 +70,7 @@ function blockers({ phases, writers }: ReleaseFacts): Blocker[] {
   ];
 }
 
-function unclearIn({ phases, changes, unexplained, dropped }: ReleaseFacts): ReleaseContents | undefined {
+function unclearIn({ phases, changes, unexplained }: ReleaseFacts): ReleaseContents | undefined {
   for (const { id, shipped, onBranch } of phases)
     if (!shipped && typeof onBranch === "object") return { kind: "reconcile", reason: `phase ${id}: ${onBranch.unknown}` };
   const ids = new Set(phases.map(({ id }) => id));
@@ -79,7 +81,6 @@ function unclearIn({ phases, changes, unexplained, dropped }: ReleaseFacts): Rel
     if (!ids.has(owner.phase)) return { kind: "reconcile", reason: `${what} for phase ${owner.phase}, which doesn't ship through this branch` };
   }
   if (unexplained.length > 0) return { kind: "reconcile", reason: `no commit on the branch explains the change in ${some(unexplained)}` };
-  if (dropped.length > 0) return { kind: "reconcile", reason: `a merge put ${some(dropped)} back as it is on the default branch, although a commit changed it` };
   return undefined;
 }
 

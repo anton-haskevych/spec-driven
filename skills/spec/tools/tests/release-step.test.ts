@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { BranchPush } from "../plan/docs/branch-push";
 import type { ReleaseContents } from "../crew/rules/release-contents";
+import { parseRelease } from "../commands/crew/release";
+import { releaseStepLines } from "../crew/release-step-lines";
 import { releaseStep, type PrSeen, type ReleaseSituation } from "../crew/rules/release-step";
 import { releaseRequest, sealedRelease } from "./record-factories";
 
 const HEAD = "4ead";
-const eligible: ReleaseContents = { kind: "eligible", phases: sealedRelease().phases, leftOut: ["3"] };
+const eligible: ReleaseContents = { kind: "eligible", phases: sealedRelease().phases, leftOut: ["3"], dropped: [] };
 const blocked = (...by: Extract<ReleaseContents, { kind: "blocked" }>["by"]): ReleaseContents => ({ kind: "blocked", ready: ["1"], by });
 const by = (phase: string, why: "writer" | "unfinished" | "unmerged" | "question") => ({ phase, why, reason: `${why} ${phase}` });
 const fix = (from: string, to: string): BranchPush => ({ from, to, by: "sitter" });
@@ -41,6 +43,17 @@ describe("before the seal", () => {
   test("nothing new ends the request, and an unexplained change is the overseer's to explain", () => {
     expect(kind(asked({ contents: { kind: "nothing-new" } }))).toBe("end");
     expect(releaseStep(asked({ contents: { kind: "reconcile", reason: "commit abc", lane: "B" } }))).toMatchObject({ kind: "ask", about: expect.stringContaining("commit abc") });
+  });
+
+  test.each([
+    ["commit 91125b3 changes a.sql: nobody recorded who brought it in", { attribute: { commits: "91125b3", by: "4" } }],
+    ["the lanes can't be read", { stop: true }],
+  ])("the command that settles \"%s\" runs as printed", (reason, asks) => {
+    const situation = asked({ contents: { kind: "reconcile", reason } });
+    const [line = ""] = releaseStepLines("alpha", releaseStep(situation), situation).forYou;
+    const printed = /crew release (--spec alpha (?:--stop|--attribute <[^>]+> --by <[^>]+>))/.exec(line)?.[1] ?? "";
+    const filled = printed.replace("<commit | from..to>", "91125b3").replace(/<[^>]+>/, "4");
+    expect(parseRelease(filled.split(" "))).toMatchObject({ spec: "alpha", ...asks });
   });
 
   test("a PR this request didn't open is never taken over", () => {
