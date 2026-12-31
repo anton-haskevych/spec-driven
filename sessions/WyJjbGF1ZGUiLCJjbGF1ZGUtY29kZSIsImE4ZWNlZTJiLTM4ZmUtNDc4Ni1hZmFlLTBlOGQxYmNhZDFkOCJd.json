@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "a8ecee2b-38fe-4786-afae-0e8d1bcad1d8"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-31T15:44:24-08:00",
+  "spec": "fresh-branch-after-merge",
+  "branch": "main",
+  "title": "prep fresh-branch-after-merge",
+  "ahead": 0,
+  "edited": 6
+}
