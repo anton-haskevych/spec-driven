@@ -3,7 +3,7 @@ import type { Runner } from "../core/run";
 import type { Hub } from "../hub/open";
 import { knownDefaultBranch } from "../mainline/default-branch";
 import { pushGateOn } from "../plan/push-hold";
-import { seenPulls } from "../pr/seen-pulls";
+import { pullsOfBranch } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";
 import type { RecordView } from "../record/view";
 
@@ -14,7 +14,7 @@ export function aboutTheBranch(projectDir: string, runner: Runner, line: string,
   const base = knownDefaultBranch(git), branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (!base || !branch.ok || !branch.value || branch.value === base) return line;
   pushToItself(git, branch.value);
-  const pulls = seenPulls(hub, project), pull = pulls.ok ? pullOf(pulls.value, branch.value) : undefined;
+  const pulls = pullsOfBranch(hub, project, branch.value), pull = pulls.ok ? pullOf(pulls.value, base, () => false) : undefined;
   if (pull?.state === "MERGED") return `${line}\nclaim: PR #${pull.number} of ${branch.value} is merged. Don't commit here: place the phase again, or tell the user when it has no other branch`;
   if (pull?.state === "OPEN" && !pull.draft) return `${line}\nclaim: PR #${pull.number} of ${branch.value} is in review, so commits don't go there by themselves. Run spec.ts push once, when the work is finished`;
   const hold = view && pushGateOn(view)(branch.value);

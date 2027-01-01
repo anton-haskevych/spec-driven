@@ -3,7 +3,7 @@ import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
 import { priorCut } from "../../plan/previous-delivery";
 import { recordPortsOf } from "../../sync/write-ports";
-import { contains } from "../../crew/read-landed-work";
+import { contains } from "../../core/contains-commit";
 import { defaultBranch } from "../../sync/default-branch";
 import { type CrewDeps } from "../../crew/deps";
 import { joinRelease } from "../../crew/join-release";

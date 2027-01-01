@@ -7,7 +7,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
 import type { Hub } from "../../hub/open";
 import { pushGate } from "../../plan/push-gate";
-import { seenPulls } from "../../pr/seen-pulls";
+import { pullsOfBranch } from "../../pr/seen-pulls";
 import { pullOf, whyCommitsStay } from "../../publish/branch-rules";
 
 // Whoever changes the board or pushes is known by its session. A claim waits for what its own session saved, so what is done
@@ -18,7 +18,7 @@ export const inItsName = <Deps extends { env: Env }>(deps: Deps, { session }: Pi
 
 // Why nothing may go to this branch by itself, though nothing is wrong with the commits.
 export function closedBranch(hub: Hub, project: string, branch: string, main: string): string | undefined {
-  const pulls = seenPulls(hub, project), pull = pulls.ok ? pullOf(pulls.value, branch) : undefined;
+  const pulls = pullsOfBranch(hub, project, branch), pull = pulls.ok ? pullOf(pulls.value, main, () => false) : undefined;
   if (!pulls.ok) return pulls.reason;
   const why = whyCommitsStay({ branch, main, isYours: true, ...(pull && { pull }) });
   if (why === "quiet") return `${branch} takes no commits`;

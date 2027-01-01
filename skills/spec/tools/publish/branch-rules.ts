@@ -1,4 +1,4 @@
-import type { PullRead } from "../pr/seen-pulls";
+import type { BranchPull } from "../pr/seen-pulls";
 import { SAFE, type Held, type InTheWay } from "../sessions/saved-edits-rules";
 
 // When commits may go to their branch without anybody asking for it.
@@ -23,8 +23,12 @@ export function whyCommitsStay({ branch, main, isYours, pull, held }: BranchSeen
   return undefined;
 }
 
-// The open one, else the newest. One that nobody has read yet says nothing.
-export function pullOf(pulls: ReadonlyMap<number, PullRead>, branch: string | undefined): BranchSeen["pull"] {
-  const own = [...pulls.values()].flatMap((read) => read !== "unread" && read.pull.branch === branch ? [read.pull] : []).toSorted((a, b) => b.number - a.number);
-  return own.find(({ state }) => state === "OPEN") ?? own[0];
+// The PR that decides about a branch, of those with its name: the open one, else the newest merged one while the branch lacks its
+// merge, else a closed one that is newer. What nobody knows, the merge or the default branch, never lets a merged one go.
+export function pullOf(pulls: readonly BranchPull[], main: string | undefined, hasMerge: (merge: string) => boolean): BranchPull | undefined {
+  const own = pulls.filter(({ fork, state, base }) => !fork && (state !== "MERGED" || !base || !main || base === main)).toSorted((a, b) => b.number - a.number);
+  const open = own.find(({ state }) => state === "OPEN"), merged = own.find(({ state }) => state === "MERGED");
+  if (open) return open;
+  if (merged && !(merged.mergeCommit && hasMerge(merged.mergeCommit))) return merged;
+  return own[0] === merged ? undefined : own[0];
 }

@@ -15,7 +15,7 @@ import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import type { SpecLayout } from "../pr/groups";
 import { askedTips, type OriginTips } from "./origin-branches";
-import { containsCommit } from "./read-landed-work";
+import { containsCommit } from "../core/contains-commit";
 
 interface LaneWorld extends Pick<BoardInputs, "claims">, Partial<Pick<BoardInputs, "joinedActivity">> {
   layouts?: ReadonlyMap<string, SpecLayout>;

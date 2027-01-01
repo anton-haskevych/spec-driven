@@ -22,7 +22,7 @@ import { pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { workersOf } from "./read-workers";
 import { readCandidate, type Candidate } from "./read-branch-changes";
-import { contains } from "./read-landed-work";
+import { contains } from "../core/contains-commit";
 import { occupies } from "./rules/crews";
 import { branchChanges, type LaneHistory } from "./rules/branch-changes";
 import { releaseContents, type ReleaseContents, type ReleaseFacts, type ReleasePhase } from "./rules/release-contents";

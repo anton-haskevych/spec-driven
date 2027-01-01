@@ -6,7 +6,7 @@ import { leasePush, NETWORK } from "../core/remote-push";
 import { pushBranch, SAVE, type PushGate } from "../publish/push";
 import type { Brought } from "./actions/carry-cloud";
 import { changedCheckout, changedRefs } from "./prepare-cloud-branch";
-import { contains } from "./read-landed-work";
+import { contains } from "../core/contains-commit";
 
 // The phase's branch, on origin and in its folder, takes what a cloud worker pushed. Never by force.
 

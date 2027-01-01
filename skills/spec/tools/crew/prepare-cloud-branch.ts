@@ -7,7 +7,7 @@ import type { Result } from "../core/result";
 import { pinDefault } from "../publish/snapshot";
 import type { StartFacts } from "./start-evidence";
 import { missingCode } from "./required-code";
-import { contains } from "./read-landed-work";
+import { contains } from "../core/contains-commit";
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
 

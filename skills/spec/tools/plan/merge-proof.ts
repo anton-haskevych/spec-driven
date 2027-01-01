@@ -1,3 +1,4 @@
+import { contains } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
@@ -95,8 +96,8 @@ export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence:
 }
 
 function containment(git: Git, sha: string, tip: string) {
-  const { code } = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", sha, tip]);
-  return code === 0 ? "yes" : code === 1 ? "no" : "unknown";
+  const isThere = contains(git, tip, sha);
+  return isThere === "unknown" ? isThere : isThere ? "yes" : "no";
 }
 
 export function localHeads(git: Git): Pick<MergeEvidence, "inHead"> {
