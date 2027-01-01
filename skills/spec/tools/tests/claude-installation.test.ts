@@ -98,7 +98,7 @@ test("same-version edits change the revision returned by the catalog", async () 
   const file = join(candidate.root, "skills/spec/execute.md");
   const original = readFileSync(file);
   try {
-    writeFileSync(file, "changed");
+    writeFileSync(file, `${original}\nchanged\n`);
     const current = await read([registration()]);
     if (!current.ok) throw Error(current.reason);
     expect(current.value.revision).not.toBe(candidate.revision);

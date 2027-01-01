@@ -24,7 +24,7 @@ const REQUIRED = [
   ...["worker", "start-phase", "without-code", "merge-back", "review-correction", "pr-gate", "specialists", "layout", "phases", "spin-off", "ledger", "writing", "templates", "send", "plan-changes"]
     .map(name => `skills/spec/references/${name}.md`),
   ...["board", "checks", "crew", "plans", "publication", "sessions", "worktrees"].map(name => `skills/spec/references/tools/${name}.md`),
-  ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles", "proof-showcase", "widen-then-cut"].map(name => `skills/${name}/SKILL.md`),
+  ...["spec-support", "phase-preflight", "persona-council", "explore-waves", "code-quality-review", "structural-principles", "proof-showcase", "widen-then-cut", "find-the-rot"].map(name => `skills/${name}/SKILL.md`),
   ...["code", "design", "rank"].map(name => `skills/persona-council/references/${name}.md`),
   "skills/proof-showcase/references/page-template.html", "skills/explore-waves/agents/openai.yaml", "skills/spec/scripts/spec-bump.sh",
   "hooks/hooks.json", "codex-hooks/hooks.json", ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
