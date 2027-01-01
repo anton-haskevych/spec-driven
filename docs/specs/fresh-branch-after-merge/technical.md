@@ -4,15 +4,21 @@ Paths are under `skills/spec/tools/`. Ground truth: [wave 1](research/2026-12-31
 
 ## 1. The merge a branch may lack
 
-`publish/branch-rules.ts` gets a pure function beside `pullOf`. It answers with the PR whose merge the branch has to contain, or with nothing.
+`pullOf` in `publish/branch-rules.ts` changes its rule and stays the only one. It answers with the PR that decides about this branch, or with nothing. Every reader gets its number and its state from this one answer, so a message can't name another PR than the decision did.
 
 - From the PRs of this branch name, without forks.
-- Nothing when one of them is open.
-- Else the newest merged one whose base is the default branch. A newer closed one doesn't hide it.
+- The open one, if there is one.
+- Else the newest merged one whose base is the default branch, when the branch lacks its merge. A newer closed one doesn't hide it.
+- Else the closed one, when it is newer than every merged one. Only closing a session says something about it, as today.
+- Else nothing. That is a branch without a PR, or one that has its merge.
 
-It needs number, head, merge commit, base and fork. The `pulls` table has no column for the last three, and older versions share it, so the table stays. The stored `answer` has them: `storedLists` with `toPrRows` gives `PrRow`. Placement already holds these lists in `readShared(git).pulls` (`trees/place-system.ts:92`).
+It stays pure: "contains this commit" comes in as a function.
 
-"Contains" is `merge-base --is-ancestor <merge commit> <tip>`. A commit that isn't in the clone counts as not contained.
+It needs number, state, draft, head, merge commit, base and fork. The `pulls` table has no column for the last three, and older versions share it, so the table stays. The stored `answer` has them. `storedLists` leaves out rows without an `answer`, so one new reader in `pr/seen-pulls.ts` gives the PRs of one branch: the columns, and the last three when `answer` has them. All readers and placement use it.
+
+"Contains" is `merge-base --is-ancestor <merge commit> <tip>`, asked with `contains`, which tells "no" from "unknown". It stands in `crew/read-landed-work.ts:45` and moves to `core/`, because `core/`, `trees/` and `sync/` may not lean on a crew module. `containment` in `plan/merge-proof.ts:97` is the same question and uses it. A merge commit that isn't in the clone counts as not contained, because a local branch can't have it. A tip that can't be read is unknown, and then nobody says "merged" and nothing moves.
+
+A merged PR without a stored `answer`, or without a merge commit in it, counts as lacking: today's warning stays, and no restart. On 2026-12-31 no row of three projects was like that.
 
 ## 2. The readers
 
@@ -22,42 +28,73 @@ It needs number, head, merge commit, base and fork. The `pulls` table has no col
 | `sync/why-commits-wait.ts`, from `sync/send-work.ts` | No. The folder's ports have it |
 | The same, from `close/origin-seen.ts` `leavesByItself` | Yes |
 | `commands/crew/in-its-name.ts` `closedBranch` | Through `phaseBranchOf` and its callers |
+| `close/origin-seen.ts` `prOf`, a copy of the old rule | Yes |
+| `context/pick-up.ts:89` `documentsOf`, which skips a branch whose PR document says merged | Yes. Its tip is the one on origin |
 
-All four get the PR from §1 and say "merged" only when the branch lacks the merge. `whyCommitsStay` stays pure: the answer comes in as a fact. They change together. With the claim alone a session would start and its commits would wait.
+The first four change together, `prOf` with closing in phase 3 and `documentsOf` with the restart in phase 2. They all get the PR from §1, so they say "merged" only when the branch lacks the merge. `whyCommitsStay` keeps its rule and its inputs. With the claim alone a session would start and its commits would wait. `tests/simulator/cloud-ports.ts:60` asks `whyCommitsStay` too.
 
-For a cloud worker the tip is the one on origin, not a local folder.
+**The question is about the commit that would be sent, not about a place.** `closed()` of a `PhaseBranch` takes that commit: `push` has it (`crew/land-cloud.ts:78`), or it is the folder's HEAD. With origin's tip a cloud start would stay stuck: the restart isn't on origin yet, so the push that brings it would be refused.
+
+**Before a cloud start** `blockedThere` (`commands/crew/cloud-objection.ts:33`) asks too. A launch and a move ask before a folder is placed. There a merged PR is no objection when the branch can restart (§3). A refill asks after placing and before the claim (`crew/actions/launch-cloud.ts:34`), so it asks about the HEAD of that folder. A branch that couldn't restart is refused there, with the reason of the placement, and no claim has to go back.
 
 ## 3. The restart
 
-After `bringForward` in `placeTree` (`trees/place.ts`), for a place whose base is the default branch. Not for `layout.finalPr.head`, also when a phase without a group is placed there.
+In `placeTree` (`trees/place.ts`), in a new file `trees/restart-merged.ts`, for a branch that can restart. That is one rule, and the texts that advise to place again ask it too:
 
-1. §1 names the merged PR. None, or its merge is in the folder's branch: done. This question costs no network.
-2. Fetch main with the existing `fetchPublished`. Only now, so every other placement stays as fast as today.
-3. `joinRelease` (`crew/join-release.ts`) gives the join `J`: main's files, with main and the PR's head as parents. It fetches the head from `refs/pull/<n>/head` when the clone lacks it. It answers with main itself when main has the head.
-4. `mergeTree(git, H, J)` with the branch's tip `H`. A conflict: say so, change nothing.
-5. A commit with that tree and the parents `H`, then `J`.
-6. `fastForward` to it, after asking `stay`.
+- The branch is the one that the layout gives this phase. `findTree` can also hand out a folder on another branch, because work was ticked there.
+- Its base is the default branch, and it isn't `layout.finalPr.head`, also when a phase without a group is placed there.
+- The spec has no delivery gap (`plan/previous-delivery.ts:42`). Recording the shared PR's merge ends spec-branch mode (`plan/pr-sync.ts:182`), and until `crew continue` ran the layout shows no shared branch any more.
+
+Where it can't restart, no text says "place the phase again". It says that the crew goes on with the next branch.
+
+1. §1 names the merged PR for the folder's HEAD. None: everything goes on as today. This question costs no network.
+2. Fetch main next to the branch itself, with the existing `fetchPublished`, and the PR's head when the clone lacks it. Both before the occupants are read again (`place.ts:121`), because somebody can start to work during a fetch. Every other placement stays as fast as today.
+3. Main has to contain the merge commit, as `crew continue` checks before it uses the join (`commands/crew/continue.ts:135`). Otherwise stop here and say why. Without this each placement would add commits and the warning would stay.
+4. `bringForward`. Go on only from `current` or `moved`, like `followBase` does (`place.ts:127`), and ask §1 again: origin can have the restart already. A restart beside commits that only origin has couldn't be pushed.
+5. The join `J`: main's files, with main and the PR's head as parents. Main itself when main has the head.
+6. Merge `J` into the tip `H` with `mergeTree`. A conflict: say so, change nothing. Else a commit with that tree and the parents `H`, then `J`.
+7. Move there through `advance` (`trees/freshness.ts:46`), like the other two moves. It asks again which branch is open and asks `stay`, and the port adds the writer refusal.
+
+Steps 1 and 2 are one function and steps 3 to 7 another, because the occupants are read between them. A branch without a folder goes through the same two, after `addTree`. `placeTree` only says the order.
+
+**Two commits that exist already.** `joinRelease` (`crew/join-release.ts`) makes step 5, and `mergeSource` (`crew/prepare-cloud-branch.ts:82`) makes step 6, also with the lane first. `publish/sync-main.ts:103-118` has both once more (`bridgeCommit`, `mergeCommit`). None is about crews. One of each goes to `core/`. It takes commits and a message, and all callers use it. Whether the head is here, and fetching it, stays with the caller, so `core/` keeps off the network and knows nothing of `plan/`.
 
 Why `H` comes first: `ownCommits` counts a worker's commits along first parents (`crew/finished-work.ts:12`). With main first it would count main's commits as the worker's.
 
-**`stay` for the session's own claim.** `reasonToStay` keeps a folder still when the caller holds the phase. For the restart that would repeat the loop, so a session that holds the phase and places it again gets the restart. An assigned worker without a claim stays still, because its pickup compares the folder with the launch.
+**`stay` for the session's own claim.** `reasonToStay` keeps a folder still when the caller holds the phase. On a branch that lacks the merge this would repeat the loop, so there a session that holds the phase and places it again gets both `bringForward` and the restart.
+
+A crew's worker counts as assigned in every `trees place` of its run, also long after its claim (`commands/crew/arriving-worker.ts:46`, `dispatch.ts:140`). Only until it claimed does its pickup compare the folder with the launch. So the request also gets `Assignment.hasClaimed`, and a worker that has claimed is treated like any session with its own claim. `startingWorker` answers for the whole run too, and is waived for the caller's own row. `reasonToStay` answers with a kind and its text, and only the kind "own claim" is waived.
 
 **No folder.** `addTree` reuses or takes over the branch as today. Then the same step runs in the new folder, the way `addOwnTree` calls `followBase`.
 
-**The line.** `renderPlacement` and `freshnessLine` say what [design](design.md#what-a-session-sees) shows. The two that need action begin with `Not up to date:`, because a crew brief passes on only four starts (`launch/place-for-launch.ts:29`).
+**The line.** `Freshness` gets two kinds: restarted, with the PR and the number of later commits, and merged but left alone, with the PR, why, and the next step. `freshnessLine` becomes a `switch` without a `default`, because today an unknown kind prints nothing. `both` in `place.ts` gets a rule for them, and a new folder shows them too, which it doesn't do for "moved". `renderPlacement` and `freshnessLine` say what [design](design.md#what-a-session-sees) shows. The two that need action begin with `Not up to date:`, because a crew brief passes on only four starts (`launch/place-for-launch.ts:29`).
 
-The join isn't pushed here. The sender sends the branch with the session's next commits, and a tick pushes it too.
+The restart isn't pushed here. The sender sends the branch once a turn of the session ended, and a tick pushes it too.
+
+**Names.** "Restart" means this. `restartAt` and `mayRestart` (`core/fast-forward.ts:41`, `trees/freshness.ts:46`) are a reset for branches without work, so they become `resetTo` and `mayReset`.
 
 ## 4. New work in a merged group
 
-`shipment` (`plan/delivery-history.ts:35`) answers "shipped" when the merged document has no `delivery` and nobody passes evidence. New answers, in that one place:
+The phase says what shipped. `merges` on a phase is the proof, the background writes it, and `shipment` (`plan/delivery-history.ts:35`) trusts it first. Two gaps make new work look shipped or shipped work look new.
 
-- **Without evidence** (board, status, cards): a finished task is owed when its tick is from a later day than `mergedAt` and its evidence names the document's own branch. No day on either side: as today.
-- **`pr open` and `nextPrProblem`**: owed when the tick is at or after the PR's exact end and the commit isn't in the PR's head. They already hold both.
+**The proof takes late ticks.** `mergeProofs` (`plan/delivery-history.ts:95`) credits a task only when it was ticked before the PR ended. A commit in the PR's head was carried, whenever somebody ticked it. So the commit alone decides, and `closedBefore` goes. Background and `pr open` fetch the head when it is missing (`plan/merge-proof.ts:120`), so every computer gets the same answer. `pr open` writes the proof before PR #2 takes over the document (`pr/actions/open.ts:87`). Otherwise a late tick would turn into new work there and be credited to #2.
 
-`crew/read-landed-work.ts:119` calls every phase of a merged group shipped before it asks `phaseShipped`. New work there has to land first.
+**Without a proof, time decides.** When the merged document has no `delivery` and nobody passes evidence, a finished task without a proof is new work if both hold:
 
-`close/gather.ts` `prFact` reports code after a merge. When the branch contains the merge, that is ordinary unfinished or finished work of its group: no `code-after-merge`, and `pr-not-opened` once every phase of the group is done.
+- It was ticked at or after the end of the PR.
+- Its evidence names the document's own branch.
+
+Everything ticked before the end is answered as today. No reader asks Git. Callers that pass evidence keep their strict answer: `crew continue`, completion and delivery also find a commit that was ticked in time and never reached the PR. With a `delivery` the membership decides, as today.
+
+**The end** is the exact `mergedAt` of the PR's row in the hub, found as `plan/seen-prs.ts:65` finds it. Without a row only a tick from a later day than the document's counts as after. That day is local when `pr merge` wrote it and UTC from GitHub's list, so an old phase can be one off. The background proof corrects it where the spec is still open.
+
+**One value for the readers.** PR documents and their ends travel together as one argument, built where the plans are read (`plan/read-plans.ts:148`), so no caller can forget the end. These take documents today and pass no evidence: `phaseStage` with `cards/coverage.ts:14`, `plan/remaining.ts:15`, `plan/work-left.ts:14` and `board/joined-activity.ts:32`, then `close/scope.ts:76`, `commands/crew/standstill-line.ts:48`, `crew/read-landed-work.ts:121`, `crew/read-release-contents.ts:157`, `context/babysit-pack.ts:41`, `pr/actions/hold.ts:51`, `pr/actions/next-pr.ts:25` and `pr/actions/open.ts:118`. The last one writes the PR's title and body. The board lays its own documents over the stored ones (`board/load.ts:198`) and needs the same value.
+
+`unprovenShipped` has the comparison with the end already. Both use one helper.
+
+`crew/read-landed-work.ts:120` calls every phase of a merged group shipped before it asks `phaseShipped`. New work there has to land first. Lanes keep their answer, because their document stays merged beside the next shared PR.
+
+**Closing.** `prOf` in `close/origin-seen.ts:41` takes the answer of §1. A branch that has its merge then has no PR, and the existing "none" does the rest: open phases, everything shipped, or `pr-not-opened` when finished work waits for a PR. That question stays, as for any finished group. The merged head stays a fact of its own, because `excludedRefs` and `isFolderDone` need it (`close/gather.ts:56`, `:107`). Only silencing `code-after-merge` would make `close/verdict.ts:38` say that the new work is on main.
 
 ## 5. Measured
 
@@ -66,6 +103,10 @@ The join isn't pushed here. The sender sends the branch with the session's next 
 | Merged PR documents without `delivery` | 566 of 736 | One project's board, 2026-12-31 |
 | Finished code phases that only the document calls shipped | 307 | Same |
 | Of these, ticked after the merge day | 22. For 7 the PR's head was in the clone, and it lacks the commit for all 7. The other 15 couldn't be checked | Same |
+| Merged PR documents with the exact end in the hub | 489 of 737 | The same board, later that day |
+| Of these, finished phases that only the document calls shipped and that were ticked after the exact end | 3, all on the day of the merge. The PR's head has the commit of all 3, so they are late ticks | Same |
+| Groups with open phases beside a merged PR, and of these with a finished phase that nothing can prove | 15 and 2 | Same |
+| Finished phases without a proof that were ticked after the end, by time or day | 7, in 2 specs. Four of them name `on origin/main` | Same, with the hub's times |
 | Git asked for each | 400 questions in 36 s, one process each, on a busy Mac | Same |
 | Old phases that Git alone would call unmerged | At least 48, of the first 400 questions | Same |
 | Branch kept on origin after a merge | Yes, for the five looked up | Same project |

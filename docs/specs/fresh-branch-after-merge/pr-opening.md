@@ -2,9 +2,9 @@
 
 ## Spec state
 
-Three code phases in two PRs, one release each. A: 1 and 2. B: 3. They can be built side by side. When both are ready, A goes first.
+Three code phases in one PR and one release. The restart must not be out without phase 3: agents would finish work that shows as merged and can't get a PR.
 
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] PR A, after its release: place an open phase whose branch already merged in a real project. It starts without a question
+- [ ] After the release: place an open phase whose branch already merged in a real project. It starts without a question

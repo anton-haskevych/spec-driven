@@ -7,11 +7,19 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/trees/restart-merged.ts` | Starts a merged branch again from main | 2 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/publish/branch-rules.ts` | `pullOf` and `whyCommitsStay`: when a branch takes commits | |
+| `skills/spec/tools/trees/place.ts` | Order of fetch, occupants and move | |
+| `skills/spec/tools/commands/crew/in-its-name.ts` | `closed` for cloud workers | |
+| `skills/spec/tools/commands/crew/cloud-objection.ts` | Refuses a cloud start before a folder is placed | |
+| `skills/spec/tools/crew/join-release.ts` | The join commit, shared with `crew continue` | |
+| `skills/spec/tools/plan/delivery-history.ts` | `shipment`: what a merged PR carried | |
+| `skills/spec/tools/tests/simulator/folders.ts` | Calls a push to a merged branch wrong | |
 
 ## External references
 
