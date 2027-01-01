@@ -111,7 +111,21 @@
     {
       "id": "2.6",
       "text": "The simulator plays a merge, a restart and a second PR, and notices commits that stay behind",
-      "done": false
+      "done": true,
+      "evidence": "23172048977fe9f51c1273ee8667978549e09ce6 on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:08:18.024Z",
+      "doneBy": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "2.7",
