@@ -1,0 +1,29 @@
+{
+  "id": "3a",
+  "title": "The PR half judges only what is due",
+  "outcome": "",
+  "file": "phases/phase-3a-the-pr-half-judges-only-what-is-due.md",
+  "needs": [
+    "3"
+  ],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.3",
+      "text": "The PR half judges only due specs, and a changed PR makes its own spec due and nobody else's",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "A new waiter, a late tick, an ended claim, a changed policy and new rules each make the right spec due",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "A merge that can't be proven is remembered and asked again when its facts change",
+      "done": false
+    }
+  ]
+}

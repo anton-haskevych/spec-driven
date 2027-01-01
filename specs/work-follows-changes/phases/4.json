@@ -4,7 +4,7 @@
   "outcome": "A fresh release shows up as fast as today.",
   "file": "phases/phase-4-releases-have-their-own-clock.md",
   "needs": [
-    "3"
+    "3b"
   ],
   "pr": "B",
   "work": "code",
@@ -34,6 +34,14 @@
       "id": "4.5",
       "text": "A round starts a settle when a time has come, and none when the next one is still ahead",
       "done": false
+    },
+    {
+      "id": "4.6",
+      "text": "A spec with a running, a failed and a manual release is asked again at the earliest of their times",
+      "done": false
     }
-  ]
+  ],
+  "why": {
+    "3b": "due specs in the release half"
+  }
 }

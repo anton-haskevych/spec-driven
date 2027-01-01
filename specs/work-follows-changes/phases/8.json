@@ -24,11 +24,6 @@
       "done": false
     },
     {
-      "id": "8.3",
-      "text": "A change to the rules of proof without a new number fails the check",
-      "done": false
-    },
-    {
       "id": "8.4",
       "text": "AGENTS.md says who owns the answer and where it is stored",
       "done": false

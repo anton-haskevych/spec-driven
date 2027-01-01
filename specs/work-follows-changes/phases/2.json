@@ -17,7 +17,7 @@
     },
     {
       "id": "2.2",
-      "text": "A round that brings nothing new starts no process, and a changed PR, board document, main or claim does",
+      "text": "A round that brings nothing new or only new CI starts no process, and a changed PR, board document, main or claim does",
       "done": false
     },
     {
@@ -28,6 +28,11 @@
     {
       "id": "2.4",
       "text": "A settle that died or failed leaves the next round something to do",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "A settle process that never comes up keeps nobody waiting",
       "done": false
     }
   ]

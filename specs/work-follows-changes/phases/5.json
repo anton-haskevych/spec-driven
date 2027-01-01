@@ -4,7 +4,7 @@
   "outcome": "Lists, the board page and overseers no longer repeat the background check in front of you.",
   "file": "phases/phase-5-board-loads-read-the-answer.md",
   "needs": [
-    "4"
+    "3a"
   ],
   "pr": "C",
   "work": "code",
@@ -22,8 +22,16 @@
     },
     {
       "id": "5.3",
-      "text": "An overseer still reads that a merged PR isn't recorded yet, from the remembered answer",
+      "text": "An overseer gets the advice to clear a wait only when the merge was judged and is unproven, and reads otherwise that a normal tick records it",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "The memo of PR #224 is gone, or its remaining user is named",
       "done": false
     }
-  ]
+  ],
+  "why": {
+    "3a": "rows that say which merges are unproven"
+  }
 }

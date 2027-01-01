@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "The settle takes its record, Git and GitHub ports from outside and does what it did before",
+      "text": "The settle stands in one file, takes its record, Git and GitHub ports from outside and does what it did before",
       "done": false
     },
     {
@@ -25,7 +25,7 @@
     },
     {
       "id": "1.4",
-      "text": "A test counts the Git processes of a second settle with nothing to do and holds today's number, so later phases can only lower it",
+      "text": "A test sees a first settle do its work, then holds today's exact number of Git processes of a second one with nothing to do, so later phases can only lower it",
       "done": false
     }
   ]

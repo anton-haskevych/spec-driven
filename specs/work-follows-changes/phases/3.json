@@ -1,10 +1,11 @@
 {
   "id": "3",
-  "title": "Each spec's answer is remembered",
+  "title": "A spec's answer has a stamp and a place",
   "outcome": "One merged PR costs one small check, however large the board is.",
   "file": "phases/phase-3-answers-are-remembered.md",
   "needs": [
-    "2"
+    "2",
+    "6"
   ],
   "pr": "B",
   "work": "code",
@@ -17,32 +18,7 @@
     },
     {
       "id": "3.2",
-      "text": "The store remembers an answer, and an empty one makes everything due",
-      "done": false
-    },
-    {
-      "id": "3.3",
-      "text": "The PR half judges only due specs, and a changed PR makes its own spec due and nobody else's",
-      "done": false
-    },
-    {
-      "id": "3.4",
-      "text": "A new waiter, a late tick, an ended claim, a changed policy and new rules each make the right spec due",
-      "done": false
-    },
-    {
-      "id": "3.5",
-      "text": "The release half asks Git only about merges of due specs",
-      "done": false
-    },
-    {
-      "id": "3.6",
-      "text": "A merge that can't be proven is remembered and asked again when its facts change",
-      "done": false
-    },
-    {
-      "id": "3.7",
-      "text": "A refused write, a dead process and a write by an older version each leave the spec due",
+      "text": "The store remembers an answer, and an empty one or one of another rules number makes everything due",
       "done": false
     },
     {
@@ -51,9 +27,13 @@
       "done": false
     },
     {
-      "id": "3.9",
-      "text": "One changed spec costs the same Git processes on a board of 10 specs and of 1,000",
+      "id": "3.10",
+      "text": "Two versions of the plugin on one hub don't make each other's specs due",
       "done": false
     }
-  ]
+  ],
+  "why": {
+    "2": "the table and the row of the whole project",
+    "6": "the recorder that says what was unproven and what was unknown"
+  }
 }
