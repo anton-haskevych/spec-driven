@@ -2,6 +2,9 @@ import { publishedSpecs, recheckPublished } from "./published-specs";
 import { cardDependency, coverageDelivery } from "../cards/delivery";
 import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
+import { resolveSpec } from "../core/spec-folders";
+import { planSourceOf } from "../plan/read-plans";
+import { afterMergeOf } from "../pr/after-merge";
 import { provenIn } from "../core/contains-commit";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
@@ -76,6 +79,10 @@ async function refreshNow(upkeep: Upkeep, now: () => number): Promise<string | u
 export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now: () => number): WorkPorts {
   return {
     hub: upkeep.hub, project: upkeep.project, now, refresh: () => refreshNow(upkeep, now),
+    afterMerge({ folder, spec, phase }, branch, view) {
+      const found = resolveSpec(folder, spec);
+      return typeof found === "string" ? { kind: "over" } : afterMergeOf(gitAt(folder, runner), planSourceOf({ kind: "read", view, live: true }), found, phase, branch);
+    },
     forget: (copy) => forgetCopy(gitAt(commonDir, runner), copy),
     folder(path) {
       if (!existsSync(path)) return undefined;

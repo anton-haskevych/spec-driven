@@ -1,4 +1,3 @@
-import { contains } from "../core/contains-commit";
 import { counted } from "../core/counted";
 import { gitAt } from "../core/git";
 import { joinHistories, mergeInto } from "../core/merge-commits";

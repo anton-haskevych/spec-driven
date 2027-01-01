@@ -1,6 +1,8 @@
 import { claimsOf } from "../../claims/claim-store";
 import { read, type Hub } from "../../hub/open";
 import { pushGateOn } from "../../plan/push-hold";
+import { pullsOfBranch } from "../../pr/seen-pulls";
+import { pullOf } from "../../publish/branch-rules";
 import { phaseFolders } from "../../sessions/phase-folders";
 import { savedRef, type OwnCopy } from "../../sessions/saved-copy";
 import type { Held } from "../../sessions/saved-edits-rules";
@@ -49,12 +51,12 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
   };
 
   // By what its computer knows at that moment.
-  function mayMove({ session, branch }: Folder) {
+  function mayMove({ session, branch }: Folder, sent: readonly string[]) {
     const held = valueOf(claimsOf(hub, project)), rows = valueOf(phaseFolders(hub, project)).filter((row) => row.session === session);
     const isFree = (at: { spec: string; phase: string }) => !held.some((claim) => claim.spec === at.spec && claim.phase === at.phase);
     if (!held.some((claim) => claim.session === session) && !rows.some((row) => row.isReleased && isFree(row))) wrong.push(`${session} pushed ${branch} and has no phase`);
-    const seen = valueOf(read(hub, (db) => db.query<{ state: string; draft: number }, [string, string]>("SELECT state, draft FROM pulls WHERE project = ? AND branch = ? AND state IS NOT NULL ORDER BY number DESC LIMIT 1").get(project, branch)));
-    if (seen?.state === "MERGED" || (seen?.state === "OPEN" && !seen.draft)) wrong.push(`${session} pushed ${branch}, and its PR is ${seen.state}`);
+    const seen = valueOf(read(hub, (db) => db.query<{ number: number; state: string; draft: number }, [string, string]>("SELECT number, state, draft FROM pulls WHERE project = ? AND branch = ? AND state IS NOT NULL ORDER BY number DESC LIMIT 1").get(project, branch)));
+    if ((seen?.state === "MERGED" && !sent.includes(`merge${seen.number}`)) || (seen?.state === "OPEN" && !seen.draft)) wrong.push(`${session} pushed ${branch}, and its PR is ${seen.state}`);
   }
 
   // A ref only moves from what was sent last.
@@ -77,14 +79,13 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
       const ahead = aheadOf(folder), key = ahead.find((sha) => sha.includes("key"));
       return { ok: true, value: { head: folder.commits.at(-1) ?? "base", branch: folder.branch, edited: Object.keys(folder.edits), ahead: ahead.length, ...(key && { held: { what: `${key} has src/key.ts, which holds what looks like a key`, wayOut: "Take it out" } satisfies Held }) } };
     },
-    // A simulated PR says nothing about its merge.
-    contains: () => false,
+    contains: (tip, commit) => folder.commits.slice(0, folder.commits.indexOf(tip) + 1).includes(commit),
     push(sha, branch, board) {
       const hold = pushGateOn(board)(branch), mine = folder.commits.slice(0, folder.commits.indexOf(sha) + 1), there = origin.branches.get(branch) ?? [];
       if (hold) return { kind: "waits", reason: hold.reason };
       if (line.offline) return UNREACHABLE;
       if (!isPrefix(there, mine)) return { kind: "gone", reason: "it went on without it", isBehind: true };
-      mayMove(folder);
+      mayMove(folder, mine);
       const pushed = push(() => (origin.branches.set(branch, mine), { kind: "pushed" as const }));
       if (pushed.kind === "pushed") for (const each of mine) folder.pushed.add(each);
       return pushed;
@@ -116,7 +117,7 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
     // The commits that go to their branch without being asked, as whoever closes judges it.
     leaving(session: string, at: { spec: string; phase: string }) {
       const folder = find(session), open = aheadOf(folder), row = valueOf(phaseFolders(hub, project)).find((each) => each.session === session && each.spec === at.spec && each.phase === at.phase);
-      const isFree = row && !open.some((sha) => sha.includes("key")) && whyCommitsWait(hub, project, row, { branch: folder.branch }, () => false) === undefined;
+      const isFree = row && !open.some((sha) => sha.includes("key")) && whyCommitsWait(hub, project, row, { branch: folder.branch }, (merge) => folder.commits.includes(merge)) === undefined;
       return isFree ? open : [];
     },
     edit(session: string, file: File = "a") {
@@ -150,6 +151,22 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
       folder.commits = [...origin.branches.get(folder.branch) ?? []];
       folder.pushed = new Set(folder.commits);
     },
+    // Placing the phase again. Git's part is played: the branch gets the merge, and a commit on top that only this folder has.
+    startAgain(session: string) {
+      const folder = find(session), there = origin.branches.get(folder.branch) ?? [];
+      const lacks = () => pullOf(valueOf(pullsOfBranch(hub, project, folder.branch)), "main", (merge) => folder.commits.includes(merge));
+      if (line.offline || folder.isDeleted || isEdited(folder) || lacks()?.state !== "MERGED") return;
+      if (!isPrefix(there, folder.commits) && !isPrefix(folder.commits, there)) return;
+      if (there.length > folder.commits.length) folder.commits = [...there];
+      for (const sha of there) folder.pushed.add(sha);
+      const pull = lacks();
+      if (pull?.state !== "MERGED" || !pull.mergeCommit) return;
+      for (const sha of [pull.mergeCommit, `again${++made}-${session}`]) {
+        folder.commits.push(sha);
+        contents.set(sha, { made: folder.made, path: folder.path, edits: {} });
+      }
+      delete folder.turnAt;
+    },
     // Brings in what the others pushed.
     merge(session: string) {
       const folder = find(session), there = origin.branches.get(folder.branch) ?? [];
@@ -175,6 +192,12 @@ export function vanished({ copies, branches }: SharedOrigin, { dropped, contents
   ]);
 }
 
+// By what origin has, without asking the code under test: a PR in review, or a merge that the folder lacks.
+function takesNone({ pulls }: SharedOrigin, { branch, commits }: Folder): boolean {
+  const newest = pulls.filter(({ headRefName }) => headRefName === branch).at(-1);
+  return newest !== undefined && (newest.state === "MERGED" ? !commits.includes(`merge${newest.number}`) : !newest.isDraft);
+}
+
 // Once everything has come to rest and each session ended a turn: what is in a folder is on origin as well, and nothing else
 // is left there.
 export function workLeft(origin: SharedOrigin, { all, changedIn }: Folders, hub: Hub, project: string): string[] {
@@ -192,7 +215,7 @@ export function workLeft(origin: SharedOrigin, { all, changedIn }: Folders, hub:
       ...(!hasKey && open.some((sha) => !copy?.commits.includes(sha)) ? [`${name}: ${open} is not on origin`] : []),
       // After an answer that got lost it can take a commit for one that origin lacks.
       ...(!isEdited(folder) && folder.commits.every((sha) => folder.pushed.has(sha)) && copy ? [`${name}: a copy is left`] : []),
-      ...(holds && !hasKey && open.length && isPrefix(branch, folder.commits) && !origin.isHeld() && !origin.pulls.some(({ headRefName }) => headRefName === folder.branch) ? [`${name}: ${open} could go to its branch`] : []),
+      ...(holds && !hasKey && open.length && isPrefix(branch, folder.commits) && !origin.isHeld() && !takesNone(origin, folder) ? [`${name}: ${open} could go to its branch`] : []),
     ];
   });
 }

@@ -24,6 +24,10 @@ export async function placeForLaunch({ subCommand, spec, target, onlyFor }: Laun
   return placed;
 }
 
+// What its folder lacks, of what placement printed.
+export const staleLine = (renderedPlacement = ""): string | undefined =>
+  renderedPlacement.split("\n").find((line) => line.startsWith(NOT_UP_TO_DATE) || line.startsWith(NOT_CHECKED));
+
 // The worker's own placement sees its tree as existing, so a fresh tree's setup lines reach it only
 // through the brief. So does what its folder lacks: it can't look at origin before it starts.
 export function freshTreeNotes(renderedPlacement: string): string[] {

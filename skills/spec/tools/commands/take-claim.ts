@@ -21,6 +21,9 @@ import { listen } from "../sessions/listen";
 import { lostPhaseOf, workHere } from "../sessions/phase-folders";
 import { HEADS } from "../sync/fetch";
 import { remoteRefs } from "../sync/remote-refs";
+import { resolveSpec } from "../core/spec-folders";
+import { gitAt } from "../core/git";
+import { afterMergeOf } from "../pr/after-merge";
 import { aboutTheBranch } from "./claim-branch";
 import type { ClaimDeps } from "./claim";
 import { askFirst, describeTake, elsewhereRefusal, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
@@ -69,7 +72,11 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
   }
   const noted = places?.claimed(who);
   const notes = noted && !noted.ok ? [`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`] : [];
-  return aboutTheBranch(projectDir, deps.runner, [takenLine(world, taking, had, isOwn, deps), ...notes].join("\n"), { ...world, view: recordViewOf((plans.published ?? plans).record) });
+  return aboutTheBranch(projectDir, deps.runner, [takenLine(world, taking, had, isOwn, deps), ...notes].join("\n"), { ...world, view: recordViewOf((plans.published ?? plans).record),
+    afterMerge(branch) {
+      const found = resolveSpec(projectDir, spec);
+      return typeof found === "string" ? { kind: "over" } : afterMergeOf(gitAt(projectDir, deps.runner), plans.published ?? plans, found, phase, branch);
+    } });
 }
 
 function startProblem(projectDir: string, plans: PlanSource, { spec, phase }: Taking, claim: Start["claim"], { assigned, runner }: ClaimDeps): Held | undefined {

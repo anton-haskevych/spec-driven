@@ -51,7 +51,7 @@ export function sharedOrigin(now: () => number, first = FIRST_BOARD) {
     // What happens to the next push of each kind.
     trouble: { board: undefined as Trouble | undefined, claims: undefined as ClaimTrouble | undefined, work: undefined as "lost" | "dies" | undefined },
     // Of the work in folders: the commits of each branch, the copies of what nobody committed, and the PRs.
-    branches: new Map<string, string[]>(), copies: new Map<string, FolderCopy>(), pulls: [] as { number: number; headRefName: string; state: "OPEN" | "MERGED"; isDraft: boolean }[],
+    branches: new Map<string, string[]>(), copies: new Map<string, FolderCopy>(), pulls: [] as { number: number; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED"; isDraft: boolean; mergeCommit?: { oid: string } }[],
     // Called when a claim's ref goes, with the claim.
     freed: (_: RemoteClaim) => {},
     // Called when a claim is there.

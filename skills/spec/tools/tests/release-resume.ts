@@ -67,7 +67,7 @@ async function mergedDuringPlacement({ getRepo, start, releasesOf }: Replay) {
     const worker: Worker = { id: "assigned", project: prs.crews.project, host: "codex", kind: "execute", spec, target: "2",
       title: "placed execute 2", madeAt: 1, state: "starting", session: SESSION, cwd: lane.dir, branch: "feat/placed-pr-b", cloud: { branch: "cloud/placed" } };
     const deps = crewDepsOn(isolatedRunner, { now: work.deps.now });
-    const steps = cloudSteps({ crews: prs.crews, root: repo.dir, deps, mainFolder: () => repo.dir, objection: async () => undefined,
+    const steps = cloudSteps({ crews: prs.crews, root: repo.dir, deps, mainFolder: () => repo.dir, objection: async () => undefined, lacks: () => undefined,
       folder: async () => { throw Error("already placed"); }, toldTo: () => ({ hold: false, notes: [] }) });
     const base = valueOf(await steps.publish(worker));
     const gh = prs.merge(18, work.branch, ["--squash"]);
