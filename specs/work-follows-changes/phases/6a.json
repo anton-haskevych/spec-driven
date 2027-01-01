@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "6a.1",
-      "text": "Upkeep that loses a race reads folders, branches and main once",
+      "text": "Upkeep that loses a race for the board reads folders, branches and main once",
       "done": false
     },
     {

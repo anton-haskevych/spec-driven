@@ -22,17 +22,27 @@
     },
     {
       "id": "2.3",
-      "text": "An open release still gets its check with each read of the PRs",
+      "text": "A release in its first hour still gets its check with each read of the PRs, and one that waits for a person starts nothing",
       "done": false
     },
     {
       "id": "2.4",
-      "text": "A settle that died or failed leaves the next round something to do",
+      "text": "A settle that died leaves the next round something to do, and one that failed is tried again after five minutes",
       "done": false
     },
     {
       "id": "2.5",
-      "text": "A settle process that never comes up keeps nobody waiting",
+      "text": "A start that fails, a process that never comes up and a starter that dies before the hand-over each block nobody and leave one settle at most",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "A settle says whether it finished, can't run here, waits or failed, and a project with default settings starts nothing in its second round",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "A commit that arrives late is found within five minutes though nothing else changed",
       "done": false
     }
   ]

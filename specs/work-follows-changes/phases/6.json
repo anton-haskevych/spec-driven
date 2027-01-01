@@ -22,7 +22,7 @@
     },
     {
       "id": "6.3",
-      "text": "A published policy that changed meanwhile still stops the write",
+      "text": "A published policy that this computer saw change meanwhile still stops the write, without asking the network in a retry",
       "done": false
     },
     {
