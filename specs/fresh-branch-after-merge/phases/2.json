@@ -35,7 +35,21 @@
     {
       "id": "2.2",
       "text": "Later commits that clash with main leave the folder untouched, and the line names the files and the command",
-      "done": false
+      "done": true,
+      "evidence": "23172048977fe9f51c1273ee8667978549e09ce6 on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:08:16.787Z",
+      "doneBy": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "2.3",
