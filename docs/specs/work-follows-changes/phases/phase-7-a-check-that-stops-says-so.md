@@ -1,0 +1,33 @@
+---
+work: code
+code: true
+---
+
+# Phase 7 — A check that runs too long stops and says so
+
+**Goal:** A settle ends after a minute, keeps what it finished, and a failure reaches whoever looks at the board.
+
+**Outcome:** A large backlog is worked off a minute at a time while everything else stays fast. When the check is stuck, you read which spec it is and when it is tried again.
+
+**Files to touch:**
+- skills/spec/tools/sync/look-main.ts
+- skills/spec/tools/sync/keep-current.ts
+- skills/spec/tools/sync/bring-up-to-date.ts
+- skills/spec/tools/sync/freshness.ts
+- skills/spec/tools/crew/wait-shared.ts
+
+## Implementation guidance
+
+A settle has no limit today, and its failure is written where nobody reads it. Anton's brief asks that a job that takes too long stops by itself and says so. [Limits](../technical.md#limits) has the numbers, which are proposals. This is a limit for one job. He cut a limit for all background Git on 2026-12-29, so don't build that.
+
+Git calls block the process, so no timer inside can fire during one. Give each call its own limit and look at the clock between specs. The words are in [design](../design.md#what-people-and-agents-read). Say it once per spec and reason.
+
+## Deliverables
+
+The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+
+## Phase-local notes
+
+- The reason is dropped today when the PRs were read again meanwhile. That is exactly when a job took long.
+- `synced.problem` also stops settling. Don't use it for this.
+- Low priority has to reach the Git processes too.
