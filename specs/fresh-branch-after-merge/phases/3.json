@@ -1,0 +1,37 @@
+{
+  "id": "3",
+  "title": "New work after a merge gets its own PR",
+  "outcome": "Finished work no longer shows as merged before it is, and its PR opens without a question.",
+  "file": "phases/phase-3-new-work-gets-its-own-pr.md",
+  "needs": [],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "A phase finished on a later day than its group's merge shows as built when the PR has no delivery, and older phases keep their answer",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "pr open opens the next PR for a named group whose first PR has no delivery, and lists only the new phase",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Landed work of a crew doesn't count new commits in a merged group as shipped",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Closing a session on a restarted branch doesn't ask whether its commits should get a PR",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "The guides allow the next PR for new work, and the refusal for a missing merge names placing the phase again",
+      "done": false
+    }
+  ]
+}

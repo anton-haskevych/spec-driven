@@ -1,0 +1,32 @@
+{
+  "id": "1",
+  "title": "A branch that has the merge is open for work",
+  "outcome": "An agent whose branch already has the newest main can work there and its commits go out.",
+  "file": "phases/phase-1-merged-means-the-merge-is-missing.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "One pure function names the merged PR whose merge a branch may lack: an open PR, a fork and another base don't count, a newer closed PR doesn't hide it",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "A claim on a branch that contains the merge gives no warning, and its commit arrives on origin",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Automatic sending and closing a session let such a branch through",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "A cloud worker's branch that contains the merge takes commits",
+      "done": false
+    }
+  ]
+}

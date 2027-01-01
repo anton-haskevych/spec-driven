@@ -1,0 +1,52 @@
+{
+  "id": "2",
+  "title": "A merged branch restarts by itself",
+  "outcome": "Agents start the next piece of a plan that already shipped, and nobody asks for a branch.",
+  "file": "phases/phase-2-a-merged-branch-restarts.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "why": {
+    "1": "The function that names the merge a branch lacks"
+  },
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "A folder on a merged branch starts again from main and keeps every later commit",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Later commits that clash with main leave the folder untouched, and the line names the files and the command",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Unsaved edits, a busy folder, a worker before its claim, another open PR and a crew's shared branch keep the folder where it is",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "A branch without a folder restarts too, from here, from origin or when origin deleted it",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "A session that holds the phase gets the restart when it places the phase again, and the waiting line says so",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "The simulator plays a merge, a restart and a second PR, and notices commits that stay behind",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "The guides say what the new lines mean, and no text ends in asking the user for a branch",
+      "done": false
+    }
+  ]
+}
