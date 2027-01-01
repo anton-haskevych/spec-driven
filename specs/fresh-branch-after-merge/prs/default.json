@@ -1,5 +1,61 @@
 {
   "group": "default",
   "branch": "feat/fresh-branch-after-merge",
-  "state": "not-opened"
+  "state": "open",
+  "number": 223,
+  "headRefOid": "1e017a0feef37e86b9e46874affe13f4e851032c",
+  "delivery": {
+    "number": 223,
+    "base": "main",
+    "head": "1e017a0feef37e86b9e46874affe13f4e851032c",
+    "phases": [
+      {
+        "id": "1",
+        "tasks": [
+          "1.1",
+          "1.2",
+          "1.3",
+          "1.4"
+        ],
+        "commits": [
+          "86e8dbc28c599a787ad950dc77d29d2f2b5aeb4f",
+          "a97bbbf8e2ac4b0928d459ec055676634d59e2cf"
+        ]
+      },
+      {
+        "id": "2",
+        "tasks": [
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4",
+          "2.5",
+          "2.6",
+          "2.7",
+          "2.8",
+          "2.9",
+          "2.10",
+          "2.11"
+        ],
+        "commits": [
+          "23172048977fe9f51c1273ee8667978549e09ce6"
+        ]
+      },
+      {
+        "id": "3",
+        "tasks": [
+          "3.1",
+          "3.2",
+          "3.3",
+          "3.4",
+          "3.5",
+          "3.6"
+        ],
+        "commits": [
+          "24c7169516bafa9d2a25bad152a73bcb8699fe90",
+          "649efdc3bbae8a4e8bc91a37a60576456026bccc"
+        ]
+      }
+    ]
+  }
 }
