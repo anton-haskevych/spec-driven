@@ -7,6 +7,7 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/core/contains-commit.ts` | `contains`, and `provenIn`: does this commit have the merge, without the network | 1 |
 | `skills/spec/tools/trees/restart-merged.ts` | Starts a merged branch again from main | 2 |
 
 ## Existing files touched
