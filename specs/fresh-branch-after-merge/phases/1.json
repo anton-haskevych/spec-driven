@@ -30,7 +30,21 @@
     {
       "id": "1.2",
       "text": "A claim on a branch that contains the merge gives no warning, and its commit arrives on origin",
-      "done": false
+      "done": true,
+      "evidence": "a97bbbf8e2ac4b0928d459ec055676634d59e2cf on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T03:44:24.927Z",
+      "doneBy": "986cd5f4-63b5-4d6e-8fe8-f9ceab9a9670",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "986cd5f4-63b5-4d6e-8fe8-f9ceab9a9670"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "1.3",
