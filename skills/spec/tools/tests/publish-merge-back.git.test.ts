@@ -107,7 +107,7 @@ describe("merge-back (real git)", () => {
       if (tip) repo.git("fetch", "-q", "origin", tip);
       return tip ? [tip] : [];
     };
-    const origin = { ok: true as const, value: { readAt: Date.now(), tipsOf, prOf: () => ({ ok: true as const, value: undefined }), leavesByItself: () => false } };
+    const origin = { ok: true as const, value: { readAt: Date.now(), tipsOf, prOf: () => ({ ok: true as const, value: undefined }), mergedHeadOf: () => undefined, leavesByItself: () => false } };
     const close = () => closeVerdict(gatherCloseFacts({ git: git(), origin }, scope));
     repo.write("retry/a.txt", "lane\n");
     repo.commitAll("lane work");

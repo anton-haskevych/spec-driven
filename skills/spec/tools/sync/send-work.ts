@@ -9,6 +9,7 @@ import type { RecordView } from "../record/view";
 import { forgetAside, forgetFolder, noteTold, phaseFolders, phaseFoldersIn, recheckCopies, setAside, settleFolder, stillWorkingIn, type PhaseFolder } from "../sessions/phase-folders";
 import type { Copy, OwnCopy } from "../sessions/saved-copy";
 import { lostWords, mustStay, SAFE, whatToTell, type InTheWay, type Looked } from "../sessions/saved-edits-rules";
+import type { AfterMerge } from "../pr/after-merge";
 import type { Whereabouts } from "./left-copies";
 import type { CopyOutcome, Copying, FolderLook, Pushed } from "./saved-edits";
 import type { Sent } from "./send";
@@ -22,6 +23,8 @@ export interface FolderPorts {
   look(): Result<FolderLook>;
   // Where the files of an earlier copy are now (sync/left-copies.ts).
   whereabouts(sha: string, edited?: readonly string[]): Result<Whereabouts>;
+  // Only a proven "yes".
+  contains(tip: string, commit: string): boolean;
   push(sha: string, branch: string, board: RecordView): CommitPush;
   save(copying: Copying): CopyOutcome;
 }
@@ -32,6 +35,8 @@ export interface WorkPorts {
   now(): number;
   // Undefined: it is gone.
   folder(path: string): FolderPorts | undefined;
+  // Where the work of a phase goes on once the PR of its branch is merged, by this board.
+  afterMerge(row: PhaseFolder, branch: string, board: RecordView): AfterMerge;
   // Deletes a copy. Any clone can.
   forget(copy: OwnCopy): Pushed;
   // Reads the remote now. Answers with why it couldn't.
@@ -127,9 +132,9 @@ async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPort
   const board = read(hub, (db) => stillWorkingIn(db, row) ? confirmedIn(db, project) : undefined);
   if (!board.ok) return { offline: board.reason };
   if (!board.value) return { reassigned: true };
-  const why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) });
+  const confirmed = board.value, why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) }, (merge) => folder.contains(head, merge), branch ? () => ports.afterMerge(row, branch, confirmed) : undefined);
   if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
-  const pushed = folder.push(head, branch, board.value);
+  const pushed = folder.push(head, branch, confirmed);
   if (pushed.kind === "pushed") return { count: 1 };
   if (pushed.kind === "offline") return { offline: pushed.reason };
   if (pushed.kind === "gone" && pushed.isBehind) return { count: 0, stays: { reason: `${branch} has commits on origin that this folder lacks, so yours can't go there. Merge origin/${branch} here.`, ifCopied: SAFE } };

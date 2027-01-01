@@ -3,6 +3,7 @@ import { remoteHolderName } from "../claims/holder";
 import type { HeldPhases } from "../claims/live";
 import type { HeldClaim } from "../claims/rules";
 import { authorName, gitAt } from "../core/git";
+import { provenIn } from "../core/contains-commit";
 import { rowKey } from "../core/row-key";
 import type { Runner } from "../core/run";
 import type { ReadSpecFile } from "../core/spec-docs";
@@ -85,9 +86,11 @@ function documentsOf(phase: PhaseState, { runner, plans, state }: Facts, origin:
   const own = layout.ownPlaces.get(phase.id)?.branch;
   if (!claimed && !own && !phase.code) return undefined;
   const branch = claimed ?? own ?? branchOf(layout, phase.edges.pr ?? DEFAULT_PR_GROUP);
-  // After a squash merge the old branch would bring back what main removed since.
-  if (plans.prs(name)?.some((pr) => pr.branch === branch && pr.state === "merged")) return undefined;
-  return branchDocuments(dir, branch, origin.branch(branch), runner);
+  // After a squash merge the old branch would bring back what main removed since. One that started again has the merge. The
+  // board knows every merge, also one that this computer never saw GitHub's answer about.
+  const tip = origin.branch(branch), hasMerge = (merge: string | undefined) => merge !== undefined && tip.ok && provenIn(gitAt(dir, runner), tip.value, merge);
+  if (plans.prs(name)?.some((pr) => pr.branch === branch && pr.state === "merged" && !hasMerge(pr.mergedSha))) return undefined;
+  return branchDocuments(dir, branch, tip, runner);
 }
 
 function claimOn(origin: OnOrigin | undefined, spec: string, phase: string): HeldClaim | undefined {

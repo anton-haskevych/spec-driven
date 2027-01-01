@@ -124,7 +124,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     if (!state) return { ok: false, reason: "missing base spec for " + spec };
     const prs = checkedPrs(plans, spec);
     if (!prs.ok) return prs;
-    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
+    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => plans.specPrs(spec, prs.value), branch) } };
   }
   const scan = await scanListedWorkspaces(deps.asyncRunner, tip.value, new Set(), trees, { names: [spec], known: knownFolders(git), roots: base.value.named(spec).map(({ path }) => dirname(path)) });
   if (!scan.ok) return scan;

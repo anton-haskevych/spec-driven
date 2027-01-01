@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { joinedActivity } from "../board/joined-activity";
+import { specPrs } from "../plan/spec-prs";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
 
 const SHA = "0651e4e0651e4e0651e4e0651e4e0651e4e0651e";
@@ -33,7 +34,7 @@ describe("joinedActivity", () => {
 
   describe("a built phase (every task done)", () => {
     const built = phaseDoc({ id: "2", pr: "A", tasks: [task({ id: "2.1", done: true, evidence: `${SHA} on origin/feat/alpha-pr-a` })] });
-    const docs = (doc: ReturnType<typeof prDoc>) => () => [doc];
+    const docs = (doc: ReturnType<typeof prDoc>) => () => specPrs([doc]);
 
     test("with its PR not opened, stays in flight in its group's tree and asks for the PR", () => {
       expect(joinedActivity([plan(built)], trees, docs(prDoc({ group: "A", branch: "feat/alpha-pr-a" }))).get("alpha#2")).toEqual({ tickedIn: ["/trees/pr-a"], wipIn: [], built: { prGroup: "A", prNotOpened: true } });
@@ -49,8 +50,8 @@ describe("joinedActivity", () => {
       const mode = { specBranch: { cutFrom: SHA, shipAlone: ["D"] } };
       const alone = phaseDoc({ id: "3", pr: "D", tasks: [task({ id: "3.1", done: true, evidence: `${SHA} on origin/feat/alpha-pr-d` })] });
       const inMode = { spec: specDoc({ name: "alpha", phases: ["2", "3"], ...mode }), phases: [built, alone] };
-      const prDocs = () => [prDoc({ group: "A", branch: "feat/alpha-pr-a" }), prDoc({ group: "D", branch: "feat/alpha-pr-d" })];
-      const activity = joinedActivity([inMode], trees, prDocs);
+      const prs = () => specPrs([prDoc({ group: "A", branch: "feat/alpha-pr-a" }), prDoc({ group: "D", branch: "feat/alpha-pr-d" })]);
+      const activity = joinedActivity([inMode], trees, prs);
       expect(activity.get("alpha#2")?.built).toEqual({ prGroup: "A", prNotOpened: false });
       expect(activity.get("alpha#3")?.built).toEqual({ prGroup: "D", prNotOpened: true });
     });

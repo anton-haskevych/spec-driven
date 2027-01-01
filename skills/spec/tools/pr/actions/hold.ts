@@ -48,7 +48,7 @@ function branchPhases(projectDir: string, plans: SpecPlans, branch: string): Rev
   if (spec === undefined || typeof spec === "string") return [];
   const joined = plans.joined(spec.name);
   const layout = specLayout(plans.state(spec), joined?.spec.specBranch);
-  return phasesToShip(carriedPhases(phasesOnBranch(layout, branch), layout.finalPr?.head === branch ? joined?.spec : undefined), joined, plans.prs(spec.name)).map((phase) => {
+  return phasesToShip(carriedPhases(phasesOnBranch(layout, branch), layout.finalPr?.head === branch ? joined?.spec : undefined), joined, plans.specPrs(spec.name)).map((phase) => {
     const doc = joined?.phases.find((each) => each.id === phase.id);
     return reviewPhase(phase, doc?.merges?.length ? uncoveredTasks(doc) : (doc?.tasks ?? []));
   });

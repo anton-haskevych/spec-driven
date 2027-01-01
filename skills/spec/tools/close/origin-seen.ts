@@ -1,11 +1,14 @@
+import { provenIn } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { inHub, read } from "../hub/open";
 import { pushGateOn } from "../plan/push-hold";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
 import { storedLists } from "../pr/seen-pulls";
+import { pullOf } from "../publish/branch-rules";
 import { confirmedIn } from "../record/confirmed";
 import { phaseFolders } from "../sessions/phase-folders";
+import { storedMain } from "../sync/tips";
 import { whyCommitsWait, type Leaving } from "../sync/why-commits-wait";
 import { fromHub } from "../workspaces/clone-hub";
 import { canonicalPath } from "../workspaces/list";
@@ -16,8 +19,10 @@ export interface OriginSeen {
   readAt: number;
   // Commits that are on this branch there: its tip in the last look, and what this clone pushed since.
   tipsOf(branch: string): string[];
-  // The PR of a branch: the open one, else the newest.
-  prOf(branch: string): Result<PrRow | undefined>;
+  // The PR that decides about a branch at this commit. None once the commit has its merge: what came later is new work.
+  prOf(branch: string, tip: string | undefined): Result<PrRow | undefined>;
+  // The head of the newest PR that brought this branch to the default one, also after the branch went on.
+  mergedHeadOf(branch: string): string | undefined;
   // Whether the sender brings these commits to their branch without being asked.
   leavesByItself(commits: Leaving): boolean;
 }
@@ -35,18 +40,20 @@ export function originSeen(git: Git, session: string | undefined): Result<Origin
     const { times, tips, board } = found.value, readAt = Math.min(times?.record ?? 0, times?.claims ?? 0, times?.main ?? 0);
     if (!readAt) return { ok: false, reason: times?.problem ?? "it was not read yet" };
     const pulls = toPrRows(lists.value.open, lists.value.recent).filter(({ fork }) => !fork).toSorted((a, b) => b.number - a.number);
+    const ownOf = (branch: string) => pulls.filter((pull) => pull.branch === branch);
+    const named = storedMain(hub, project), main = named.ok ? named.value?.name : undefined;
     return { ok: true, value: {
       readAt,
       tipsOf: (branch) => tipsOf(git, branch, tips.get(branch), times?.main ?? 0),
-      prOf(branch) {
-        const own = pulls.filter((pull) => pull.branch === branch);
-        return times?.prs ? { ok: true, value: own.find(({ state }) => state === "OPEN") ?? own[0] } : { ok: false, reason: times?.prsProblem ?? "it wasn't asked yet" };
+      prOf(branch, tip) {
+        return times?.prs ? { ok: true, value: pullOf(ownOf(branch), main, (merge) => tip !== undefined && provenIn(git, tip, merge)) } : { ok: false, reason: times?.prsProblem ?? "it wasn't asked yet" };
       },
+      mergedHeadOf: (branch) => ownOf(branch).find(({ state, base }) => state === "MERGED" && (!base || !main || base === main))?.headRefOid,
       leavesByItself(commits) {
         const top = git.out(["rev-parse", "--show-toplevel"]), folder = top.ok ? canonicalPath(top.value) : undefined;
         const row = folders.value.find((each) => each.session === session && each.folder === folder);
         // The hub this was read from is closed by now.
-        const waits = row && inHub((now) => ({ ok: true, value: whyCommitsWait(now, project, row, commits) }));
+        const waits = row && inHub((now) => ({ ok: true, value: whyCommitsWait(now, project, row, commits, (merge) => provenIn(git, commits.head, merge)) }));
         return waits?.ok === true && waits.value === undefined && !pushGateOn(board)(commits.branch);
       },
     } };

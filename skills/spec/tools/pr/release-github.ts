@@ -1,8 +1,8 @@
+import { githubInstant } from "./github-instant";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import type { AsyncRunner } from "../core/run";
-import { isCalendarDay } from "../core/schedule";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
 import type { WorkflowRun } from "../plan/live-rules";
 import { GH_TIMEOUT_MS } from "./gh-lists";
@@ -40,11 +40,6 @@ export function releaseGitHub(cwd: string, project: string, branch: string, runn
       return runs?.filter(run => run.branch === branch && run.workflow === workflow && run.result === "success");
     },
   };
-}
-
-export function githubInstant(value: unknown): string | undefined {
-  return typeof value === "string" && /^\d{4}-\d\d-\d\dT[0-2]\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value)
-    && isCalendarDay(value.slice(0, 10)) && Number.isFinite(Date.parse(value)) && Number(value.slice(11, 13)) < 24 ? value : undefined;
 }
 
 function readPages(value: unknown): Run[] | undefined {

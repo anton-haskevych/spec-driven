@@ -195,7 +195,7 @@ async function projectInputs({ named, projectDir, git, mainline, shared, lists: 
     repo: repoName(commonDir),
     currentPath: checkoutRoot(git, projectDir),
     base, nodes, states, stages, plans,
-    joinedActivity: joinedActivity([...states.keys()].flatMap((name) => plans.joined(name) ?? []), trees, (spec) => prDocs.get(spec), base.branch),
+    joinedActivity: joinedActivity([...states.keys()].flatMap((name) => plans.joined(name) ?? []), trees, (spec) => plans.specPrs(spec, prDocs.get(spec)), base.branch),
     workspaces, incomplete,
     worktreePaths: trees.map(tree => tree.path),
     counts: { ...counts, duplicates },

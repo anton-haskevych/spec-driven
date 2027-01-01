@@ -12,6 +12,7 @@ import { phaseFinished, type PhaseState, type SpecState } from "../core/spec-sta
 import { phasesToShip, type HeadEvidence } from "../plan/delivery-history";
 import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
+import type { SpecPrs } from "../plan/spec-prs";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import { localHeads } from "../plan/merge-proof";
 import type { PlanSource } from "../plan/read-plans";
@@ -54,20 +55,20 @@ export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?:
 const UNDER_WAY: ReadonlySet<string> = new Set(["draft", "open", "green"]);
 
 // Nothing finished in this group is left for another PR. A merged PR delivers what was in it, not what came later.
-export function groupDelivered(doc: PrDoc | undefined, phases: readonly { id: string }[], source: { evidence?: HeadEvidence; plan?: JoinedPlan; docs?: readonly PrDoc[]; rows: readonly PrRow[] }) {
-  const { plan, docs, rows } = source;
+export function groupDelivered(doc: PrDoc | undefined, phases: readonly { id: string }[], source: { evidence?: HeadEvidence; plan?: JoinedPlan; prs?: SpecPrs; rows: readonly PrRow[] }) {
+  const { plan, prs, rows } = source;
   if (!plan || (doc && UNDER_WAY.has(doc.state))) return delivered(doc, rows, plan?.spec.ship);
-  return phasesToShip(phases, plan, docs, source.evidence).length === 0;
+  return phasesToShip(phases, plan, prs, source.evidence).length === 0;
 }
 
 function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrRow[], evidence: HeadEvidence) {
   const spec = state.spec.name;
   const plan = plans.joined(spec);
   const layout = specLayout(state, plan?.spec.specBranch);
-  const docs = plans.prs(spec);
+  const prs = plans.specPrs(spec);
   for (const { group, branch, phases } of deliveryGroups(layout)) {
-    const doc = docs?.find(p => p.group === group && p.branch === branch);
-    if (!groupDelivered(doc, phases, { plan, docs, rows, evidence })) return "PR delivery unverified for " + branch;
+    const doc = prs?.docs.find(p => p.group === group && p.branch === branch);
+    if (!groupDelivered(doc, phases, { plan, prs, rows, evidence })) return "PR delivery unverified for " + branch;
   }
 }
 
@@ -78,7 +79,7 @@ function needsDelivery(phase: Pick<PhaseState, "id" | "work" | "code" | "gate">,
 export function finishedLine(spec: string, source: PlanSource | undefined) {
   const plans = source?.published ?? source;
   const plan = plans?.joined(spec);
-  const left = plan && remainingWork(plan, plans?.prs(spec));
+  const left = plan && remainingWork(plan, plans?.specPrs(spec));
   return `Finished: ${spec} delivered, run ended` + (left?.length ? ". Left: " + left.join(", ") : "");
 }
 

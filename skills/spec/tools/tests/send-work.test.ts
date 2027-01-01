@@ -11,6 +11,8 @@ import { sendWork, type FolderPorts, type WorkPorts } from "../sync/send-work";
 import { putClaim } from "./claims-in-hub";
 import { claim } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
+import type { AfterMerge } from "../pr/after-merge";
+import { storeMergedPull } from "./merged-pull";
 import { STUB_ORIGIN, stubRunner } from "./stub-runner";
 
 // What happens to a copy when origin answers in an unusual way. The usual ones are played in tests/simulator/.
@@ -18,7 +20,7 @@ import { STUB_ORIGIN, stubRunner } from "./stub-runner";
 const ON = { spec: "alpha", phase: "1" }, FOLDER = "/trees/a", SESSION = "a";
 const copy = (sha: string): Copy => ({ ref: "refs/spec-saved/alpha/1/a", sha, made: "1", tree: sha, parents: "", leftOut: [] });
 
-function folder({ lost = [], ahead = 0 }: { lost?: string[]; ahead?: number } = {}) {
+function folder({ lost = [], ahead = 0, after = { kind: "starts again" } }: { lost?: string[]; ahead?: number; after?: AfterMerge } = {}) {
   const home = hubFolder(), hub = home.open(), project = valueOf(bookkeeping.rememberClone(hub, { commonDir: "/crm/.git", mainDir: "/crm", origin: STUB_ORIGIN }));
   putClaim(hub, project, claim({ ...ON, sessionId: SESSION, workspace: FOLDER }), { host: "mac", user: "anton" });
   valueOf(workHere(hub, { project, ...ON, session: SESSION, folder: FOLDER, person: "anton", host: "mac" }));
@@ -30,8 +32,8 @@ function folder({ lost = [], ahead = 0 }: { lost?: string[]; ahead?: number } = 
     told: () => valueOf(eventsAfter(hub, { hub: hub.id, seq: 0 })).events.filter(({ kind }) => kind === "saved-edits").map(({ text }) => text),
     async turn(edited: string[], save: (last: Copy | undefined) => CopyOutcome, forget: (sha: string) => Pushed = () => ({ kind: "pushed" })) {
       valueOf(change(hub, (db) => ({ ok: true, events: "bookkeeping", value: turnEnded(db, SESSION, "mac", now += 1_000) })));
-      const here: FolderPorts = { made: "1", look: () => ({ ok: true, value: { head: "h", branch: "feat/a", edited, ahead } }), whereabouts: () => ({ ok: true, value: { files: ["a.ts"], lost } }), push: () => ({ kind: "gone", reason: "the remote turned abcdef0 down (a rule)" }), save: ({ last }) => save(last) };
-      return sendWork({ hub, project, now: () => now, folder: () => here, forget: ({ sha }) => forget(sha), refresh: async () => undefined } satisfies WorkPorts, () => true);
+      const here: FolderPorts = { made: "1", look: () => ({ ok: true, value: { head: "h", branch: "feat/a", edited, ahead } }), whereabouts: () => ({ ok: true, value: { files: ["a.ts"], lost } }), contains: (tip, commit) => tip === "h" && commit === "merge", push: () => ({ kind: "gone", reason: "the remote turned abcdef0 down (a rule)" }), save: ({ last }) => save(last) };
+      return sendWork({ hub, project, now: () => now, folder: () => here, forget: ({ sha }) => forget(sha), refresh: async () => undefined, afterMerge: () => after } satisfies WorkPorts, () => true);
     },
   };
 }
@@ -68,16 +70,37 @@ test("commits that origin turns down are called safe only when the copy arrived"
   expect(other.told()).toContainEqual(expect.stringMatching(/don't go to feat\/a now.* safe on origin/));
 });
 
+test("the commit that was looked at goes to a merged branch once it has the merge", async () => {
+  for (const [merge, says] of [["another", /PR #7 of feat\/a is merged, .*Run `spec\.ts trees place alpha 1` here\. Your commits come along/], ["merge", /turned abcdef0 down/]] as const) {
+    const work = folder({ ahead: 1 });
+    using _ = work.home;
+    storeMergedPull(work.hub, work.project, "feat/a", merge);
+    await work.turn([], () => ({ kind: "nothing" }));
+    expect(work.told()).toEqual([expect.stringMatching(says)]);
+  }
+});
+
+test("nobody is told to place a phase again where that changes nothing", async () => {
+  for (const [after, says] of [[{ kind: "next crew branch" }, "until the crew goes on"], [{ kind: "elsewhere", branch: "feat/b" }, "goes on at feat/b"], [{ kind: "over" }, "is merged"]] satisfies [AfterMerge, string][]) {
+    const work = folder({ ahead: 1, after });
+    using _ = work.home;
+    storeMergedPull(work.hub, work.project, "feat/a", "another");
+    await work.turn([], () => ({ kind: "nothing" }));
+    expect(work.told()).toEqual([expect.stringContaining(says)]);
+    expect(work.told().join()).not.toContain("trees place");
+  }
+});
+
 test("a retake during refresh leaves the previous copy and the new person's pending work intact", async () => {
   const work = folder(), { hub, project } = work;
   using _ = work.home;
   const messages = new Map<string, string>(), refs = new Map<string, string>();
   const ports: WorkPorts = {
-    hub, project, now: () => 1000, forget: () => { throw Error("deleted a copy"); }, refresh: async () => undefined,
+    hub, project, now: () => 1000, forget: () => { throw Error("deleted a copy"); }, refresh: async () => undefined, afterMerge: () => ({ kind: "over" }),
     folder: () => ({
       made: "1", look: () => ({ ok: true, value: { head: "h", branch: "feat/a", edited: ["a.ts"], ahead: 1 } }),
       whereabouts: () => ({ ok: true, value: { files: ["a.ts"], lost: [] } }),
-      push: () => ({ kind: "pushed" }),
+      contains: () => false, push: () => ({ kind: "pushed" }),
       save({ by, last, after }) {
         const sha = String(messages.size + 1), ref = last?.ref ?? savedRef(ON, by, after);
         messages.set(sha, savedMessage(ON, { ...by, files: 1, commits: 0, leftOut: [] }));

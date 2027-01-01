@@ -5,6 +5,7 @@ import { shipsAloneIn } from "../docs/spec-branch-rules";
 import { shipment, unprovenShipped, type HeadEvidence } from "../delivery-history";
 import type { PhaseDoc } from "../docs/phase-doc";
 import { prDocPath } from "../kinds";
+import { specPrs } from "../spec-prs";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../state-source";
 import { isArchivedPr, readSpecPrDocs } from "../pr-sync";
 import { specBranchPlan, type SpecBranchIntent } from "./spec-branch";
@@ -13,10 +14,10 @@ import type { RecordView } from "../../record/view";
 
 // Lanes with work no PR has shipped: open phases, and phases finished after the merge.
 export function unfinishedGroups(plan: JoinedPlan, docs: readonly PrDoc[], evidence?: HeadEvidence) {
-  const groups = new Set<string>(), unknown = new Set<string>(), phases = new Set<string>();
+  const prs = specPrs(docs), groups = new Set<string>(), unknown = new Set<string>(), phases = new Set<string>();
   for (const phase of plan.phases) {
     if (!phase.code || phase.retired || !phase.pr) continue;
-    const credit = phaseDocDone(phase) ? shipment(phase, docs, evidence) : "owed";
+    const credit = phaseDocDone(phase) ? shipment(phase, prs, evidence) : "owed";
     if (credit === "shipped") continue;
     if (credit === "unknown") unknown.add(phase.pr);
     groups.add(phase.pr);
@@ -48,7 +49,9 @@ export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs:
       return { refused: "Expected a merged integration PR with unfinished named lanes." };
     const filed = plan.phases.filter(p => p.pr && groups.has(p.pr) && docs.some(d => d.group === p.pr && isArchivedPr(d) && d.branch !== prBranch(spec, d.group)));
     if (filed.length) return { refused: filed.map(p => "phase " + p.id + " has new work but is filed with a shipped PR. Give it a lane: phase set " + spec + " " + p.id + " --pr <group>").join("; ") };
-    const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt, evidence);
+    // The PR that this one goes on from was the last to end, so a tick after it is new for every lane.
+    const ended = specPrs(docs, new Map(endedAt ? docs.flatMap(({ number }) => number ? [[number, endedAt]] : []) : []));
+    const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, ended, evidence);
     const next = specBranchPlan(intent, { stays, branch: prior.branch, endsRelease: true })(view);
     if (!("ops" in next)) return next;
     for (const group of groups) {

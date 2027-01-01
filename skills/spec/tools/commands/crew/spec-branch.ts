@@ -1,5 +1,5 @@
 import { versionProblem, type WaitingStart } from "../../launch/document-starts";
-import { contains } from "../../crew/read-landed-work";
+import { contains } from "../../core/contains-commit";
 import { systemAsyncRunner } from "../../core/run";
 import { askedOrigin } from "../../crew/origin-branches";
 import { branchHistory, type BranchHistory } from "../../crew/branch-history";

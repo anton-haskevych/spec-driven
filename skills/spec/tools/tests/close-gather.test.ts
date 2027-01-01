@@ -45,11 +45,13 @@ function scope(extra: Partial<CloseScope> = {}): CloseScope {
 }
 
 // What the hub last saw of origin. `tips`: of the branches it has.
-interface Seen { pr?: Partial<PrRow> | "unknown"; tips?: Record<string, string>; leaves?: boolean }
+// `went on`: its PR is merged, and the folder has that merge.
+interface Seen { pr?: Partial<PrRow> | "unknown" | "went on"; tips?: Record<string, string>; leaves?: boolean }
 const TRACKED = "refs/remotes/origin/feat/x-pr-a";
 const origin = ({ pr, tips = { "feat/x-pr-a": TRACKED }, leaves = false }: Seen = {}): OriginSeen => ({
   readAt: Date.now(), leavesByItself: () => leaves, tipsOf: (branch) => tips[branch] === undefined ? [] : [tips[branch]],
-  prOf: () => pr === "unknown" ? { ok: false, reason: "it wasn't asked yet" } : { ok: true, value: pr && { number: 12, branch: "feat/x-pr-a", state: "OPEN", draft: false, url: "", base: "main", headRefOid: "h1", ...pr } },
+  mergedHeadOf: () => pr === "went on" || (typeof pr === "object" && pr.state === "MERGED") ? "h1" : undefined,
+  prOf: () => pr === "unknown" ? { ok: false, reason: "it wasn't asked yet" } : { ok: true, value: typeof pr === "object" ? { number: 12, branch: "feat/x-pr-a", state: "OPEN", draft: false, url: "", base: "main", headRefOid: "h1", ...pr } : undefined },
 });
 
 // The branch's two commits are on origin under its own name; a squash merge put them on main as one new commit.
@@ -102,6 +104,22 @@ describe("gatherCloseFacts", () => {
 
   test("a squash-merged PR whose remote branch is gone is main: its head says the commits landed", () => {
     expect(verdictOf(scripted(branchRepo), MERGED_PR)).toEqual({ kind: "main" });
+  });
+
+  test("a branch that went on after its PR asks only for finished code that waits for a PR", () => {
+    const went: Seen = { pr: "went on", tips: {} }, done = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "A", { done: true })]));
+    const shipped = (...ids: string[]) => ({ plan: planOf({ layout: done, shipped: new Set(ids) }) });
+    const withCode: Script = (command, argv) => command.startsWith("git log --no-merges") ? { stdout: "src/new.ts\0" } : branchRepo(command, argv);
+    const asked = (script: Script, extra: Partial<CloseScope>) => closeVerdict(gatherCloseFacts({ git: gitAt("/repo", scripted(script)), origin: { ok: true, value: origin(went) } }, scope(extra))).open.map(({ code }) => code);
+    const spec = { branch: "feat/x" };
+    expect({
+      "phases are open": asked(withCode, {}), "new code is finished": asked(withCode, shipped("1")), "everything shipped": asked(branchRepo, shipped("1", "2")),
+      "code that no phase names": asked(withCode, shipped("1", "2")), "documents on a branch without a group": asked(branchRepo, spec), "code there": asked(withCode, spec),
+    }).toEqual({
+      "phases are open": [], "new code is finished": ["pr-not-opened"], "everything shipped": [],
+      "code that no phase names": ["pr-not-opened"], "documents on a branch without a group": [], "code there": ["no-pr-group"],
+    });
+    expect(verdictOf(scripted(branchRepo), went, shipped("1", "2"))).toEqual({ kind: "branch", branch: "feat/x-pr-a" });
   });
 
   test("a branch origin doesn't have counts every commit", () => {

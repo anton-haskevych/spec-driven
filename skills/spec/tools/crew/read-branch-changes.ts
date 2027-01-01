@@ -1,6 +1,6 @@
 import { fullCommit } from "../core/commit";
 import { pinDefault } from "../publish/snapshot";
-import { contains } from "./read-landed-work";
+import { contains } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";

@@ -72,7 +72,7 @@ export function closeScope(projectDir: string, request: ScopeRequest, deps: Scop
 
 function scopePlan(projectDir: string, folder: SpecFolder, branch: string, runner: Runner, { plans, shown, readBoard }: ClosePlan, claims: () => Result<SessionClaims>): ScopePlan {
   const joined = plans.joined(folder.name), { phases, ...state } = plans.state(folder);
-  const layout = specLayout({ phases, ...state }, joined?.spec.specBranch), prs = plans.prs(folder.name);
+  const layout = specLayout({ phases, ...state }, joined?.spec.specBranch), prs = plans.specPrs(folder.name);
   const waiting = new Set(phasesToShip(phases, joined, prs)), lane = laneBranches(new Map([[folder.name, layout]]), plans.prs).get(branch);
   return {
     layout, readBoard,

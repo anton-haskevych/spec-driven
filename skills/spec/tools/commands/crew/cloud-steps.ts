@@ -40,6 +40,8 @@ interface Launching extends Pick<LaunchWorld, "toldTo" | "objection"> {
   mainFolder(worker: Worker): string | undefined;
   deps: CrewDeps;
   folder: CloudSteps["folder"];
+  // What the folder it got lacks.
+  lacks(worker: Worker): string | undefined;
 }
 
 export const RESTART_THEM = "Open sessions here with an older plugin can't use the board any more. Each has to be restarted and then load /spec again, because a resumed chat goes on with the old plugin until it does.";
@@ -91,12 +93,19 @@ function publishPhase({ crews, root, deps }: Pick<Launching, "crews" | "root" | 
   return { ok: true, value: { ...result.value, shared } };
 }
 
-export function cloudSteps({ crews, root, mainFolder, deps, folder, toldTo, objection }: Launching): CloudSteps {
+export function cloudSteps({ crews, root, mainFolder, deps, folder, lacks, toldTo, objection }: Launching): CloudSteps {
   const { hub } = crews;
   const prepared = new Map<string, Prepared>();
   const selected = new Map<string, StartFacts>();
   return {
-    folder, objection: worker => objection(worker, facts => selected.set(worker.id, facts)),
+    folder,
+    async objection(worker) {
+      const against = await objection(worker, facts => selected.set(worker.id, facts));
+      // A folder whose branch could not start again after its merge. The next tick tries it once more.
+      const closed = against === undefined && worker.cwd ? phaseBranchOf(crews, deps, worker, worker.cwd).closed("HEAD") : undefined;
+      const lacking = closed && lacks(worker);
+      return lacking ? { kind: "workspace", reason: lacking } : against ?? closed;
+    },
     async claim(worker) {
       // Asked as late as this: from here on an older plugin would take it for a worker that is gone.
       const stopped = bookkeeping.stopPluginsWithoutCloud(hub);

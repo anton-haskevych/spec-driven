@@ -1,4 +1,4 @@
-import { githubInstant } from "../pr/release-github";
+import { githubInstant } from "../pr/github-instant";
 import type { PrView } from "../pr/checks/types";
 import type { PrRow } from "../pr/checks/rollup";
 import { githubPrState, type PrObserved } from "./pr-sync";

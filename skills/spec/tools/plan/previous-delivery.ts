@@ -29,6 +29,8 @@ export function priorCut(git: Git, spec: string, tip: string, merged: PrDoc) {
 export interface DeliveryGap {
   spec: string;
   number: number;
+  // The shared one that was merged.
+  branch: string;
   groups: ReadonlySet<string>;
   phases: ReadonlySet<string>;
   verifiedLayout: boolean;
@@ -61,5 +63,5 @@ export function previousDelivery(git: Git, plans: PlanSource, spec: string): Pre
   }));
   if (!groups.size) return { previousCut: cut };
   const phases = new Set(plan.phases.filter(p => p.pr && groups.has(p.pr) && remaining.phases.has(p.id)).map(p => p.id));
-  return { previousCut: cut, gap: { spec, number: last.number, groups, phases, verifiedLayout: !!cut } };
+  return { previousCut: cut, gap: { spec, number: last.number, branch: last.branch, groups, phases, verifiedLayout: !!cut } };
 }

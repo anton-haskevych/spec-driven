@@ -3,23 +3,23 @@ import { hasBoardBanner } from "../plan/banner";
 import { optionalSpec } from "../core/spec-folders";
 import type { WorkKind } from "../core/work-kind";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import type { PrDoc } from "../plan/docs/pr-doc";
+import type { SpecPrs } from "../plan/spec-prs";
 import { phaseStage } from "../plan/phase-stage";
 import type { PlanSource } from "../plan/read-plans";
 import { coveredPhases, type CoveredPhase } from "./attention";
 
 import { phaseComplete } from "../plan/state-source";
 
-export function joinedCoverage(phase: PhaseDoc, docs: readonly PrDoc[] | undefined): CoveredPhase {
-  const stage = phaseStage(phase, docs, false);
+export function joinedCoverage(phase: PhaseDoc, prs: SpecPrs | undefined): CoveredPhase {
+  const stage = phaseStage(phase, prs, false);
   return { id: phase.id, stage, finished: phaseComplete(phase), ...(phase.retired && { retired: true }), work: phase.retired ? undefined : phaseWork(phase) };
 }
 
 function coverageOf(projectDir: string, plans: PlanSource, name: string): CoveredPhase[] {
   const joined = plans.joined(name);
   if (joined) {
-    const docs = plans.prs(name);
-    return joined.phases.map(phase => joinedCoverage(phase, docs));
+    const prs = plans.specPrs(name);
+    return joined.phases.map(phase => joinedCoverage(phase, prs));
   }
   const spec = optionalSpec(projectDir, name);
   if (!spec || typeof spec === "string") return [];

@@ -62,7 +62,7 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
   if (!checks) return "another observer or an unavailable release history";
   const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
     const check = checks.get(mergedSha);
-    return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha, endedAt: check.merged }] : [];
+    return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha }] : [];
   });
   if (seen.length) {
     const problem = await recordOlderMerges(record, ports.evidence, seen);

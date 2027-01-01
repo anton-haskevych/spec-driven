@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { PullRead } from "../pr/seen-pulls";
+import type { BranchPull } from "../pr/seen-pulls";
 import { pullOf, whyCommitsStay, type BranchSeen } from "../publish/branch-rules";
 import { LATE_MS, mustStay, whatToTell, type Looked, type Told } from "../sessions/saved-edits-rules";
 
@@ -45,10 +45,16 @@ test("a branch moves by itself unless it is main, somebody else's, in review, me
   expect([seen(pull("OPEN")), seen(pull("MERGED")), seen({ held: { what: "abcdef0 has .env, which looks like a secret by its name", wayOut: "Take it out" } })]).toMatchObject([{ reason: says("in review") }, { reason: says("is merged") }, { reason: says("abcdef0 has .env, which looks like a secret by its name. So feat/tags isn't pushed by itself. Take it out.") }]);
 });
 
-test("the open PR of a branch counts, else its newest one, and none that nobody read", () => {
-  const read = (number: number, state: "OPEN" | "MERGED" | "CLOSED", branch = "feat/tags"): [number, PullRead] => [number, { seenAt: 1, pull: { number, branch, state, draft: false, reviewIds: [], held: false } }];
-  const of = (...reads: [number, PullRead][]) => pullOf(new Map(reads), "feat/tags")?.number;
-  expect([of(read(3, "OPEN"), read(5, "CLOSED")), of(read(3, "MERGED"), read(5, "CLOSED")), of(read(9, "OPEN", "feat/other"), [11, "unread"]), of()]).toEqual([3, 5, undefined, undefined]);
+test("the PR that decides about a branch is the open one, else the merged one whose merge it lacks", () => {
+  const pr = (number: number, state: BranchPull["state"], rest: Partial<BranchPull> = {}): BranchPull => ({ number, state, draft: false, base: "main", ...(state === "MERGED" && { mergeCommit: `merge${number}` }), ...rest });
+  const of = (pulls: BranchPull[], { has = [], main = "main" }: { has?: string[]; main?: string | null } = {}) => pullOf(pulls, main ?? undefined, (merge) => has.includes(merge))?.number;
+  expect(of([])).toBeUndefined();
+  expect([of([pr(3, "OPEN"), pr(5, "MERGED")]), of([pr(3, "OPEN", { base: "feat/other" }), pr(5, "MERGED")])], "an open one, whatever its base").toEqual([3, 3]);
+  expect([of([pr(3, "MERGED"), pr(5, "CLOSED")]), of([pr(3, "MERGED"), pr(5, "CLOSED")], { has: ["merge3"] })], "a newer closed one doesn't hide a merge").toEqual([3, 5]);
+  expect(of([pr(3, "CLOSED"), pr(5, "MERGED")], { has: ["merge5"] }), "it has the merge").toBeUndefined();
+  expect([of([pr(3, "MERGED"), pr(5, "MERGED")], { has: ["merge3"] }), of([pr(3, "MERGED", { mergeCommit: undefined }), pr(5, "MERGED")], { has: ["merge5"] })], "only the newest merge").toEqual([5, undefined]);
+  expect([of([pr(3, "MERGED", { fork: true }), pr(5, "OPEN", { fork: true })]), of([pr(3, "MERGED", { base: "feat/other" })])], "a fork and another base").toEqual([undefined, undefined]);
+  expect([of([pr(3, "MERGED", { mergeCommit: undefined, base: undefined })]), of([pr(3, "MERGED")], { main: null })], "what nobody knows keeps it").toEqual([3, 3]);
 });
 
 test("a copy stays for every file that is nowhere else, unless its folder goes on and has some of it", () => {

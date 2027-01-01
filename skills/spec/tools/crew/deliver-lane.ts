@@ -55,10 +55,10 @@ function afterDocs(docs: Publication | undefined): Brought {
 // For a branch that is no lane: it has a PR of its own, or it never ships. Only its documents go to the default branch now.
 function publishDocsThenPush(folder: string, spec: string, at: PhaseBranch, deps: PhaseDeps): Brought {
   if (loadSettings(folder).docs !== "main") return DONE;
-  const why = at.closed();
+  const why = at.closed("HEAD");
   if (why) return waits(why);
   const git = gitAt(folder, deps.runner), docs = afterDocs(publishDocs(git, { defaultBranch: at.main, spec }, () => {
-    const reason = at.closed();
+    const reason = at.closed("HEAD");
     return reason ? { reason } : at.gate(at.branch, undefined);
   }));
   return docs.kind !== "done" || isAt(git, at.branch) ? docs : push(git, at);

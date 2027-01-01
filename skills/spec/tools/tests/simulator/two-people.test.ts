@@ -30,6 +30,7 @@ const step = fc.oneof(
   { weight: 1, arbitrary: fc.record({ does: fc.constant("loses its sender" as const), who }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constantFrom("forgets the board" as const, "rewrites the branch" as const), who }) },
   { weight: 6, arbitrary: fc.record({ does: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits" as const, "ends a turn" as const, "ends a turn" as const, "ends a turn" as const, "merges" as const, "commits a key" as const), who }) },
+  { weight: 2, arbitrary: fc.record({ does: fc.constant("starts again" as const), who }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constantFrom("loses its folder" as const, "throws its edits away" as const), who }) },
   { weight: 2, arbitrary: fc.record({ does: fc.constant("work trouble" as const), lost: fc.boolean() }) },
   { weight: 1, arbitrary: fc.record({ does: fc.constant("PR" as const), state: fc.constantFrom("draft" as const, "in review" as const, "merged" as const, undefined) }) },
@@ -61,6 +62,7 @@ async function play(world: TwoPeople, step: Step) {
     case "throws its edits away": return world.computers[step.who.on].folders.throwAway(step.who.id);
     case "commits": case "commits a key": return world.computers[step.who.on].folders.commit(step.who.id, step.does === "commits a key");
     case "merges": return world.computers[step.who.on].folders.merge(step.who.id);
+    case "starts again": return world.computers[step.who.on].folders.startAgain(step.who.id);
     case "ends a turn": return world.computers[step.who.on].endTurn(step.who.id);
     case "work trouble": return void (world.origin.trouble.work = step.lost ? "lost" : "dies");
     case "PR": return world.openPr(step.state);
@@ -141,6 +143,7 @@ const inFolder = fc.oneof(
   { weight: 8, arbitrary: fc.constantFrom("edits" as const, "edits another file" as const, "commits one file" as const, "commits" as const, "commits a key" as const, "throws its edits away" as const, "loses its folder" as const) },
   { weight: 7, arbitrary: fc.constantFrom("ends a turn" as const, "all go on" as const) },
   { weight: 2, arbitrary: fc.constantFrom("work trouble" as const, "line" as const, "goes on" as const) },
+  { weight: 3, arbitrary: fc.constantFrom("its PR is merged" as const, "starts again" as const, "starts again" as const) },
 );
 
 test("whatever becomes of a folder, edits that were copied stay on origin until they are committed", async () => {
@@ -149,7 +152,7 @@ test("whatever becomes of a folder, edits that were copied stay on origin until 
     await world.take(ANTON, ALPHA, false);
     if (inReview) world.openPr("in review");
     for (const does of steps) {
-      await play(world, does === "work trouble" ? { does, lost } : does === "all go on" ? { does } : does === "goes on" ? { does, which: 0 } : { does, who: ANTON });
+      await play(world, does === "work trouble" ? { does, lost } : does === "all go on" ? { does } : does === "its PR is merged" ? { does: "PR", state: "merged" } : does === "goes on" ? { does, which: 0 } : { does, who: ANTON });
       expect(wrongNow(world)).toEqual([]);
     }
     expect(await calmDown(world)).toEqual([]);
@@ -270,6 +273,32 @@ test("commits go to their branch and edits to a copy, a PR in review gets neithe
   // Whoever sends next deletes it.
   await takeAndSend(world, other, BETA, false);
   expect([there(), wrongNow(world)]).toEqual([[3, []], []]);
+});
+
+test("a merged branch starts again, and what comes after goes to it and into a second PR", async () => {
+  const world = await started(), { origin, computers: [mac] } = world, { folders } = mac, mine = () => folders.of(ANTON.id).commits;
+  const turn = async (...does: ("commit" | "start again")[]) => {
+    world.pass(200_000);
+    await mac.look();
+    for (const each of does) if (each === "commit") folders.commit(ANTON.id, false); else folders.startAgain(ANTON.id);
+    mac.endTurn(ANTON.id);
+    await world.letRun();
+    return origin.branches.get("feat/alpha")!.length;
+  };
+  await world.take(ANTON, ALPHA, false);
+  expect(await turn("commit")).toBe(1);
+  world.openPr("merged");
+  expect(await turn("commit"), "it waits").toBe(1);
+  world.openPr("draft");
+  expect(origin.pulls.map(({ number }) => number), "a second PR would carry nothing that main lacks").toEqual([7]);
+  expect(await turn("start again")).toBe(4);
+  expect([origin.branches.get("feat/alpha"), origin.copies.size]).toEqual([mine(), 0]);
+  world.openPr("draft");
+  expect([await turn("start again", "commit"), origin.pulls.map(({ number, state }) => [number, state])]).toEqual([5, [[7, "MERGED"], [8, "OPEN"]]]);
+  world.openPr("merged");
+  expect(await turn("commit"), "it waits for the second merge").toBe(5);
+  expect(await turn("start again")).toBe(8);
+  expect(await calmDown(world)).toEqual([]);
 });
 
 test("a copy outlives its folder and edits that were thrown away, and goes once its work is committed", async () => {
@@ -477,7 +506,11 @@ async function calmDown(world: TwoPeople): Promise<string[]> {
   world.pass(200_000);
   await look(world);
   problems.push(...computers.flatMap(({ folders, hub }) => notSent(origin, folders, hub, world.project)));
-  for (const { id, on } of SESSIONS) computers[on].endTurn(id);
+  // Whoever is on a merged branch places the phase again. Then nothing holds its commits back.
+  for (const { id, on } of SESSIONS) {
+    computers[on].folders.startAgain(id);
+    computers[on].endTurn(id);
+  }
   await world.letRun();
   await look(world);
   return [...problems, ...leftOn(world).flatMap(({ unsent }) => unsent.map(({ command, problem }) => `a ${command} never leaves: ${problem}`)), ...wrongAtTheEnd(world),

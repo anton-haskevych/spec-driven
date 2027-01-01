@@ -3,10 +3,10 @@ import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
 import { priorCut } from "../../plan/previous-delivery";
 import { recordPortsOf } from "../../sync/write-ports";
-import { contains } from "../../crew/read-landed-work";
+import { contains } from "../../core/contains-commit";
+import { joinHistories } from "../../core/merge-commits";
 import { defaultBranch } from "../../sync/default-branch";
 import { type CrewDeps } from "../../crew/deps";
-import { joinRelease } from "../../crew/join-release";
 import { listedTips } from "../../crew/listed-branches";
 import { keptWorkLines, readKeptWork } from "../../crew/kept-work";
 import { whileRunning, type ReleasingCrew } from "./releasing-crew";
@@ -137,7 +137,7 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   const transition = { observed: prObservedOf(pr.value), previous: cut.cutFrom };
   // The lanes start over below. What this merge shipped has to be on its phases before that.
   const evidence = gitMergeEvidence(git, branch, true);
-  const prove = mergeProofPlan([{ spec, number: last.number, ...(pr.value.closedAt && { endedAt: pr.value.closedAt }) }], evidence);
+  const prove = mergeProofPlan([{ spec, number: last.number }], evidence);
   const proof = failureOf(await writeRecord(port, view => unchangedDelivery(view, before.plan, before.docs)
     ? prove(view) : { refused: "The spec changed. Check current work before continuing." }, { validate: validateRecordDoc, maxOps: PLAN_OPS }));
   if (proof) return held(`crew continue: the merge of #${last.number} is not on its phases yet: ${proof}. Run it again`);
@@ -154,7 +154,9 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   const open = lists.value.open.find(row => !row || typeof row !== "object" || !("headRefName" in row) || typeof row.headRefName !== "string"
     || [last.branch, ...lanes].includes(row.headRefName));
   if (open) return held("crew continue: an open PR still uses " + (isRecord(open) ? stringField(open, "headRefName") : "a delivery branch") + ". Merge or close it first");
-  const from = joinRelease(git, base.value.tip, { spec, number: last.number, head: pr.value.headRefOid }, evidence);
+  const head = pr.value.headRefOid;
+  if (evidence.inHead(head, { number: last.number, head }) !== "yes") return held(`crew continue: cannot fetch what PR #${last.number} shipped (${head.slice(0, 7)}). Run it again`);
+  const from = joinHistories(git, base.value.tip, head, `Continue ${spec} after PR #${last.number}`);
   if (!from.ok) return held("crew continue: " + from.reason);
   const intent = { spec, shipAlone: cut.shipAlone, isolated: true as const, cutFrom: from.value, cutAt: deps.now().toISOString() };
   const atomic = continuationPort(port, git, deliveryBranch(spec, intent), from.value, crew);

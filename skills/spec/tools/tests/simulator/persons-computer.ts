@@ -107,7 +107,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
         sendClaims: (goesOn) => sendClaims({ hub, project, remote, now, mayKeep }, goesOn),
         send: goesOn => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history,
           bring: (change, view) => bringTickCommit(hub, project, change, (commit) => bring(commit, view)), bringOlder: async () => new Map(), refresh }, goesOn),
-        sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports }, goesOn),
+        sendWork: (goesOn) => sendWork({ hub, project, now, refresh, ...folders.ports, afterMerge: () => ({ kind: "starts again" }) }, goesOn),
         giveBack: (goesOn) => giveBack({ hub, project, remote, now, by: self.id, isOnOrigin: (_, sha) => folders.all.some(({ pushed }) => pushed.has(sha)), endSession: async () => undefined }, goesOn),
         settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
     }, (died) => {

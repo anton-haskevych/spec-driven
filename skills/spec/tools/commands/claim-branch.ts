@@ -1,24 +1,35 @@
+import { provenIn } from "../core/contains-commit";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import type { Hub } from "../hub/open";
 import { knownDefaultBranch } from "../mainline/default-branch";
 import { pushGateOn } from "../plan/push-hold";
-import { seenPulls } from "../pr/seen-pulls";
+import type { AfterMerge } from "../pr/after-merge";
+import { pullsOfBranch } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";
 import type { RecordView } from "../record/view";
 
 // Commits go to origin by themselves, once a turn ended (sync/send-work.ts). Whoever takes a phase hears here when those of
 // this branch won't.
-export function aboutTheBranch(projectDir: string, runner: Runner, line: string, { hub, project, view }: { hub: Hub; project: string; view: RecordView | undefined }): string {
+export function aboutTheBranch(projectDir: string, runner: Runner, line: string, { hub, project, view, afterMerge }: { hub: Hub; project: string; view: RecordView | undefined; afterMerge(branch: string): AfterMerge }): string {
   const git = gitAt(projectDir, runner);
   const base = knownDefaultBranch(git), branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (!base || !branch.ok || !branch.value || branch.value === base) return line;
   pushToItself(git, branch.value);
-  const pulls = seenPulls(hub, project), pull = pulls.ok ? pullOf(pulls.value, branch.value) : undefined;
-  if (pull?.state === "MERGED") return `${line}\nclaim: PR #${pull.number} of ${branch.value} is merged. Don't commit here: place the phase again, or tell the user when it has no other branch`;
+  const pulls = pullsOfBranch(hub, project, branch.value), pull = pulls.ok ? pullOf(pulls.value, base, (merge) => provenIn(git, "HEAD", merge)) : undefined;
+  if (pull?.state === "MERGED") return `${line}\nclaim: PR #${pull.number} of ${branch.value} is merged. ${onwardFrom(afterMerge(branch.value), base)}`;
   if (pull?.state === "OPEN" && !pull.draft) return `${line}\nclaim: PR #${pull.number} of ${branch.value} is in review, so commits don't go there by themselves. Run spec.ts push once, when the work is finished`;
   const hold = view && pushGateOn(view)(branch.value);
   return hold && !hold.movedTo ? [line, ...strayCommits(git, branch.value)].join("\n") : line;
+}
+
+function onwardFrom(after: AfterMerge, base: string): string {
+  switch (after.kind) {
+    case "starts again": return `Place the phase again before you go on. The branch starts again from ${base}, and your commits come along`;
+    case "next crew branch": return "Don't commit here: the crew goes on with its next branch";
+    case "elsewhere": return `Don't commit here: this work goes on at ${after.branch}`;
+    case "over": return "Don't commit here";
+  }
 }
 
 // A new branch can still follow main, and a bare `git push` in this folder would go there.

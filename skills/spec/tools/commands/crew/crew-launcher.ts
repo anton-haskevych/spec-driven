@@ -7,7 +7,7 @@ import type { CrewDeps } from "../../crew/deps";
 import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/launch-ports";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { type Worker } from "../../crew/rules/crews";
-import type { PlaceFn } from "../../launch/place-for-launch";
+import { staleLine, type PlaceFn } from "../../launch/place-for-launch";
 import { guardedWrite } from "../../runtime/write-guard";
 import { placeTree } from "../../trees/place";
 import { placeDepsFor } from "../../trees/place-system";
@@ -25,7 +25,7 @@ export function crewLauncher(crews: ProjectCrews, root: string, deps: CrewDeps, 
     return reason ?? (pendingDocumentWork(crews.hub.db, crews.project, worker.spec) ? "waiting for publication" : undefined);
   } };
   const starts = launchPorts({ deps, store, ...checked, placeTree: guardedPlace(root, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs") });
-  const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: asked.folderOf, deps, folder: starts.folder, ...checked }), asked.now);
+  const inCloud = cloudLaunch(cloudSteps({ crews, root, mainFolder: asked.folderOf, deps, folder: starts.folder, lacks: (worker) => staleLine(starts.placementOf(worker)), ...checked }), asked.now);
   return Object.assign(asked, starts, {
     reconcile: (worker: Worker) => reconcileLaunch(crews.hub, root, deps, worker),
     place: (worker: Worker) => (worker.cloud ? inCloud : starts).place(worker),

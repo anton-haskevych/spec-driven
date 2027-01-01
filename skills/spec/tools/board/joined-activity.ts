@@ -1,5 +1,7 @@
 import { phaseStage } from "../plan/phase-stage";
-import { prGroupOf, type PrDoc } from "../plan/docs/pr-doc";
+import { prGroupOf } from "../plan/docs/pr-doc";
+import { taskBranch } from "../plan/docs/task-evidence";
+import type { SpecPrs } from "../plan/spec-prs";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { uncoveredTasks } from "../plan/delivery-history";
 import type { Task } from "../plan/docs/phase-doc";
@@ -13,23 +15,21 @@ export interface BranchTree {
   branch?: string;
 }
 
-const ON_BRANCH = /\bon origin\/(\S+)/;
-
 // A joined spec has one copy, so its trees' boxes say nothing: its phase stage does. A task closed
 // `on origin/<branch>` puts its phase in progress in the tree on that branch; join's evidence (a bare sha)
 // names no tree. A built phase stays in flight, in its PR group's tree, until its PR merges; one finished
 // before the join (no PR document, or none opened and no pushed task) is history, not work in flight.
 // A lane's PR is the final PR, so a built lane phase never asks for its own while spec-branch mode is on.
-export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly BranchTree[], prDocs: (spec: string) => readonly PrDoc[] | undefined = () => undefined, defaultBranch?: string): Map<string, PhaseActivity> {
+export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly BranchTree[], prsOf: (spec: string) => SpecPrs | undefined = () => undefined, defaultBranch?: string): Map<string, PhaseActivity> {
   const pathOf = new Map(trees.flatMap((tree) => (tree.branch ? [[tree.branch, tree.path] as const] : [])));
   const activity = new Map<string, PhaseActivity>();
   for (const { spec, phases } of plans) {
-    const docs = prDocs(spec.name);
+    const prs = prsOf(spec.name);
     for (const phase of phases) {
       if (phase.retired) continue;
       const group = prGroupOf(phase);
-      const pr = docs?.find((doc) => doc.group === group);
-      const stage = phaseStage(phase, docs, false);
+      const pr = prs?.docs.find((doc) => doc.group === group);
+      const stage = phaseStage(phase, prs, false);
       const key = rowKey({ spec: spec.name, phase: phase.id });
       if (stage === "doing") {
         const paths = treesOfTasks(uncoveredTasks(phase), pathOf);
@@ -52,14 +52,14 @@ export function shownPrGroup(group: string): string | undefined {
 function pushedOnABranch(tasks: readonly Task[], defaultBranch?: string): boolean {
   // A task recorded on the default branch has no outstanding feature PR.
   return tasks.some(task => {
-    const branch = ON_BRANCH.exec(task.evidence ?? "")?.[1];
+    const branch = taskBranch(task);
     return branch && branch !== defaultBranch;
   });
 }
 
 function treesOfTasks(tasks: readonly Task[], pathOf: ReadonlyMap<string, string>): string[] {
   const paths = tasks.flatMap((task) => {
-    const branch = task.done ? ON_BRANCH.exec(task.evidence ?? "")?.[1] : undefined;
+    const branch = task.done ? taskBranch(task) : undefined;
     const path = branch === undefined ? undefined : pathOf.get(branch);
     return path === undefined ? [] : [path];
   });

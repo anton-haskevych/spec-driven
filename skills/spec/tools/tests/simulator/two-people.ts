@@ -48,9 +48,11 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     newsBefore: new Map(hubs.map((hub) => [hub, valueOf(newestEvent(hub))])),
     // The one of the branch that two people share.
     openPr(state: "draft" | "in review" | "merged" | undefined) {
-      // One that is merged stays merged.
-      if (origin.pulls.some((pull) => pull.state === "MERGED")) return;
-      origin.pulls = state ? [{ number: 7, headRefName: "feat/alpha", state: state === "merged" ? "MERGED" : "OPEN", isDraft: state === "draft" }] : [];
+      // One that is merged stays merged. The next one needs a branch that has that merge.
+      const merged = origin.pulls.filter((pull) => pull.state === "MERGED"), last = merged.at(-1), number = (last?.number ?? 6) + 1;
+      if (last?.mergeCommit && !origin.branches.get("feat/alpha")?.includes(last.mergeCommit.oid)) return;
+      const next = { number, headRefName: "feat/alpha", baseRefName: "main", isDraft: state === "draft" };
+      origin.pulls = [...merged, ...(state === "merged" ? [{ ...next, state: "MERGED" as const, mergeCommit: { oid: `merge${number}` } }] : state ? [{ ...next, state: "OPEN" as const }] : [])];
     },
     async take(who: Session, phase: Phase, takeOver: boolean) {
       if (!isBusy(who)) await computers[who.on].take(who.id, phase, takeOver, told.takes(who.id, phase));

@@ -1,6 +1,6 @@
 import { fullCommit } from "../core/commit";
 import { branchOrEmpty, headCommit, type Git } from "../core/git";
-import { contains } from "./read-landed-work";
+import { contains } from "../core/contains-commit";
 import type { StartFacts } from "./start-evidence";
 
 export function missingCode(git: Git, head: string, { producers }: StartFacts) {

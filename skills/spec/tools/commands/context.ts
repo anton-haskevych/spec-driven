@@ -161,7 +161,7 @@ async function specPack(projectDir: string, request: ContextRequest, { name, inf
   if (mode === "babysit") {
     const plan = plans.joined(found.spec.name);
     return block(babysitPack({ state: found, doctor, settings, layout: specLayout(found, plan?.spec.specBranch), plan,
-      prs: plans.prs(found.spec.name), sentWithHold: deps.sentWithHold, onWorkflow: deps.onWorkflow }, request.hint));
+      prs: plans.specPrs(found.spec.name), sentWithHold: deps.sentWithHold, onWorkflow: deps.onWorkflow }, request.hint));
   }
   const heldHere = await deps.readHeld(projectDir);
   if ("ok" in heldHere) return `context: ${heldHere.reason}`;

@@ -9,6 +9,9 @@ import type { Pin } from "../publish/snapshot";
 import { followBase } from "../trees/freshness";
 import { newerPlugin } from "./newer-plugin";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { storeMergedPull } from "./merged-pull";
+import { tellHub } from "../workspaces/clone-hub";
+import { gitAt } from "../core/git";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place (real git)", () => {
@@ -104,6 +107,94 @@ describe("trees place (real git)", () => {
     const parsed = JSON.parse(await treesCommand(repo.dir, ["place", "a", "3", "--json"], deps()));
     expect(parsed.placement).toMatchObject({ kind: "added", branch: "feat/a-pr-b", how: "created", path: join(home, "claude-worktrees", "work", "a-pr-b") });
     expect(await treesCommand(repo.dir, ["place", "a", "9"], deps())).toBe("trees: phase 9 is not in a");
+  });
+
+  describe("a folder whose PR was squashed into main", () => {
+    const branch = "feat/a-pr-b", folder = () => join(home, "claude-worktrees", "work", "a-pr-b");
+    const git = (...args: string[]) => isolatedRunner.run(["git", ...args], { cwd: folder() }).stdout.trim();
+    const place = (...more: string[]) => treesCommand(repo.dir, ["place", "a", "3", ...more], deps());
+    const commit = (path: string, text: string) => {
+      writeFileSync(join(folder(), path), text);
+      git("add", path);
+      git("commit", "-q", "-m", path + " " + text);
+      return git("rev-parse", "HEAD");
+    };
+    const read = (path: string) => existsSync(join(folder(), path)) ? readFileSync(join(folder(), path), "utf8") : undefined;
+    let first: string, shipped: string;
+    // The last commit of the PR is somebody else's. Since the merge main changed a line of it and deleted one of its files.
+    beforeAll(async () => {
+      await place();
+      first = commit("code.ts", "first\n");
+      git("push", "-q", "origin", branch);
+      const other = repo.clone("reviewer");
+      other.git("checkout", "-q", branch);
+      other.write("dropped.ts", "dropped\n");
+      other.commitAll("second");
+      other.git("push", "-q", "origin", `HEAD:${branch}`, "HEAD:refs/pull/7/head");
+      shipped = other.git("rev-parse", "HEAD");
+      other.git("checkout", "-q", "main");
+      other.git("merge", "-q", "--squash", branch);
+      other.commitAll("squashed (#7)");
+      const merge = other.git("rev-parse", "HEAD");
+      other.write("code.ts", "changed on main\n");
+      rmSync(join(other.dir, "dropped.ts"));
+      other.commitAll("main went on");
+      other.git("push", "-q", "origin", "main");
+      repo.git("pull", "-q", "origin", "main");
+      tellHub(gitAt(repo.dir, isolatedRunner), (hub, project) => storeMergedPull(hub, project, branch, merge, shipped));
+    });
+    afterAll(() => {
+      repo.git("worktree", "remove", "--force", folder());
+      repo.git("branch", "-q", "-D", branch);
+      repo.git("push", "-q", "origin", "--delete", branch);
+    });
+    const at = (commit: string) => {
+      if (commit === shipped) git("fetch", "-q", "origin", branch);
+      git("reset", "-q", "--hard", commit);
+      git("clean", "-q", "-f");
+    };
+
+    test("starts again from main when origin deleted the branch and its folder is gone, with what somebody else shipped", async () => {
+      at(first);
+      repo.git("push", "-q", "origin", "--delete", branch);
+      repo.git("worktree", "remove", "--force", folder());
+      try {
+        expect(await place()).toContain(`Tree: ${folder()} · ${branch} · new tree on the existing local branch · starts again from main after PR #7`);
+        expect([git("diff", "--name-only", "origin/main", "HEAD"), git("merge-base", "--is-ancestor", shipped, "HEAD") === "" && git("rev-parse", "HEAD^1")]).toEqual(["", first]);
+      } finally { repo.git("--git-dir", repo.origin, "update-ref", `refs/heads/${branch}`, shipped); }
+    });
+
+    test("starts again from main and keeps every later commit, once", async () => {
+      at(shipped);
+      const later = commit("later.ts", "later\n");
+      expect(await place()).toBe(`Tree: ${folder()} · ${branch} · existing · starts again from main after PR #7, with the later commit`);
+      expect([read("code.ts"), read("later.ts"), read("dropped.ts")]).toEqual(["changed on main\n", "later\n", undefined]);
+      // The next PR shows one file, and the session's own commits stay the first line of history.
+      expect([git("rev-parse", "HEAD^1"), git("diff", "--name-only", "origin/main", "HEAD"), git("status", "--porcelain")]).toEqual([later, "later.ts", ""]);
+      expect(git("rev-list", "HEAD").split("\n")).toEqual(expect.arrayContaining([first, shipped, later]));
+      const restarted = git("rev-parse", "HEAD");
+      expect(await place()).toBe(`Tree: ${folder()} · ${branch} · existing`);
+      expect(git("rev-parse", "HEAD")).toBe(restarted);
+    });
+
+    test("stays as it is when later commits clash with main, until somebody runs the command of that line", async () => {
+      at(shipped);
+      const later = commit("code.ts", "changed here\n"), said = await place();
+      expect(said).toMatch(/Not up to date: PR #7 is merged, and later commits here clash with main in code\.ts\. Claim the phase, then run git merge [0-9a-f]{40} here and settle them before any other change\.$/);
+      expect([git("rev-parse", "HEAD"), git("status", "--porcelain"), read("code.ts")]).toEqual([later, "", "changed here\n"]);
+      git("merge", "-q", said.match(/git merge ([0-9a-f]+)/)![1]!);
+      expect(git("status", "--porcelain")).toContain("UU code.ts");
+      commit("code.ts", "settled\n");
+      expect(await place()).toBe(`Tree: ${folder()} · ${branch} · existing`);
+      expect([read("code.ts"), read("dropped.ts")]).toEqual(["settled\n", undefined]);
+    });
+
+    test("stays as it is with unsaved edits", async () => {
+      at(shipped);
+      writeFileSync(join(folder(), "code.ts"), "not committed\n");
+      expect(await place()).toContain("Not up to date: PR #7 is merged, and this folder has unsaved edits. Claim the phase, look at them, commit what belongs to this work and place the phase again. They come along.");
+      expect([git("rev-parse", "HEAD"), read("code.ts")]).toEqual([shipped, "not committed\n"]);
+    });
   });
 
   describe("a folder that is behind its published branch", () => {

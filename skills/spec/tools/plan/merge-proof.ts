@@ -1,3 +1,6 @@
+import { ownCommitPaths } from "../workspaces/changes";
+import { isSpecDocPath } from "../core/spec-folders";
+import { contains } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
@@ -7,8 +10,10 @@ import { waitDetail } from "../core/wait-reasons";
 import { resolvePhaseRef } from "../ready/refs";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
-import { mergeProofs, type MergeEvidence } from "./delivery-history";
-import type { PrDoc } from "./docs/pr-doc";
+import { mergeProofs, shipment, type MergeEvidence } from "./delivery-history";
+import type { PhaseDoc } from "./docs/phase-doc";
+import { prGroupOf, type PrDoc } from "./docs/pr-doc";
+import { NO_PRS, type SpecPrs } from "./spec-prs";
 import { phaseDocPath } from "./kinds";
 import { awaitsRelease, protectTracking, tracksReleases } from "./live-candidates";
 import { docsAfterMerge, readSpecPrDocs } from "./pr-sync";
@@ -19,8 +24,6 @@ export interface MergedPr {
   number: number;
   head?: string;
   mergedSha?: string;
-  // Exact, unlike the day on the PR document.
-  endedAt?: string;
 }
 
 // Planned at the tip, from the PR document as it is there: whoever recorded the merge, and with which version.
@@ -42,9 +45,9 @@ export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvide
   };
 }
 
-function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, head, mergedSha, endedAt }: MergedPr, evidence: MergeEvidence) {
+function proofsOf(plan: JoinedPlan, docs: readonly PrDoc[], { number, head, mergedSha }: MergedPr, evidence: MergeEvidence) {
   if (mergedSha && !tracksReleases(plan)) return [];
-  return docs.filter(doc => doc.number === number && (!mergedSha || (doc.headRefOid === head && doc.mergedSha === mergedSha))).flatMap((doc) => mergeProofs(plan.phases, docs, doc, evidence, endedAt));
+  return docs.filter(doc => doc.number === number && (!mergedSha || (doc.headRefOid === head && doc.mergedSha === mergedSha))).flatMap((doc) => mergeProofs(plan.phases, docs, doc, evidence));
 }
 
 interface MergeWait {
@@ -68,7 +71,7 @@ export interface MergeWorld {
   states: ReadonlyMap<string, SpecState>;
   nodes: ReadonlyMap<string, SpecNode>;
   joined(spec: string): JoinedPlan | undefined;
-  prs(spec: string): readonly PrDoc[] | undefined;
+  specPrs(spec: string): SpecPrs | undefined;
 }
 
 export interface OwedMerge extends MergedPr {
@@ -77,26 +80,31 @@ export interface OwedMerge extends MergedPr {
 }
 
 // Merged PRs with proof that isn't on their phases yet. An older plugin records the merge alone and a write can fail, so
-// this asks again on every read. A finished spec nobody waits for is left as it is, unless its PR saved what it carried.
-export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number, doc: PrDoc) => string | undefined): OwedMerge[] {
+// this asks again on every read. A finished spec nobody waits for is left as it is, unless its PR saved what it carried or a late
+// tick makes work look new.
+export function owedMerges({ states, nodes, joined, specPrs }: MergeWorld, evidence: MergeEvidence): OwedMerge[] {
   const waited = new Set([...states.values()].flatMap((state) => mergeWaits(state, nodes)).map(({ spec }) => spec));
   return [...new Set([...states.keys(), ...waited])].flatMap((spec) => {
     const plan = joined(spec);
     if (!plan) return [];
-    const docs = docsAfterMerge(plan.spec, prs(spec) ?? []);
-    const open = waited.has(spec) || (tracksReleases(plan) && plan.phases.some(awaitsRelease)) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
+    const prs = specPrs(spec) ?? NO_PRS, docs = docsAfterMerge(plan.spec, prs.docs);
+    const open = waited.has(spec) || (tracksReleases(plan) && plan.phases.some(awaitsRelease)) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase)) || plan.phases.some((phase) => looksNew(phase, { ...prs, docs }));
     return docs.filter((doc) => open || doc.delivery).flatMap((doc) => {
       if (doc.number === undefined) return [];
-      const ended = endedAt(doc.number, doc);
-      const phases = mergeProofs(plan.phases, docs, doc, evidence, ended).map((proof) => proof.phase);
-      return phases.length ? [{ spec, number: doc.number, phases, ...(ended ? { endedAt: ended } : {}) }] : [];
+      const phases = mergeProofs(plan.phases, docs, doc, evidence).map((proof) => proof.phase);
+      return phases.length ? [{ spec, number: doc.number, phases }] : [];
     });
   });
 }
 
+// Only the proof can say that this work was in the PR after all.
+function looksNew(phase: PhaseDoc, prs: SpecPrs): boolean {
+  return phase.code && !phase.retired && prs.docs.some(({ group, state }) => group === prGroupOf(phase) && state === "merged") && shipment(phase, prs) === "owed";
+}
+
 function containment(git: Git, sha: string, tip: string) {
-  const { code } = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", sha, tip]);
-  return code === 0 ? "yes" : code === 1 ? "no" : "unknown";
+  const isThere = contains(git, tip, sha);
+  return isThere === "unknown" ? isThere : isThere ? "yes" : "no";
 }
 
 export function localHeads(git: Git): Pick<MergeEvidence, "inHead"> {
@@ -122,6 +130,11 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
     inHead(sha, { number, head }) {
       const known = containment(git, sha, head);
       return known === "unknown" && containment(git, head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? containment(git, sha, head) : known;
+    },
+    addsNoCode(sha, { head }) {
+      if (containment(git, head, sha) !== "yes") return false;
+      const own = ownCommitPaths(git, sha, [head, `refs/remotes/origin/${branch}`]);
+      return own.ok && own.value.every(isSpecDocPath);
     },
   };
 }

@@ -137,7 +137,7 @@ export const COMMANDS: Record<string, Command> = {
   owner: { needs: "hub", usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
   "spec-status": { needs: "hub", usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
   launch: { needs: "fresh", usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
-  trees: { needs: "none", usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
+  trees: { needs: "none", usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd, hasClaimed: assignment.hasClaimed }) }) },
   // Taking a plan off the board, or its text off main, goes by what origin says now.
   record: { needs: (args) => args.includes("--unjoin") ? "fresh" : args[0] === "export" ? "hub" : "none", usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
   join: { needs: (args) => args.includes("--tidy") ? "fresh" : "hub", usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },

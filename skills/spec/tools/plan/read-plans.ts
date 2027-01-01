@@ -18,6 +18,9 @@ import { withUnsent } from "../record/with-unsent";
 import { planning } from "./intents";
 import { aboutOf } from "../questions/question-doc";
 import { questionsFolder, specDocPath } from "./kinds";
+import { mergeTimes } from "../pr/seen-pulls";
+import { fromHub } from "../workspaces/clone-hub";
+import { specPrs, type SpecPrs } from "./spec-prs";
 import { completePlan, joinedPhaseMarks, readJoinedPlan, stateSourceFor, type JoinedPlan, type SpecSource } from "./state-source";
 
 export interface PlanSource {
@@ -31,6 +34,9 @@ export interface PlanSource {
   joined(spec: string): JoinedPlan | undefined;
   // A spec's PR documents once it is on layout 2; before that its PR lines are in pr-opening.md.
   prs(spec: string): PrDoc[] | undefined;
+  // The same with the time of each merge, for whoever tells new work from shipped work. `observed`: documents to go by instead of
+  // the board's.
+  specPrs(spec: string, observed?: readonly PrDoc[]): SpecPrs | undefined;
   record: RecordRead;
   // Changes of this computer that the remote doesn't have yet. Reads show them.
   pending: number;
@@ -78,16 +84,25 @@ export interface PlanReadDeps extends Seamed {
   runner: Runner;
 }
 
-export function readPlans(port: RecordReadPort | undefined, options: RecordReadOptions): PlanSource {
+export function readPlans(port: RecordReadPort | undefined, options: RecordReadOptions, mergedAt: MergeTimes): PlanSource {
   if (!port) return FILES_ONLY;
   const read = readRecord(port, options);
-  if (read.kind !== "read" || !read.unsent?.length) return planSourceOf(read);
+  if (read.kind !== "read" || !read.unsent?.length) return planSourceOf(read, 0, mergedAt);
   const applied: (typeof read.unsent)[number][] = [];
   const view = withUnsent(read.view, read.unsent, planning.planners, planning.validate, (change) => applied.push(change));
-  return { ...planSourceOf({ ...read, view, unsent: applied }, read.unsent.length), published: planSourceOf(read) };
+  return { ...planSourceOf({ ...read, view, unsent: applied }, read.unsent.length, mergedAt), published: planSourceOf(read, 0, mergedAt) };
 }
 
-export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
+type MergeTimes = () => SpecPrs["mergedAt"];
+
+// What this computer's hub knows of GitHub. Read once, when somebody needs it.
+export function mergeTimesAt(git: Git): MergeTimes {
+  let known: SpecPrs["mergedAt"] | undefined;
+  return () => known ??= fromHub(git, mergeTimes) ?? new Map();
+}
+
+// `mergedAt`: left out where nobody asks what shipped.
+export function planSourceOf(record: RecordRead, pending = 0, mergedAt: MergeTimes = () => new Map()): PlanSource {
   const view = recordViewOf(record);
   const decoded = new Map<string, JoinedPlan | undefined>();
   const plan = (spec: string) => {
@@ -96,6 +111,10 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
     return decoded.get(spec);
   };
   let schedules: Map<string, CardSchedule> | undefined;
+  const prs = (spec: string) => {
+    const joined = plan(spec)?.spec;
+    return view && joined && joined.layout >= FIELDS_LAYOUT ? readSpecPrDocs(view, spec) : undefined;
+  };
   return {
     state: stateSourceFor(view, plan),
     marks: (spec) => {
@@ -112,9 +131,9 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
       schedules ??= cardSchedules(view);
       return schedules.get(spec);
     },
-    prs: (spec) => {
-      const joined = plan(spec)?.spec;
-      return view && joined && joined.layout >= FIELDS_LAYOUT ? readSpecPrDocs(view, spec) : undefined;
+    prs,
+    specPrs(spec, observed = prs(spec)) {
+      return observed && specPrs(observed, mergedAt());
     },
     isJoined: (spec) => plan(spec) !== undefined,
     joined: plan,
@@ -137,18 +156,18 @@ export function keepingStates(plans: PlanSource, observed?: Iterable<SpecState<A
 }
 
 export function originPlans(git: Git, deps: Seamed, now: Date): PlanSource {
-  return readPlans(gitRecordReadPort(git, deps), { from: "origin", now });
+  return readPlans(gitRecordReadPort(git, deps), { from: "origin", now }, mergeTimesAt(git));
 }
 
 // The board in the hub, whatever this folder's settings say: it can be older than the switch on main.
 export function hubPlans(git: Git, deps: Seamed, now: Date): PlanSource {
-  return readPlans(gitRecordReadPort(git, deps), { from: "hub", now });
+  return readPlans(gitRecordReadPort(git, deps), { from: "hub", now }, mergeTimesAt(git));
 }
 
 function projectPlans(projectDir: string, deps: PlanReadDeps, now: Date, from: "origin" | "hub") {
-  const port = gitRecordReadPort(gitAt(projectDir, deps.runner), deps);
+  const git = gitAt(projectDir, deps.runner), port = gitRecordReadPort(git, deps);
   if (!port) return FILES_ONLY;
-  return readPlans(port, { from: loadSettings(projectDir, deps.runner).board.record ? from : "clone", now });
+  return readPlans(port, { from: loadSettings(projectDir, deps.runner).board.record ? from : "clone", now }, mergeTimesAt(git));
 }
 
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
@@ -164,13 +183,13 @@ export function publishedPlansNow(projectDir: string, deps: PlanReadDeps, now: D
   return plans.published ?? plans;
 }
 
-export type SpecPlans = Pick<PlanSource, "state" | "prs" | "joined">;
+export type SpecPlans = Pick<PlanSource, "state" | "prs" | "specPrs" | "joined">;
 
 // Opens the record on the first spec asked for: a command aimed at a PR number never reads it.
 export function plansOnDemandAt(projectDir: string, deps: PlanReadDeps, now: Date): SpecPlans {
   let plans: PlanSource | undefined;
   const open = () => (plans ??= readPlansAt(projectDir, deps, now));
-  return { state: (spec) => open().state(spec), prs: (spec) => open().prs(spec), joined: (spec) => open().joined(spec) };
+  return { state: (spec) => open().state(spec), prs: (spec) => open().prs(spec), specPrs: (spec, observed) => open().specPrs(spec, observed), joined: (spec) => open().joined(spec) };
 }
 
 export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date): SpecSource {
@@ -179,7 +198,8 @@ export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date):
 
 // Hooks and the doctor never fetch: they read what the last fetch left.
 export function readLocalPlans(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlans(gitRecordReadPort(gitAt(projectDir, deps.runner), deps), { from: "clone", now });
+  const git = gitAt(projectDir, deps.runner);
+  return readPlans(gitRecordReadPort(git, deps), { from: "clone", now }, mergeTimesAt(git));
 }
 
 function recordFieldsOf({ status, owner, focus, ship, specBranch }: SpecDoc): RecordFields {

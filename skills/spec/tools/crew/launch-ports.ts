@@ -2,7 +2,7 @@ import type { StartFacts } from "./start-evidence";
 import type { Result } from "../core/result";
 import type { WorkKind } from "../core/work-kind";
 import { launchRequest } from "../launch/request";
-import type { PlaceFn } from "../launch/place-for-launch";
+import { staleLine, type PlaceFn } from "../launch/place-for-launch";
 import type { LaunchObjection } from "./actions/launch-cloud";
 import type { LaunchPorts } from "./actions/tick";
 import type { CrewStore } from "./actions/worker-row";
@@ -87,7 +87,8 @@ export function launchPorts({ deps, store, placeTree, briefs, toldTo, objection 
       const plugin = deps.plugin();
       if (!plugin.ok) return plugin;
       const against = await objection(worker);
-      if (against !== undefined) return refuse(typeof against === "string" ? against : against.reason);
+      // A start that misses code is refused for it, and only this line says how the folder gets it.
+      if (against !== undefined) return refuse([typeof against === "string" ? against : against.reason, staleLine(folder.placement)].filter(Boolean).join(". "));
       const brief = writeBrief(deps, briefs, worker, folder, { ...told, overseer, instructions, begunBefore: wasBegunBefore(store.read(), worker) });
       return { ok: true, value: workerStart({ runtime: host, cwd: folder.tree, title, request: words.value, brief, revision: plugin.value.revision }) };
     },

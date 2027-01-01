@@ -9,6 +9,9 @@ import { unseenInCloud } from "../../crew/left-work";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { loadSettings, SETTINGS_FILE } from "../../playbook/settings";
 import { loadWorkspaces } from "../../workspaces/list";
+import { resolveSpec } from "../../core/spec-folders";
+import { readPlansAt } from "../../plan/read-plans";
+import { afterMergeOf } from "../../pr/after-merge";
 import { briefFor } from "./cloud-steps";
 import { closedBranch } from "./in-its-name";
 import type { CrewLaunchRequest } from "./launch-request";
@@ -34,11 +37,18 @@ type Going = Parameters<typeof briefFor>[3];
 export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, phase?: PhaseState): string | undefined {
   const { branch = "" } = going, main = defaultBranch(root, deps.runner);
   if (!originUrl(gitAt(root, deps.runner)).ok || !main) return "this project has no origin that a cloud worker could push to";
-  const closed = closedBranch(hub, project, branch, main);
+  // No folder is chosen yet, so nobody knows the commit. Placing starts a merged branch again when that can be, and what
+  // came of it is asked before the claim (cloud-steps.ts).
+  const closed = closedBranch(hub, project, branch, main, () => startsAgain(root, deps, going, branch));
   if (closed) return closed;
   if (phase) return cloudPhaseObjection(going.spec, phase);
   const brief = briefFor(root, root, deps, going, { notes: [], instructions: [] });
   return brief.ok ? undefined : brief.reason;
+}
+
+function startsAgain(root: string, deps: CrewDeps, { spec, target }: Going, branch: string): boolean {
+  const found = resolveSpec(root, spec), plans = readPlansAt(root, deps, deps.now());
+  return typeof found !== "string" && afterMergeOf(gitAt(root, deps.runner), plans.published ?? plans, found, target, branch).kind === "starts again";
 }
 
 interface Asked { root: string; crews: ProjectCrews; deps: CrewDeps; request: CrewLaunchRequest; selection: Selection & { phase?: PhaseState } }

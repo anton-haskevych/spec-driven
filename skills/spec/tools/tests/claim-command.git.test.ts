@@ -101,8 +101,20 @@ describe("claim command (real git)", () => {
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD~"));
       expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("goes back by itself");
     }
+    // Once the branch has the merge, it is open for work again.
+    repo.git("merge", "-q", "--squash", "feat/fresh");
+    repo.commitAll("work (#8)");
+    repo.git("push", "-q", "origin", "main");
+    const merged = { number: 8, headRefName: "feat/fresh", state: "MERGED", baseRefName: "main", isCrossRepository: false, mergeCommit: { oid: repo.git("rev-parse", "HEAD") }, url: "u" };
+    await roundFor(tree.dir, new Date(), [merged]);
+    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toContain("PR #8 of feat/fresh is merged. Don't commit here");
+    await claimCommand(tree.dir, ["release", "a"], actor);
+    tree.git("merge", "-q", "--no-edit", "main");
+    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toBe("claim: took a phase 1");
+    expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
+    await claimCommand(tree.dir, ["release", "a"], actor);
     repo.git("worktree", "remove", "--force", tree.dir);
-  }, 15_000);
+  }, 20_000);
 
   test("spec.ts refuses a worker whose crew launch was closed", () => {
     claude = createTree("spec-claim-claude-");
