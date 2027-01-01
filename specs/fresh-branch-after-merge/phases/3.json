@@ -95,7 +95,21 @@
     {
       "id": "3.6",
       "text": "A late tick gets its merge proof when the PR's head has the commit, before the next PR takes over the document, and crew continue keeps its strict answer",
-      "done": false
+      "done": true,
+      "evidence": "24c7169516bafa9d2a25bad152a73bcb8699fe90 on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:24:33.213Z",
+      "doneBy": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     }
   ],
   "why": {
