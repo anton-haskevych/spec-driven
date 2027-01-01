@@ -5,6 +5,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 ## Gotchas
 - `gotcha-a-crew-worker-stays-assigned.md` — [phase 2] — Assigned lasts the whole run; ask hasClaimed
 - `gotcha-the-layout-forgets-the-shared-branch.md` — [phase 2] — No finalPr between merge and crew continue
+- `gotcha-claim-before-the-folder-moves.md` — [phase 2] — Merge or commit before the claim makes it refuse
 
 ## Principles
 ## Domain
