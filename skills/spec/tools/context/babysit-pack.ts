@@ -3,7 +3,8 @@ import type { WorkflowEntry } from "./overview";
 import { splitHold } from "./request";
 import { phasesToShip } from "../plan/delivery-history";
 import { carriedPhases } from "../plan/release-phases";
-import { prBranch, type PrDoc } from "../plan/docs/pr-doc";
+import type { SpecPrs } from "../plan/spec-prs";
+import { prBranch } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { JoinedPlan } from "../plan/state-source";
 import { branchOf, type SpecLayout } from "../pr/groups";
@@ -15,7 +16,7 @@ export interface BabysitPackInput extends WorkflowEntry {
   layout?: SpecLayout;
   // What earlier PRs of this spec carried.
   plan?: JoinedPlan;
-  prs?: readonly PrDoc[];
+  prs?: SpecPrs;
   // This session was sent with hold, whatever its request says now.
   sentWithHold?: boolean;
 }

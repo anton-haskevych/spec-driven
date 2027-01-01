@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { prCommand } from "../commands/pr";
 import { PR_MERGE_USAGE, prMerge } from "../commands/pr/merge";
 import { gitAt, stateDir } from "../core/git";
-import type { RunResult } from "../core/run";
+import type { RunResult, Runner } from "../core/run";
 import { readEvents } from "../pr/babysit/log";
 import type { PrView } from "../pr/checks/types";
 import { specPrNumbers } from "../pr/resolve";
@@ -17,6 +17,10 @@ import { prOpen } from "../commands/pr/open";
 import { phaseDocPath, prDocPath, validateRecordDoc } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
+import type { RecordOp } from "../record/plan-writes";
+import { readPlansNow } from "../plan/read-plans";
+import { stagesOf } from "../plan/work-left";
+import { phaseDoc, task } from "./record-factories";
 import { writeRecord } from "../record/write";
 
 const BRANCH = "feat/billing-pr-a";
@@ -123,7 +127,7 @@ describe("pr merge", () => {
     const { runner } = gh({ checks: GREEN }, [merged()]);
     const lines = (await merge(["921"], runner)).split("\n");
     expect(lines[0]).toBe("Merged: #921 · merge · 9b0c1d2");
-    expect(lines.at(-1)).toMatch(/^pr merge: merged; merge line not landed — push to main refused: .*declined/);
+    expect(lines.at(-1)).toMatch(/^pr merge: merged; merge line not landed — push to main refused: .*(declined|protected branch)/);
   });
 
   test("already merged: lands a missing line once, then changes nothing", async () => {
@@ -201,6 +205,8 @@ describe("pr merge on a joined spec (real git)", () => {
     expect(() => repo.git("-C", other, "cat-file", "-e", head)).toThrow();
     const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: "feat/alpha", mergeCommit: merged });
     const seen = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]]]);
+    // As the command line does before it runs the command.
+    readPlansNow(other, { runner: isolatedRunner }, env.now());
     await prMerge(other, ["alpha", "--method", "squash"], { runner: routeGh(seen, isolatedRunner), ...env });
     expect(onRecord(phaseDocPath("alpha", "2")).merges).toEqual([{ number: 33, head, mergedSha: merged, tasks: ["2.3", "2.4", "2.5"] }]);
     for (const { id } of rest) expect(onRecord(phaseDocPath("alpha", id)).merges).toBeUndefined();
@@ -237,7 +243,7 @@ describe("pr merge on a joined spec (real git)", () => {
 
     const later = work("src/two.ts");
     await finish(1, later, "2026-11-12T12:00:00Z");
-    expect(await open()).toEqual({ line: "pr open: feat/alpha lacks the merge of PR #33. Merge origin/main into it, then run pr open again", body: undefined });
+    expect(await open()).toEqual({ line: "pr open: feat/alpha lacks the merge of PR #33. Place the phase again with trees place alpha 3, then run pr open again", body: undefined });
     expect(onRecord(phaseDocPath("alpha", "2")).merges).toMatchObject([{ number: 33, tasks: ["2.3", "2.4", "2.5"] }]);
 
     tree.git("fetch", "-q", "origin");
@@ -247,5 +253,51 @@ describe("pr merge on a joined spec (real git)", () => {
     expect(second.body?.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(1);
     expect(onRecord(prDocPath("alpha", "default"))).toMatchObject({ number: 34, state: "open", delivery: { phases: [{ id: "3" }] } });
     expect(onRecord(phaseDocPath("alpha", "2")).merges).toHaveLength(1);
+  }, 60_000);
+
+  test("a named group whose first PR has no note of what it carried gets a second PR for the later work alone", async () => {
+    const BRANCH = "feat/alpha-pr-a", DOC = prDocPath("alpha", "A");
+    const phases = ["Invoices", "Receipts", "Refunds", "Exports"].map((title, at) => phaseDoc({ id: `${at + 1}`, pr: "A", title, tasks: [task({ id: `${at + 1}.1` })] }));
+    repo = joinedRepo("spec-pr-named-", phases);
+    const tree = repo.addWorktree("tree", BRANCH), port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
+    if (!port) throw Error("no origin");
+    const save = (...ops: RecordOp[]) => writeRecord(port, () => ({ ops }), { validate: validateRecordDoc });
+    const finish = (id: string, commit: string, doneAt: string) => save({ op: "update", path: phaseDocPath("alpha", id), patch: { tasks: [task({ id: `${id}.1`, done: true, doneAt, evidence: `${commit} on origin/${BRANCH}` })] } });
+    const work = (file: string) => {
+      tree.write(file, "export {};\n");
+      tree.commitAll(file);
+      return tree.git("rev-parse", "HEAD");
+    };
+    const first = work("src/one.ts"), head = work("src/two.ts");
+    await finish("1", first, "2026-11-12T08:00:00Z");
+    repo.git("merge", "-q", "--squash", head);
+    repo.commitAll("alpha (#33)");
+    repo.git("push", "-q", "origin", "main", `${head}:refs/pull/33/head`);
+    const mergedSha = repo.git("rev-parse", "HEAD"), endedAt = "2026-11-12T10:00:00Z";
+    await save({ op: "create", path: DOC, doc: { group: "A", branch: BRANCH, state: "merged", number: 33, headRefOid: head, mergedSha, mergedAt: "2026-11-12" } });
+    const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: BRANCH, mergeCommit: mergedSha, closedAt: endedAt, mergedAt: endedAt });
+    tree.git("fetch", "-q", "origin");
+    tree.git("merge", "-q", "--no-edit", "origin/main");
+    // The same day: what the PR carried is ticked at last, at the commit that restarted the branch, and new work is finished.
+    await finish("2", tree.git("rev-parse", "HEAD"), "2026-11-12T11:00:00Z");
+    // Ticked in time by its clock, and yet in no PR.
+    await finish("3", work("src/missed.ts"), "2026-11-12T09:00:00Z");
+    await finish("4", work("src/new.ts"), "2026-11-12T12:00:00Z");
+    const open = async (run: Runner) => {
+      const stub = sequencedRunner([[["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]], [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/34\n" }]]]);
+      const line = await prOpen(tree.dir, ["alpha", "A"], { runner: routeGh(stub, run), clock: fakeClock(), now: () => new Date("2026-11-13T00:01:00"), env: {} });
+      const created = stub.calls.find((call) => call[2] === "create");
+      return { line, title: created?.[created.indexOf("--title") + 1], body: created?.at(-1) };
+    };
+    const headUnreadable: Runner = { run: (argv, options) => argv.includes("merge-base") && argv.at(-1) === head ? { code: 128, stdout: "", stderr: "fatal: bad object" } : isolatedRunner.run(argv, options) };
+    expect(await open(headUnreadable)).toEqual({ line: `pr open: can't read what PR #33 shipped (${head.slice(0, 7)}). Run pr open again`, title: undefined, body: undefined });
+    const second = await open(isolatedRunner);
+    expect(second.line).toContain("PR: #34 opened ready");
+    expect(second.title).toBe("alpha: Refunds (+1 more)");
+    expect(second.body?.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(2);
+    expect(onRecord(DOC)).toMatchObject({ number: 34, state: "open", delivery: { phases: [{ id: "3" }, { id: "4" }] } });
+    expect(["1", "2", "3", "4"].map((id) => onRecord(phaseDocPath("alpha", id)).merges?.map(({ number }: { number: number }) => number))).toEqual([[33], [33], undefined, undefined]);
+    const plans = readPlansNow(repo.dir, { runner: isolatedRunner }, new Date());
+    expect(Object.fromEntries(stagesOf("alpha", plans))).toEqual({ 1: "merged", 2: "merged", 3: "built", 4: "built" });
   }, 60_000);
 });

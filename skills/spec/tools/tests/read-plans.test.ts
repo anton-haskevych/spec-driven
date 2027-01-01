@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { gitAt } from "../core/git";
+import { stagesOf } from "../plan/work-left";
+import { RECORD_LAYOUT } from "../record/layout";
+import { fromHub } from "../workspaces/clone-hub";
 import type { Runner } from "../core/run";
-import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { phaseDocPath, prDocPath, specDocPath } from "../plan/kinds";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
-import { phaseDoc, specDoc } from "./record-factories";
-import { stubRunner } from "./stub-runner";
+import { storeMergedPull } from "./merged-pull";
+import { joinedDocs, phaseDoc, prDoc, specDoc, task } from "./record-factories";
+import { gitStub, stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 const NOW = new Date("2026-11-13T12:00:00Z");
@@ -50,6 +56,18 @@ describe("plan reads through the command's seams", () => {
     const seams = joinedAlpha();
     readPlansAt(boardOn(), { runner: origin(), seams }, NOW);
     expect(readLocalPlans(tree.root, { runner: origin(), seams }, NOW).isJoined("alpha")).toBe(false);
+  });
+
+  test("the board's reader knows from the hub when a PR was merged, so work of the same day is new", () => {
+    boardOn();
+    const late = phaseDoc({ id: "1", pr: "A", tasks: [task({ done: true, doneAt: "2026-11-12T18:00:00Z", evidence: "0651e4e on origin/feat/alpha-pr-a" })] });
+    const merged = prDoc({ branch: "feat/alpha-pr-a", number: 7, state: "merged", mergedAt: "2026-11-12", mergedSha: "merge" });
+    const record = fakeRecord(), runner = gitStub({ commonDir: join(tree.root, ".git") });
+    seedRecord(record, { ...joinedDocs("alpha", [late], { layout: RECORD_LAYOUT }), [prDocPath("alpha", "A")]: merged });
+    const stage = () => stagesOf("alpha", readPlansAt(tree.root, { runner, seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } }, NOW)).get("1");
+    expect(stage()).toBe("merged");
+    fromHub(gitAt(tree.root, runner), (hub, project) => storeMergedPull(hub, project, "feat/alpha-pr-a", "merge", "h1", "2026-11-12T17:00:00Z"));
+    expect(stage()).toBe("built");
   });
 
   test("seams with no record port read the files only and never ask git", () => {

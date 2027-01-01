@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { specPrs } from "../plan/spec-prs";
 import { runtimeFlightRows, type RuntimeFlightInputs } from "../board/runtime-flight";
 import { indexBoardClaims } from "../board/claim-index";
 import { attributeRuntimeSessions } from "../board/runtime-attribution";
@@ -103,7 +104,7 @@ test("a joined spec with every task done remains in flight through PR opening an
   const complete = specFixture("alpha", { phases: [phaseState({ id: "1", done: true })], meta: { owner: "Anton" } });
   const input = inputs([], [], { nodes: new Map([["alpha", complete.node]]) });
   const rows = (doc: ReturnType<typeof prDoc>) =>
-    runtimeFlightRows(joinedActivity([plan], [{ branch: "feature", path: "/repo" }], () => [doc]), input);
+    runtimeFlightRows(joinedActivity([plan], [{ branch: "feature", path: "/repo" }], () => specPrs([doc])), input);
   const pending = prDoc({ group: "B", branch: "feature" });
   const open = prDoc({ ...pending, state: "green", number: 12 });
   const target = { spec: "alpha", phase: "1", owner: "Anton", workspace: "/repo", prGroup: "B" };

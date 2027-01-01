@@ -16,7 +16,7 @@ import { type PrDoc } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
 import { specDocPath } from "./kinds";
-import { FILES_ONLY, readPlans, type PlanSource } from "./read-plans";
+import { FILES_ONLY, mergeTimesAt, readPlans, type PlanSource } from "./read-plans";
 import type { JoinedPlan } from "./state-source";
 
 export interface ReleaseRead {
@@ -35,7 +35,7 @@ const NOTHING: ReleaseRead = { release: undefined, docs: [] };
 export function readRelease(projectDir: string, git: Git, deps: Seamed & { runner?: Runner }, spec: string): ReleaseRead {
   const read = gitRecordReadPort(git, deps);
   if (!read || (!loadSettings(projectDir, deps.runner).board.record && read.trackingTip() === undefined && read.shared()?.view?.tip.kind !== "at")) return NOTHING;
-  const plans = readPlans(read, { from: "origin", now: new Date() });
+  const plans = readPlans(read, { from: "origin", now: new Date() }, mergeTimesAt(git));
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return record.kind === "none" && !record.problem ? NOTHING : { release: "unread", docs: [] };
   const plan = joined(spec);

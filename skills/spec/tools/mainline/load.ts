@@ -8,7 +8,7 @@ import type { Result } from "../core/result";
 import type { CommittedDocs, SpecDocs } from "../core/spec-docs";
 import type { SpecState } from "../core/spec-state";
 import { nodesFromSpecs, type SpecNode } from "../graph/nodes";
-import { readPlans, type PlanSource } from "../plan/read-plans";
+import { mergeTimesAt, readPlans, type PlanSource } from "../plan/read-plans";
 import { parseSettings, publishedSettings, type ProjectSettings } from "../playbook/settings";
 import { pinDefault } from "../publish/snapshot";
 import { gitRecordReadPort, type ReadFrom } from "../record/read";
@@ -54,7 +54,7 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
     if (observed) return observed;
     const own = gitRecordReadPort(git);
     const port = own && shared ? { ...own, shared: () => shared.record } : own;
-    const plans = readPlans(port, { from: settings.board.record ? options.from : "clone", now });
+    const plans = readPlans(port, { from: settings.board.record ? options.from : "clone", now }, mergeTimesAt(git));
     return observed = { plans, settings };
   }
   const scope = options.names && { names: new Set(options.names), joined: (text?: string) => source(parseSettings(text, true).settings).plans.isJoined };

@@ -5,6 +5,7 @@ import { phaseMerged, phaseShipped, phasesToShip } from "../plan/delivery-histor
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { unfinishedGroups } from "../plan/ops/continue-branch";
+import { specPrs } from "../plan/spec-prs";
 import { phaseDoc, prDoc, task } from "./record-factories";
 import { Board, lane, sha } from "./release-board";
 
@@ -15,8 +16,8 @@ test("lanes A, B, A, C, A over three releases: every phase stays with the releas
   // Opened by a version that saved no membership, merged on github.com, recorded without proof. Nobody waits for it.
   const first = board.merge(board.open(20, false), "2026-12-01T12:00:00Z");
   board.record(first);
-  expect(board.readProofs("2026-12-01T12:00:00Z")).toEqual([{ number: 20, phases: ["1", "2"] }]);
-  expect(board.readProofs("2026-12-01T12:00:00Z")).toEqual([]);
+  expect(board.readProofs()).toEqual([{ number: 20, phases: ["1", "2"] }]);
+  expect(board.readProofs()).toEqual([]);
   board.continueFrom(sha("c1"));
   expect(["1", "2", "3"].map(board.stage)).toEqual(["merged", "merged", "todo"]);
 
@@ -48,7 +49,7 @@ describe("a shipped phase with a new task", () => {
     return board;
   }
   const trees = [{ path: "/trees/a", branch: "feat/checkout-pr-x" }];
-  const activity = (board: Board) => joinedActivity([board.plan()], trees, () => board.docs());
+  const activity = (board: Board) => joinedActivity([board.plan()], trees, board.prs);
 
   test("isn't in progress until someone works on that task, and only that task ships next", () => {
     const board = shippedThenGrown();
@@ -75,9 +76,9 @@ test("work half done at the merge gets credit for the half that was in it", () =
   board.close("1.1", "2026-12-01T08:00:00Z");
   board.record(board.merge(board.open(20), "2026-12-01T12:00:00Z"));
   board.close("1.2", "2026-12-01T13:00:00Z");
-  board.readProofs("2026-12-01T12:00:00Z");
+  board.readProofs();
   expect(board.prsOf("1")).toEqual([{ number: 20, tasks: ["1.1"] }]);
-  expect(phaseShipped(board.phase("1"), board.docs())).toBe(false);
+  expect(phaseShipped(board.phase("1"), board.prs())).toBe(false);
 });
 
 test("a phase finished after its group's PR merged is still to ship, and its lane goes on", () => {
@@ -86,7 +87,7 @@ test("a phase finished after its group's PR merged is still to ship, and its lan
   board.record(board.merge(board.open(20), "2026-12-01T12:00:00Z"));
   board.readProofs();
   board.close("2.1", "2026-12-01T13:00:00Z");
-  const source = { plan: board.plan(), docs: board.docs(), rows: [] };
+  const source = { plan: board.plan(), prs: board.prs(), rows: [] };
   const doc = (group: string) => board.docs().find((each) => each.group === group);
   expect(board.stage("2")).toBe("built");
   expect([groupDelivered(doc("A"), [{ id: "1" }], source), groupDelivered(doc("B"), [{ id: "2" }], source)]).toEqual([true, false]);
@@ -113,7 +114,7 @@ test("an open task on a deployed phase asks for no release, one added before the
   const added = phaseDoc({ pr: "A", tasks: [task({ done: true }), task({ id: "1.2" })], merges: [{ number: 20, head: sha("20a"), mergedSha: sha("20b"), tasks: ["1.1"] }] });
   const asks = (phase: PhaseDoc) => {
     const board = new Board([phase]);
-    return [phasesToShip(board.plan().phases, board.plan(), board.docs()).length, unfinishedGroups(board.plan(), board.docs()).groups.size];
+    return [phasesToShip(board.plan().phases, board.plan(), board.prs()).length, unfinishedGroups(board.plan(), board.docs()).groups.size];
   };
   expect([asks(added), asks({ ...added, deployed: "2026-12-02" })]).toEqual([[1, 1], [0, 0]]);
 });
@@ -123,19 +124,19 @@ test("a shipped phase with a task nobody can prove stays with the PR that shippe
   board.close("1.1", "2026-12-01T08:00:00Z");
   board.close("1.2", "2026-12-01T09:00:00Z", "done by hand");
   board.record(board.merge(board.open(20), "2026-12-01T12:00:00Z"));
-  board.readProofs("2026-12-01T12:00:00Z");
+  board.readProofs();
   expect(phaseMerged(board.phase("1"))).toBe(false);
   expect(board.stage("1")).toBe("merged");
   board.continueFrom(sha("c1"), "2026-12-01T12:00:00Z");
   expect(board.stage("1")).toBe("merged");
-  expect(phasesToShip(board.plan().phases, board.plan(), board.docs()).map(({ id }) => id)).toEqual(["2"]);
+  expect(phasesToShip(board.plan().phases, board.plan(), board.prs()).map(({ id }) => id)).toEqual(["2"]);
 });
 
 test("merges from before this version keep their answer", () => {
   const merged: PrDoc = prDoc({ number: 5, state: "merged", mergedSha: sha("5b") });
   const bare = phaseDoc({ pr: "A", tasks: [task({ done: true, evidence: "shown to Anton" })] });
-  expect(phaseShipped(bare, [merged])).toBe(true);
-  expect(phaseShipped(bare, [prDoc({ number: 5, state: "green" })])).toBe(false);
+  expect(phaseShipped(bare, specPrs([merged]))).toBe(true);
+  expect(phaseShipped(bare, specPrs([prDoc({ number: 5, state: "green" })]))).toBe(false);
 });
 
 test.each([false, true])("late B stays owed after the last tick (membership %s)", membership => {
@@ -144,9 +145,9 @@ test.each([false, true])("late B stays owed after the last tick (membership %s)"
   board.close("1.1", "2026-12-01T08:00:00Z");
   board.record(board.merge(board.open(20, membership), ended));
   board.close("2.1", "2026-12-01T13:00:00Z");
-  board.readProofs(ended);
-  const source = { plan: board.plan(), docs: board.docs(), rows: [], evidence: board.evidence };
-  expect(groupDelivered(source.docs.find(d => d.group === "B"), [{ id: "2" }], source)).toBe(false);
+  board.readProofs();
+  const source = { plan: board.plan(), prs: board.prs(), rows: [], evidence: board.evidence };
+  expect(groupDelivered(board.docs().find(d => d.group === "B"), [{ id: "2" }], source)).toBe(false);
   expect([...unfinishedGroups(board.plan(), board.docs(), board.evidence).groups]).toEqual(["B"]);
   board.continueFrom(sha("c1"), ended);
   expect(board.phase("2").pr).toBe("B");
@@ -186,7 +187,8 @@ test("a legacy merge carries a commit even when the worker ticks it late", () =>
   const board = new Board([lane("1", "A")]);
   board.close("1.1", "2026-12-01T13:00:00Z");
   board.record(board.merge(board.open(20, false), "2026-12-01T12:00:00Z"));
-  board.readProofs("2026-12-01T12:00:00Z");
-  expect(phaseShipped(board.phase("1"), board.docs(), board.evidence)).toBe(true);
+  board.readProofs();
+  expect(board.stage("1")).toBe("merged");
+  expect(phaseShipped(board.phase("1"), board.prs(), board.evidence)).toBe(true);
   expect(unfinishedGroups(board.plan(), board.docs(), board.evidence).groups.size).toBe(0);
 });

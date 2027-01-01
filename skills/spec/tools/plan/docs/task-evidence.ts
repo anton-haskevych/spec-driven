@@ -11,6 +11,11 @@ export function recordedCommit(tasks: readonly Task[]): string | undefined {
     .findLast((sha) => sha !== undefined);
 }
 
+// The branch its commit was ticked on.
+export function taskBranch(task: Pick<Task, "evidence">): string | undefined {
+  return /\bon origin\/(\S+)/.exec(task.evidence ?? "")?.[1];
+}
+
 export function taskCommit(task: Pick<Task, "evidence">): string | undefined {
   return LEADING_SHA.exec(task.evidence ?? "")?.[1];
 }

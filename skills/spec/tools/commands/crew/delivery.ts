@@ -41,7 +41,7 @@ export function deliveryNotices({ world, evidence, run, scope, assigned, unlande
     const plan = plans?.joined(spec);
     if (plan && (plans?.record.kind !== "read" || !plans.record.live)) continue;
     const release = plan?.spec.release;
-    const docs = plans?.prs(spec);
+    const prs = plans?.specPrs(spec), docs = prs?.docs;
     // No PR waits for these, only what needs them. Nobody is sent for one that a person's session left.
     for (const { phase, landed } of unlanded.filter((work) => work.spec === spec && layout.ownPlaces.has(work.phase)))
       if (landed.kind === "unfinished") notices.push(`Waiting to finish: ${spec} ${phase} · ${unlandedReason(spec, landed)}`);
@@ -66,10 +66,10 @@ export function deliveryNotices({ world, evidence, run, scope, assigned, unlande
         continue;
       }
       const doc = docs?.find(p => p.group === group && p.branch === branch);
-      if (groupDelivered(doc, phases, { plan, docs, evidence, rows: world.prs ?? [] })) continue;
+      if (groupDelivered(doc, phases, { plan, prs, evidence, rows: world.prs ?? [] })) continue;
       if (doc?.state === "merged") {
         const shared = group !== DEFAULT_PR_GROUP && docs?.some(p => p.group === DEFAULT_PR_GROUP && p.number === doc.number);
-        const left = phasesToShip(phases, plan, docs, evidence).map(p => p.id).join(", ");
+        const left = phasesToShip(phases, plan, prs, evidence).map(p => p.id).join(", ");
         notices.push(shared ? spec + " " + group + " · PR #" + doc.number + " did not carry all of phase " + left + ". Next: crew continue --spec " + spec
           : "PR group ready: " + spec + " " + group + " → the PR moment, for what PR #" + doc.number + " did not carry of phase " + left);
         continue;

@@ -8,6 +8,7 @@ import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { HOLD_LABEL, type PrReview, type PrRow } from "./checks/rollup";
 import type { PrLists } from "./gh-lists";
+import { githubInstant } from "./github-instant";
 import { pullAnswer, type PullAnswer } from "./pull-answers";
 import { pullNews, type SeenPull } from "./pull-event-rules";
 
@@ -40,6 +41,12 @@ export function pullsOfBranch(hub: Hub, project: string, branch: string): Result
       const json = answer === null ? undefined : parseJson(answer), { base, fork, mergeCommit, headRefOid } = (isRecord(json) && pullAnswer(json)?.row) || {};
       return { number, state, draft: !!draft, base, fork, mergeCommit, headRefOid };
     }));
+}
+
+// When each PR was merged, by its number. Only the answer has the time.
+export function mergeTimes(hub: Hub, project: string): ReadonlyMap<number, string> {
+  const times = read(hub, (db) => db.query<{ number: number; at: unknown }, [string]>("SELECT number, json_extract(answer, '$.mergedAt') AS at FROM pulls WHERE project = ? AND state = 'MERGED' AND json_valid(answer)").all(project));
+  return new Map(times.ok ? times.value.flatMap(({ number, at }) => { const time = githubInstant(at); return time ? [[number, time] as const] : []; }) : []);
 }
 
 // The two lists as GitHub gave them. Only the first says anything about CI.

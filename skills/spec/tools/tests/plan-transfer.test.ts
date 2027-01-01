@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { specPrs } from "../plan/spec-prs";
 import { readySet } from "../ready/ready-set";
 import { joinedPhaseMarks } from "../plan/state-source";
 import { specFixture } from "./board-factories";
@@ -26,7 +27,7 @@ test("seven folded responsibilities retain their approvals and evidence without 
   const state = joinedSpecState({ name: "checkout", dir: "." }, () => undefined, plan);
   expect(state.phases.map(p => p.id)).toEqual(["8"]);
   expect(prGroups(state).map(g => g.name)).toEqual(["B"]);
-  expect(joinedActivity([plan], [], () => [prDoc()]).size).toBe(0);
+  expect(joinedActivity([plan], [], () => specPrs([prDoc()])).size).toBe(0);
   expect(plan.phases[7]?.tasks.filter(t => !t.done && t.gate).map(t => t.id)).toEqual(["1.2","2.2","3.2","4.2","5.2","6.2","7.2"]);
   expect(plan.phases[0]?.tasks).toEqual([sources[0]!.tasks[0]!]);
   const { node } = specFixture("checkout");

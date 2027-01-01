@@ -7,6 +7,7 @@ import { continuePlan } from "../plan/ops/continue-branch";
 import { phaseStage } from "../plan/phase-stage";
 import { prSyncPlan, readSpecPrDocs, type PrObserved } from "../plan/pr-sync";
 import { planSourceOf } from "../plan/read-plans";
+import { specPrs } from "../plan/spec-prs";
 import { readWritablePlan } from "../plan/state-source";
 import { planWrites, type RecordOp } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
@@ -28,6 +29,7 @@ export class Board {
   readonly evidence: MergeEvidence = {
     onDefault: (commit) => (this.onMain.has(commit) ? "yes" : "no"),
     inHead: (commit, { head }) => (commit === head || this.heads.get(head)?.includes(commit) ? "yes" : this.heads.has(head) ? "no" : "unknown"),
+    addsNoCode: () => false,
   };
 
   constructor(phases: PhaseDoc[]) {
@@ -51,8 +53,9 @@ export class Board {
 
   plan = () => readWritablePlan(this.view, SPEC)!;
   docs = () => readSpecPrDocs(this.view, SPEC);
+  prs = () => specPrs(this.docs());
   phase = (id: string) => this.plan().phases.find((phase) => phase.id === id)!;
-  stage = (id: string) => phaseStage(this.phase(id), this.docs(), false);
+  stage = (id: string) => phaseStage(this.phase(id), this.prs(), false);
   prsOf = (id: string) => this.phase(id).merges?.map(({ number, tasks }) => ({ number, tasks })) ?? [];
 
   edit(id: string, tasks: PhaseDoc["tasks"]) {
@@ -88,10 +91,10 @@ export class Board {
   record = (seen: PrObserved) => this.apply(prSyncPlan([{ spec: SPEC, seen }], () => false));
 
   // What an ordinary board read finds and writes.
-  readProofs(endedAt?: string) {
+  readProofs() {
     const plans = planSourceOf({ kind: "read", view: this.view, live: true });
     const folder = { name: SPEC, dir: `/nowhere/${SPEC}` };
-    const owed = owedMerges({ states: new Map([[SPEC, plans.state(folder)]]), nodes: new Map([[SPEC, specNode({ spec: folder, phases: plans.marks(SPEC) ?? [] })]]), joined: plans.joined, prs: plans.prs }, this.evidence, () => endedAt);
+    const owed = owedMerges({ states: new Map([[SPEC, plans.state(folder)]]), nodes: new Map([[SPEC, specNode({ spec: folder, phases: plans.marks(SPEC) ?? [] })]]), joined: plans.joined, specPrs: plans.specPrs }, this.evidence);
     if (owed.length) this.apply(mergeProofPlan(owed, this.evidence));
     return owed.map(({ number, phases }) => ({ number, phases }));
   }

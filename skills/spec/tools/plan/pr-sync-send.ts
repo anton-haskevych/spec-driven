@@ -33,7 +33,7 @@ export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrO
     const failure = failureOf(written);
     if (failure) return [...notes, `${command}: PR #${seen.number} not recorded on the board: ${failure}; the next pr status records it`];
     if (seen.state === "merged" && world.defaultBranch && seen.base === world.defaultBranch) {
-      const proof = mergeProofPlan([{ spec, number: seen.number, ...(seen.endedAt && { endedAt: seen.endedAt }) }], gitMergeEvidence(world.git, world.defaultBranch));
+      const proof = mergeProofPlan([{ spec, number: seen.number }], gitMergeEvidence(world.git, world.defaultBranch));
       const unproven = failureOf(await writeRecord(world.port, proof, { validate: validateRecordDoc, maxOps: PLAN_OPS }));
       if (unproven) notes.push(`${command}: the merge of #${seen.number} is not on its phases yet: ${unproven}; the next board read tries again`);
     }

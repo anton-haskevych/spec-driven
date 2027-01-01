@@ -56,7 +56,7 @@ function fixture() {
     successes: async () => [],
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
-    evidence: { onDefault: () => "yes", inHead: () => "unknown" },
+    evidence: { onDefault: () => "yes", inHead: () => "unknown", addsNoCode: () => false },
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
@@ -68,7 +68,7 @@ function fixture() {
     // The process that a round starts.
     if (isDue) await upkeep.settle();
   };
-  const stage = () => phaseStage(readWritablePlan(view(), "x")!.phases[0]!, [], false);
+  const stage = () => phaseStage(readWritablePlan(view(), "x")!.phases[0]!, undefined, false);
   const waiter = () => {
     const plans = planSourceOf({ kind: "read", view: view(), live: true });
     const result = resolvePhaseRef("x#1", plans.state({ name: "y", dir: "/y" }), new Map([["x", specNode({ phases: plans.marks("x")! })]]));
@@ -136,7 +136,7 @@ test("a PR outside recent lists without delivery gets exact timing and containme
   const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
   const github = { mergeDetails: async () => ({ time, files: ["app.ts"] }), runs: async () => [], successes: async () => [] };
   const refresh = (at: number, proven: boolean) => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: false,
-    evidence: { onDefault: () => "yes", inHead: () => proven ? "yes" : "unknown" },
+    evidence: { onDefault: () => "yes", inHead: () => proven ? "yes" : "unknown", addsNoCode: () => false },
     policy: settings(), paths: () => ["app.ts"], contains: () => true, current: () => ({ allowed: [], blocked: new Set() }) });
   await refresh(start, false);
   expect(view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("merges");

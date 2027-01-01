@@ -14,7 +14,7 @@ import { groupBranch, phasesOnBranch, pickGroup, specLayout, type PrGroup } from
 import { isFinalPrGroup } from "../../plan/docs/default-pr-group";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
-import { nextPrProblem } from "./next-pr";
+import { nextPrProblem, sinceMerged } from "./next-pr";
 import { prBody, prTitle, type LeftByMerge } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
 import type { SpecPlans } from "../../plan/read-plans";
@@ -63,7 +63,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   if (typeof spec === "string") return `pr open: ${spec}`;
   const plans = deps.plans();
   let joined = plans.joined(spec.name);
-  let docs = plans.prs(spec.name);
+  let prs = plans.specPrs(spec.name);
   const state = plans.state(spec);
   const layout = specLayout(state, joined?.spec.specBranch);
   const group = pickGroup(state, request.group, layout);
@@ -77,7 +77,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const git = gitAt(projectDir, deps.runner);
   const log = babysitLogger(git, deps.now);
   const seen = prLookup(ghClient(projectDir, deps.runner), branch);
-  const existing = seen.kind === "found" && isFiledClosedPr(docs, seen.view) ? { kind: "none" as const } : seen;
+  const existing = seen.kind === "found" && isFiledClosedPr(prs?.docs, seen.view) ? { kind: "none" as const } : seen;
   if (existing.kind === "failed") return "pr open: " + existing.reason;
   const shipping = phasesOnBranch(layout, branch);
   const ended = existing.kind === "found" && existing.view.state !== "OPEN" ? existing.view : undefined;
@@ -86,12 +86,12 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
     if (joined && ended.state === "MERGED") {
       notes.push(...await recordPr(projectDir, joined, prObservedOf(ended), "pr open", recordDeps(deps)));
       const now = deps.plans();
-      [joined, docs] = [now.joined(spec.name), now.prs(spec.name)];
+      [joined, prs] = [now.joined(spec.name), now.specPrs(spec.name)];
     }
-    const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });
+    const problem = nextPrProblem(git, ended, { spec: spec.name, branch, isShared: isFinalPrGroup(layout, group.value.name), phases: shipping, plan: joined, prs });
     if (problem) return [...notes, `pr open: ${problem}`].join("\n");
   }
-  const prior = docs?.find(p => p.branch === branch && p.number && !isArchivedPr(p));
+  const prior = prs?.docs.find(p => p.branch === branch && p.number && !isArchivedPr(p));
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
   const opens = existing.kind !== "found" || !!ended || (existing.view.isDraft && !request.draft);
@@ -115,7 +115,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   }
 
   const inRelease = group.value.phases.filter((phase) => !release || release.phases.some(({ id }) => id === phase.id));
-  const opened = await createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(inRelease, plan, docs) }, newTasks: newTasks(plan) }, request.draft, deps, release);
+  const opened = await createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(inRelease, plan, prs, ended && sinceMerged(git, ended)) }, newTasks: newTasks(plan) }, request.draft, deps, release);
   if (!opened.ok) return `pr open: ${opened.reason}`;
   const { number, url, head } = opened.value;
   const sha = head.slice(0, SHORT_SHA);

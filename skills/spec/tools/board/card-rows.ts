@@ -39,6 +39,6 @@ export function coveredPhasesOf(inputs: Pick<BoardInputs, "plans" | "prDocs" | "
     id: mark.id, work: phaseWork(mark), required: mark.required, stage: phaseStage(mark), finished: mark.done,
   }));
   if (!completePlan(joined, spec)) return;
-  const docs = inputs.prDocs.get(spec) ?? inputs.plans.prs(spec);
-  return joined.phases.map(phase => ({ ...joinedCoverage(phase, docs), required: marks?.find(p => p.id === phase.id)?.required }));
+  const prs = inputs.plans.specPrs(spec, inputs.prDocs.get(spec));
+  return joined.phases.map(phase => ({ ...joinedCoverage(phase, prs), required: marks?.find(p => p.id === phase.id)?.required }));
 }

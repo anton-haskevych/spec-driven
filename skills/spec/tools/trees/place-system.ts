@@ -147,7 +147,7 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
 // would get the same phase a second folder.
 function activityOn(spec: string, { plans, states }: Mainline, worktrees: readonly Workspace[], defaultBranch: string): Map<string, PhaseActivity> {
   const joined = plans.joined(spec);
-  if (joined) return joinedActivity([joined], worktrees, plans.prs, defaultBranch);
+  if (joined) return joinedActivity([joined], worktrees, plans.specPrs, defaultBranch);
   const everywhere = worktrees.filter(({ prunable }) => !prunable).map((workspace) => ({ workspace, specs: [spec] }));
   return phaseActivity(states, workspaceStates(everywhere, () => true));
 }

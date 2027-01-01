@@ -45,5 +45,5 @@ function finishedInNoPr(spec: string, world: TickWorld, unlanded: readonly Unlan
   const missing = new Set(unlanded.map(rowKey));
   if (!plan || plan.spec.release || phases.every(({ done }) => done)) return [];
   const finished = phases.filter((phase) => phase.code && phaseFinished(phase) && !missing.has(rowKey({ spec, phase: phase.id })));
-  return phasesToShip(finished, plan, plans?.prs(spec)).map(({ id }) => id);
+  return phasesToShip(finished, plan, plans?.specPrs(spec)).map(({ id }) => id);
 }

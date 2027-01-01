@@ -4,14 +4,14 @@ import type { PrDoc } from "./docs/pr-doc";
 import { phaseStage, type PhaseStage } from "./phase-stage";
 import type { PlanSource } from "./read-plans";
 
-export type DisplaySource = JoinedReads & Partial<Pick<PlanSource, "joined" | "prs">>;
+export type DisplaySource = JoinedReads & Partial<Pick<PlanSource, "joined" | "specPrs">>;
 export type Stages = ReadonlyMap<string, PhaseStage>;
 
 export function stagesOf(name: string, plans?: DisplaySource, observed?: readonly PrDoc[]): Stages {
   const plan = plans?.joined?.(name);
   if (!plan) return new Map();
-  const docs = observed ?? plans?.prs?.(name);
-  return new Map(plan.phases.filter(p => !p.retired).map(p => [p.id, phaseStage(p, docs)]));
+  const prs = plans?.specPrs?.(name, observed);
+  return new Map(plan.phases.filter(p => !p.retired).map(p => [p.id, phaseStage(p, prs)]));
 }
 
 const KINDS = ["code", "design", "setup", "check", "ask", undefined] as const;

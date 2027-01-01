@@ -137,7 +137,7 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   const transition = { observed: prObservedOf(pr.value), previous: cut.cutFrom };
   // The lanes start over below. What this merge shipped has to be on its phases before that.
   const evidence = gitMergeEvidence(git, branch, true);
-  const prove = mergeProofPlan([{ spec, number: last.number, ...(pr.value.closedAt && { endedAt: pr.value.closedAt }) }], evidence);
+  const prove = mergeProofPlan([{ spec, number: last.number }], evidence);
   const proof = failureOf(await writeRecord(port, view => unchangedDelivery(view, before.plan, before.docs)
     ? prove(view) : { refused: "The spec changed. Check current work before continuing." }, { validate: validateRecordDoc, maxOps: PLAN_OPS }));
   if (proof) return held(`crew continue: the merge of #${last.number} is not on its phases yet: ${proof}. Run it again`);

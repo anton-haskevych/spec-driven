@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { specPrs } from "../plan/spec-prs";
 import { cardAttention, type CoveredPhase } from "../cards/attention";
 import { joinedCoverage } from "../cards/coverage";
 import { phaseDoc, prDoc, task } from "./record-factories";
@@ -31,9 +32,9 @@ describe("cardAttention", () => {
 
   test("joined coverage distinguishes a merged PR from a release and keeps new work open", () => {
     const built = phaseDoc({ pr: "A", tasks: [task({ done: true })] });
-    expect(joinedCoverage(built, [prDoc({ state: "merged" })])).toMatchObject({ stage: "merged", finished: false });
-    expect(joinedCoverage({ ...built, deployed: "2026-12-01" }, [])).toMatchObject({ finished: true });
-    expect(joinedCoverage(phaseDoc({ deployed: "2026-12-01" }), [])).toMatchObject({ finished: false, stage: "todo" });
+    expect(joinedCoverage(built, specPrs([prDoc({ state: "merged" })]))).toMatchObject({ stage: "merged", finished: false });
+    expect(joinedCoverage({ ...built, deployed: "2026-12-01" }, undefined)).toMatchObject({ finished: true });
+    expect(joinedCoverage(phaseDoc({ deployed: "2026-12-01" }), undefined)).toMatchObject({ finished: false, stage: "todo" });
   });
 
   test("a card covered by work landed on main can close", () => {

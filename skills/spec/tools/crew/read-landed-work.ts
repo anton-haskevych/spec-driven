@@ -5,7 +5,8 @@ import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { parseRef } from "../core/phase-ref";
-import { phaseMerged, phaseShipped, uncoveredTasks } from "../plan/delivery-history";
+import { phaseMerged, shipment, uncoveredTasks } from "../plan/delivery-history";
+import { NO_PRS } from "../plan/spec-prs";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
@@ -95,16 +96,17 @@ export function phaseCommits(world: LandedWorld, work: Pick, closed: PhaseCommit
   const phase = world.states.get(work.spec)?.phases.find(p => p.id === work.phase);
   if (!phase) return;
   const [name, group] = groupOf(world, work.spec, work.phase) ?? [];
-  const delivery = group?.base.kind === "spec-branch" ? DEFAULT_PR_GROUP : name;
+  const isLane = group?.base.kind === "spec-branch", delivery = isLane ? DEFAULT_PR_GROUP : name;
   const plans = world.plans?.published ?? world.plans;
-  const prs = plans?.prs(work.spec) ?? [];
+  const prs = plans?.specPrs(work.spec) ?? NO_PRS;
   const recorded = plans?.joined(work.spec)?.phases.find(p => p.id === work.phase);
   const tasks = world.phaseTasks?.(work.spec, work.phase) ?? [];
   // Work an earlier release carried isn't looked for again: a squash left its commits on no branch.
   const waiting = recorded ? new Set(uncoveredTasks(recorded).map(({ id }) => id)) : undefined;
-  // Each of these is enough. A lane that isn't open again keeps its merged document next to the new shared PR's.
-  const shipped = !phase.code || phase.deployed || prs.some(pr => pr.group === delivery && pr.state === "merged")
-    || (recorded !== undefined && (phaseMerged(recorded) || phaseShipped(recorded, prs)));
+  const credit = recorded && (phaseMerged(recorded) ? "shipped" : shipment(recorded, prs));
+  // A merged group without a proof counts as shipped, but not what came after its PR. The shared branch has one answer for all lanes.
+  const isMerged = prs.docs.some(pr => pr.group === delivery && pr.state === "merged") && (isLane || credit !== "owed");
+  const shipped = !phase.code || phase.deployed || isMerged || credit === "shipped";
   return { ...work, done: phase.done, unpushed: !!phase.pendingPush || tasks.some(task => task.unpushed),
     shipped,
     recorded: tasks.filter(task => !waiting || waiting.has(task.id)).flatMap(task => recordedCommit([task]) ?? []), ...(closed && { closed }) };
