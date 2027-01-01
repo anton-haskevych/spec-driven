@@ -11,7 +11,21 @@
     {
       "id": "1.1",
       "text": "One pure function names the merged PR whose merge a branch may lack: an open PR, a fork and another base don't count, a newer closed PR doesn't hide it",
-      "done": false
+      "done": true,
+      "evidence": "86e8dbc28c599a787ad950dc77d29d2f2b5aeb4f on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T03:42:08.788Z",
+      "doneBy": "986cd5f4-63b5-4d6e-8fe8-f9ceab9a9670",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "986cd5f4-63b5-4d6e-8fe8-f9ceab9a9670"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "1.2",
