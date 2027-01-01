@@ -39,3 +39,20 @@ test("fresh PRs after a failed Git round never authorize settlement, and a defer
   await upkeep.settle();
   expect(valueOf(upkeep.freshness()).releaseProblem).toBe("release pending");
 });
+
+test("while one session settles, another leaves it alone, and the next one settles again", async () => {
+  using folder = hubFolder();
+  let at = 100000, calls = 0;
+  const running = Promise.withResolvers<void>();
+  const ports = { ...originPorts(fakeOrigin(), () => at), settle: async () => { calls++; await running.promise; } };
+  const one = upkeepOn(folder.open(), "p", ports), other = upkeepOn(folder.open(), "p", ports);
+  await one.refresh({ every: 0 });
+  const first = one.settle();
+  at += 120_000;
+  await Promise.race([other.settle(), Bun.sleep(200)]);
+  expect(calls).toBe(1);
+  running.resolve();
+  await first;
+  await other.settle();
+  expect(calls).toBe(2);
+});

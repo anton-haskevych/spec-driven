@@ -1,6 +1,7 @@
 import { ownCommitPaths } from "../workspaces/changes";
 import { isSpecDocPath } from "../core/spec-folders";
 import { contains } from "../core/contains-commit";
+import { fullCommit } from "../core/commit";
 import type { Git } from "../core/git";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
@@ -102,18 +103,28 @@ function looksNew(phase: PhaseDoc, prs: SpecPrs): boolean {
   return phase.code && !phase.retired && prs.docs.some(({ group, state }) => group === prGroupOf(phase) && state === "merged") && shipment(phase, prs) === "owed";
 }
 
-function containment(git: Git, sha: string, tip: string) {
+function askContainment(git: Git, sha: string, tip: string) {
   const isThere = contains(git, tip, sha);
   return isThere === "unknown" ? isThere : isThere ? "yes" : "no";
 }
 
 export function localHeads(git: Git): Pick<MergeEvidence, "inHead"> {
-  return { inHead: (sha, { head }) => containment(git, sha, head) };
+  return { inHead: (sha, { head }) => askContainment(git, sha, head) };
 }
 
 // `fetched`: the caller has just brought the default branch up to date.
 export function gitMergeEvidence(git: Git, branch: string, fetched = false): MergeEvidence {
   const fetchedRefs = new Set(fetched ? [branch] : []);
+  // The same commits are asked about for every phase and PR. Between two commits the answer never changes, and what a branch
+  // has it keeps. A commit that is missing, or not on the branch yet, can still come.
+  const contained = new Map<string, "yes" | "no">(), codeless = new Map<string, boolean>();
+  const containment = (sha: string, tip: string) => {
+    const key = `${sha} ${tip}`, known = contained.get(key);
+    if (known) return known;
+    const answer = askContainment(git, sha, tip);
+    if (answer === "yes" || (answer === "no" && fullCommit(tip))) contained.set(key, answer);
+    return answer;
+  };
   const fetchOnce = (ref: string) => {
     if (fetchedRefs.has(ref)) return false;
     fetchedRefs.add(ref);
@@ -122,19 +133,22 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
   return {
     onDefault(sha) {
       const tip = `refs/remotes/origin/${branch}`;
-      const known = containment(git, sha, tip);
-      return known !== "yes" && fetchOnce(branch) ? containment(git, sha, tip) : known;
+      const known = containment(sha, tip);
+      return known !== "yes" && fetchOnce(branch) ? containment(sha, tip) : known;
     },
     // A squash merge leaves the PR's own commits on no branch; GitHub keeps them under refs/pull. With the head here
     // a commit this clone lacks isn't in it, so asking again would never help.
     inHead(sha, { number, head }) {
-      const known = containment(git, sha, head);
-      return known === "unknown" && containment(git, head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? containment(git, sha, head) : known;
+      const known = containment(sha, head);
+      return known === "unknown" && containment(head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? containment(sha, head) : known;
     },
     addsNoCode(sha, { head }) {
-      if (containment(git, head, sha) !== "yes") return false;
+      if (containment(head, sha) !== "yes") return false;
+      const key = `${sha} ${head}`, known = codeless.get(key);
+      if (known !== undefined) return known;
       const own = ownCommitPaths(git, sha, [head, `refs/remotes/origin/${branch}`]);
-      return own.ok && own.value.every(isSpecDocPath);
+      if (own.ok) codeless.set(key, own.value.every(isSpecDocPath));
+      return codeless.get(key) ?? false;
     },
   };
 }
