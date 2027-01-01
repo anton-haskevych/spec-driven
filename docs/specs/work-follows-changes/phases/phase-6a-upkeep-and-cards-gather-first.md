@@ -28,6 +28,8 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 ## Phase-local notes
 
+- This is about the write to the board. The loop of `fileEdits` stays, see technical.
+- "Main is still the one that was read": once from origin before the first try, then from the hub in each.
 - Claims aren't on the record, so a retry doesn't notice a new one. Reading this computer's claims again from the hub costs nothing. Decide at preflight whether that is enough.
 - `tests/coverage-main.test.ts:43` protects a spec that is reopened while it is being closed.
 - Calls that move change the exact numbers in `lint/exceptions.json`.

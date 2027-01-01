@@ -14,13 +14,18 @@ code: true
 - skills/spec/tools/sync/look-soon.ts
 - skills/spec/tools/sync/look-main.ts
 - skills/spec/tools/hub/schema.ts
+- skills/spec/tools/sync/judged-projects.ts (new)
+- skills/spec/tools/sync/settle.ts
+- skills/spec/tools/sync/settle-live.ts
+- skills/spec/tools/plan/record-seen-prs.ts
+- skills/spec/tools/sync/due-rules.ts (new)
 - skills/spec/tools/sync/rules.ts
 
 ## Implementation guidance
 
 A settle starts for every reader that saw the newer `prs_at`, and that moves with every answer of GitHub. With 8 readers waiting, one read led to 8 starts (one agent's measurement with fakes on 2026-12-31, not repeated). Each start opens the hub and asks Git before it finds the lease taken. PR #224 stopped them from working side by side, not from starting.
 
-Take the turn in the same transaction that finds work, as `takeSendingWhenLeft` does ([who starts it](../technical.md#who-starts-it)), and let the process take it over. "Something moved" is the project's stamp in `synced.settled_stamp` ([the table](../technical.md#the-table)). Until phase 4 gives releases a time of their own, a release that is still open counts as something to do, so this phase makes nothing later than today.
+Take the turn in the same transaction that finds work, as `takeSendingWhenLeft` does ([who starts it](../technical.md#who-starts-it)), and hand it to the process at once. "Something moved" is the row in `judged_projects` ([has anything moved](../technical.md#has-anything-moved)). First give the settle a typed result. That section says what each ending means for the row. Until phase 4, a release in its first hour after the merge is looked at with each read of the PRs. One that waits for a person starts nothing. Everything else that nobody notices yet, such as a commit that arrives late, a Git call that failed unseen or an old failed release, is found by a check every 5 minutes. That is later than today's half minute, and it is the price of shipping this part first.
 
 ## Deliverables
 
@@ -30,4 +35,6 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 - One lease name has one length. Keep `settle <project>` and 30 minutes.
 - A settle that fails must not save the project's stamp.
+- Sign the turn with a process number from the start. One signed "starting", as the sender does it, would block the job for 30 minutes when the child never comes up.
+- A new table needs its row in `tests/runtime-boundaries.test.ts` and in the state table of `AGENTS.md`.
 - `startLook` does nothing under `NODE_ENV=test`. Count an injected start.

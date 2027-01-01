@@ -33,18 +33,17 @@ Working something out of documents that are in memory is cheap and may happen an
    the hub stores it                                      as today
           │
           ▼
-   has anything moved since the last check?               ~0.01 ms
+   has anything moved, or did an answer run out?          ~0.6 ms
           │ no ──► stop. No process starts
-          ▼ yes
-   compare each spec's stamp with the one that was judged  ~7 ms
-          │ all the same, and no answer ran out ──► stop
+          ▼ yes: take the turn in the same step
+   ONE process compares each spec's stamp with the judged one  ~50 ms
+          │ nothing due ──► stop. No Git was asked
           ▼
-   ONE process takes the turn and the specs that are due
-          │ 1. gather what it needs from Git and GitHub
-          │ 2. judge
-          │ 3. write to the board. A retry only compares again
+   for the specs that are due, ten at a time
+          │ 1. judge once, and write down every answer Git and GitHub gave
+          │ 2. write to the board. A retry judges again from those answers
           ▼
-   remember per spec: the stamp, the answer, when to look again
+   remember per spec: the stamp, what couldn't be proven, when to look again
           │
           ▼
    board loads, waits and overseers read the answer
@@ -60,27 +59,33 @@ A **stamp** is a short fingerprint of everything the answer depends on. [What is
         ▼                                   │
       due ──► judged ──► settled ───────────┤  nothing to do until a fact changes
                 │                           │
-                ├──────► waiting, look again at <time> ──┤  release running, commit not here yet
+                ├──────► look again at <time> ─┤  release running, commit not here yet
                 │                           │
                 ├──────► can't be proven ───┤  asked again when a fact changes
                 │                           │
-                └──────► stopped, <why> ────┘  took too long or failed
+                └──────► couldn't check, <why> ┘  took too long or failed
 ```
 
+These are words for people. The table stores no state, only the time and the reasons ([the table](technical.md#the-table)).
 No row means due. A new or damaged hub therefore checks everything once.
 
 ## Decisions
 
+> **Open:** what is remembered, conclusions or facts from Git. [The question](ledger/decision-what-the-check-remembers.md).
+
 | Decision | What we chose | Rejected | Why |
 |---|---|---|---|
-| How a change is noticed | Compare a stamp per spec | A list of specs to check, filled when something changes (the seed's idea) | A list loses work when a process dies, a write is refused or an older version writes without it. Comparing finds it all the next time, as the full check does today. Measured: 6.5 ms for 157 specs |
+| How a change is noticed | Compare a stamp per spec | A list of specs to check, filled when something changes (the seed's idea) | A list loses work when a process dies, a write is refused or an older version writes without it. Comparing finds it all the next time, as the full check does today. Measured: 6.5 ms for 157 specs, and 0.6 ms to see whether anything moved at all |
 | | | Keep the full check, less often | It only hides the cost, and releases show later |
 | Where answers live | A new hub table | A column in `release_checks` | 2.140 replaces those rows whole and would empty the column |
 | What can't be proven | Remembered like any answer | Ask again each time | 24 or 25 merges came back on four boards in six days, always with "unchanged" |
 | Who starts the check | The one that takes the turn in the hub, in the same step as finding work, as the sender does | Each reader that sees the news | 8 readers started 8 processes for one read |
 | | | A process that always runs | The turn already gives one owner, and nothing has to be kept alive |
 | Time | Each waiting answer says when to look again. Stuck ones are asked less and less, at most an hour apart | All of them with every read of the PRs | Releases that failed on 2026-12-26 were still asked about on 2026-12-31 |
-| A forgotten input | An answer is good for a day | For ever | A stamp can't notice what nobody put into it. About 156 cheap checks a day |
+| Two versions of the plugin | Each keeps answers of its own, by the number of its rules | The number inside the stamp | Installed versions share the hub. Each would find the other's stamps wrong and check the whole board again, in turns |
+| What the check asked | Judge once and keep every answer. The write gets only those | A separate list of what to ask | The list would be a second copy of the rules of proof |
+| Main's tip | Kept beside the answer when the answer depended on it | Part of the stamp, if the last answer was "not on main yet" | A stamp that depends on the last answer is no fingerprint of facts |
+| A forgotten input | An answer is good for a day | For ever | A stamp can't notice what nobody put into it. About 156 cheap checks a day. A random test looks for such inputs before a release |
 | Retries | Gather first. The plan inside the retry only compares | More tries, longer pauses | The board moved while a plan asked Git, so it started over |
 | Board loads | Read the answer | Compare on their own | It is the same work, in the foreground |
 | A job that runs too long | It looks at the clock between specs, and each Git call has a limit | A parent that kills it | The starter ends before the job does. What is finished is kept |
@@ -89,23 +94,31 @@ No row means due. A new or damaged hub therefore checks everything once.
 
 | When | Words |
 |---|---|
-| The check stopped or failed on a spec | `Checking what shipped stopped at <spec>: <why>. The other specs go on. It is tried again at <time>.` |
+| The check couldn't finish a spec | `Couldn't check whether <spec> shipped: <why>. Trying again at <time>. Nothing for you to do.` |
+| GitHub or the board can't be reached | The line of today (`silenceLine`), and no second one |
+| A PR merged and its spec wasn't checked yet, or the check couldn't read something | What an overseer reads today: `PR #7 of <spec> merged and a phase waits for it. A normal crew tick records it`. Never the advice to clear the wait |
 | A merge can't be proven and nobody waits for it | Nothing new. The release line of its phase gives the reason, as today |
+| A backlog isn't done after a minute | Nothing. That is normal work |
 | Everything is fine | Nothing |
+
+`<why>` is one of a fixed list: `GitHub didn't answer in time`, `Git took too long`, `Git couldn't read the history`, `the board refused the change`. The raw error stays in the hub. Words like stamp, due and judged never reach a person.
 
 ## Edge cases
 
 - **A teammate or a cloud worker changes the board.** Its documents change, so the stamp differs.
 - **Another spec starts to wait for this one.** Who waits is part of the stamp of the spec that is waited for.
 - **The process dies.** Nothing was remembered, so the spec is still due. The turn is free once the process is gone.
-- **The board refuses the write.** Same.
+- **The board refuses the write.** The reason and a near time to try again are remembered. Otherwise a document that is always refused would start a process with each round. One refused spec doesn't hold the others: a refused batch is written again spec by spec.
+- **The started process never comes up.** The turn is signed with its process number, so it is free at once.
 - **A spec is claimed or has unsent changes.** Publishing skips it today. That it is blocked is part of the stamp, so it is due when that ends.
-- **A plugin update changes a rule.** The number of the rules is part of every stamp. Everything becomes due and is worked off a minute at a time at low priority.
+- **A plugin update changes a rule.** Its number goes up, so the new version has no answers yet. It works everything off a minute at a time at low priority. Sessions of the old version keep theirs.
+- **Git fails, runs out of time or lacks a commit.** That is "unknown" in every question, and never "no". The spec is asked about again at a time.
 - **An older plugin runs beside this one.** It checks everything in its own way and under the same turn from 2.140.1 on. What it writes changes the stamps.
 - **A shallow clone.** "Not in the history" counts as "unknown" there.
 
 ## How we know it worked
 
+- The board says the same as a check of everything would. A test changes random facts on random boards and compares both.
 - With nothing changed, a round starts no process for the check. Today: one that starts 141 Git processes.
 - One changed spec costs the same Git processes on a board of 10 specs as on one of 1,000.
 - 8 readers and one change start one process.

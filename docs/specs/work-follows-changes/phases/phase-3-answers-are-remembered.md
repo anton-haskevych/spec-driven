@@ -3,31 +3,26 @@ work: code
 code: true
 ---
 
-# Phase 3 — Each spec's answer is remembered
+# Phase 3 — A spec's answer has a stamp and a place
 
-**Goal:** A settle judges only the specs whose stamp differs or whose answer ran out, and remembers the answer.
+**Goal:** From the hub alone it is known which specs are due, and what was judged about each is remembered.
 
-**Outcome:** One merged PR costs one small check, however large the board is. Work that can't be proven stops coming back.
+**Outcome:** Nobody notices anything yet. The two phases after this one use it.
 
 **Files to touch:**
-- skills/spec/tools/sync/ (new store and new rules)
+- skills/spec/tools/sync/due-rules.ts
+- skills/spec/tools/sync/judged-specs.ts
 - skills/spec/tools/hub/schema.ts
-- skills/spec/tools/plan/record-seen-prs.ts
-- skills/spec/tools/plan/seen-prs.ts
-- skills/spec/tools/plan/merge-proof.ts
-- skills/spec/tools/sync/settle-live.ts
-- skills/spec/tools/sync/older-merges.ts
-- skills/spec/tools/sync/release-observe.ts
-- skills/spec/tools/sync/live-policy.ts
-- skills/spec/tools/plan/ops/live.ts
+- skills/spec/tools/plan/merge-proof.ts (`mergeWaits` moves)
+- skills/spec/tools/plan/live-candidates.ts
+- skills/spec/tools/tests/runtime-boundaries.test.ts
+- AGENTS.md (state table)
 
 ## Implementation guidance
 
-This is the change the spec is about. Today one settle compares all 156 specs and asks Git twice for each of 56 merges before it knows which are due. In the hub, what is known about a spec is enough to say whether its answer can have changed. Build the stamp from exactly the parts in [what is in a stamp](../technical.md#what-is-in-a-stamp), the store from [the table](../technical.md#the-table), and give both halves of the settle only the specs that are due.
+This is the part that can be wrong without anybody seeing it: an input that is missing in the stamp makes an answer stay. Build the stamp from exactly the parts in [what is in a stamp](../technical.md#what-is-in-a-stamp), and hash what the judge gets, not fields picked by hand. The first draft of this spec forgot a PR's draft state that way, and the board would have shown it wrong for a day.
 
-The danger is an answer that is never asked for again. The full check repairs nine kinds of leftovers today ([wave 1, under Reported](../research/2026-12-31-wave-1-where-the-work-repeats.md)). Go through them one by one. What counts as merged or released stays as it is. If one of them needs a rule to change, stop and ask.
-
-The specs searched for waiters stay all of them. Only the specs that are judged get fewer.
+[The table](../technical.md#the-table) says what makes a spec due. It is one pure function of a row, the stamp now, main's tip and the time. Phase 2 made the table with the row of the whole project. This phase adds the rows of the specs. Two versions of the plugin share the hub, so each has rows of its own. Without that they would undo each other's answers for good.
 
 ## Deliverables
 
@@ -37,6 +32,4 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 - Save the stamp that was judged, never one taken afterwards.
 - Rules files may not load `mergeWaits`, `awaitsRelease` or `releaseCandidates` where they are now. Move them or pass in their results.
-- `recordOlderMerges` seems to be covered by `owedMerges`. Prove it with its own test (`settle-live.test.ts:130`) before removing it.
-- One refused PR document refuses the whole batch today. With one batch per spec that ends.
-- Until phase 4 a spec with an open release is due with each read of the PRs.
+- The allowed statuses are left out on purpose, see technical.

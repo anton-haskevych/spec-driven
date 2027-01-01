@@ -11,6 +11,8 @@ shape: harness-first
 **Outcome:** Nobody notices anything. From here on we can prove that the background check got cheaper, and see it when it gets expensive again.
 
 **Files to touch:**
+- skills/spec/tools/sync/settle.ts (new)
+- skills/spec/tools/sync/settle-ports.ts (new)
 - skills/spec/tools/sync/keep-current.ts
 - skills/spec/tools/plan/record-seen-prs.ts
 - skills/spec/tools/sync/live-policy.ts
@@ -22,7 +24,7 @@ shape: harness-first
 
 Build the tool that the other phases prove themselves with. Today no test that runs every time touches the real settle: its port is private in `keep-current.ts`, and `recordSeenPrs` makes its own record port from the runner. Every later claim of this spec is a count, so a wrong counter would prove nothing. [Which fixtures exist and where they answer wrongly](../research/2026-12-31-craft-names-tests-and-what-goes.md) is worth opening first.
 
-Give the settle one seam that takes its ports, and change nothing it does. The fixture needs specs with finished tasks that name commits, PR documents that say merged, merged PRs in `pulls`, and a history in which some commits are on main and some are not. Keep two sizes, because later phases compare a small and a large board.
+Give the settle one file, `sync/settle.ts`, that takes its ports from outside, and change nothing it does. Build the fixture and see the merge proven with the code of today first, so that the move has a test. `settle.ts` is only the order of the steps. The real ports are built in `settle-ports.ts` and nowhere else. The fixture needs specs with finished tasks that name commits, PR documents that say merged, merged PRs in `pulls`, and a history in which some commits are on main and some are not. Keep two sizes, because later phases compare a small and a large board.
 
 ## Deliverables
 

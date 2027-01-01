@@ -3,7 +3,13 @@
 One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
+- `gotcha-the-release-half-says-everything-with-one-text.md` — [phase 1, 2, 3b, 7] — One text means can't run, waits and failed
+- `gotcha-the-advice-to-clear-a-wait-is-the-fallback.md` — [phase 5] — No owed merge found makes an overseer drop the dependency
+- `gotcha-a-failed-git-call-reads-as-no.md` — [phase 3+, load-bearing] — Three places; never store an unknown
+
 ## Principles
 ## Domain
 ## Decisions
+- `decision-what-the-check-remembers.md` — [phase 3+, load-bearing] — OPEN: conclusions per spec, or facts from Git
+
 ## Workarounds

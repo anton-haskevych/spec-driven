@@ -10,6 +10,8 @@ code: true
 **Outcome:** A large backlog is worked off a minute at a time while everything else stays fast. When the check is stuck, you read which spec it is and when it is tried again.
 
 **Files to touch:**
+- skills/spec/tools/sync/settle.ts
+- skills/spec/tools/sync/judged-specs.ts
 - skills/spec/tools/sync/look-main.ts
 - skills/spec/tools/sync/keep-current.ts
 - skills/spec/tools/sync/bring-up-to-date.ts
@@ -20,7 +22,7 @@ code: true
 
 A settle has no limit today, and its failure is written where nobody reads it. Anton's brief asks that a job that takes too long stops by itself and says so. [Limits](../technical.md#limits) has the numbers, which are proposals. This is a limit for one job. He cut a limit for all background Git on 2026-12-29, so don't build that.
 
-Git calls block the process, so no timer inside can fire during one. Give each call its own limit and look at the clock between specs. The words are in [design](../design.md#what-people-and-agents-read). Say it once per spec and reason.
+Git calls block the process, so no timer inside can fire during one. Give each call its own limit and look at the clock between specs. The words are in [design](../design.md#what-people-and-agents-read). The reasons are a fixed list, and the raw error stays in the hub. Say it once per spec and reason: `told_at` remembers it, as in `workspaces/kept-folders.ts`. Work that is left after a minute is normal and says nothing.
 
 ## Deliverables
 
@@ -28,6 +30,6 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 ## Phase-local notes
 
-- The reason is dropped today when the PRs were read again meanwhile. That is exactly when a job took long.
+- `synced.release_problem` also holds ordinary waits. Don't show it. Stop writing it, and leave the column for older versions.
 - `synced.problem` also stops settling. Don't use it for this.
 - Low priority has to reach the Git processes too.

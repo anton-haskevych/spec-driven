@@ -1,6 +1,6 @@
 ---
 created: 2026-12-31T21:13:55-08:00
-updated: 2026-12-31T21:53:02-08:00
+updated: 2026-12-31T23:05:56-08:00
 status: draft
 area: [tools, tests]
 domain: [spec-workflow]
