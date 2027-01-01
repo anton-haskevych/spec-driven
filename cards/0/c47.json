@@ -1,0 +1,11 @@
+{
+  "id": "c47",
+  "title": "Background work costs almost nothing when nothing changed",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "work-follows-changes"
+  ],
+  "createdAt": "2026-12-31T21:18:57-08:00"
+}
