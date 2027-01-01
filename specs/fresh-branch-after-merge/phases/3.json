@@ -71,7 +71,21 @@
     {
       "id": "3.4",
       "text": "Closing a session on a restarted branch says nothing about the old PR, asks nothing when the group's code has shipped, and says that new work is on its branch",
-      "done": false
+      "done": true,
+      "evidence": "649efdc3bbae8a4e8bc91a37a60576456026bccc on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:24:33.786Z",
+      "doneBy": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "3.5",
