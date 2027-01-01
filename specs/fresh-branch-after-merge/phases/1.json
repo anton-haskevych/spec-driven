@@ -25,7 +25,7 @@
     },
     {
       "id": "1.4",
-      "text": "A cloud worker's branch that contains the merge takes commits",
+      "text": "A cloud worker's branch takes commits that contain the merge, judged by the commit that would be sent",
       "done": false
     }
   ]

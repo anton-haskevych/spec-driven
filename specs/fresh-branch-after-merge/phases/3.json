@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "A phase finished on a later day than its group's merge shows as built when the PR has no delivery, and older phases keep their answer",
+      "text": "A phase finished after its group's merge shows as built, also on the same day, and work that the PR carried stays merged however late it was ticked",
       "done": false
     },
     {
@@ -33,5 +33,13 @@
       "text": "The guides allow the next PR for new work, and the refusal for a missing merge names placing the phase again",
       "done": false
     }
+  ],
+  "why": {
+    "1": "The shared answer whether a branch has the merge, which closing and pr open use",
+    "2": "Placing again restarts the branch, which the new advice of pr open relies on"
+  },
+  "needsMerged": [
+    "1",
+    "2"
   ]
 }

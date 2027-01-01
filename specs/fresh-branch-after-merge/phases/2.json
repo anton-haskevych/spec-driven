@@ -25,7 +25,7 @@
     },
     {
       "id": "2.3",
-      "text": "Unsaved edits, a busy folder, a worker before its claim, another open PR and a crew's shared branch keep the folder where it is",
+      "text": "Unsaved edits, a busy folder, somebody who arrives during the fetch, a worker before its claim, another open PR, a crew's shared branch and a main without the merge keep the folder where it is",
       "done": false
     },
     {
@@ -46,6 +46,16 @@
     {
       "id": "2.7",
       "text": "The guides say what the new lines mean, and no text ends in asking the user for a branch",
+      "done": false
+    },
+    {
+      "id": "2.8",
+      "text": "A cloud start on a merged branch restarts it here, sends it and starts the worker",
+      "done": false
+    },
+    {
+      "id": "2.9",
+      "text": "A branch that origin restarted already is taken from there, and placing twice adds no second commit",
       "done": false
     }
   ]
