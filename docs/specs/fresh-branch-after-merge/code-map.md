@@ -9,6 +9,8 @@ needs to know exist to navigate the code — not every file that's touched.
 |------|------|-------|
 | `skills/spec/tools/core/contains-commit.ts` | `contains`, and `provenIn`: does this commit have the merge, without the network | 1 |
 | `skills/spec/tools/trees/restart-merged.ts` | Starts a merged branch again from main | 2 |
+| `skills/spec/tools/pr/after-merge.ts` | Where the work goes on after a merge: this branch, the crew's next one or another | 2 |
+| `skills/spec/tools/core/merge-commits.ts` | The join and the merge built next to a checkout | 2 |
 
 ## Existing files touched
 
@@ -18,7 +20,6 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/trees/place.ts` | Order of fetch, occupants and move | |
 | `skills/spec/tools/commands/crew/in-its-name.ts` | `closed` for cloud workers | |
 | `skills/spec/tools/commands/crew/cloud-objection.ts` | Refuses a cloud start before a folder is placed | |
-| `skills/spec/tools/crew/join-release.ts` | The join commit, shared with `crew continue` | |
 | `skills/spec/tools/plan/delivery-history.ts` | `shipment`: what a merged PR carried | |
 | `skills/spec/tools/tests/simulator/folders.ts` | Calls a push to a merged branch wrong | |
 
