@@ -33,7 +33,21 @@
     {
       "id": "3.2",
       "text": "pr open opens the next PR for a named group whose first PR has no delivery, and lists only the new phase",
-      "done": false
+      "done": true,
+      "evidence": "24c7169516bafa9d2a25bad152a73bcb8699fe90 on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:24:30.748Z",
+      "doneBy": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "3.3",
