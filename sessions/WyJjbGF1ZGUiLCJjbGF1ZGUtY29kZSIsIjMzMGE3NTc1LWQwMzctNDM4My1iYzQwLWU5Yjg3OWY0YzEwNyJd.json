@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "330a7575-d037-4383-bc40-e9b879f4c107"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-31T21:18:23-08:00",
+  "spec": "work-follows-changes",
+  "branch": "main",
+  "title": "prep work-follows-changes",
+  "ahead": 0,
+  "edited": 6
+}
