@@ -34,7 +34,8 @@ type Going = Parameters<typeof briefFor>[3];
 export function blockedThere(root: string, { hub, project }: ProjectCrews, deps: CrewDeps, going: Going, phase?: PhaseState): string | undefined {
   const { branch = "" } = going, main = defaultBranch(root, deps.runner);
   if (!originUrl(gitAt(root, deps.runner)).ok || !main) return "this project has no origin that a cloud worker could push to";
-  const closed = closedBranch(hub, project, branch, main);
+  // No folder is chosen yet, so nobody knows the commit.
+  const closed = closedBranch(hub, project, branch, main, () => false);
   if (closed) return closed;
   if (phase) return cloudPhaseObjection(going.spec, phase);
   const brief = briefFor(root, root, deps, going, { notes: [], instructions: [] });

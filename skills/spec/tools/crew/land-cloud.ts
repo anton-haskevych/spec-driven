@@ -15,8 +15,8 @@ export interface PhaseBranch {
   branch: string;
   main: string;
   gate: PushGate;
-  // Why nothing may go there now, though nothing is wrong with the commits.
-  closed(): string | undefined;
+  // Why this commit may not go there now, though nothing is wrong with it.
+  closed(commit: string): string | undefined;
 }
 
 // `behind`: origin has it, and why the folder doesn't.
@@ -76,7 +76,7 @@ function published(git: Git, branch: string): Result<string> {
 
 // Without a commit: what the folder has.
 export function push(git: Git, { branch, main, gate, closed }: PhaseBranch, commit?: string): Brought {
-  const why = closed();
+  const why = closed(commit ?? "HEAD");
   if (why) return waits(why);
   const pushed = pushBranch(git, { defaultBranch: main }, { ...SAVE, gate, ...(commit !== undefined && { commit }) });
   if (pushed.kind === "pushed") return { kind: "done" };

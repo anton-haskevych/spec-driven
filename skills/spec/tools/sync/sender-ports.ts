@@ -2,6 +2,7 @@ import { publishedSpecs, recheckPublished } from "./published-specs";
 import { cardDependency, coverageDelivery } from "../cards/delivery";
 import { existsSync } from "node:fs";
 import { bringCommit } from "../core/bring-commit";
+import { provenIn } from "../core/contains-commit";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
 import { askRemote } from "../old-files/ask-remote";
@@ -79,7 +80,7 @@ export function workPorts(upkeep: Upkeep, commonDir: string, runner: Runner, now
     folder(path) {
       if (!existsSync(path)) return undefined;
       const git = gitAt(path, runner);
-      return { made: folderId(path), look: () => lookAtFolder(git), whereabouts: (sha, edited) => whereaboutsOf(git, sha, edited), save: (copying) => saveCopy(git, copying), push: (sha, branch, board) => pushCommit(git, sha, branch, pushGateOn(board)) };
+      return { made: folderId(path), look: () => lookAtFolder(git), whereabouts: (sha, edited) => whereaboutsOf(git, sha, edited), save: (copying) => saveCopy(git, copying), contains: (tip, commit) => provenIn(git, tip, commit), push: (sha, branch, board) => pushCommit(git, sha, branch, pushGateOn(board)) };
     },
   };
 }

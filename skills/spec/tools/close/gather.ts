@@ -140,7 +140,7 @@ function unpushed(git: Git, { branch, docs }: CloseScope, place: CloseFacts["pla
   if (place !== "main") {
     // The sender runs no hooks of the project, so it leaves more to a person than a push that somebody asks for.
     const stays = head.ok ? whyItStays(git, head.value) : undefined;
-    return { ok: true, value: { commits: commits.value, code: [], ...(head.ok && origin.leavesByItself({ branch, ...(stays && { held: stays }) }) && { leaves: head.value }) } };
+    return { ok: true, value: { commits: commits.value, code: [], ...(head.ok && origin.leavesByItself({ branch, head: head.value, ...(stays && { held: stays }) }) && { leaves: head.value }) } };
   }
   const paths = ownCommitPaths(git, "HEAD", excluded);
   if (!paths.ok) return paths;

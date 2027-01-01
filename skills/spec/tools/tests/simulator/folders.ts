@@ -77,6 +77,8 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
       const ahead = aheadOf(folder), key = ahead.find((sha) => sha.includes("key"));
       return { ok: true, value: { head: folder.commits.at(-1) ?? "base", branch: folder.branch, edited: Object.keys(folder.edits), ahead: ahead.length, ...(key && { held: { what: `${key} has src/key.ts, which holds what looks like a key`, wayOut: "Take it out" } satisfies Held }) } };
     },
+    // A simulated PR says nothing about its merge.
+    contains: () => false,
     push(sha, branch, board) {
       const hold = pushGateOn(board)(branch), mine = folder.commits.slice(0, folder.commits.indexOf(sha) + 1), there = origin.branches.get(branch) ?? [];
       if (hold) return { kind: "waits", reason: hold.reason };
@@ -114,7 +116,7 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
     // The commits that go to their branch without being asked, as whoever closes judges it.
     leaving(session: string, at: { spec: string; phase: string }) {
       const folder = find(session), open = aheadOf(folder), row = valueOf(phaseFolders(hub, project)).find((each) => each.session === session && each.spec === at.spec && each.phase === at.phase);
-      const isFree = row && !open.some((sha) => sha.includes("key")) && whyCommitsWait(hub, project, row, { branch: folder.branch }) === undefined;
+      const isFree = row && !open.some((sha) => sha.includes("key")) && whyCommitsWait(hub, project, row, { branch: folder.branch }, () => false) === undefined;
       return isFree ? open : [];
     },
     edit(session: string, file: File = "a") {

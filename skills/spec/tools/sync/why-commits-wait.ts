@@ -7,14 +7,15 @@ import type { PhaseFolder } from "../sessions/phase-folders";
 import type { Held, InTheWay } from "../sessions/saved-edits-rules";
 import { storedMain } from "./tips";
 
-export interface Leaving { branch: string; held?: Held }
+// `head`: the newest of the commits.
+export interface Leaving { branch: string; head: string; held?: Held }
 
 // Why the commits of a folder don't go to their branch by themselves, by what the hub knows. Whoever sends them asks this, and
-// so does closing before it leaves them to the sender. "quiet": nobody has to hear it.
-export function whyCommitsWait(hub: Hub, project: string, row: PhaseFolder, { branch, held }: Partial<Leaving>): InTheWay | "quiet" | undefined {
+// so does closing before it leaves them to the sender. `hasMerge` is about the commit that would be sent. "quiet": nobody has to hear it.
+export function whyCommitsWait(hub: Hub, project: string, row: PhaseFolder, { branch, held }: Partial<Pick<Leaving, "branch" | "held">>, hasMerge: (merge: string) => boolean): InTheWay | "quiet" | undefined {
   const pulls = branch ? pullsOfBranch(hub, project, branch) : { ok: true as const, value: [] }, main = storedMain(hub, project);
   const holder = read(hub, (db) => claimsIn(db, project).find(({ spec, phase }) => spec === row.spec && phase === row.phase));
   if (!pulls.ok || !main.ok || !holder.ok) return "quiet";
-  const pull = pullOf(pulls.value, main.value?.name, () => false), isYours = holder.value ? heldBy(holder.value, row) : row.isReleased;
+  const pull = pullOf(pulls.value, main.value?.name, hasMerge), isYours = holder.value ? heldBy(holder.value, row) : row.isReleased;
   return whyCommitsStay({ isYours, ...(branch && { branch }), ...(main.value && { main: main.value.name }), ...(pull && { pull }), ...(held && { held }) });
 }

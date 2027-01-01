@@ -1,3 +1,4 @@
+import { provenIn } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { inHub, read } from "../hub/open";
@@ -46,7 +47,7 @@ export function originSeen(git: Git, session: string | undefined): Result<Origin
         const top = git.out(["rev-parse", "--show-toplevel"]), folder = top.ok ? canonicalPath(top.value) : undefined;
         const row = folders.value.find((each) => each.session === session && each.folder === folder);
         // The hub this was read from is closed by now.
-        const waits = row && inHub((now) => ({ ok: true, value: whyCommitsWait(now, project, row, commits) }));
+        const waits = row && inHub((now) => ({ ok: true, value: whyCommitsWait(now, project, row, commits, (merge) => provenIn(git, commits.head, merge)) }));
         return waits?.ok === true && waits.value === undefined && !pushGateOn(board)(commits.branch);
       },
     } };

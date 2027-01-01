@@ -8,6 +8,7 @@ import { storeTips } from "../sync/tips";
 import { putClaim } from "./claims-in-hub";
 import { claim } from "./factories";
 import { valueOf } from "./hub-fixture";
+import { storeMergedPull } from "./merged-pull";
 import { gitStub, STUB_ORIGIN } from "./stub-runner";
 
 // What closing takes for "on origin" without asking origin.
@@ -39,6 +40,8 @@ const seen = (movedAt?: number, isHere = true) => originSeen(gitAt(PROJECT_DIR, 
   [["git", "rev-parse", "--verify", "-q", REF], movedAt === undefined ? { code: 1 } : { stdout: "b" }],
   [["git", "reflog", "show", "-1", "--date=unix", "--format=%gd", REF], { stdout: `${REF}@{${(movedAt ?? 0) / 1000}}` }],
   [["git", "cat-file", "-e", `${TIP}^{commit}`], { code: isHere ? 0 : 1 }],
+  [["git", "cat-file", "-e", "merge^{commit}"], {}],
+  ...["before", "after"].map((tip) => [["git", "--no-replace-objects", "merge-base", "--is-ancestor", "merge", tip], { code: tip === "after" ? 0 : 1 }] as const),
 ] })), "s1");
 const tipsOf = (...of: Parameters<typeof seen>) => valueOf(seen(...of)).tipsOf(BRANCH);
 
@@ -67,7 +70,7 @@ test("before the first look nothing is known, and GitHub answers for itself", ()
 
 test("commits leave by themselves only from the folder of the session's own phase, without a key and not into a review", () => {
   look(true);
-  const leaves = (held?: { what: string; wayOut: string }) => valueOf(seen()).leavesByItself({ branch: BRANCH, ...(held && { held }) });
+  const leaves = (held?: { what: string; wayOut: string }, head = "before") => valueOf(seen()).leavesByItself({ branch: BRANCH, head, ...(held && { held }) });
   expect(leaves()).toBe(false);
   const holder = claim({ spec: "x", phase: "1", sessionId: "s1", workspace: PROJECT_DIR });
   putClaim(hub, project, holder, { user: "anton", host: "another" });
@@ -76,6 +79,8 @@ test("commits leave by themselves only from the folder of the session's own phas
   putClaim(hub, project, holder, { user: "anton", host: "MAC" });
   expect(leaves()).toBe(true);
   expect(leaves({ what: "a key", wayOut: "take it out" })).toBe(false);
-  valueOf(change(hub, (db) => (db.run("INSERT INTO pulls (project, number, branch, state, draft, seen_at) VALUES (?, 7, ?, 'OPEN', 0, 1)", [project, BRANCH]), { ok: true, value: undefined, events: "bookkeeping" })));
+  storeMergedPull(hub, project, BRANCH, "merge");
+  expect([leaves(), leaves(undefined, "after")], "its PR is merged, and only a commit that has the merge goes").toEqual([false, true]);
+  valueOf(change(hub, (db) => (db.run("INSERT OR REPLACE INTO pulls (project, number, branch, state, draft, seen_at) VALUES (?, 7, ?, 'OPEN', 0, 1)", [project, BRANCH]), { ok: true, value: undefined, events: "bookkeeping" })));
   expect(leaves()).toBe(false);
 });

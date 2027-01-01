@@ -22,6 +22,8 @@ export interface FolderPorts {
   look(): Result<FolderLook>;
   // Where the files of an earlier copy are now (sync/left-copies.ts).
   whereabouts(sha: string, edited?: readonly string[]): Result<Whereabouts>;
+  // Only a proven "yes".
+  contains(tip: string, commit: string): boolean;
   push(sha: string, branch: string, board: RecordView): CommitPush;
   save(copying: Copying): CopyOutcome;
 }
@@ -127,7 +129,7 @@ async function moveBranch(ports: WorkPorts, row: PhaseFolder, folder: FolderPort
   const board = read(hub, (db) => stillWorkingIn(db, row) ? confirmedIn(db, project) : undefined);
   if (!board.ok) return { offline: board.reason };
   if (!board.value) return { reassigned: true };
-  const why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) });
+  const why = whyCommitsWait(hub, project, row, { ...(branch && { branch }), ...(held && { held }) }, (merge) => folder.contains(head, merge));
   if (why || !branch) return { count: 0, ...(why && why !== "quiet" && { stays: why }) };
   const pushed = folder.push(head, branch, board.value);
   if (pushed.kind === "pushed") return { count: 1 };
