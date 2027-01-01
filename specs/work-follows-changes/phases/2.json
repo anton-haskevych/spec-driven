@@ -1,0 +1,34 @@
+{
+  "id": "2",
+  "title": "One start, and only when something moved",
+  "outcome": "The background check stops starting over and over on a quiet board.",
+  "file": "phases/phase-2-one-start-when-something-moved.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "8 readers that wait for one read start one settle",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "A round that brings nothing new starts no process, and a changed PR, board document, main or claim does",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "An open release still gets its check with each read of the PRs",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "A settle that died or failed leaves the next round something to do",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "4",
+  "title": "Releases have their own clock",
+  "outcome": "A fresh release shows up as fast as today.",
+  "file": "phases/phase-4-releases-have-their-own-clock.md",
+  "needs": [
+    "3"
+  ],
+  "pr": "B",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "A running release is checked with each read in its first hour and then at growing pauses up to an hour",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "A merge without workflow runs is live ten minutes after the merge, without a new read of the PRs",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "A failed release is asked about at growing pauses and becomes live after a later good run",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "A release that waits for a person costs nothing until the board changes",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "A round starts a settle when a time has come, and none when the next one is still ahead",
+      "done": false
+    }
+  ]
+}

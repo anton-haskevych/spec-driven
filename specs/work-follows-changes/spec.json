@@ -1,0 +1,19 @@
+{
+  "name": "work-follows-changes",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "6a",
+    "7",
+    "8"
+  ],
+  "joinedAt": "2026-12-31T21:54:09-08:00",
+  "joinedFrom": "e3af238444cac1e16008ccf0cfa39a27e131df5d",
+  "layout": 5,
+  "status": "draft"
+}

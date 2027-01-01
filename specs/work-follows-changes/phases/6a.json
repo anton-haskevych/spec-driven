@@ -1,0 +1,32 @@
+{
+  "id": "6a",
+  "title": "Upkeep and cards gather first too",
+  "outcome": "Two other background jobs can no longer get into the same loop.",
+  "file": "phases/phase-6a-upkeep-and-cards-gather-first.md",
+  "needs": [],
+  "pr": "D",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6a.1",
+      "text": "Upkeep that loses a race reads folders, branches and main once",
+      "done": false
+    },
+    {
+      "id": "6a.2",
+      "text": "A plan that was claimed meanwhile is still left alone",
+      "done": false
+    },
+    {
+      "id": "6a.3",
+      "text": "The card for a published spec reads main once, and a reopened spec keeps its card",
+      "done": false
+    },
+    {
+      "id": "6a.4",
+      "text": "A plan for a board write can't be async any more",
+      "done": false
+    }
+  ]
+}

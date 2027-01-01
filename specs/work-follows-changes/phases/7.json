@@ -1,0 +1,42 @@
+{
+  "id": "7",
+  "title": "A check that runs too long stops and says so",
+  "outcome": "A large backlog is worked off a minute at a time while everything else stays fast.",
+  "file": "phases/phase-7-a-check-that-stops-says-so.md",
+  "needs": [
+    "4"
+  ],
+  "needsMerged": [
+    "3",
+    "4"
+  ],
+  "sameFilesAs": [
+    "5",
+    "6"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "A settle with more due specs than fit in its time keeps the finished ones and leaves the rest due",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "A Git call that hangs ends, and only its spec is marked as stopped",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "A command and a waiting overseer say once which spec stopped, why and when it is tried again",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "The check and its Git run at low priority",
+      "done": false
+    }
+  ]
+}

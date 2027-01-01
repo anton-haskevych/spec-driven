@@ -1,0 +1,32 @@
+{
+  "id": "1",
+  "title": "The real check can be counted",
+  "outcome": "Nobody notices anything.",
+  "file": "phases/phase-1-the-check-can-be-counted.md",
+  "needs": [],
+  "pr": "A",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "The settle takes its record, Git and GitHub ports from outside and does what it did before",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "The made-up history tells ancestor, sibling and missing commit apart and knows origin/main",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "A made-up board of any size with merged, unproven and released work, and a test that sees the real settle prove a merge on it",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "A test counts the Git processes of a second settle with nothing to do and holds today's number, so later phases can only lower it",
+      "done": false
+    }
+  ]
+}

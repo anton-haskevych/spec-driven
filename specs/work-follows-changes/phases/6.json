@@ -1,0 +1,41 @@
+{
+  "id": "6",
+  "title": "The check gathers before it writes",
+  "outcome": "When several people or agents write to the board at once, the background check no longer starts over and falls behind.",
+  "file": "phases/phase-6-the-check-gathers-first.md",
+  "needs": [
+    "4"
+  ],
+  "needsMerged": [
+    "3",
+    "4"
+  ],
+  "sameFilesAs": [
+    "5"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "A record that moves during each try costs no further Git process for the plan",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "A task that appears between gathering and writing leaves the spec due and proves nothing",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "A published policy that changed meanwhile still stops the write",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "The memo of PR #224 is gone, or its remaining user is named",
+      "done": false
+    }
+  ]
+}

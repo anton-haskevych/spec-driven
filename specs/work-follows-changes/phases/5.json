@@ -1,0 +1,33 @@
+{
+  "id": "5",
+  "title": "Board loads read the answer",
+  "outcome": "Lists, the board page and overseers no longer repeat the background check in front of you.",
+  "file": "phases/phase-5-board-loads-read-the-answer.md",
+  "needs": [
+    "4"
+  ],
+  "needsMerged": [
+    "3",
+    "4"
+  ],
+  "pr": "C",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "A board load asks Git nothing about merges, whatever the size of the board",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "A PR that just merged shows as merged before its spec was judged",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "An overseer still reads that a merged PR isn't recorded yet, from the remembered answer",
+      "done": false
+    }
+  ]
+}

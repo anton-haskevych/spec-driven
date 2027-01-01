@@ -1,0 +1,48 @@
+{
+  "id": "8",
+  "title": "The old cost can't come back",
+  "outcome": "The next release can't quietly make the Mac slow again.",
+  "file": "phases/phase-8-the-old-cost-cant-come-back.md",
+  "needs": [
+    "5",
+    "6",
+    "6a",
+    "7"
+  ],
+  "needsMerged": [
+    "5",
+    "6",
+    "6a",
+    "7"
+  ],
+  "pr": "E",
+  "work": "code",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "A new file that asks Git whether something merged fails the check, and the message names who owns the answer",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "Git or network inside the plan of a board write fails the check, apart from the named foreground callers",
+      "done": false
+    },
+    {
+      "id": "8.3",
+      "text": "A change to the rules of proof without a new number fails the check",
+      "done": false
+    },
+    {
+      "id": "8.4",
+      "text": "AGENTS.md says who owns the answer and where it is stored",
+      "done": false
+    },
+    {
+      "id": "8.5",
+      "text": "The Git processes of a quiet round, one changed spec and a backlog on the real board are in the ledger beside those of 2026-12-31",
+      "done": false
+    }
+  ]
+}
