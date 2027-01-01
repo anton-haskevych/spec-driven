@@ -1,6 +1,6 @@
 {
   "name": "fresh-branch-after-merge",
-  "planVersion": 2,
+  "planVersion": 3,
   "phases": [
     "1",
     "2",
@@ -10,5 +10,5 @@
   "joinedFrom": "c6b7e9f0ef3e43ac158b8a7305189f9b9b7f8952",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "0d6da534019df28dea41667cd82b6f9839286958cf85190656db91b1ec68e8bf"
+  "lastRevision": "869fd1b3ddf423122930055cad63789586203d7fa2843c337ea067d30e2721ab"
 }

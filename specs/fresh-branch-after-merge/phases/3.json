@@ -3,8 +3,11 @@
   "title": "New work after a merge gets its own PR",
   "outcome": "Finished work no longer shows as merged before it is, and its PR opens without a question.",
   "file": "phases/phase-3-new-work-gets-its-own-pr.md",
-  "needs": [],
-  "pr": "B",
+  "needs": [
+    "1",
+    "2"
+  ],
+  "pr": "A",
   "work": "code",
   "code": true,
   "tasks": [
@@ -25,21 +28,22 @@
     },
     {
       "id": "3.4",
-      "text": "Closing a session on a restarted branch doesn't ask whether its commits should get a PR",
+      "text": "Closing a session on a restarted branch says nothing about the old PR, asks nothing when the group's code has shipped, and says that new work is on its branch",
       "done": false
     },
     {
       "id": "3.5",
       "text": "The guides allow the next PR for new work, and the refusal for a missing merge names placing the phase again",
       "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "A late tick gets its merge proof when the PR's head has the commit, before the next PR takes over the document, and crew continue keeps its strict answer",
+      "done": false
     }
   ],
   "why": {
     "1": "The shared answer whether a branch has the merge, which closing and pr open use",
     "2": "Placing again restarts the branch, which the new advice of pr open relies on"
-  },
-  "needsMerged": [
-    "1",
-    "2"
-  ]
+  }
 }

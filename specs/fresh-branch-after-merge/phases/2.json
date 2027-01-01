@@ -35,7 +35,7 @@
     },
     {
       "id": "2.5",
-      "text": "A session that holds the phase gets the restart when it places the phase again, and the waiting line says so",
+      "text": "A session that holds the phase, a crew's worker too, gets the restart when it places the phase again, and the waiting line says so",
       "done": false
     },
     {
@@ -56,6 +56,16 @@
     {
       "id": "2.9",
       "text": "A branch that origin restarted already is taken from there, and placing twice adds no second commit",
+      "done": false
+    },
+    {
+      "id": "2.10",
+      "text": "Where a branch can't restart, such as a crew's shared branch before and after its merge is recorded, no line says to place the phase again",
+      "done": false
+    },
+    {
+      "id": "2.11",
+      "text": "Picking up a phase reads the documents of a restarted branch again",
       "done": false
     }
   ]
