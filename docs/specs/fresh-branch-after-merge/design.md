@@ -39,13 +39,13 @@ They clash with main. The folder stays as it was:
 
 ```
 Tree: …/one-rule · feat/one-rule · existing
-Not up to date: PR #1731 is merged, and later commits here clash with main in src/a.ts. Run git merge <sha> here and settle them before you change anything.
+Not up to date: PR #1731 is merged, and later commits here clash with main in src/a.ts. Claim the phase, then run git merge <sha> here and settle them before any other change.
 ```
 
 Unsaved edits:
 
 ```
-Not up to date: PR #1731 is merged, and this folder has unsaved edits. Look at them, commit what belongs to this work and place the phase again. They come along.
+Not up to date: PR #1731 is merged, and this folder has unsaved edits. Claim the phase, look at them, commit what belongs to this work and place the phase again. They come along.
 ```
 
 Commits that wait because the PR merged while the session worked:

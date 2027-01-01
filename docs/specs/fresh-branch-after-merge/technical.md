@@ -31,7 +31,7 @@ A merged PR without a stored `answer`, or without a merge commit in it, counts a
 | `close/origin-seen.ts` `prOf`, a copy of the old rule | Yes |
 | `context/pick-up.ts:89` `documentsOf`, which skips a branch whose PR document says merged | Yes. Its tip is the one on origin |
 
-The first four change together, `prOf` with closing in phase 3 and `documentsOf` with the restart in phase 2. They all get the PR from §1, so they say "merged" only when the branch lacks the merge. `whyCommitsStay` keeps its rule and its inputs. With the claim alone a session would start and its commits would wait. `tests/simulator/cloud-ports.ts:60` asks `whyCommitsStay` too.
+The first four change together, `prOf` with closing in phase 3 and `documentsOf` with the restart in phase 2. All but `documentsOf` get the PR from §1, so they say "merged" only when the branch lacks the merge. `documentsOf` keeps the board's PR document and asks whether origin's tip has its `mergedSha`, because a new computer may never have seen an old PR. `whyCommitsStay` keeps its rule and its inputs. With the claim alone a session would start and its commits would wait. `tests/simulator/cloud-ports.ts:60` asks `whyCommitsStay` too.
 
 **The question is about the commit that would be sent, not about a place.** `closed()` of a `PhaseBranch` takes that commit: `push` has it (`crew/land-cloud.ts:78`), or it is the folder's HEAD. With origin's tip a cloud start would stay stuck: the restart isn't on origin yet, so the push that brings it would be refused.
 
@@ -43,11 +43,11 @@ In `placeTree` (`trees/place.ts`), in a new file `trees/restart-merged.ts`, for 
 
 - The branch is the one that the layout gives this phase. `findTree` can also hand out a folder on another branch, because work was ticked there.
 - Its base is the default branch, and it isn't `layout.finalPr.head`, also when a phase without a group is placed there.
-- The spec has no delivery gap (`plan/previous-delivery.ts:42`). Recording the shared PR's merge ends spec-branch mode (`plan/pr-sync.ts:182`), and until `crew continue` ran the layout shows no shared branch any more.
+- Its group isn't in a delivery gap (`plan/previous-delivery.ts:42`), and it isn't the shared branch that was merged. A group that ships alone is never in that gap and restarts. Recording the shared PR's merge ends spec-branch mode (`plan/pr-sync.ts:182`), and until `crew continue` ran the layout shows no shared branch any more.
 
 Where it can't restart, no text says "place the phase again". It says that the crew goes on with the next branch.
 
-1. §1 names the merged PR for the folder's HEAD. None: everything goes on as today. This question costs no network.
+1. §1 names the merged PR for the folder's HEAD. Its head and its merge come from the same answer of GitHub: with another head the merge below is clean and loses a file. None: everything goes on as today. This question costs no network.
 2. Fetch main next to the branch itself, with the existing `fetchPublished`, and the PR's head when the clone lacks it. Both before the occupants are read again (`place.ts:121`), because somebody can start to work during a fetch. Every other placement stays as fast as today.
 3. Main has to contain the merge commit, as `crew continue` checks before it uses the join (`commands/crew/continue.ts:135`). Otherwise stop here and say why. Without this each placement would add commits and the warning would stay.
 4. `bringForward`. Go on only from `current` or `moved`, like `followBase` does (`place.ts:127`), and ask §1 again: origin can have the restart already. A restart beside commits that only origin has couldn't be pushed.
@@ -67,7 +67,7 @@ A crew's worker counts as assigned in every `trees place` of its run, also long 
 
 **No folder.** `addTree` reuses or takes over the branch as today. Then the same step runs in the new folder, the way `addOwnTree` calls `followBase`.
 
-**The line.** `Freshness` gets two kinds: restarted, with the PR and the number of later commits, and merged but left alone, with the PR, why, and the next step. `freshnessLine` becomes a `switch` without a `default`, because today an unknown kind prints nothing. `both` in `place.ts` gets a rule for them, and a new folder shows them too, which it doesn't do for "moved". `renderPlacement` and `freshnessLine` say what [design](design.md#what-a-session-sees) shows. The two that need action begin with `Not up to date:`, because a crew brief passes on only four starts (`launch/place-for-launch.ts:29`).
+**The line.** `Freshness` gets two kinds: `restarted`, with the PR and the number of later commits, and `merge-missing`, left alone, with the PR, why, and the next step. `freshnessLine` becomes a `switch` without a `default`, because today an unknown kind prints nothing. `both` in `place.ts` gets a rule for them, and a new folder shows them too, which it doesn't do for "moved". `renderPlacement` and `freshnessLine` say what [design](design.md#what-a-session-sees) shows. The two that need action begin with `Not up to date:`, because a crew brief passes on only four starts (`launch/place-for-launch.ts:29`).
 
 The restart isn't pushed here. The sender sends the branch once a turn of the session ended, and a tick pushes it too.
 

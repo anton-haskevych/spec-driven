@@ -2,7 +2,7 @@
 
 ## Trees
 
-`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase> [--json]` gives the session its worktree: one per spec PR group, on branch `feat/<spec>-pr-<group>` (`feat/<spec>` when the phase has no `pr:`). In spec-branch mode a lane's tree is cut from `origin/feat/<spec>`, a ship-alone group's from the default branch, and group `default` is the final PR on `feat/<spec>` itself. It finds the tree by branch, then by the workspace scan, and refuses one another session is working in: a live claim on it, a session mid-task there, or an idle one that left uncommitted changes. A session left open after its handoff, idle in a clean tree, doesn't hold it. An existing tree is fast-forwarded to its published branch when it is clean and nobody works or starts there, and says so when it stays behind. Otherwise it reuses a local branch, takes over `origin/<branch>`, or cuts a new tree from a freshly fetched `origin/<default>`: never local HEAD, never the WorktreeCreate hook.
+`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase> [--json]` gives the session its worktree: one per spec PR group, on branch `feat/<spec>-pr-<group>` (`feat/<spec>` when the phase has no `pr:`). In spec-branch mode a lane's tree is cut from `origin/feat/<spec>`, a ship-alone group's from the default branch, and group `default` is the final PR on `feat/<spec>` itself. It finds the tree by branch, then by the workspace scan, and refuses one another session is working in: a live claim on it, a session mid-task there, or an idle one that left uncommitted changes. A session left open after its handoff, idle in a clean tree, doesn't hold it. An existing tree is fast-forwarded to its published branch when it is clean and nobody works or starts there, and says so when it stays behind. A branch whose PR is merged keeps its name and starts again from main when its phase is placed, with every later commit, and the next PR opens from it. Nobody has to name another branch. A crew's lanes and shared branches never do that: `crew continue` cuts the next one. Without a tree it reuses a local branch, takes over `origin/<branch>`, or cuts a new tree from a freshly fetched `origin/<default>`: never local HEAD, never the WorktreeCreate hook.
 
 A new tree gets the gitignored files `.worktreeinclude` lists (`.env`, `.env.local` without one) and names the `gates.bootstrap` gate to work through. Trees go under one root per person and clone: `worktrees.root` in `<git-common-dir>/spec-driven/local.md`, never committed, detected on first use from where that person's trees already are (`~/claude-worktrees/<repo>` when there are none). When the user asks to keep trees elsewhere, rewrite that key.
 
@@ -16,7 +16,9 @@ Its answer decides whether to claim at all.
 
 - `Tree: <path> · … · existing`, where `<path>` is your working directory: stay.
 - `… · brought up to date (+N commits)`: pass it on and refresh the pack, which is older than the files.
-- `Not up to date: …`: newer commits are missing here and the line says why. Tell the user before claiming. For `it also has N commits of its own`, merge `origin/<branch>` here first. For unsaved edits, ask whose they are and never delete them. A crew worker settles edits of its own phase as its rules say, then merges `origin/<branch>`. When the line says someone works or starts there, leave the folder alone.
+- `… · starts again from main after PR #<n>`, also `with the 2 later commits`: the PR of this branch is merged, and it is ready for the next work. Pass it on, refresh the pack and go on. It reaches origin with your commits.
+- `Not up to date: PR #<n> is merged, and …`: the branch didn't start again yet, and the line says what to do. Do that yourself, and keep to its order: claim first, because a crew's claim compares the folder with its launch. Settle a clash so that both sides keep what they wanted, and ask only when two product decisions contradict each other. Unsaved edits that aren't yours stay whole: look whose they are as below. Place the phase again only where the line says so. When it repeats because main can't be read, stop there and say so.
+- `Not up to date: …` about missing commits: newer commits are missing here and the line says why. Tell the user before claiming. For `it also has N commits of its own`, merge `origin/<branch>` here first. For unsaved edits, ask whose they are and never delete them. A crew worker settles edits of its own phase as its rules say, then merges `origin/<branch>`. When the line says someone works or starts there, leave the folder alone.
 - `Not checked for newer commits: …`: pass it on in one line and carry on.
 - Any other `Tree: <path> …`: switch with `EnterWorktree` and carry on there. Pass on a `Trees:` line (the tree root it just detected for this person) and a `Setup failed:` line.
 - `EnterWorktree` refuses (a session already inside another worktree can only switch into `.claude/worktrees/`): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch execute <spec> <phase>`, which opens a session in that tree. Pass on its last line and stop.
@@ -36,7 +38,7 @@ Its answer decides whether to claim at all.
 - `claim refused:` for a **bound choice**, including assent to a suggestion, stops the attempt. Report the holder, location, age and any explicit takeover offer. Never repick.
 - Only an **unbound automatic pick** that lost a claim may retry with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <spec>`. Stop if no different eligible phase is returned. For a replacement run Stage B with that pack, then place and claim it.
 - **"Continue"** ("continue the tags spec", "go on where Taras stopped", `execute <spec> continue`) is the user's word that the phase changes hands: `claim take <spec> <phase> --continue`. When the holder showed life in the last hour it refuses. Then ask the user, and take it over only when they say so. In a session that was just told that somebody else took its phase, "continue" means the conversation: say who has the phase and ask.
-- `claim: PR #<n> … is merged`: that PR group is finished. Tell the user, commit nothing here and stop.
+- `claim: PR #<n> … is merged`: the line says where the work goes on. `Place the phase again`: run `trees place` here and follow its answer, also as a crew's worker. Your claim stays. `the crew goes on with its next branch`: commit nothing here. Hand off as a crew's worker, and the crew starts the phase again. `this work goes on at <branch>`: switch to that branch's folder, or make one for it, and claim there. Never ask the user for a branch.
 
 ## Unsaved work
 
@@ -44,6 +46,7 @@ When a turn ends, what is only in a claimed phase's folder leaves by itself: com
 
 ### When work can't leave
 
+- A merged PR: where the line names `trees place`, run it and your commits come along. Otherwise they stay here, safe on origin, until the work goes on where the line says.
 - A PR in review waits for you: run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push` once, when the chunk is finished.
 - Another commit on the remote branch: merge it here.
 - A key in a commit: take it out of the commit, and never push past that line without the user's word.
