@@ -65,7 +65,15 @@ test("what this clone pushed after the last look counts, and an old ref of a bra
 test("before the first look nothing is known, and GitHub answers for itself", () => {
   expect(seen().ok).toBe(false);
   look(true);
-  expect(valueOf(seen()).prOf(BRANCH).ok).toBe(false);
+  expect(valueOf(seen()).prOf(BRANCH, "before").ok).toBe(false);
+});
+
+test("a merged PR decides about a branch until the commit has its merge, and its head stays known", () => {
+  look(true);
+  valueOf(change(hub, (db) => (db.run("UPDATE synced SET prs_at = ? WHERE project = ?", [LOOKED, project]), { ok: true, value: undefined, events: "bookkeeping" })));
+  storeMergedPull(hub, project, BRANCH, "merge");
+  const origin = valueOf(seen()), numberAt = (tip: string | undefined) => valueOf(origin.prOf(BRANCH, tip))?.number;
+  expect([numberAt("before"), numberAt(undefined), numberAt("after"), origin.mergedHeadOf(BRANCH)]).toEqual([7, 7, undefined, "shipped"]);
 });
 
 test("commits leave by themselves only from the folder of the session's own phase, without a key and not into a review", () => {

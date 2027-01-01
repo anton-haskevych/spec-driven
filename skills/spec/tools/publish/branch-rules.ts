@@ -37,7 +37,7 @@ function afterwards({ to, spec, phase }: NonNullable<BranchSeen["onward"]>): str
 
 // The PR that decides about a branch, of those with its name: the open one, else the newest merged one while the branch lacks its
 // merge, else a closed one that is newer. What nobody knows, the merge or the default branch, never lets a merged one go.
-export function pullOf(pulls: readonly BranchPull[], main: string | undefined, hasMerge: (merge: string) => boolean): BranchPull | undefined {
+export function pullOf<Pull extends BranchPull>(pulls: readonly Pull[], main: string | undefined, hasMerge: (merge: string) => boolean): Pull | undefined {
   const own = pulls.filter(({ fork, state, base }) => !fork && (state !== "MERGED" || !base || !main || base === main)).toSorted((a, b) => b.number - a.number);
   const open = own.find(({ state }) => state === "OPEN"), merged = own.find(({ state }) => state === "MERGED");
   if (open) return open;

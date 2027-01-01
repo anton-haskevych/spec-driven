@@ -39,8 +39,9 @@ function remoteFacts(git: Git, origin: OriginSeen, scope: CloseScope, plan: Scop
   const specBranch = place === "lane" ? laneSpecBranch(plan.layout, branch) : undefined;
   // A setup or check phase has a branch that no PR carries.
   const isOwnPlace = [...plan.layout.ownPlaces.values()].some((own) => own.branch === branch);
-  const pr = place === "main" || isOwnPlace ? undefined : prFact(git, origin, specBranch ?? branch, { defaultBranch, plan });
   const shared = specBranch === undefined ? [] : origin.tipsOf(specBranch);
+  const carrier = specBranch === undefined ? { branch, tip: "HEAD" } : { branch: specBranch, tip: shared.at(-1) };
+  const pr = place === "main" || isOwnPlace ? undefined : prFact(git, origin, carrier, { defaultBranch, plan });
   const lane = place === "lane" ? laneFact(git, branch, plan.lane, onOrigin.length > 0, shared.at(-1)) : undefined;
   const phases = phasesOnBranch(plan.layout, branch), isDone = scope.isPlaced && phases.length > 0 && phases.every(phaseFinished);
   return {
@@ -77,19 +78,28 @@ interface ReadPr {
   mergedHead?: string;
 }
 
-function prFact(git: Git, origin: OriginSeen, branch: string, { defaultBranch, plan: { layout, shipped } }: { defaultBranch: string; plan: ScopePlan }): ReadPr {
-  const seen = origin.prOf(branch);
+interface Carrier { branch: string; tip: string | undefined }
+interface PrScope { defaultBranch: string; plan: ScopePlan }
+
+function prFact(git: Git, origin: OriginSeen, { branch, tip }: Carrier, scope: PrScope): ReadPr {
+  const seen = origin.prOf(branch, tip), { defaultBranch } = scope;
   if (!seen.ok) return { fact: { kind: "failed", reason: seen.reason } };
+  const head = origin.mergedHeadOf(branch), mergedHead = head !== undefined && hasCommit(git, head) ? { mergedHead: head } : {};
   const { value: pull } = seen;
-  if (!pull) {
-    const phases = phasesOnBranch(layout, branch);
-    return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !phaseFinished(p)).map((p) => p.id), ...(phases.every((p) => shipped?.has(p.id)) ? { shipped: true } : {}) } } : {}) } };
-  }
-  const { headRefOid: head = "", base = defaultBranch } = pull;
+  if (!pull) return { fact: noPull(git, branch, head, scope), ...mergedHead };
   const state = pull.state === "MERGED" ? "merged" : pull.state === "CLOSED" ? "closed" : "open";
-  const codeAfterMerge = state === "merged" ? codeBeyond(git, head, defaultBranch) : { ok: true as const, value: false };
-  const fact: PrFact = { kind: "found", branch, number: pull.number, state, base, codeAfterMerge };
-  return state === "merged" && hasCommit(git, head) ? { fact, mergedHead: head } : { fact };
+  const codeAfterMerge = state === "merged" ? codeBeyond(git, pull.headRefOid ?? "", defaultBranch) : { ok: true as const, value: false };
+  return { fact: { kind: "found", branch, number: pull.number, state, base: pull.base ?? defaultBranch, codeAfterMerge }, ...mergedHead };
+}
+
+// `merged`: the head of the PR that went to the default branch before this work. Without code of its own nothing waits for a PR,
+// also on a branch that only work without code uses, which is in no group.
+function noPull(git: Git, branch: string, merged: string | undefined, { defaultBranch, plan: { layout, shipped } }: PrScope): PrFact {
+  const phases = phasesOnBranch(layout, branch), beyond = merged === undefined ? undefined : codeBeyond(git, merged, defaultBranch);
+  const isOver = beyond?.ok === true && !beyond.value;
+  if (phases.length === 0 && !isOver) return { kind: "none", branch };
+  const isShipped = phases.every((phase) => shipped?.has(phase.id)) && (beyond === undefined || isOver);
+  return { kind: "none", branch, group: { openPhases: phases.filter((phase) => !phaseFinished(phase)).map(({ id }) => id), ...(isShipped && { shipped: true }) } };
 }
 
 function codeBeyond(git: Git, head: string, defaultBranch: string): Result<boolean> {
