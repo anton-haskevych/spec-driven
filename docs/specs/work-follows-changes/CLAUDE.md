@@ -31,7 +31,7 @@ Reconnaissance in progress. See `product-brief.md` for the business intent and `
 
 **Measured on 2026-12-31, one Mac, 156 specs, about 80,000 commits**
 - With the backlog: 1,916 Git processes for one comparison, 563 different questions, 73 merges found. At load 100 to 187 one Git question took 0.2 to 0.5 s.
-- After the backlog landed: 20 processes, 0.36 s, nothing found. The target is 0.
+- After the backlog landed: 20 processes, 0.36 s, nothing found, for the comparison. One whole settle takes 141 Git processes and 2.28 s with nothing to do. The target is 0.
 - All history read once: 0.2 s on a quiet Mac, 4 to 6 s under load. 120 sampled answers matched Git.
 - The measurement covers the comparison of PRs with the board. It leaves out the writes, the release checks and everything else a settle does.
 - PR #224 (2.140.1) added the lease and the memo. Jobs then finished in under a minute, one at a time.
@@ -44,4 +44,4 @@ Reconnaissance in progress. See `product-brief.md` for the business intent and `
 - This is its own spec. `local-first-commands` built the hub and the one background sync, and is finished and live.
 
 **Unknown**
-- Which other background jobs plan inside the retry?
+- Nothing from the first wave. It found the other jobs that plan inside the retry: board upkeep, cards for published specs and the release write.
