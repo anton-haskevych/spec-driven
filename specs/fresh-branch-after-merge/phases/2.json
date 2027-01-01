@@ -54,7 +54,21 @@
     {
       "id": "2.3",
       "text": "Unsaved edits, a busy folder, somebody who arrives during the fetch, a worker before its claim, another open PR, a crew's shared branch and a main without the merge keep the folder where it is",
-      "done": false
+      "done": true,
+      "evidence": "23172048977fe9f51c1273ee8667978549e09ce6 on origin/feat/fresh-branch-after-merge-pr-a",
+      "doneAt": "2027-01-01T04:08:17.098Z",
+      "doneBy": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "6e0f4a2d-3b81-41d8-88ec-c0c1bba3c40e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fresh-branch-after-merge-pr-a"
     },
     {
       "id": "2.4",
