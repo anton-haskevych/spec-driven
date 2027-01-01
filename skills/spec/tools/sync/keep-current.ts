@@ -34,6 +34,8 @@ import { storedMain } from "./tips";
 // finds another epoch and stores nothing.
 const LEASE_MS = 45_000;
 const LOOK_AGAIN_MS = 50;
+// Only a process that hangs keeps it this long: one that ended gives its turn up at once.
+const SETTLE_MS = 30 * 60_000;
 // A command of this clone can store its own change in the middle of a round, and then the round's read doesn't count.
 const ROUNDS_FOR_ONE_NEED = 3;
 
@@ -158,12 +160,19 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   async function settle(): Promise<void> {
     const seen = freshness();
     if (!seen.ok || !isSettleable(seen.value)) return;
-    const at = seen.value.pulls;
-    const reason = await ports.settle(hub, at).catch(() => "release observation failed");
-    change(hub, db => {
-      db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
-      return { ok: true, value: undefined, events: "bookkeeping" };
-    });
+    // Every one compares everything, so a second beside it only takes the computer away from the first.
+    const turn = bookkeeping.takeLease(hub, `settle ${project}`, holder, ports.now(), SETTLE_MS, processGone);
+    if (!turn.ok || !turn.value) return;
+    try {
+      const at = seen.value.pulls;
+      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
+      change(hub, db => {
+        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
+        return { ok: true, value: undefined, events: "bookkeeping" };
+      });
+    } finally {
+      bookkeeping.giveBackLease(hub, turn.value);
+    }
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();
