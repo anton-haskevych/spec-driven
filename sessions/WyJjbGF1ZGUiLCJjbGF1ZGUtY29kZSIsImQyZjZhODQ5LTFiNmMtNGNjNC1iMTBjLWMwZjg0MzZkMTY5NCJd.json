@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "d2f6a849-1b6c-4cc4-b10c-c0f8436d1694"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "fresh-branch-after-merge-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-31T20:24:30-08:00",
+  "spec": "fresh-branch-after-merge",
+  "branch": "feat/fresh-branch-after-merge-pr-a",
+  "planVersion": 3,
+  "ahead": 4,
+  "edited": 0
+}
