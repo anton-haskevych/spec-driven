@@ -8,68 +8,8 @@
   ],
   "joinedAt": "2026-12-31T19:17:57-08:00",
   "joinedFrom": "c6b7e9f0ef3e43ac158b8a7305189f9b9b7f8952",
-  "layout": 5,
+  "layout": 8,
   "status": "active",
   "lastRevision": "869fd1b3ddf423122930055cad63789586203d7fa2843c337ea067d30e2721ab",
-  "specBranch": {
-    "cutFrom": "673b231d615433a4e8f0fc5ed526641d0a7adab6",
-    "cutAt": "2027-01-01T03:34:51.383Z",
-    "shipAlone": [],
-    "pushes": [
-      {
-        "from": "673b231d615433a4e8f0fc5ed526641d0a7adab6",
-        "to": "16b8149b5dbc56e0005eb2b93debf727e657aa47",
-        "by": {
-          "lane": "A",
-          "phase": "1"
-        }
-      },
-      {
-        "from": "16b8149b5dbc56e0005eb2b93debf727e657aa47",
-        "to": "bcaf277ccbf773c9c958c81e78677649fba0319f",
-        "by": {
-          "lane": "A",
-          "phase": "1"
-        }
-      },
-      {
-        "from": "bcaf277ccbf773c9c958c81e78677649fba0319f",
-        "to": "c263ac6b224bf70d5ff74df03bd321e010b06102",
-        "by": {
-          "lane": "A",
-          "phase": "2"
-        }
-      },
-      {
-        "from": "c263ac6b224bf70d5ff74df03bd321e010b06102",
-        "to": "9d22f3fc094dcc14e684481e68b53996d69cde15",
-        "by": {
-          "lane": "A",
-          "phase": "2"
-        }
-      },
-      {
-        "from": "9d22f3fc094dcc14e684481e68b53996d69cde15",
-        "to": "5f82c037e0ce24b8aba3f1e57f671e81f7a8bd88",
-        "by": {
-          "lane": "A",
-          "phase": "3"
-        }
-      },
-      {
-        "from": "5f82c037e0ce24b8aba3f1e57f671e81f7a8bd88",
-        "to": "587b64a6df62dbc21d0b94ebac2479ce074c7dec",
-        "by": {
-          "lane": "A",
-          "phase": "3"
-        }
-      },
-      {
-        "from": "587b64a6df62dbc21d0b94ebac2479ce074c7dec",
-        "to": "1e017a0feef37e86b9e46874affe13f4e851032c",
-        "by": "sitter"
-      }
-    ]
-  },
   "ship": "auto"
 }

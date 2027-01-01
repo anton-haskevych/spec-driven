@@ -1,5 +1,9 @@
 {
   "group": "A",
   "branch": "feat/fresh-branch-after-merge-pr-a",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 223,
+  "mergedAt": "2026-12-31",
+  "mergedSha": "23675c4e8c20f9a0772688c9694f84e0cb3e7713",
+  "method": "squash"
 }

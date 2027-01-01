@@ -1,8 +1,8 @@
 {
   "group": "default",
   "branch": "feat/fresh-branch-after-merge",
-  "state": "open",
   "number": 223,
+  "state": "merged",
   "headRefOid": "1e017a0feef37e86b9e46874affe13f4e851032c",
   "delivery": {
     "number": 223,
@@ -57,5 +57,8 @@
         ]
       }
     ]
-  }
+  },
+  "mergedAt": "2026-12-31",
+  "mergedSha": "23675c4e8c20f9a0772688c9694f84e0cb3e7713",
+  "method": "squash"
 }
