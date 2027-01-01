@@ -10,6 +10,7 @@ import { placeTree, type PlaceWorld } from "../trees/place";
 import type { Workspace } from "../workspaces/list";
 import { boardInputs, specFixture, workspaceView } from "./board-factories";
 import { heldClaim, phaseEdges, phaseState } from "./factories";
+import { notMerged } from "./not-merged";
 
 const OLD = "/trees/x", CHECK = "/trees/x-work-9";
 const phases = [phaseState({ id: "1" }), phaseState({ id: "7", code: false, work: "setup" }), phaseState({ id: "9", code: false, work: "check", edges: phaseEdges({ needs: ["1"] }) })];
@@ -28,6 +29,7 @@ async function placedBy(views: PhaseState[][], phase: string): Promise<string> {
     occupants: () => ({ sessions: { ok: true, value: [] }, claims }),
   };
   const placed = await placeTree({ spec: "x", phase }, {
+    ...notMerged,
     loadWorld: async () => ({ ok: true, value: world }),
     addTree: async (name) => ({ ok: false, reason: "new " + name.folder }),
     hasUncommittedChanges: () => false, keepFolder: () => undefined,

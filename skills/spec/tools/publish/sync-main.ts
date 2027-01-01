@@ -1,6 +1,7 @@
 import { counted } from "../core/counted";
 import { distanceFrom, fastForward, type FastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
+import { joinHistories, mergeInto } from "../core/merge-commits";
 import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -61,7 +62,7 @@ interface Way {
 function wayTo(git: Git, { branch, tip, source, ahead }: { branch: string; tip: string; source: string; ahead: number }): Result<Way> & { next?: string } {
   if (ahead === 0) return { ok: true, value: { target: tip, kind: "forward" } };
   if (contentIsIn(git, tip, source)) {
-    const bridge = bridgeCommit(git, tip, source);
+    const bridge = joinHistories(git, tip, source, "main has these commits");
     return bridge.ok ? { ok: true, value: { target: bridge.value, kind: "left behind" } } : bridge;
   }
   const code = codeOnDefaultBranch(git, branch, `${tip}..${source}`);
@@ -99,11 +100,6 @@ function contentIsIn(git: Git, tip: string, source: string): boolean {
   });
 }
 
-// Main's own files with both histories as parents, so a fast-forward can reach it.
-function bridgeCommit(git: Git, tip: string, source: string): Result<string> {
-  return git.out(["commit-tree", `${tip}^{tree}`, "-p", tip, "-p", source, "-m", "main has these commits"]);
-}
-
 // From the bridge to main. The files are the same, so only the branch moves. Git refuses when somebody committed
 // meanwhile. Then the bridge stays and the next sync goes on from there.
 function withoutThem(git: Git, branch: string, tip: string, bridge: string): string {
@@ -111,10 +107,8 @@ function withoutThem(git: Git, branch: string, tip: string, bridge: string): str
 }
 
 function mergeCommit(git: Git, tip: string, branch: string, source: string): Result<string> & { next?: string } {
-  const merged = mergeTree(git, tip, source);
-  if (merged.kind === "conflict") return { ok: false, reason: `origin changed the same lines in ${previewPaths(merged.paths)}`, next: RESOLVE_DOCS_STEP };
-  if (merged.kind === "failed") return { ok: false, reason: merged.reason };
-  return git.out(["commit-tree", merged.tree, "-p", tip, "-p", source, "-m", `docs(spec): sync ${branch} with origin`]);
+  const merged = mergeInto(git, tip, source, `docs(spec): sync ${branch} with origin`);
+  return merged.ok || !merged.conflicts ? merged : { ok: false, reason: `origin changed the same lines in ${previewPaths(merged.conflicts)}`, next: RESOLVE_DOCS_STEP };
 }
 
 function whyNotMoved({ inTheWay, reason }: Extract<FastForward, { ok: false }>): string {

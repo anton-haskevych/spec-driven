@@ -38,7 +38,7 @@ function arrive(git: Git, target: string): FastForward {
 
 // For a branch without commits of its own, whose `target` isn't ahead of it. A commit, never a branch name: Git would make
 // that one the upstream.
-export function restartAt(git: Git, branch: string, target: string): FastForward {
+export function resetTo(git: Git, branch: string, target: string): FastForward {
   const moved = git.run(["checkout", "-q", "--no-overwrite-ignore", "-B", branch, target, "--"]);
   return moved.code === 0 ? { ok: true } : refused("git checkout", moved);
 }

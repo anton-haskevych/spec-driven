@@ -1,7 +1,7 @@
 import { fastForward } from "../core/fast-forward";
 import { activeBranch, headCommit, type Git } from "../core/git";
 import { networkGit } from "../core/remote-git";
-import { mergeTree } from "../core/merge-tree";
+import { mergeInto, type Merged } from "../core/merge-commits";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { pinDefault } from "../publish/snapshot";
@@ -76,15 +76,10 @@ export function prepareCloudBranch(git: Git, branch: string, { shared, sharedMay
 const needsMain = (git: Git, base: string, facts?: StartFacts) => facts !== undefined
   && (missingCode(git, base, facts) !== undefined || facts.producers.some(({ until }) => until === "deployed"));
 
-type Merged = { ok: true; value: string } | { ok: false; reason: string; conflicts?: readonly string[] };
-
-// Keep the lane as first parent for worker attribution.
 function mergeSource(git: Git, base: string, name: string, tip: string): Merged {
   const held = contains(git, base, tip);
   if (held === "unknown") return refuse(`cannot check whether the lane contains origin/${name}`);
   if (held) return { ok: true, value: base };
-  const merged = mergeTree(git, base, tip);
-  if (merged.kind === "failed") return refuse(merged.reason);
-  if (merged.kind === "conflict") return { ...refuse(`merge origin/${name} in the lane first. Conflicts in ${merged.paths.join(", ")}`), conflicts: merged.paths };
-  return git.out(["commit-tree", merged.tree, "-p", base, "-p", tip, "-m", `Merge origin/${name} into the cloud worker's lane`]);
+  const merged = mergeInto(git, base, tip, `Merge origin/${name} into the cloud worker's lane`);
+  return merged.ok || !merged.conflicts ? merged : { ...merged, reason: `merge origin/${name} in the lane first. Conflicts in ${merged.conflicts.join(", ")}` };
 }

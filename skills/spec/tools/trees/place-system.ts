@@ -26,7 +26,14 @@ import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { addTree } from "./acquire";
 import { keepFolder } from "./folder-turn";
-import { bringForward, followBase } from "./freshness";
+import { bringForward, followBase, type OpenFolder, type Stay } from "./freshness";
+import { moveToRestart, type MissingMerge } from "./restart-merged";
+import { contains, provenIn } from "../core/contains-commit";
+import { gitMergeEvidence } from "../plan/merge-proof";
+import { previousDelivery } from "../plan/previous-delivery";
+import { pullsOfBranch } from "../pr/seen-pulls";
+import { pullOf } from "../publish/branch-rules";
+import { fromHub } from "../workspaces/clone-hub";
 import { treeRoot } from "./local-settings";
 import type { TreeName } from "./naming";
 import { openInBoth } from "./open-sessions";
@@ -40,15 +47,32 @@ export function treeWriterRefusal(projectDir: string, runner: Runner): string | 
 }
 
 export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps {
+  const git = gitAt(projectDir, deps.runner);
+  const guarded = (stay: () => Stay | undefined) => (): Stay | undefined => {
+    const why = treeWriterRefusal(projectDir, deps.runner);
+    return why === undefined ? stay() : { kind: "others", why };
+  };
   return {
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
     keepFolder: (path) => existsSync(path) ? keepFolder(path) : "it was just removed. Try again in a moment",
-    fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, deps.asyncRunner, { ...NETWORK, cwd: projectDir }),
-    bringForward: (folder, published, stay) => bringForward(folder, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
-    followBase: (folder, base, published, stay) => followBase(folder, base, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
+    fetchPublished: (branch) => pinBranch(git, branch, deps.asyncRunner, { ...NETWORK, cwd: projectDir }),
+    bringForward: (folder, published, stay) => bringForward(folder, published, guarded(stay), deps.runner),
+    followBase: (folder, base, published, stay) => followBase(folder, base, published, guarded(stay), deps.runner),
+    missingMerge: (folder, main) => missingMerge(folder, main, deps.runner),
+    contains: (tip, commit) => contains(git, tip, commit) === true,
+    fetchShipped: ({ number, head }, main) => gitMergeEvidence(git, main).inHead(head, { number, head }) === "yes",
+    moveToRestart: (folder, restart, stay) => moveToRestart(folder, restart, guarded(stay), deps.runner),
   };
+}
+
+// Of the folder as it is now, by the PRs this computer has heard of.
+function missingMerge({ path, branch }: OpenFolder, main: string, runner: Runner): MissingMerge | undefined {
+  if (branch === undefined) return undefined;
+  const git = gitAt(path, runner), pulls = fromHub(git, (hub, project) => pullsOfBranch(hub, project, branch));
+  const pull = pulls?.ok ? pullOf(pulls.value, main, (merge) => provenIn(git, "HEAD", merge)) : undefined;
+  return pull?.state === "MERGED" ? { number: pull.number, ...(pull.mergeCommit && { merge: pull.mergeCommit }), ...(pull.headRefOid && { head: pull.headRefOid }) } : undefined;
 }
 
 async function addPlacedTree(projectDir: string, name: TreeName, base: string, world: PlaceWorld, deps: PlaceDeps): Promise<Result<Placement>> {
@@ -115,7 +139,7 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: self, defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: self, defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, deliveryGap: () => previousDelivery(git, plans, spec).gap, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 

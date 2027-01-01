@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { rowKey } from "../core/row-key";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { placeTree, type Occupants, type PlacementDeps, type PlaceWorld } from "../trees/place";
+import type { Freshness } from "../trees/freshness";
+import { notMerged } from "./not-merged";
+import type { Pin } from "../publish/snapshot";
 import { heldClaim, phaseEdges, phaseState, liveSession } from "./factories";
 
 const world: PlaceWorld = {
@@ -14,7 +17,8 @@ const world: PlaceWorld = {
 };
 
 // A new tree, or one that is busy, never looks at its published branch.
-const unasked: Pick<PlacementDeps, "fetchPublished" | "bringForward" | "followBase" | "keepFolder"> = {
+const unasked: Omit<PlacementDeps, "loadWorld" | "addTree" | "hasUncommittedChanges"> = {
+  ...notMerged,
   keepFolder: () => { throw new Error("must not keep"); },
   fetchPublished: async () => { throw new Error("must not fetch"); },
   bringForward: () => { throw new Error("must not move"); },
@@ -178,13 +182,14 @@ describe("an existing folder never moves under somebody's work", () => {
   async function placed({ after = alone, dirty = false, removed, ...more }: { after?: Occupants; dirty?: boolean; removed?: string; assigned?: string } & Partial<Pick<PlaceWorld, "startingWorker">>) {
     const { startingWorker, assigned } = more;
     const result = await placeTree({ spec: "one", phase: "1", ...(assigned && { assigned }) }, {
+      ...notMerged,
       loadWorld: async () => ({ ok: true, value: { ...world, ...alone, occupants: () => after, ...(startingWorker && { startingWorker }) } }),
       addTree: async () => { throw new Error("must not add"); },
       hasUncommittedChanges: () => dirty,
       keepFolder: () => removed,
       fetchPublished: async () => ({ ok: true, value: "newer" }),
       followBase: unasked.followBase,
-      bringForward: (_folder, _published, stay) => ({ kind: "unknown", why: stay() ?? "moved" }),
+      bringForward: (_folder, _published, stay) => ({ kind: "unknown", why: stay()?.why ?? "moved" }),
     });
     if (!result.ok || result.value.kind === "added") throw new Error("not placed");
     return result.value.kind === "busy" ? "busy: " + result.value.holder : result.value.freshness;
@@ -210,5 +215,106 @@ describe("an existing folder never moves under somebody's work", () => {
     ["edits are unsaved", { dirty: true }, "it has unsaved edits"],
   ])("it stays when %s", async (_name, facts, why) => {
     expect(await placed(facts)).toEqual({ kind: "unknown", why });
+  });
+});
+
+describe("a branch whose PR is merged", () => {
+  const path = "/never-read", branch = "feat/one-pr-a", main: Pin = { ok: true, value: "main" };
+  const none = { sessions: { ok: true as const, value: [] }, claims: [] };
+  const claimOf = (sessionId: string) => ({ ...none, claims: [heldClaim("live", { spec: "one", phase: "1", sessionId, workspace: path })] });
+  const plan = (pr?: string) => ({ spec: { name: "one", dir: "/missing" }, hasProgress: true, phases: [phaseState({ edges: phaseEdges({ ...(pr && { pr }) }) }), phaseState({ id: "2", edges: phaseEdges({ pr: "D" }) })] });
+  interface Facts extends Partial<PlaceWorld> {
+    request?: Partial<Parameters<typeof placeTree>[0]>;
+    after?: Occupants;
+    dirty?: boolean;
+    // What the merged PR says, what origin has of main and of the branch, and what main has.
+    missing?: { number: number; merge?: string; head?: string };
+    mainTip?: Pin;
+    published?: Freshness;
+    onMain?: string[];
+    added?: { how: "created" | "reused-branch" | "took-over"; freshness?: Freshness };
+  }
+  // The real decisions. Only Git is played: a branch that moved there has the merge, and so has one that origin restarted.
+  async function placed({ request, after = none, dirty = false, missing = { number: 7, merge: "merge", head: "shipped" }, mainTip = main, published = { kind: "current" }, onMain = ["merge"], added, ...facts }: Facts = {}) {
+    let lacks = true, stayed: string | undefined;
+    const did: string[] = [];
+    const deps: PlacementDeps = {
+      loadWorld: async () => ({ ok: true, value: { ...world, ...none, occupants: () => after, ...facts, ...(added && { worktrees: [] }) } }),
+      addTree: async (name) => ({ ok: true, value: { kind: "added", branch: name.branch, path, setup: { copied: [] }, ...added! } }),
+      hasUncommittedChanges: () => dirty,
+      keepFolder: () => undefined,
+      fetchPublished: async (name) => { did.push(`fetch ${name}`); return name === "main" ? mainTip : { ok: true, value: "tip" }; },
+      followBase: () => { did.push("follow"); return { kind: "current" }; },
+      bringForward: (_folder, _published, stay) => {
+        stayed = stay()?.why;
+        if (published.kind === "moved") lacks = false;
+        return published;
+      },
+      missingMerge: () => lacks ? missing : undefined,
+      contains: (_tip, commit) => onMain.includes(commit),
+      fetchShipped: ({ head }) => head !== "gone",
+      moveToRestart: () => { did.push("restart"); lacks = false; return { kind: "restarted", pull: 7, main: "main", later: 0 }; },
+    };
+    const place = async () => {
+      const result = await placeTree({ spec: "one", phase: "1", ...request }, deps);
+      if (!result.ok) throw new Error(result.reason);
+      if (result.value.kind === "busy") return "busy";
+      const { freshness } = result.value;
+      return freshness?.kind === "merge-missing" ? `${freshness.why}. ${freshness.next}` : freshness?.kind;
+    };
+    return { said: await place(), did, place, stayed };
+  }
+  const restarted = { said: "restarted", did: expect.arrayContaining(["restart"]) };
+
+  test("starts again, and placing it twice does it once", async () => {
+    const { said, did, place } = await placed();
+    expect([said, did]).toEqual(["restarted", [`fetch ${branch}`, "fetch main", "restart"]]);
+    expect([await place(), did.filter((each) => each === "restart")]).toEqual([undefined, ["restart"]]);
+  });
+
+  test.each([
+    ["the session that holds its phase", { after: claimOf("me") }],
+    ["a crew's worker that has claimed", { request: { assigned: path, hasClaimed: true }, after: claimOf("me"), startingWorker: () => "a crew worker was sent here" }],
+    ["work without a group", { views: [plan()], worktrees: [{ ...world.worktrees[0]!, branch: "feat/one" }] }],
+    ["a group that ships alone while the crew is between two branches", { deliveryGap: () => ({ spec: "one", number: 7, branch: "feat/one", groups: new Set(["B"]), phases: new Set(["3"]), verifiedLayout: true }) }],
+  ] satisfies [string, Facts][])("starts again for %s", async (_name, facts) => {
+    expect(await placed(facts)).toMatchObject({ ...restarted, stayed: undefined });
+  });
+
+  test.each(["created", "reused-branch", "took-over"] as const)("starts again in a new folder (%s)", async (how) => {
+    expect(await placed({ added: { how } })).toMatchObject(restarted);
+    const lacking = { kind: "behind", commits: 1, why: "it also has 1 commit of its own", merge: true } as const;
+    expect(await placed({ added: { how }, published: lacking }), "origin has commits that the folder lacks").toMatchObject({ said: "behind", did: expect.not.arrayContaining(["restart"]) });
+  });
+
+  test.each([
+    ["a worker hasn't claimed yet", { request: { assigned: path } }, /^you already work here\. Claim the phase and place it again\./],
+    ["a worker was only just sent there", { startingWorker: () => "a crew worker was sent here" }, /^a crew worker was sent here/],
+    ["it has unsaved edits", { dirty: true, after: claimOf("me") }, /^this folder has unsaved edits\. Claim the phase, look at them, commit/],
+    ["main can't be read", { mainTip: { ok: false, reason: "offline" } as Pin }, /^origin\/main could not be read \(offline\)\. .*place the phase again in a few minutes/],
+    ["main lacks the merge", { onMain: [] }, /^origin\/main doesn't have that merge\. .*place the phase again/],
+    ["nobody here knows the merge", { missing: { number: 7 } }, /hasn't heard yet which commits it has/],
+    ["what it shipped is gone", { missing: { number: 7, merge: "merge", head: "gone" } }, /could not be read from origin/],
+    ["somebody arrives during the fetch", { after: claimOf("other") }, /^busy$/],
+    ["the folder can't take its own newer commits", { published: { kind: "behind", commits: 1, why: "files are in the way" } as const }, /^behind$/],
+    ["origin has the restart already", { published: { kind: "moved", commits: 3 } as const }, /^moved$/],
+  ] satisfies [string, Facts, RegExp][])("doesn't start again when %s", async (_name, facts, says) => {
+    const { said, did } = await placed(facts);
+    expect(said).toMatch(says);
+    expect(did).not.toContain("restart");
+  });
+
+  const inMode = (pr?: string) => ({ views: [plan(pr)], layout: specLayout(plan(pr), { cutFrom: "abc", shipAlone: ["D"] }) });
+  const gap = { spec: "one", number: 7, branch: "feat/one", groups: new Set(["A"]), phases: new Set(["1"]), verifiedLayout: true };
+  test.each([
+    ["a lane", inMode("A")],
+    ["the shared branch", { ...inMode(), worktrees: [{ ...world.worktrees[0]!, branch: "feat/one" }] }],
+    ["a lane before the crew goes on", { deliveryGap: () => gap }],
+    ["the merged shared branch before the crew goes on", { views: [plan()], worktrees: [{ ...world.worktrees[0]!, branch: "feat/one" }], deliveryGap: () => gap }],
+    ["a folder on another branch, where work was ticked", { worktrees: [{ ...world.worktrees[0]!, branch: "feat/other" }], activity: new Map([[rowKey({ spec: "one", phase: "1" }), { tickedIn: [path], wipIn: [] }]]) }],
+    ["a babysitter's folder", { request: { phase: "pr-A", existingOnly: true } }],
+  ] satisfies [string, Facts][])("never starts again: %s", async (_name, facts) => {
+    const { said, did, stayed } = await placed({ ...facts, after: claimOf("me") });
+    expect([said, did.length, stayed], "and it stays still under whoever holds it").toEqual([undefined, 1, "you already work here"]);
   });
 });

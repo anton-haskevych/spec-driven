@@ -24,7 +24,7 @@ interface Row {
 }
 
 // What decides whether a branch takes commits (publish/branch-rules.ts).
-export type BranchPull = Pick<PrRow, "number" | "state" | "draft" | "base" | "fork" | "mergeCommit">;
+export type BranchPull = Pick<PrRow, "number" | "state" | "draft" | "base" | "fork" | "mergeCommit" | "headRefOid">;
 
 export type PullRead = { seenAt: number; pull: SeenPull } | "unread";
 
@@ -33,12 +33,12 @@ export function seenPulls(hub: Hub, project: string): Result<Map<number, PullRea
 }
 
 // The PRs of a branch name. The table has no column for base, fork and merge, and a PR stored without an answer has none of
-// them. One that nobody has read yet says nothing.
+// them. Its head comes from the same answer: a head of another moment would lose files. One that nobody has read yet says nothing.
 export function pullsOfBranch(hub: Hub, project: string, branch: string): Result<BranchPull[]> {
   return read(hub, (db) => db.query<Pick<PrRow, "number" | "state"> & { draft: number | null; answer: string | null }, [string, string]>("SELECT number, state, draft, answer FROM pulls WHERE project = ? AND branch = ? AND state IS NOT NULL").all(project, branch)
     .map(({ number, state, draft, answer }) => {
-      const json = answer === null ? undefined : parseJson(answer), { base, fork, mergeCommit } = (isRecord(json) && pullAnswer(json)?.row) || {};
-      return { number, state, draft: !!draft, base, fork, mergeCommit };
+      const json = answer === null ? undefined : parseJson(answer), { base, fork, mergeCommit, headRefOid } = (isRecord(json) && pullAnswer(json)?.row) || {};
+      return { number, state, draft: !!draft, base, fork, mergeCommit, headRefOid };
     }));
 }
 
