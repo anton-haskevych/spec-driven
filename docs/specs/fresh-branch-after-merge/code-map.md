@@ -21,6 +21,8 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/commands/crew/in-its-name.ts` | `closed` for cloud workers | |
 | `skills/spec/tools/commands/crew/cloud-objection.ts` | Refuses a cloud start before a folder is placed | |
 | `skills/spec/tools/plan/delivery-history.ts` | `shipment`: what a merged PR carried | |
+| `skills/spec/tools/plan/spec-prs.ts` | `SpecPrs`: PR documents with the time of each merge, for whoever tells new work from shipped work | 3 |
+| `skills/spec/tools/pr/actions/next-pr.ts` | `sinceMerged`, and why a merged branch gets no next PR yet | 3 |
 | `skills/spec/tools/tests/simulator/folders.ts` | Calls a push to a merged branch wrong | |
 
 ## External references

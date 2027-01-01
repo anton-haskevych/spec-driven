@@ -98,6 +98,7 @@ Commits that wait because the PR merged while the session worked:
 | Where the merge is read | The PR lists that placement already has | The board's PR documents | Documents miss plans in files, base and fork |
 | Merge commit not in this clone | Counts as lacking | Counts as unknown, no warning | Placing fetches it, so the advice works |
 | New work or old | The proof on the phase, which now takes late ticks. Without one, the exact end of the PR | The day alone. Git for every finished phase. Git in every reader for late ticks | The day misses work of the same day. Git for everything would flip at least 48 old phases, and a reader that may not fetch answers differently on each computer. All 3 late ticks with an exact time were carried by their PR |
+| What `pr open` takes for new | What the branch has and neither the merged PR nor main has, by Git | The time of the tick | Work ticked before the merge and sent after it would be refused, while the crew calls it ready |
 | How it ships | One PR for all three phases | The restart first, new work in a second release | Between the two, finished work on a restarted branch would show as merged and `pr open` would refuse it |
 | Where the exact end comes from | The PR rows that this computer already has | A new field on the PR document | Nothing stored changes for older versions |
 | A merged branch that nobody restarts | Nothing refuses it | Refuse every merged branch | Turned down in `ship-completed-phases` phase 4, because a second PR from it is allowed |
