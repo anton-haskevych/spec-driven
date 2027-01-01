@@ -7,4 +7,5 @@ Three code phases in one PR and one release. The restart must not be out without
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] After the release: place an open phase whose branch already merged in a real project. It starts without a question
+
+**After the release, not a condition for the PR.** The babysitter looks once: place an open phase whose branch already merged in a real project. It starts without a question.
