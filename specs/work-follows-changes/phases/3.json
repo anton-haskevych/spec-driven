@@ -6,10 +6,6 @@
   "needs": [
     "2"
   ],
-  "needsMerged": [
-    "1",
-    "2"
-  ],
   "pr": "B",
   "work": "code",
   "code": true,
