@@ -19,7 +19,19 @@ Reconnaissance in progress. See `product-brief.md` for the business intent and `
 - "how do you prevent it from happening again?" A check that fails before a release brings the cost back.
 - Look at retries and caching as possible cover-ups: "Sometimes it's just a cover-up for a bad design in the first place."
 
+- "Let's check the symptoms first, and then let's check and understand which layer of the system is responsible for that issue." (Anton, 2026-12-31, after the first two waves)
+- "how does this code from the entry point to the output point get traced down? What are the performance indicators and traces of each of the parts?"
+- "why is it [...] taking more than a few seconds, or [...] not even less than half a second?"
+
 ## For the plan
+
+**Anton's ideas to weigh, not decisions** (2026-12-31)
+- One global state across the whole thing, as in React.
+- "we don't need to be anchored to the solution". This also covers the agent's list below.
+- The remote could be Git, a server of our own or something else. It only has to bring people together in the end: "whatever I do, whatever my teammate does, is aware of each other eventually".
+- Behavior that was "reinvented here and there" may need an architecture, for example a hexagonal one, and not single fixes.
+
+**What the trace says** (`research/2026-12-31-wave-3-which-layer-is-sick.md`): the hub stores facts but not what follows from them, so every reader works it out again and asks Git for it.
 
 **Recommended by the agent, not confirmed by Anton**
 - A change puts its spec in a queue in the hub and a settle takes only those. Rejected: a longer interval, it only hides the cost.
