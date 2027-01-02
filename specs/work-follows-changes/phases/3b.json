@@ -9,26 +9,5 @@
   "pr": "B",
   "work": "code",
   "code": true,
-  "tasks": [
-    {
-      "id": "3b.1",
-      "text": "On random boards, changing one fact and judging what is due leaves the same board as a check of everything",
-      "done": false
-    },
-    {
-      "id": "3.5",
-      "text": "The release half asks Git only about merges of due specs",
-      "done": false
-    },
-    {
-      "id": "3.7",
-      "text": "A dead process and a write by an older version leave the spec due, and a refused write is tried again after a pause",
-      "done": false
-    },
-    {
-      "id": "3.9",
-      "text": "One changed spec costs the same Git processes on a board of 10 specs and of 1,000",
-      "done": false
-    }
-  ]
+  "tasks": []
 }

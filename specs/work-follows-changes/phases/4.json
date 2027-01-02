@@ -4,7 +4,7 @@
   "outcome": "A fresh release shows up as fast as today.",
   "file": "phases/phase-4-releases-have-their-own-clock.md",
   "needs": [
-    "3b"
+    "3"
   ],
   "pr": "B",
   "work": "code",
@@ -42,6 +42,6 @@
     }
   ],
   "why": {
-    "3b": "due specs in the release half"
+    "3": "the release half with kept answers"
   }
 }

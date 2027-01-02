@@ -1,6 +1,6 @@
 {
   "id": "3",
-  "title": "A spec's answer has a stamp and a place",
+  "title": "The check asks Git only what is new",
   "outcome": "One merged PR costs one small check, however large the board is.",
   "file": "phases/phase-3-answers-are-remembered.md",
   "needs": [
@@ -13,27 +13,57 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "The stamp of a spec changes with each of its parts and with nothing else",
-      "done": false
-    },
-    {
-      "id": "3.2",
-      "text": "The store remembers an answer, and an empty one or one of another rules number makes everything due",
+      "text": "A second settle with nothing new asks Git nothing, and one new merge asks Git only about that merge",
       "done": false
     },
     {
       "id": "3.8",
-      "text": "An answer runs out after a day",
+      "text": "The board is judged again after a day though nothing moved",
       "done": false
     },
     {
       "id": "3.10",
-      "text": "Two versions of the plugin on one hub don't make each other's specs due",
+      "text": "Two versions of the plugin share Git's answers, and each judges the board once by its own rules",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Both halves of a settle use one set of kept answers, and older merges are proven in one place",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "A new waiter, a late tick, an ended claim, a changed policy and new rules each start a check, and the board gets what follows",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "A merge that can't be proven asks Git again only when main moved or its own commits changed",
+      "done": false
+    },
+    {
+      "id": "3b.1",
+      "text": "On random boards, a settle with kept answers leaves the same board as one that asks Git everything",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "The release half asks for the paths of a merge once, and never again",
+      "done": false
+    },
+    {
+      "id": "3.7",
+      "text": "A process that dies keeps the answers it got, a write by an older version starts a check, and a refused write is tried again after a pause",
+      "done": false
+    },
+    {
+      "id": "3.9",
+      "text": "One changed spec costs the same Git processes on a board of 10 specs and of 1,000",
       "done": false
     }
   ],
   "why": {
-    "2": "the table and the row of the whole project",
-    "6": "the recorder that says what was unproven and what was unknown"
+    "2": "the row of the project and the typed result",
+    "6": "the kept answers of Git"
   }
 }

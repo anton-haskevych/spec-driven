@@ -4,7 +4,7 @@
   "outcome": "Lists, the board page and overseers no longer repeat the background check in front of you.",
   "file": "phases/phase-5-board-loads-read-the-answer.md",
   "needs": [
-    "3a"
+    "3"
   ],
   "pr": "C",
   "work": "code",
@@ -12,7 +12,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "A board load asks Git nothing about merges, whatever the size of the board",
+      "text": "A board load asks Git nothing about merges, also for a spec with a branch of its own, whatever the size of the board",
       "done": false
     },
     {
@@ -22,16 +22,16 @@
     },
     {
       "id": "5.3",
-      "text": "An overseer gets the advice to clear a wait only when the merge was judged and is unproven, and reads otherwise that a normal tick records it",
+      "text": "An overseer reads that a normal tick records a merge as long as the check hasn't seen it, and today's line in every other case",
       "done": false
     },
     {
       "id": "6.4",
-      "text": "The memo of PR #224 is gone, or its remaining user is named",
+      "text": "Commands and the settle keep Git's answers in one place, and the memo of PR #224 is part of it",
       "done": false
     }
   ],
   "why": {
-    "3a": "rows that say which merges are unproven"
+    "3": "the settle has asked what a board load reads"
   }
 }

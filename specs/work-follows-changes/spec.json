@@ -1,6 +1,6 @@
 {
   "name": "work-follows-changes",
-  "planVersion": 8,
+  "planVersion": 9,
   "phases": [
     "1",
     "2",
@@ -18,5 +18,5 @@
   "joinedFrom": "e3af238444cac1e16008ccf0cfa39a27e131df5d",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "1c16bf56c5cae384f7e23164dbc1283b880581ac1cec542344453c6990703957"
+  "lastRevision": "8b87b8041f29f79cd31fa0c8550d060f9a1e58a7e118581f89efed61252efe0a"
 }

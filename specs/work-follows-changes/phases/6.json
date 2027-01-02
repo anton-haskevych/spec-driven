@@ -1,6 +1,6 @@
 {
   "id": "6",
-  "title": "The check keeps its answers for a retry",
+  "title": "Git's answers are kept",
   "outcome": "When several people or agents write to the board at once, the background check no longer starts over and falls behind.",
   "file": "phases/phase-6-the-check-gathers-first.md",
   "needs": [
@@ -34,9 +34,22 @@
       "id": "6.6",
       "text": "One refused spec doesn't stop the others of its batch, and each spec's result is reported",
       "done": false
+    },
+    {
+      "id": "6.7",
+      "text": "An answer that can't change is kept in the hub and found by the next process, a \"no\" that read main is kept with main's tip, and \"unknown\" is never kept",
+      "done": false
+    },
+    {
+      "id": "6.8",
+      "text": "On random histories, also shallow ones and with a main that moves, a kept answer is always what Git says",
+      "done": false
     }
   ],
   "why": {
     "1": "the job in one place with its ports outside, and the counted board"
-  }
+  },
+  "sameFilesAs": [
+    "2"
+  ]
 }
