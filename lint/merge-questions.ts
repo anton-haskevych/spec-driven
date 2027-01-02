@@ -1,8 +1,8 @@
 import listed from "./merge-questions.json";
 import { fileOf, moduleOf, type Context, type Node } from "./syntax";
 
-// One place asks Git whether work merged and keeps the answer. On 2026-12-31 many did, and the same questions started 141 processes
-// each half minute. Whoever else asks about commits stands in lint/merge-questions.json with the question.
+// One place asks Git whether work merged and keeps the answer. On 2026-12-31 many did, and a check with nothing to do started 141
+// processes. Whoever else asks about commits stands in lint/merge-questions.json with the question.
 // Not seen: `rev-list --not`, which mostly asks what isn't pushed, and two results of a plain `merge-base` that are compared.
 
 const MERGED_WORK = {
