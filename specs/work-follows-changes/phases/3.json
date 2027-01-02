@@ -52,7 +52,21 @@
     {
       "id": "3.10",
       "text": "Two versions of the plugin share Git's answers, and each judges the board once by its own rules",
-      "done": false
+      "done": true,
+      "evidence": "c162fd72be3713462b024e5c620e56bcf9ed3c10 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:01:26.940Z",
+      "doneBy": "d1490791-db9f-4eda-82e9-0f9dce85ba2c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d1490791-db9f-4eda-82e9-0f9dce85ba2c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "3.3",
