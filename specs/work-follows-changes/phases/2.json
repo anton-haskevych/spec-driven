@@ -70,7 +70,21 @@
     {
       "id": "2.4",
       "text": "A settle that died leaves the next round something to do, and one that failed is tried again after five minutes",
-      "done": false
+      "done": true,
+      "evidence": "8a873ac7ab616f32db94a92b1b0156ffd2cc03c5 on origin/feat/work-follows-changes-pr-a",
+      "doneAt": "2027-01-02T03:21:04.205Z",
+      "doneBy": "1a2cbe3e-a171-43b5-8b62-1efc4db6dacb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a2cbe3e-a171-43b5-8b62-1efc4db6dacb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-a"
     },
     {
       "id": "2.5",
