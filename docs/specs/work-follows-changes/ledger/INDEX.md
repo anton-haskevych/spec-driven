@@ -7,6 +7,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-the-advice-to-clear-a-wait-is-the-fallback.md` — [phase 5] — No owed merge found makes an overseer drop the dependency
 - `gotcha-a-failed-git-call-reads-as-no.md` — [phase 3+, load-bearing] — Three places; never store an unknown
 - `gotcha-a-quiet-check-still-visits-the-board.md` — [phase 2+, load-bearing] — Unprovable merges cost a fetch and a read of the board each time
+- `gotcha-the-hubs-main-is-behind-what-was-just-read.md` — [phase 6, 7, 8] — A plain comparison refuses nearly every write; use `watchMain`
 
 ## Principles
 ## Domain

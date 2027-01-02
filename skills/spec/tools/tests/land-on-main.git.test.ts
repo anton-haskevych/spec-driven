@@ -1,3 +1,4 @@
+import { nothingHeard } from "./upkeep-project";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cardDoc, sourceDoc } from "./record-factories";
 import { validateRecordDoc } from "../plan/kinds";
@@ -42,7 +43,7 @@ describe("landOnMain (real git)", () => {
   function upkeep(runner: Runner = isolatedRunner, project = "") {
     const git = gitAt(join(repo.dir, project), runner);
     return boardUpkeep({ git, port: gitRecordPort(git)!, branch: "main", asyncRunner: isolatedAsyncRunner,
-      now: () => new Date("2026-12-26T14:00:00Z"), authorized: () => true });
+      now: () => new Date("2026-12-26T14:00:00Z"), authorized: () => true, ...nothingHeard });
   }
 
   test("upkeep retries the archive and removal together without taking a competing path or touching the checkout", async () => {

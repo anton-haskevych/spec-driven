@@ -1,8 +1,10 @@
 import type { Git } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
+import type { Result } from "../core/result";
 import type { AsyncRunner } from "../core/run";
 import type { CommittedDocs } from "../core/spec-docs";
 import { documentsAt } from "../mainline/main-documents";
+import { watchMain, type HeardMain } from "../mainline/main-moved";
 import { publishedSettings } from "../playbook/settings";
 import { pinDefault } from "../publish/snapshot";
 import type { RecordPort } from "../record/ref";
@@ -16,7 +18,7 @@ import { JOIN_MAX_OPS } from "./new-spec";
 import { archiveFiles } from "./upkeep-archives";
 import { upkeepBatch } from "./upkeep-batch";
 import { upkeepChoices, type Stayed } from "./upkeep-choices";
-import { heldPlans } from "./upkeep-holders";
+import { heldPlans, withNewClaims, type HeardClaims } from "./upkeep-holders";
 import type { JoinedPlan } from "./state-source";
 
 interface Upkeep {
@@ -25,7 +27,12 @@ interface Upkeep {
   branch: string;
   asyncRunner: AsyncRunner;
   now(): Date;
+  // Whether this is still the project and the turn that it was started for.
   authorized(): boolean;
+  // The rest is asked again with each try of the write, so it reads only the hub.
+  holdsTurn(): boolean;
+  heardMain: HeardMain;
+  heardClaims(): HeardClaims;
 }
 
 export interface UpkeepReport {
@@ -39,38 +46,47 @@ export interface UpkeepReport {
 }
 
 export async function boardUpkeep(input: Upkeep): Promise<UpkeepReport> {
-  const { git, port, branch, authorized } = input;
-  const report: UpkeepReport = { moved: [], finished: [], stayed: [], pending: [] };
-  let attempted: string[] = [];
-  let imports: ReturnType<typeof upkeepBatch>["imports"] = [];
-  let needsLanding = false;
-  const result = await writeRecord(port, async view => {
-    const base = boardBase(git, branch, "board upkeep");
-    if (!base.ok || !enabled(base.value.docs) || !authorized()) return { refused: "upkeep unavailable" };
-    const { docs, tip } = base.value;
-    const held = await heldPlans(git, input.asyncRunner, tip);
-    const blocked = held.ok ? held.value : new Map(docs.specs().map(folder => [folder.name, held.reason]));
-    const choices = upkeepChoices(docs, view, blocked, input.now());
+  const { git, port, branch } = input;
+  const base = boardBase(git, branch, "board upkeep");
+  if (!base.ok || !enabled(base.value.docs) || !input.authorized()) return { ...nothingDone(), problem: "upkeep unavailable" };
+  const { docs, tip } = base.value;
+  const held = await heldPlans(git, input.asyncRunner, tip);
+  const movedFrom = watchMain(input.heardMain);
+  const latest = pinDefault(git, branch);
+  const isNewest = latest.ok && latest.value === tip;
+  let chosen: Chosen | undefined;
+  const result = await writeRecord(port, view => {
+    if (!input.holdsTurn()) return { refused: "upkeep unavailable" };
+    const choices = upkeepChoices(docs, view, blockedPlans(docs, withNewClaims(held, input.heardClaims())), input.now());
     const batch = upkeepBatch(view, choices);
-    attempted = batch.joined;
-    imports = batch.imports;
-    needsLanding = !!(choices.banners.length || attempted.length || imports.length || batch.prior.length);
-    report.archives = batch.prior.map(({ name }) => ({ spec: name, reason: "archive awaiting verification" }));
-    report.pending = choices.pending;
-    report.stayed = batch.stayed;
+    chosen = { choices, batch };
     if (!batch.ops.length) return { unchanged: true };
-    const latest = pinDefault(git, branch);
-    if (!latest.ok || latest.value !== tip || !authorized()) return { refused: "source or writer changed" };
-    return batch;
+    return isNewest && !movedFrom(tip) ? batch : { refused: "source or writer changed" };
   }, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, snapshot: true });
-  if (result.kind === "landed") {
-    report.moved = attempted;
-    report.imported = imports.map(item => item.id);
-    report.archives?.push(...imports.map(item => ({ spec: item.name, reason: "archive awaiting publication" })));
-  }
-  if (result.kind === "refused" || result.kind === "failed" || result.kind === "offline") return { ...report, problem: result.reason };
+  if (result.kind === "refused" || !chosen) return { ...nothingDone(), problem: "reason" in result ? result.reason : "board write rejected" };
+  const report = reportOf(chosen, result.kind === "landed");
+  if (result.kind === "failed" || result.kind === "offline") return { ...report, problem: result.reason };
   if (result.kind === "invalid" || result.kind === "conflict") return { ...report, problem: "board write rejected" };
+  const { choices, batch } = chosen;
+  const needsLanding = [choices.banners, batch.joined, batch.imports, batch.prior].some(found => found.length);
   return needsLanding ? publishFiles(input, report) : report;
+}
+
+interface Chosen { choices: ReturnType<typeof upkeepChoices>; batch: ReturnType<typeof upkeepBatch> }
+
+const nothingDone = (): UpkeepReport => ({ moved: [], finished: [], stayed: [], pending: [] });
+
+function reportOf({ choices, batch }: Chosen, landed: boolean): UpkeepReport {
+  const archives = batch.prior.map(({ name }) => ({ spec: name, reason: "archive awaiting verification" }));
+  const report = { ...nothingDone(), stayed: batch.stayed, pending: choices.pending, archives };
+  if (!landed) return report;
+  return { ...report, moved: batch.joined, imported: batch.imports.map(item => item.id),
+    archives: [...archives, ...batch.imports.map(item => ({ spec: item.name, reason: "archive awaiting publication" }))] };
+}
+
+// Nobody can say what is held, so everything is.
+function blockedPlans(docs: CommittedDocs, held: Result<Map<string, string>>): Map<string, string> {
+  return held.ok ? held.value : new Map(docs.specs().map(folder => [folder.name, held.reason]));
 }
 
 interface Published { banners: string[]; archives: string[] }
@@ -101,7 +117,6 @@ async function fileEdits(input: Upkeep, docs: CommittedDocs, report: UpkeepRepor
   const { git, port, authorized } = input;
   if (!enabled(docs) || !authorized()) return { kind: "refused", reason: "upkeep unavailable" };
   const held = await heldPlans(git, input.asyncRunner, docs.commit);
-  const blocked = held.ok ? held.value : new Map(docs.specs().map(folder => [folder.name, held.reason]));
   const tip = port.fetchTip();
   if (tip.kind !== "at") return { kind: "refused", reason: "Cannot confirm the board" };
   const read = readRecordSnapshot(port, tip.sha);
@@ -109,7 +124,7 @@ async function fileEdits(input: Upkeep, docs: CommittedDocs, report: UpkeepRepor
   const view = read.value;
   if (view.version(META_PATH) && (recordLayout(view) ?? Infinity) > BOARD_LAYOUT)
     return { kind: "refused", reason: "Cannot read the board layout" };
-  const choices = upkeepChoices(docs, view, blocked, input.now());
+  const choices = upkeepChoices(docs, view, blockedPlans(docs, held), input.now());
   const batch = upkeepBatch(view, choices);
   const next = [...batch.joined, ...batch.imports.map(item => item.name)];
   report.stayed = [...batch.stayed, ...next.map(spec => ({ spec, reason: "next batch" }))];

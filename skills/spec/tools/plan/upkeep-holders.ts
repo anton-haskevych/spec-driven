@@ -10,6 +10,9 @@ import type { AsyncRunner } from "../core/run";
 import { locateSpecFile } from "../core/spec-folders";
 import { allTreeChanges } from "./tidy-holders";
 
+// The claims that the hub knows, of every computer.
+export type HeardClaims = Result<readonly { spec: string }[]>;
+
 export async function heldPlans(git: Git, runner: AsyncRunner, main: string): Promise<Result<Map<string, string>>> {
   const trees = await allTreeChanges(git, runner, main);
   if (!trees.ok) return trees;
@@ -24,6 +27,13 @@ export async function heldPlans(git: Git, runner: AsyncRunner, main: string): Pr
   if (!remote.ok) return remote;
   for (const claim of [...here.value, ...remote.value.map(row => row.claim)]) held.set(claim.spec, "claimed");
   return { ok: true, value: held };
+}
+
+// What `heldPlans` found before a write, and who claimed something since.
+export function withNewClaims(held: Result<Map<string, string>>, claims: HeardClaims): Result<Map<string, string>> {
+  if (!held.ok) return held;
+  if (!claims.ok) return claims;
+  return { ok: true, value: new Map([...held.value, ...claims.value.map(({ spec }) => [spec, "claimed"] as const)]) };
 }
 
 function pushedChanges(git: Git, main: string): Result<Set<string>> {

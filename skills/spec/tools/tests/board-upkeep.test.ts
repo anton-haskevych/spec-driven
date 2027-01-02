@@ -1,11 +1,9 @@
 import { expect, test } from "bun:test";
 import { gitAt } from "../core/git";
 import { allTreeChanges } from "../plan/tidy-holders";
-import { boardUpkeep } from "../plan/board-upkeep";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { withCommits } from "./committed-tree";
-import { asyncStubRunner, publishedBranch, stubRunner } from "./stub-runner";
-import { committedDocs } from "../core/spec-docs";
+import { asyncStubRunner, stubRunner } from "./stub-runner";
+import { now, project, upkeepProject } from "./upkeep-project";
 import { bannerLine, EXPORTED } from "../plan/banner";
 import { upkeepChoices } from "../plan/upkeep-choices";
 import { sessionDocPath } from "../sessions/session-doc";
@@ -13,20 +11,7 @@ import { upkeepBatch } from "../plan/upkeep-batch";
 import { validateRecordDoc } from "../plan/kinds";
 import { writeRecord } from "../record/write";
 import { docOf, fakeRecord, seedRecord, viewOf, viewOfTexts } from "./fake-record";
-import { specFiles } from "./join-fixtures";
 import { cardDoc, joinedDocs, phaseDoc, sessionDoc } from "./record-factories";
-
-const now = new Date("2026-11-13T18:00:00Z");
-
-function project(names: string[]) {
-  const files = new Map<string, string>();
-  for (const name of names) {
-    const dir = "docs/specs/" + name + "/";
-    files.set(dir + "CLAUDE.md", "---\nstatus: " + (name === "closed" ? "done" : "active") + "\n---\n# Spec");
-    for (const [path, text] of specFiles([{ id: "1", tasks: ["Ship"], edges: "pr: A" }])) files.set(dir + path, text);
-  }
-  return { files, docs: committedDocs("a".repeat(40), files) };
-}
 
 test("only idle open plans move, including when a failed banner left unmarked main during export", () => {
   const { files, docs } = project(["idle", "held", "live", "gap", "exported", "frozen", "closed", "mixed", "prep"]);
@@ -113,22 +98,6 @@ test("replay respects a competing allocation and the winner of an export race", 
   expect(record.tip).toBe(tip);
 });
 
-function upkeepProject(names: string[], worktreeCode = 0) {
-  const { files, docs } = project(names);
-  const { runner } = withCommits(stubRunner([
-    ...publishedBranch("main", docs.commit),
-    [["git", "rev-parse", "--show-prefix"], {}],
-    [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], { stdout: "/scratch/.git" }],
-    [["git", "--no-optional-locks", "worktree"], { code: worktreeCode }],
-    [["git", "ls-remote", "--heads"], {}],
-    [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}],
-  ]), new Map([[docs.commit, files]]));
-  const port = fakeRecord();
-  const run = () => boardUpkeep({ git: gitAt("/scratch", runner), branch: "main", port,
-    asyncRunner: asyncStubRunner([]), now: () => now, authorized: () => true });
-  return { files, port, run };
-}
-
 test.each(["pr: { draft: false }", "board: { record: on }"])("upkeep fills gaps once with %s", async settings => {
   const { files, port, run } = upkeepProject(["closed", "file", "finished", "joined", "prep"]);
   files.set(SETTINGS_FILE, "---\n" + settings + "\n---\n");
@@ -173,13 +142,16 @@ test("a rejected seed leaves the record alone and explains the missing card", as
 });
 
 test.each([true, false])("a competing card survives replay with published opt-out %s", async off => {
-  const { files, port, run } = upkeepProject(["prep", "other"]);
+  const { files, port, run, main, heard } = upkeepProject(["prep", "other"]);
   for (const spec of ["prep", "other"]) files.delete("docs/specs/" + spec + "/progress.md");
   const winner = cardDoc({ id: "c1", status: "doing", coveredBy: ["prep#1"] });
   let won: string | undefined;
   port.racerBeforeNextPush = () => {
     won = seedRecord(port, { "cards/0/c1.json": winner });
-    if (off) files.set(SETTINGS_FILE, "---\nboard: { record: off }\n---\n");
+    if (off) {
+      main.move("b".repeat(40), new Map([...files, [SETTINGS_FILE, "---\nboard: { record: off }\n---\n"]]));
+      heard.main = main.tip();
+    }
   };
   await run();
   expect(won).toBeDefined();
