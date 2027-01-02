@@ -4,7 +4,8 @@ One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Gotchas
 - `gotcha-the-release-half-says-everything-with-one-text.md` — [phase 1, 2, 3b, 7] — One text means can't run, waits and failed
-- `gotcha-the-advice-to-clear-a-wait-is-the-fallback.md` — [phase 5] — No owed merge found makes an overseer drop the dependency
+- `gotcha-the-advice-to-clear-a-wait-is-the-fallback.md` — [load-bearing] — No owed merge found makes an overseer drop the dependency; what a board counts as open
+- `gotcha-a-shared-answer-brings-no-commit.md` — [load-bearing] — Another clone's "yes" fetches nothing; use `hasShipped`
 - `gotcha-a-failed-git-call-reads-as-no.md` — [phase 3+, load-bearing] — Fixed for the settle in phase 6; never store an unknown
 - `gotcha-a-quiet-check-still-visits-the-board.md` — [phase 2+, load-bearing] — Gone since phase 6; count calls to the board beside Git
 - `gotcha-the-hubs-main-is-behind-what-was-just-read.md` — [phase 6, 7, 8] — A plain comparison refuses nearly every write; use `watchMain`
