@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "fd003974-58a7-45f7-857f-4bf6146ac173"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "work-follows-changes-pr-e",
+  "mode": "execute",
+  "lastWriteAt": "2027-01-01T22:22:13-08:00",
+  "spec": "work-follows-changes",
+  "branch": "feat/work-follows-changes-pr-e",
+  "planVersion": 10,
+  "ahead": 1,
+  "edited": 0
+}
