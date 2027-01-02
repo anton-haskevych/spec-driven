@@ -74,7 +74,7 @@ export interface UpkeepPorts extends RoundPorts {
   pause(ms: number): Promise<void>;
   // Puts what GitHub decided about the board's PRs onto the board. Without the lease of a round, because it takes as long as
   // the remote does.
-  settle(hub: Hub, at: number): Promise<SettleEnding>;
+  settle(hub: Hub, began: number): Promise<SettleEnding>;
   // Starts a process that does it. Whoever found the news goes on.
   settleSoon(): void;
   // The same for the work of others that a round found and that isn't in this clone yet.
@@ -120,7 +120,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
     now,
     history: gitHistory(git, port),
     pause: (ms) => Bun.sleep(ms),
-    settle: (hub, at) => settle(settlePorts(hub, project, clone, port, now), at),
+    settle: (hub, began) => settle(settlePorts(hub, project, clone, port, now), began),
     settleSoon: () => void startLook(cwd, { settle: true }),
     bringSoon: (hub) => { if (isWorkMissing(hub, project, git)) void startLook(cwd, { bring: [] }); },
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
@@ -162,16 +162,16 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
   async function settle(): Promise<void> {
     const seen = freshness();
     if (!seen.ok || !isSettleable(seen.value)) return;
-    const at = seen.value.pulls;
+    const readAt = seen.value.pulls, began = ports.now();
     // Every one compares everything, so a second beside it only takes the computer away from the first.
-    const turn = bookkeeping.takeLease(hub, settleLease(project), holder, ports.now(), SETTLE_MS, processGone);
+    const turn = bookkeeping.takeLease(hub, settleLease(project), holder, began, SETTLE_MS, processGone);
     if (!turn.ok || !turn.value) return;
     const lease = turn.value, before = seenNow(hub, project);
-    const ending = before.ok ? await ports.settle(hub, at).catch(() => failed("release observation failed")) : failed(before.reason);
+    const ending = before.ok ? await ports.settle(hub, began).catch(() => failed("release observation failed")) : failed(before.reason);
     change(hub, (db) => {
       if (isHeld(db, lease)) {
         db.run("UPDATE synced SET release_problem = ? WHERE project = ?", [ending.why ?? null, project]);
-        if (before.ok) noteJudged(db, project, at, before.value, ending);
+        if (before.ok) noteJudged(db, project, { readAt, began }, before.value, ending);
       }
       giveBack(db, lease);
       return { ok: true, value: undefined, events: "bookkeeping" };

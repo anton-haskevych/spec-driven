@@ -65,12 +65,16 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
     return ending;
   } });
 
+  function waits(after: number) {
+    now += after;
+    for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
+  }
+
   // A new read of the board and the PRs.
   function reads(after: number) {
-    now += after;
+    waits(after);
     storeWrite(hub, PROJECT, historyOf(record.port), record.port.tip!, now);
     valueOf(storePulls(hub, PROJECT, [], now, lease));
-    for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
   }
 
   async function run() {
@@ -91,6 +95,10 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
   // As a session's look does it. Undefined: it found nothing to start a settle for.
   async function round(after = READ_MS) {
     reads(after);
+    return looks();
+  }
+
+  async function looks() {
     isDue = false;
     await upkeep.refresh({ every: Infinity, pulls: Infinity });
     return isDue ? run() : undefined;
@@ -106,6 +114,8 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
       const main = valueOf(storedMain(hub, PROJECT))!, shared = { project: PROJECT, main, lookedAt: valueOf(read(hub, (db) => lookedAt(db, PROJECT))) };
       return seenMerges({ states, nodes, plans, rows: toPrRows(open, recent), defaultBranch: main.name }, shared).merged.map(({ spec }) => spec.replace(/-\d+$/, "")).sort();
     },
+    // Time passes, and nobody reads the PRs again.
+    async onlyWaits(after: number) { waits(after); return looks(); },
     // How long until a round starts the next one, when nothing happens meanwhile.
     async untilDue(limit: number) {
       for (let waited = READ_MS; waited <= limit; waited += READ_MS) if (await round()) return waited;

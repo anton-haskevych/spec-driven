@@ -87,8 +87,8 @@ const TABLES: Record<TableName, Table> = {
       tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER, left_at INTEGER`,
   },
   // What the last settle of a project saw, per number of its rules, saved by sync/judged-projects.ts. `started_for` is the read
-  // of the PRs somebody started one for, and a read from `again_at` on starts one though nothing moved. `unanswerable` are the
-  // questions about merges that its clone could not answer, as JSON. Without it not everything was asked.
+  // of the PRs somebody started one for. From `again_at` on one starts though nothing moved, and without it with the next read. `unanswerable` are
+  // the questions about merges that its clone could not answer, as JSON. Without it not everything was asked.
   judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, unanswerable TEXT, PRIMARY KEY (project, rules)" },
   // What Git said about commits, saved by plan/git-answer-store.ts. Every clone and version reads it. With `main_tip` it is about that main.
   git_answers: { comesBackFrom: "a new hub", columns: "project TEXT, question TEXT, about TEXT, against TEXT, answer TEXT NOT NULL, main_tip TEXT, PRIMARY KEY (project, question, about, against)" },

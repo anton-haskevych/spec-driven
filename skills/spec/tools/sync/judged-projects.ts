@@ -7,10 +7,10 @@ import { read, type Hub } from "../hub/open";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
 import { listsIn } from "../pr/seen-pulls";
 import { blockedSpecs } from "./blocked-specs";
-import type { SettleEnding } from "./settle-ending";
+import { DAILY, type SettleEnding } from "./settle-ending";
 
-// Whether anything moved since a settle last looked at all of a project. Every time here is that of a read of the PRs,
-// because a settle judges by one.
+// Whether anything moved since a settle last looked at all of a project, or a time has come. `startedFor` is a read of the PRs.
+// `againAt` is a time of the clock, and null means with the next read.
 
 // Raise it when a rule of proof or release changes, or boards where nothing moves hear of it a day later. Two versions beside each
 // other judge once each, and not in turns.
@@ -35,27 +35,30 @@ function seenIn(db: Database, project: string): Seen {
 
 export const seenNow = (hub: Hub, project: string) => read(hub, (db) => seenIn(db, project));
 
-// True: this caller starts one, and nobody else does for this read. One that never comes up or dies leaves no stamp, so the
-// next read finds the same work.
-export function mayStartSettle(hub: Hub, project: string, at: number, now: number): boolean {
+// True: this caller starts one, and nobody else does for this read or this time. One that never comes up or dies leaves no time,
+// so the next read starts another.
+export function mayStartSettle(hub: Hub, project: string, readAt: number, now: number): boolean {
   // Nearly every round ends here, and nobody waits for it.
-  const due = read(hub, (db) => isDue(db, project, at));
+  const due = read(hub, (db) => isDue(db, project, readAt, now));
   if (!due.ok || !due.value) return false;
   const isMine = change(hub, (db) => {
     const settling = holding(db, settleLease(project), now);
-    const isOurs = !(settling && !processGone(settling.holder)) && isDue(db, project, at);
+    const isOurs = !(settling && !processGone(settling.holder)) && isDue(db, project, readAt, now);
     if (isOurs) db.run(`INSERT INTO judged_projects (project, rules, started_for) VALUES (?, ?, ?)
-      ON CONFLICT (project, rules) DO UPDATE SET started_for = excluded.started_for`, [project, SETTLE_RULES, at]);
+      ON CONFLICT (project, rules) DO UPDATE SET started_for = excluded.started_for, again_at = NULL`, [project, SETTLE_RULES, readAt]);
     return { ok: true, value: isOurs, events: "bookkeeping" };
   });
   return isMine.ok && isMine.value;
 }
 
-function isDue(db: Database, project: string, at: number): boolean {
+function isDue(db: Database, project: string, readAt: number, now: number): boolean {
   const judged = db.query<Row, [string, number]>("SELECT started_for AS startedFor, stamp, again_at AS againAt FROM judged_projects WHERE project = ? AND rules = ?").get(project, SETTLE_RULES);
   if (!judged) return true;
-  if (judged.startedFor >= at) return false;
-  return judged.againAt === null || judged.againAt <= at || judged.stamp !== seenIn(db, project).stamp;
+  const { againAt } = judged;
+  // No settle asks for a later time than a day, so the clock went back.
+  if (againAt !== null && (againAt <= now || againAt > now + DAILY)) return true;
+  if (judged.startedFor >= readAt) return false;
+  return againAt === null || judged.stamp !== seenIn(db, project).stamp;
 }
 
 // What a settle found out about merges, for whoever reads Git's answers and asks nothing.
@@ -73,9 +76,9 @@ export function lookedAt(db: Database, project: string): LookedAt {
 
 // `seen` is from before the settle looked. What changed since then, also by its own write, starts one more. A claim can come and
 // go meanwhile, and then only the settle knows that it passed the spec over.
-export function noteJudged(db: Database, project: string, at: number, { stamp, blocked }: Seen, { again, passedOver, unanswerable }: SettleEnding): void {
+export function noteJudged(db: Database, project: string, { readAt, began }: { readAt: number; began: number }, { stamp, blocked }: Seen, { again, passedOver, unanswerable }: SettleEnding): void {
   const isMissed = [...passedOver ?? []].some((spec) => !blocked.has(spec));
   db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at, unanswerable) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
     ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5, unanswerable = ?6`,
-  [project, SETTLE_RULES, at, stamp, isMissed ? at + 1 : at + Math.max(again, 1), unanswerable ? JSON.stringify([...unanswerable]) : null]);
+  [project, SETTLE_RULES, readAt, stamp, isMissed ? null : began + again, unanswerable ? JSON.stringify([...unanswerable]) : null]);
 }

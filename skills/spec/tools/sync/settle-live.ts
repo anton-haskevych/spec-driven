@@ -1,5 +1,4 @@
 import { isoDay } from "../core/schedule";
-import { mergeTimes } from "../pr/seen-pulls";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
 import { releaseCandidates } from "../plan/live-candidates";
 import type { Publication, ReleaseProof } from "../plan/ops/live";
@@ -7,10 +6,12 @@ import type { DeploySetting, ParsedSettings } from "../playbook/settings";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { publishLive, type JudgedMain } from "./publish-live";
-import { asksGitHub, observeReleases, releaseChecks, type Check, type Observer } from "./release-observe";
-import { DAILY, failed, NEXT_READ, SOON, type SettleEnding } from "./settle-ending";
+import { observeReleases, type Observer } from "./release-observe";
+import { DAILY, failed, type SettleEnding } from "./settle-ending";
 
 interface LivePorts extends Omit<Observer, "contains"> {
+  // When this settle began.
+  at: number;
   source: boolean;
   record: RecordPort;
   view: RecordView;
@@ -54,8 +55,6 @@ function releasePolicy(merges: SpecMerge[], { paths, policy }: LivePorts) {
   };
 }
 
-const FRESH_MS = 60 * 60_000;
-
 export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
   const { record, view, policy, current, at } = ports;
   if (ports.source) return { end: "not here", why: "source checkout", again: DAILY };
@@ -63,9 +62,9 @@ export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
   const merges = releaseCandidates(view).flatMap(({ spec, merges }) => merges.map(merge => ({ ...merge, spec })));
   const routing = releasePolicy(merges, ports);
   const specOf = new Map(merges.map(({ mergedSha, spec }) => [mergedSha, spec]));
-  const checks = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, merges, routing);
-  const again = untilGitHubSays(ports, merges, checks, routing);
-  if (!checks) return failed("another observer or an unavailable release history", again);
+  const observed = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, merges, routing);
+  if (!observed) return failed("another observer or an unavailable release history");
+  const { checks, next } = observed, again = next === undefined ? DAILY : Math.min(DAILY, Math.max(0, next - at));
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {
@@ -83,15 +82,4 @@ export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
   const unsure = Object.fromEntries(unpublished.specs);
   if (Object.keys(unsure).length) return { ...failed(Object.values(unsure)[0]!, again), unsure };
   return waiting ? { end: "waits", why: waiting, again } : { end: "finished", again };
-}
-
-// GitHub decides about a release without telling us: often right after the merge, and about one that nobody looked at yet it may
-// have. One settle looks at ten.
-function untilGitHubSays({ hub, project, at }: LivePorts, merges: readonly PhaseMerge[], seen: ReadonlyMap<string, Check> | undefined, policy: ReturnType<typeof releasePolicy>): number {
-  const stored = seen ? undefined : releaseChecks(hub, project), checks = seen ?? (stored?.ok ? stored.value : new Map<string, Check>());
-  const times = mergeTimes(hub, project);
-  return Math.min(DAILY, ...merges.filter((merge) => asksGitHub(merge, checks, policy)).map(({ mergedSha, number }) => {
-    const check = checks.get(mergedSha), mergedAt = check?.merged ?? times.get(number);
-    return !check || (mergedAt !== undefined && at - Date.parse(mergedAt) < FRESH_MS) ? NEXT_READ : SOON;
-  }));
 }
