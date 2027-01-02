@@ -13,7 +13,21 @@
     {
       "id": "7.1",
       "text": "A settle with more to ask than fits in its time keeps its answers, writes what is proven and goes on with the next start",
-      "done": false
+      "done": true,
+      "evidence": "25de1efc2215fbd89b033f149741046d4d576f35 on origin/feat/work-follows-changes-pr-c",
+      "doneAt": "2027-01-02T06:04:47.180Z",
+      "doneBy": "1b4ecb47-5d3e-4266-a831-a395ee1a8da2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1b4ecb47-5d3e-4266-a831-a395ee1a8da2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-c"
     },
     {
       "id": "7.2",
