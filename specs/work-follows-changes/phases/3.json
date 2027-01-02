@@ -90,7 +90,21 @@
     {
       "id": "3.4",
       "text": "A new waiter, a late tick, an ended claim, a changed policy and new rules each start a check, and the board gets what follows",
-      "done": false
+      "done": true,
+      "evidence": "c162fd72be3713462b024e5c620e56bcf9ed3c10 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:01:27.669Z",
+      "doneBy": "d1490791-db9f-4eda-82e9-0f9dce85ba2c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d1490791-db9f-4eda-82e9-0f9dce85ba2c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "3.6",
