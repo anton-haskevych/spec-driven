@@ -166,7 +166,21 @@
     {
       "id": "3.7",
       "text": "A process that dies keeps the answers it got, a write by an older version starts a check, and a refused write is tried again after a pause",
-      "done": false
+      "done": true,
+      "evidence": "c162fd72be3713462b024e5c620e56bcf9ed3c10 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:01:29.336Z",
+      "doneBy": "d1490791-db9f-4eda-82e9-0f9dce85ba2c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d1490791-db9f-4eda-82e9-0f9dce85ba2c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "3.9",
