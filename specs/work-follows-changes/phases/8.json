@@ -35,7 +35,21 @@
     {
       "id": "8.2",
       "text": "Git or network inside the plan of a board write fails the check, apart from the named foreground callers",
-      "done": false
+      "done": true,
+      "evidence": "6b5fd4785cfeb99d0655813f586232fabab5fcc6 on origin/feat/work-follows-changes-pr-e",
+      "doneAt": "2027-01-02T06:22:13.609Z",
+      "doneBy": "fd003974-58a7-45f7-857f-4bf6146ac173",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "fd003974-58a7-45f7-857f-4bf6146ac173"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-e"
     },
     {
       "id": "8.4",
