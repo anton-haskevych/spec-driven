@@ -13,7 +13,7 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | kept | Saved in the hub, because it can't change |
 | unknown | Git failed, ran out of time or lacks a commit. Or, where nobody may ask, nothing is kept |
 | stamp | The fingerprint of everything the hub knows of a project that a settle reads |
-| current | The project's row has today's stamp, and nothing in that settle stayed unanswered |
+| current | The project's row has today's stamp, and Git answered that settle |
 
 ## New modules
 
@@ -57,13 +57,17 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 
 **Two ways to read it.** *Asking* looks in the store and then asks Git: the settle while it judges, and commands. *Kept only* never asks, and what isn't there is "unknown": a retry of a write, and a board load. They are different types, so nobody can hand the asking one to a write of the settle.
 
+A board load gets no Git at all (`plan/stored-answers.ts`, `board/seen-merges.ts`, phase 5). For owed merges it takes an open question for a "yes", so what may still be proven is owed. Open means: nothing is kept, the row isn't current and doesn't list the question. Added code that was found for an older main counts as known. [Why](ledger/gotcha-the-advice-to-clear-a-wait-is-the-fallback.md)
+
+Commands use the same table since phase 5 (`plan/answers-here.ts`). An answer that reads main is saved only when it is about the main that the hub has.
+
 **"Unknown" comes through** since phase 6, also from a Git that was killed (`core/run.ts`). Each reader of the answers is made for one spec and hears why something stayed unknown: a commit is missing, Git failed, or nobody asked (`plan/spec-evidence.ts`). Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no". A newer PR then doesn't replace a merged one on its document until Git has answered, and until the merge has its credit (`plan/record-seen-prs.ts`).
 
 Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 different answers. 7 never change, 3 end before main is read, 6 depend on main. The release half has 31 merges with two answers each, all for good once they are on main.
 
 ## Has anything moved?
 
-A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. Both times are reads of the PRs (`prs_at`). `unsure` and `problems` come with the phases that read them. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
+A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp`, `again_at` and `unanswerable`. Both times are reads of the PRs (`prs_at`). `unanswerable` (phase 5) is the list of questions that this clone could not answer, because a commit is missing or the clone is cut off. It is empty when all were answered, and missing when Git failed. It took the place of the planned `unsure`. `problems` comes with the phase that reads it. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
 The stamp is made of `record_tip`, main's name and `main_tip`, each PR without CI, reviews and labels, and the specs that claims or unsent changes block. `docs_tip` isn't in it: it only follows `main_tip`, and a settle moves it itself. It opens no document. Measured: 0.6 ms with 326 PRs.
 
@@ -77,16 +81,16 @@ The stamp is made of `record_tip`, main's name and `main_tip`, each PR without C
 
 Built in phase 3, except for the two rows that name another phase:
 
-| The settle ended | Examples | `again_at` | `unsure` |
-|---|---|---|---|
-| finished | | After a day | no |
-| not here | The board is off, docs aren't on main (both are defaults), a source checkout | After a day | no |
-| waits for a person | `awaiting manual release`, `awaiting gate` | After a day | no |
-| waits for time | A release that runs, one that failed, or one GitHub said nothing about | The next read in the first hour after the merge and for one that nobody looked at yet, then every 5 minutes. Phase 4 gives it its own times, see below | no |
-| a commit is missing, or a cut clone said no | Origin was asked for it and this clone still lacks it. A fetch that failed counts as failed | After an hour | no |
-| passed a spec over | It was claimed or had unsent changes while the settle wrote, and not when the stamp was taken | The next read | no |
-| time was up | A large backlog | At once | yes |
-| failed | A refused write, or Git gave no answer | After 5 minutes. Once phase 7 knows since when: the time since it began, at most an hour | yes |
+| The settle ended | Examples | `again_at` |
+|---|---|---|
+| finished | | After a day |
+| not here | The board is off, docs aren't on main (both are defaults), a source checkout | After a day |
+| waits for a person | `awaiting manual release`, `awaiting gate` | After a day |
+| waits for time | A release that runs, one that failed, or one GitHub said nothing about | The next read in the first hour after the merge and for one that nobody looked at yet, then every 5 minutes. Phase 4 gives it its own times, see below |
+| a commit is missing, or a cut clone said no | Origin was asked for it and this clone still lacks it. A fetch that failed counts as failed | After an hour |
+| passed a spec over | It was claimed or had unsent changes while the settle wrote, and not when the stamp was taken | The next read |
+| time was up | A large backlog | At once |
+| failed | A refused write, or Git gave no answer | After 5 minutes. Once phase 7 knows since when: the time since it began, at most an hour |
 
 The stamp is saved each time. The earliest time wins. A process that died saved nothing.
 

@@ -1,11 +1,10 @@
 import type { Env } from "../core/env";
-import { gitAncestry } from "./git-ancestry";
 import type { Runner } from "../core/run";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 import type { Delivery } from "./docs/delivery-doc";
 import { validateRecordDoc } from "./kinds";
-import { gitMergeEvidence } from "./merge-evidence";
+import { gitAncestry, gitMergeEvidence } from "./merge-evidence";
 import { mergeProofPlan } from "./merge-proof";
 import { prSyncPlan, type PrObserved } from "./pr-sync";
 import type { JoinedPlan } from "./state-source";

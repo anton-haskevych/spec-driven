@@ -2,7 +2,7 @@ import { contains, provenIn } from "../../core/contains-commit";
 import type { Git } from "../../core/git";
 import { phasesToShip, uncoveredTasks, unprovenShipped, type HeadEvidence } from "../../plan/delivery-history";
 import { taskCommit } from "../../plan/docs/task-evidence";
-import { gitMergeEvidence } from "../../plan/merge-evidence";
+import { gitMergeEvidence, hasShipped } from "../../plan/merge-evidence";
 import { NO_PRS, specPrs, type SpecPrs } from "../../plan/spec-prs";
 import type { JoinedPlan } from "../../plan/state-source";
 import type { PrView } from "../checks/types";
@@ -33,7 +33,7 @@ export function nextPrProblem(git: Git, ended: PrView, { spec, branch, isShared,
   if (state !== "MERGED" || !mergeCommit || !plan || !prs.docs.some((doc) => doc.branch === branch && doc.number === number && doc.state === "merged"))
     return `reconcile ${state} PR #${number} before opening`;
   const own = plan.phases.filter(({ id }) => phases.some((phase) => phase.id === id)), merged = gitMergeEvidence(git, base), pr = { number, head };
-  if (merged.inHead(head, pr) !== "yes") return `can't read what PR #${number} shipped (${head.slice(0, 7)}). Run pr open again`;
+  if (!hasShipped(git, pr)) return `can't read what PR #${number} shipped (${head.slice(0, 7)}). Run pr open again`;
   const since = sinceMerged(git, ended), left = phasesToShip(own, plan, prs, since);
   const [first] = left;
   if (!first) return `PR #${number} carried everything on ${branch}`;

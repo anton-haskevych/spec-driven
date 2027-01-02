@@ -21,7 +21,7 @@ export interface RestartPorts {
   missingMerge(folder: OpenFolder, main: string): MissingMerge | undefined;
   fetchPublished(branch: string): Promise<Pin>;
   // Brings what the PR shipped here. Origin keeps it after the branch is deleted.
-  fetchShipped(pull: Known, main: string): boolean;
+  fetchShipped(pull: Known): boolean;
   contains(tip: string, commit: string): boolean;
   // Builds the restart and moves the folder there.
   moveToRestart(folder: OpenFolder, restart: { pull: Known; main: string; tip: string }, stay: () => Stay | undefined): Freshness;
@@ -38,7 +38,7 @@ export async function prepareRestart(folder: OpenFolder, main: string, ports: Re
   // Otherwise every placement would add a commit and the merge would still be missing.
   if (!ports.contains(tip.value, merge)) return cannot(`origin/${main} doesn't have that merge`);
   const pull = { number, merge, head };
-  return ports.fetchShipped(pull, main) ? { number, main, pull, tip: tip.value } : cannot("what it shipped could not be read from origin");
+  return ports.fetchShipped(pull) ? { number, main, pull, tip: tip.value } : cannot("what it shipped could not be read from origin");
 }
 
 // Once the folder has what its own branch has on origin. That can be the restart already.
