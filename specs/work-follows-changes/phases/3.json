@@ -128,7 +128,21 @@
     {
       "id": "3b.1",
       "text": "On random boards, a settle with kept answers leaves the same board as one that asks Git everything",
-      "done": false
+      "done": true,
+      "evidence": "c162fd72be3713462b024e5c620e56bcf9ed3c10 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:01:28.595Z",
+      "doneBy": "d1490791-db9f-4eda-82e9-0f9dce85ba2c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d1490791-db9f-4eda-82e9-0f9dce85ba2c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "3.5",
