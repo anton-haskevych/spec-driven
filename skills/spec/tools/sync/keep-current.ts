@@ -123,7 +123,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
     async settle(hub, at) {
       const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
       if (!main.ok || !main.value || !lists.ok || !record.ok) return "incomplete published board";
-      await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
+      await recordSeenPrs(git, port, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
       return settlePublished(hub, project, clone, port, main.value, at, now);
     },
     settleSoon: () => void startLook(cwd, { settle: true }),

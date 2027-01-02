@@ -1,11 +1,10 @@
-import { gitAt } from "../core/git";
-import type { Runner } from "../core/run";
+import type { Git } from "../core/git";
 import { readSpecMeta } from "../core/spec-meta";
 import type { SpecState } from "../core/spec-state";
 import { markRequiredChecks, type SpecNode } from "../graph/nodes";
 import type { PrRow } from "../pr/checks/rollup";
 import { recordViewOf } from "../record/read";
-import { gitRecordPort } from "../record/ref";
+import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
@@ -22,10 +21,7 @@ const SPEC_DOC = /^specs\/([^/]+)\/spec\.json$/;
 
 // Writes what GitHub shows about the board's PRs onto their documents and phases. It compares everything each time, so what
 // a process left undone is done by the next one.
-export async function recordSeenPrs(projectDir: string, runner: Runner, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string): Promise<void> {
-  const git = gitAt(projectDir, runner);
-  const port = gitRecordPort(git);
-  if (!port) return;
+export async function recordSeenPrs(git: Git, port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string): Promise<void> {
   const plans = planSourceOf({ kind: "read", view: confirmed, live: true });
   const isAncestor = gitAncestry(git), evidence = gitMergeEvidence(git, defaultBranch, true);
   const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, isAncestor, evidence);

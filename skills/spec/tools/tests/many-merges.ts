@@ -1,0 +1,129 @@
+import { join } from "node:path";
+import { gitCommand } from "../core/git-process";
+import type { AsyncRunner, Runner, RunResult } from "../core/run";
+import { bookkeeping } from "../hub/change";
+import { toPrRows } from "../pr/checks/rollup";
+import { pullAnswer } from "../pr/pull-answers";
+import { storePulls, storedLists } from "../pr/seen-pulls";
+import { recordSeenPrs } from "../plan/record-seen-prs";
+import { SETTINGS_FILE } from "../playbook/settings";
+import { confirmedRecord } from "../record/confirmed";
+import { storeWrite } from "../record/confirm-write";
+import { gitAt } from "../core/git";
+import { settlePublished } from "../sync/live-policy";
+import { storedMain } from "../sync/tips";
+import { fakeHistory } from "./fake-history";
+import { docOf, fakeRecord, historyOf, seedRecord, type FakeRecord } from "./fake-record";
+import { valueOf } from "./hub-fixture";
+import { listedPr, MANUAL, MERGED_AT, mergedWork, ROOT, type MergedWork, type Work } from "./merged-work";
+import { PROJECT, projectInHub, saw, seedProject } from "./project-in-hub";
+import { STUB_ORIGIN } from "./stub-runner";
+
+const SETTINGS = `---\ndocs: main\nboard:\n  record: on\ndeploy:\n  paths: ["${MANUAL}"]\n---\n`;
+const said = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
+const inZ = (paths: readonly string[]) => paths.map((path) => `${path}\0`).join("");
+
+type Counts = Record<string, number>;
+const count = (counts: Counts, what: string) => { counts[what] = (counts[what] ?? 0) + 1; };
+
+// A board with as much merged work of each kind as asked for. The settle, its rules and the hub are the real ones. Git, GitHub
+// and the board's ref are made up, and every question to them is counted.
+// Not here: what opening the clone asks, a spec branch that was cut again, and a release that failed and recovered.
+export function manyMerges(wanted: Partial<Record<Work, number>>) {
+  const project = projectInHub("many-merges-"), { root, hub } = project;
+  const works = Object.entries(wanted).flatMap(([kind, many]) => Array.from({ length: many }, () => kind as Work)).map((kind, n) => mergedWork(kind, n + 1));
+  const git = madeUpGit(root, works), record = countedRecord(fakeRecord()), github = madeUpGitHub(works), unanswered: string[] = [];
+  const answered = (argv: readonly string[], answer: RunResult | undefined) => answer ?? (unanswered.push(argv.join(" ")), { code: 1, stdout: "", stderr: "nobody made this up" });
+  const runner: Runner = { run: (argv) => answered(argv, git.answer(argv)) };
+  const network: AsyncRunner = { run: async (argv) => answered(argv, github.answer(argv)) };
+  let now = Date.parse(MERGED_AT) + 24 * 60 * 60_000;
+
+  const docs: Record<string, unknown> = Object.assign({}, ...works.map((work) => work.docs));
+  seedProject(hub, root, { main: git.main(), at: now, files: new Map([[SETTINGS_FILE, SETTINGS]]), record: { tip: seedRecord(record.port, docs), docs } });
+  const lease = valueOf(bookkeeping.takeLease(hub, "round", "round", now, 1000))!;
+  valueOf(storePulls(hub, PROJECT, works.map((work) => pullAnswer(listedPr(work))!), now, lease));
+  // As the real port does it after a push.
+  record.port.landed = (tip, began) => storeWrite(hub, PROJECT, historyOf(record.port), tip, began);
+
+  async function settle() {
+    now += 60_000;
+    for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
+    const clone = { cwd: root, commonDir: join(root, ".git"), runner, network };
+    const main = valueOf(storedMain(hub, PROJECT))!, lists = valueOf(storedLists(hub, PROJECT));
+    await recordSeenPrs(gitAt(root, runner), record.port, valueOf(confirmedRecord(hub, PROJECT)), toPrRows(lists.open, lists.recent), main.name);
+    const answer = await settlePublished(hub, PROJECT, clone, record.port, main, now, () => now);
+    if (unanswered.length) throw Error(`nobody made up an answer to ${unanswered.join(", ")}`);
+    return { said: answer, git: { ...git.asked }, board: { ...record.asked }, github: { ...github.asked } };
+  }
+
+  return {
+    settle,
+    // The document of the first spec of this kind.
+    docOf: (kind: Work, file: string) => docOf(record.port, `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`),
+    // Main gets the merges that it lacked.
+    mainMoves() { saw(hub, git.moves(), now); },
+    [Symbol.dispose]: () => project[Symbol.dispose](),
+  };
+}
+
+function madeUpGit(root: string, works: readonly MergedWork[]) {
+  const asked: Counts = {}, files = new Map(works.flatMap((work) => work.files));
+  const history = fakeHistory(new Map<string, readonly string[]>([[ROOT, []], ...works.flatMap(({ parents }) => parents)])), { parents, refs, reach } = history;
+  const origin = "refs/remotes/origin/main", main = () => refs.get(origin)!;
+  const merges = (these: readonly MergedWork[]) => { for (const { merge } of these) { parents.set(merge, [main()]); refs.set(origin, merge); } };
+  refs.set(origin, ROOT);
+  merges(works.filter(({ onMain }) => onMain));
+  const late = works.filter(({ onMain }) => !onMain);
+  for (const { merge } of late) parents.set(merge, [main()]);
+  const ownFiles = (words: readonly string[]) => {
+    const end = words.indexOf("--not"), known = reach(words.slice(end + 1).map((name) => refs.get(name) ?? name));
+    return [...reach([words[end - 1]!])].filter((commit) => !known.has(commit)).flatMap((commit) => files.get(commit) ?? []);
+  };
+  return {
+    asked, main,
+    moves() { merges(late.splice(0)); return main(); },
+    answer(argv: readonly string[]) {
+      const words = gitCommand(argv), [command = ""] = words;
+      // Git's own files answer it, without a process (core/git-process.ts).
+      if (words.includes("--git-common-dir")) return said(join(root, ".git"));
+      count(asked, command);
+      if (command === "merge-base") return history.answer(argv);
+      if (command === "log") return said(inZ(ownFiles(words)));
+      if (command === "diff") return said(inZ(files.get(words.at(-2)!) ?? []));
+      if (command === "ls-remote" && words.includes("--symref")) return said(`ref: refs/heads/main\tHEAD\n${main()}\tHEAD\n`);
+      if (command === "remote") return said(STUB_ORIGIN);
+      return words.includes("--show-prefix") ? said("") : undefined;
+    },
+  };
+}
+
+// Each of these is at least one process of the real port.
+function countedRecord(port: FakeRecord) {
+  const asked: Counts = {};
+  const { fetchTip, blobIdsByPath, readBlob, readBlobs } = port;
+  Object.assign(port, {
+    fetchTip: () => (count(asked, "fetchTip"), fetchTip()),
+    blobIdsByPath: (tip: string) => (count(asked, "blobIdsByPath"), blobIdsByPath(tip)),
+    readBlob: (version: string) => (count(asked, "readBlob"), readBlob(version)),
+    readBlobs: (versions: readonly string[]) => (count(asked, "readBlobs"), readBlobs(versions)),
+  });
+  return { asked, port };
+}
+
+// It merged every PR, and no workflow ran for any of them.
+function madeUpGitHub(works: readonly MergedWork[]) {
+  const asked: Counts = {};
+  return {
+    asked,
+    answer(argv: readonly string[]) {
+      const path = argv.find((word) => word.startsWith("repos/"))?.slice("repos/o/r/".length) ?? "";
+      const [, number, part] = /^pulls\/(\d+)(\/files)?/.exec(path) ?? [], work = works.find((each) => each.number === Number(number));
+      count(asked, work ? "pulls" : "runs");
+      if (path.startsWith("actions/runs?")) return said(JSON.stringify([{ total_count: 0, workflow_runs: [] }]));
+      if (!work) return undefined;
+      const { head, merge } = work, files = work.files[0]![1];
+      return said(JSON.stringify(part ? [files.map((filename) => ({ filename, status: "modified" }))]
+        : { number: work.number, merged: true, merge_commit_sha: merge, base: { ref: "main" }, head: { sha: head }, merged_at: MERGED_AT, changed_files: files.length }));
+    },
+  };
+}
