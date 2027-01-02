@@ -205,5 +205,24 @@
   "why": {
     "2": "the row of the project and the typed result",
     "6": "the kept answers of Git"
-  }
+  },
+  "merges": [
+    {
+      "number": 226,
+      "head": "acab3892db090e10dd4db5a7d3d2cacdc55d054c",
+      "mergedSha": "a284e6cab3ac9267bd239f8d15da585f791b46c6",
+      "tasks": [
+        "3.1",
+        "3.8",
+        "3.10",
+        "3.3",
+        "3.4",
+        "3.6",
+        "3b.1",
+        "3.5",
+        "3.7",
+        "3.9"
+      ]
+    }
+  ]
 }

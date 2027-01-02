@@ -89,5 +89,18 @@
   ],
   "why": {
     "3": "the settle has asked what a board load reads"
-  }
+  },
+  "merges": [
+    {
+      "number": 226,
+      "head": "acab3892db090e10dd4db5a7d3d2cacdc55d054c",
+      "mergedSha": "a284e6cab3ac9267bd239f8d15da585f791b46c6",
+      "tasks": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "6.4"
+      ]
+    }
+  ]
 }
