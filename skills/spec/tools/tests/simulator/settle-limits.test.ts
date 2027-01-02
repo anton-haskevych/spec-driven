@@ -79,3 +79,11 @@ test("a spec that is stuck is told once when its second try fails too, with a ti
   await at.onlyWaits(2 * FIVE_MINUTES);
   expect(at.hears()).toEqual([]);
 });
+
+test("when the minute ends with nothing left to ask, no settle follows at once", async () => {
+  using at = manyMerges({ beside: 3 });
+  at.gitTakes(10, "beside");
+  const { said } = (await at.round())!;
+  expect(said.stuck?.size).toBe(3);
+  expect(said.again).toBeGreaterThanOrEqual(5 * MINUTE);
+});

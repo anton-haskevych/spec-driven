@@ -54,11 +54,13 @@ export async function settle(ports: BoardSettlePorts, at: number): Promise<Settl
   const unrecorded = await recordSeenPrs(record, board.value, toPrRows(lists.value.open, lists.value.recent), main.value.name, evidence);
   const released = await settleReleases(ports, main.value, at, evidence);
   const isAllRead = !evidence.withheld.size && ![...evidence.doubts.values()].some((whys) => whys.has("failed") || whys.has("not asked"));
-  return { ...endingOf(unrecorded, released, evidence, isTimeUp), withheld: evidence.withheld, ...(isAllRead && { unanswerable: evidence.unanswerable }) };
+  // What is kept needs no time, and those that are put off or hang have a time of their own.
+  const isCut = isTimeUp && [...evidence.withheld].some((spec) => !putOff.has(spec) && !evidence.stops.has(spec));
+  return { ...endingOf(unrecorded, released, evidence, isCut), withheld: evidence.withheld, ...(isAllRead && { unanswerable: evidence.unanswerable }) };
 }
 
 // What nobody could find out is no "no", so it is looked at again.
-function endingOf(unrecorded: Unwritten, released: SettleEnding, { doubts, stops, withheld, hasLearned }: SpecEvidence, isTimeUp: boolean): SettleEnding {
+function endingOf(unrecorded: Unwritten, released: SettleEnding, { doubts, stops, withheld, hasLearned }: SpecEvidence, isCut: boolean): SettleEnding {
   const stuck = new Map<string, Stop>([...refusals(unrecorded.refused), ...released.stuck ?? [], ...stops]);
   const isOpen = (spec: string) => !stuck.has(spec) && !withheld.has(spec);
   const late = [...unrecorded.later].find(([spec]) => isOpen(spec))?.[1] ?? ([...doubts].some(([spec, whys]) => whys.has("not asked") && isOpen(spec)) ? CAME_UP_LATE : undefined);
@@ -67,10 +69,10 @@ function endingOf(unrecorded: Unwritten, released: SettleEnding, { doubts, stops
   if (doubts.size) times.push(HOURLY);
   if (unrecorded.why !== undefined || late !== undefined) times.push(SOON);
   // Without a new answer and without a spec that is put off from now on, the next one would end at the same question.
-  if (isTimeUp) times.push(hasLearned() || stops.size ? 0 : SOON);
+  if (isCut) times.push(hasLearned() || stops.size ? 0 : SOON);
   const ending = { ...released, again: Math.min(...times), stuck };
   if (why !== undefined) return { ...ending, end: "failed", why };
-  if (isTimeUp) return { ...ending, end: "time was up" };
+  if (isCut) return { ...ending, end: "time was up" };
   return { ...ending, ...(doubts.size && released.end === "finished" && { end: "waits", why: WAITS_FOR_COMMIT }) };
 }
 
