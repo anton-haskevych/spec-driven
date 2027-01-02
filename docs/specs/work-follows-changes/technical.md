@@ -63,7 +63,7 @@ Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 differe
 
 ## Has anything moved?
 
-A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. Both times are reads of the PRs (`prs_at`). `unsure` and `problems` come with the phases that read them. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
+A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. Both times are reads of the PRs (`prs_at`). `unsure` and `problems` come with the phases that read them. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
 The stamp is made of `record_tip`, main's name and `main_tip`, each PR without CI, reviews and labels, and the specs that claims or unsent changes block. `docs_tip` isn't in it: it only follows `main_tip`, and a settle moves it itself. It opens no document. Measured: 0.6 ms with 326 PRs.
 
@@ -75,19 +75,29 @@ The stamp is made of `record_tip`, main's name and `main_tip`, each PR without C
 - The stamp saved is the one from before judging, never one taken afterwards. Its own write then starts one more settle, which asks nothing and writes nothing.
 - The allowed statuses come from a file in the folder of whoever runs the job (`core/taxonomy.ts`) and aren't in the stamp. A change there shows after a day at most.
 
+Built in phase 3, except for the two rows that name another phase:
+
 | The settle ended | Examples | `again_at` | `unsure` |
 |---|---|---|---|
 | finished | | After a day | no |
 | not here | The board is off, docs aren't on main (both are defaults), a source checkout | After a day | no |
 | waits for a person | `awaiting manual release`, `awaiting gate` | After a day | no |
-| waits for time | A release that runs, or one that failed | See below | no |
-| a commit is missing | Origin was asked for it and this clone still lacks it (`hasCommit`) | As failed | no |
+| waits for time | A release that runs, one that failed, or one GitHub said nothing about | The next read in the first hour after the merge and for one that nobody looked at yet, then every 5 minutes. Phase 4 gives it its own times, see below | no |
+| a commit is missing, or a cut clone said no | Origin was asked for it and this clone still lacks it. A fetch that failed counts as failed | After an hour | no |
+| passed a spec over | It was claimed or had unsent changes while the settle wrote, and not when the stamp was taken | The next read | no |
 | time was up | A large backlog | At once | yes |
-| failed | A refused write, or Git or GitHub gave no answer | After 5 minutes, then the time since it began, at most an hour | yes |
+| failed | A refused write, or Git gave no answer | After 5 minutes. Once phase 7 knows since when: the time since it began, at most an hour | yes |
 
 The stamp is saved each time. The earliest time wins. A process that died saved nothing.
 
-Today one text stands for all of these (`sync/settle-live.ts:56-84`), and the PR half says nothing after a failed write. Read as failures, ordinary waits would start a process every round again. Read as success, a failure would be forgotten. Until phase 6 an unseen failure can't be told from a "no", so until then `again_at` is 5 minutes at most.
+Today one text stands for all of these (`sync/settle-live.ts:56-84`), and the PR half says nothing after a failed write. Read as failures, ordinary waits would start a process every round again. Read as success, a failure would be forgotten. 
+
+What is accepted:
+
+- "Missing" is true of one clone, and the row is per project. So a clone that lacks a commit can keep a whole one beside it waiting for an hour.
+- Somebody who changes a rule of proof and forgets `SETTLE_RULES` sees it on a quiet board after a day.
+- A write that the board always refuses, and a release that failed, still start a settle every 5 minutes, until phases 7 and 4.
+- When main moves, each kept answer that reads main is saved again, one by one. With 1,000 of them that took 0.35 s. The CRM has about 6.
 
 ### What the full check repairs today
 
@@ -137,7 +147,7 @@ Order inside a spec stays: prove a merge before a newer PR replaces its document
 
 A task that appears between 1 and 2 can raise a question nobody asked. It is "unknown" in the retry. Then nothing is proven by it, and the settle ends as failed.
 
-Older merges (`sync/older-merges.ts`) are a second way to prove the same thing. `owedMerges` opens every spec that has one. Show that on the board of phase 1, then remove the second way. If a case differs, keep it and write down which.
+There was a second way to prove older merges (`sync/older-merges.ts`), gone since phase 3. One case differed: a final PR has the number of its lanes, and a newer PR from the same branch hid it from `owedMerges`. That is repaired in `withReplacedMerges` (`plan/seen-prs.ts`).
 
 Each write to the board costs a fetch and a push. Count calls to the remote apart from local Git.
 
