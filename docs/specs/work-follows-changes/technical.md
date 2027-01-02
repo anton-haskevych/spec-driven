@@ -25,6 +25,8 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | `plan/git-answer-rules.ts` | Pure: which answer may be kept, and how long it holds | Files, Git, hub, clock |
 | `plan/git-answer-store.ts` | The table `git_answers` | Git, a host adapter |
 | `plan/git-answers.ts` | Looks in the store first, asks Git when allowed, keeps what may be kept | |
+| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Turn answers into what the rules of proof ask, for one caller and for many specs. `KeptEvidence` starts no process | |
+| `plan/write-specs.ts` | One write for many specs, without what the board wouldn't take | |
 
 ## What exists
 
@@ -41,13 +43,13 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 | Question | Asked by | Kept |
 |---|---|---|
 | Is commit A in commit B? | `inHead`, `staleForDoc` (`mergedSha` in `cutFrom`), the release half | "Yes" for good. "No" for good, but only from a clone that isn't shallow |
-| Is commit A on main? | `onDefault`, the release half | "Yes" for good, as the memo does today. "No" with `main_tip`, until main moves |
+| Is commit A on main? | `onDefault`, the release half | With `main_tip`. When main moved and has all of the old main, "yes" moves on to the new tip, and "no" is asked again. When it was rewritten, both are |
 | Which paths did merge A change? | `changedPaths` | For good |
-| Does A add code that neither the PR nor main has? | `addsNoCode` | It reads main (`plan/merge-proof.ts:149`). "Adds none" for good, "adds some" with `main_tip`. When A lacks the head, the first question has answered already and main isn't read |
+| Which paths does A add that neither the PR nor main has? | `addsNoCode` | It reads main, so with `main_tip`. Without code among them they move on with main like a "yes". Which path is code is our rule, so it is applied when they are read. Only from a clone that isn't shallow. When A lacks the head, the first question has answered already and main isn't read |
 
 - **Only full commit ids.** A name like `origin/main` is turned into its tip first.
 - **"Unknown" is never kept.** A commit can still come, and a slow moment of the Mac isn't a fact.
-- **A "no" from a shallow clone isn't kept.** All clones of a project share the hub, and only one of them may be cut.
+- **A "no" and added paths from a shallow clone aren't kept.** All clones of a project share the hub, and only one of them may be cut. A fetch can cut or complete it while Git answers, so it has to be whole before and after.
 - **Saved as soon as it is there**, a few at a time. A process that dies leaves its answers to the next one.
 - It starts empty after damage (`comesBackFrom` is not the damaged file). Then everything is asked once.
 - Two versions of the plugin share it: what Git says doesn't depend on our rules. If the meaning of a question changes, it gets another name.
@@ -55,7 +57,7 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 
 **Two ways to read it.** *Asking* looks in the store and then asks Git: the settle while it judges, and commands. *Kept only* never asks, and what isn't there is "unknown": a retry of a write, and a board load. They are different types, so nobody can hand the asking one to a write of the settle.
 
-**"Unknown" must come through.** Today three places turn it into "no": `sync/settle.ts:48` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and it is noted that something stayed unknown.
+**"Unknown" comes through** since phase 6, also from a Git that was killed (`core/run.ts`). Each reader of the answers is made for one spec and hears why something stayed unknown: a commit is missing, Git failed, or nobody asked (`plan/spec-evidence.ts`). Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no". A newer PR then doesn't replace a merged one on its document until Git has answered, and until the merge has its credit (`plan/record-seen-prs.ts`).
 
 Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 different answers. 7 never change, 3 end before main is read, 6 depend on main. The release half has 31 merges with two answers each, all for good once they are on main.
 
@@ -128,7 +130,7 @@ Built in phase 2. One transaction finds that something moved, that nobody settle
 ## Judge, write, note
 
 1. **Judge** the whole board once, in memory, with the functions of today and answers that are kept or asked. 75 ms without Git (wave 3).
-2. **Write** what is owed, all together, with `snapshot: true`. At a new tip the plan judges again with kept answers only. A refused batch is written again spec by spec.
+2. **Write** what is owed, all together, with `snapshot: true`. Each plan ran once before on the board that was judged, and asked what it needs. At a new tip it runs again with kept answers only. What the board wouldn't take of one spec is left out inside the plan (`plan/write-specs.ts`), so the others land in the same write.
 3. **Note** how it ended in the row of the project.
 
 Order inside a spec stays: prove a merge before a newer PR replaces its document (`ship-completed-phases`, `principle-ask-the-phase-not-the-group`).

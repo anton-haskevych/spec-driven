@@ -22,6 +22,8 @@ code: true
 
 ## Implementation guidance
 
+**Phase 6 did part of this already**, because "every question the settle asks" can't be split. Both halves share one set of answers (`plan/spec-evidence.ts`). A settle with nothing new asks Git only about commits that are missing and doesn't go to the board (`one-settle.test.ts`). `SettleEnding.unsure` names the specs that stayed open. Left here: the five minutes, a cause for each thing the full check repairs, specs that are skipped while somebody works on them ([gotcha](../ledger/gotcha-a-spec-skipped-while-claimed-can-look-unchanged.md)), and `recordOlderMerges`.
+
 Most of the 141 processes of a quiet settle are the release half: it asks for the changed paths of every merge, and first whether it is on main. Both answers never change. The PR half needs 16 answers for the whole CRM board. Let both take their evidence from phase 6, one set for the two of them.
 
 The whole board is still judged each time. So nothing can be left out by a wrong choice of specs, and that is why facts were chosen over conclusions ([decision](../ledger/decision-what-the-check-remembers.md)). What could still go wrong is that no check starts. Go through [what the full check repairs](../technical.md#what-the-full-check-repairs-today) with a case for each.

@@ -23,6 +23,8 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 |------|-------------|--------|
 | `sync/keep-current.ts` | Starts the settle, holds its lease | |
 | `sync/look-soon.ts` | `startLook` starts the process | |
+| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Answers in the words of the rules of proof. `KeptEvidence` never asks, and doubts are noted per spec | 6 |
+| `plan/write-specs.ts` | One write for many specs. What the board wouldn't take is left out and named | 6 |
 | `plan/record-seen-prs.ts` | The PR half | |
 | `plan/merge-proof.ts` | Evidence from Git, and which merges are owed | |
 | `plan/delivery-history.ts` | The rules of proof. Verdicts stay | |
