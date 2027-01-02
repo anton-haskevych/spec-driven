@@ -67,7 +67,7 @@ Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 differe
 
 ## Has anything moved?
 
-A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp`, `again_at` and `unanswerable`. `started_for` is a read of the PRs (`prs_at`). `again_at` is a time of the real clock, and without one the next read starts a settle. `unanswerable` (phase 5) is the list of questions that this clone could not answer, because a commit is missing or the clone is cut off. It is empty when all were answered, and missing when Git failed. It took the place of the planned `unsure`. `problems` comes with the phase that reads it. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to, counted from its beginning. 0 is at once. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
+A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp`, `again_at` and `unanswerable`. `started_for` is a read of the PRs (`prs_at`). `again_at` is a time of the real clock, and without one the next read starts a settle. `unanswerable` (phase 5) is the list of questions that this clone could not answer, because a commit is missing or the clone is cut off. It is empty when all were answered, and missing when Git failed. It took the place of the planned `unsure`. `stuck` (phase 7) are the specs that could not be checked, and `failure` the raw text of a settle that failed. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to, counted from its beginning. 0 is at once. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
 The stamp is made of `record_tip`, main's name and `main_tip`, each PR without CI, reviews and labels, and the specs that claims or unsent changes block. `docs_tip` isn't in it: it only follows `main_tip`, and a settle moves it itself. It opens no document. Measured: 0.6 ms with 326 PRs.
 
@@ -79,7 +79,7 @@ The stamp is made of `record_tip`, main's name and `main_tip`, each PR without C
 - The stamp saved is the one from before judging, never one taken afterwards. Its own write then starts one more settle, which asks nothing and writes nothing.
 - The allowed statuses come from a file in the folder of whoever runs the job (`core/taxonomy.ts`) and aren't in the stamp. A change there shows after a day at most.
 
-Built in phases 3 and 4, except for what names phase 7:
+Built in phases 3, 4 and 7:
 
 | The settle ended | Examples | `again_at` |
 |---|---|---|
@@ -89,8 +89,9 @@ Built in phases 3 and 4, except for what names phase 7:
 | waits for time | A release that runs, one that failed, or one GitHub said nothing about | Its own time, see below. At once when one pass didn't get to all |
 | a commit is missing, or a cut clone said no | Origin was asked for it and this clone still lacks it. A fetch that failed counts as failed | After an hour |
 | passed a spec over | It was claimed or had unsent changes while the settle wrote, and not when the stamp was taken | The next read |
-| time was up | A large backlog | At once |
-| failed | A refused write, or Git gave no answer | After 5 minutes. Once phase 7 knows since when: the time since it began, at most an hour |
+| time was up | A large backlog | At once, when it kept an answer or put a spec off. Otherwise the next one would end at the same question, so after 5 minutes |
+| a spec is stuck | The board refused it, or Git gave no answer about it | That spec has its own time: as long as it has lasted, at least 5 minutes and at most an hour. The others don't wait for it |
+| failed as a whole | Origin is silent, a question came up inside a write | After 5 minutes |
 
 The stamp is saved each time. The earliest time wins. A process that died saved nothing.
 
@@ -100,7 +101,6 @@ What is accepted:
 
 - "Missing" is true of one clone, and the row is per project. So a clone that lacks a commit can keep a whole one beside it waiting for an hour.
 - Somebody who changes a rule of proof and forgets `SETTLE_RULES` sees it on a quiet board after a day.
-- A write that the board always refuses still starts a settle every 5 minutes, until phase 7.
 - When main moves, each kept answer that reads main is saved again, one by one. With 1,000 of them that took 0.35 s. The CRM has about 6.
 
 ### What the full check repairs today
@@ -166,9 +166,13 @@ Each write to the board costs a fetch and a push. Count calls to the remote apar
 - A local Git call inside it gets **20 seconds** (`timeoutMs`, `core/run.ts:17`). Calls to the remote keep their limits.
 - It runs at low priority, and its Git with it.
 
+Built in phase 7. The runner of `look-main.ts --settle` has the 20 seconds and the priority, and `settle.ts` the minute. A spec whose Git hangs isn't asked about again in that settle, and not before its next try. So three that hang cost one settle its minute and nobody else anything.
+
+What had to wait is *withheld*, and that is neither "no" nor a failure: the merge is left out of the look at releases, or its phase would read "changed paths unavailable". A later run that Git can't place leaves the reason of a release as it was.
+
 These are limits of this one job. On 2026-12-29 Anton cut "a machine limit for background Git". This is not that, and must not grow into it. The numbers are the agent's choice.
 
-What a person should hear stands in `judged_projects.problems`, as JSON: spec, code of the reason, since when, and when it was told. An entry goes when the spec could be judged again. `synced.release_problem` is no place for it: it also holds ordinary waits such as "release pending" (`tests/live-policy.test.ts:40`). This version stops writing it. The column stays for older ones.
+What a person should hear stands in `judged_projects.stuck`, as JSON: spec, reason, raw text, since when, the next try, and which reasons were told (`sync/stuck-specs-rules.ts`). An entry goes when the spec could be judged again. It is merged when the settle ends, because somebody can hear of it meanwhile. `synced.release_problem` is no place for it: it also holds ordinary waits such as "release pending" (`tests/live-policy.test.ts:40`). Nothing writes it since phase 7. The column stays for older ones.
 
 ## Other writes that ask inside the retry
 

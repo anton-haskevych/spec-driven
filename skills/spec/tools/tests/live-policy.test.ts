@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { DAILY, SOON } from "../sync/settle-ending";
+import { DAILY, SOON } from "../sync/stuck-specs-rules";
 import { stillPublished } from "../sync/live-policy";
 import { answerBook } from "../plan/git-answers";
 import { originPorts, fakeOrigin } from "./fake-origin";
-import { hubFolder, valueOf } from "./hub-fixture";
+import { hubFolder } from "./hub-fixture";
 import { upkeepOn, type UpkeepPorts } from "../sync/keep-current";
 
 const sha = "a".repeat(40);
@@ -27,7 +27,7 @@ test("an old published policy cannot authorize the record retry", () => {
   expect(stillPublished(git(listed.replace(sha, "b".repeat(40))), main)).toBeFalse();
 });
 
-test("fresh PRs after a failed Git round never authorize settlement, and a deferred reason stays readable", async () => {
+test("fresh PRs after a failed Git round never authorize settlement", async () => {
   using folder = hubFolder();
   let at = 100000, started = 0, calls = 0;
   const ports = originPorts(fakeOrigin(), () => at), remote = ports.remote;
@@ -40,7 +40,7 @@ test("fresh PRs after a failed Git round never authorize settlement, and a defer
   await upkeep.refresh({ every: 0 });
   expect({ started, calls }, "whoever found the news doesn't settle it").toEqual({ started: 1, calls: 0 });
   await upkeep.settle();
-  expect(valueOf(upkeep.freshness()).releaseProblem).toBe("release pending");
+  expect(calls).toBe(1);
 });
 
 test("while one session settles, another leaves it alone, and the next one settles again", async () => {

@@ -48,6 +48,6 @@ test("a settle whose Git fails leaves the merge owed", async () => {
   await at.settle();
   expect(at.boardOwes()).toEqual(["stacked"]);
   at.gitFails(undefined);
-  await at.settle();
+  await at.settle(5 * 60_000);
   expect(at.boardOwes()).toEqual([]);
 });

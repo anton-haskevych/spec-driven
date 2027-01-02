@@ -14,6 +14,8 @@ import { settle as settleBoard } from "../sync/settle";
 import type { SettleEnding } from "../sync/settle-ending";
 import { upkeepOn } from "../sync/keep-current";
 import { lookedAt } from "../sync/judged-projects";
+import { releaseChecks } from "../sync/release-observe";
+import { hearStuck } from "../sync/stuck-specs";
 import { storedMain } from "../sync/tips";
 import { seenMerges } from "../board/seen-merges";
 import { read } from "../hub/open";
@@ -29,7 +31,7 @@ import { listedPr, MANUAL, MERGED_AT, mergedWork, type Work } from "./merged-wor
 import { specNode } from "./factories";
 import { PROJECT, projectInHub, saw, seedProject } from "./project-in-hub";
 
-const READ_MS = 30_000;
+const READ_MS = 30_000, HANG_MS = 20_000;
 const SETTINGS = `---\ndocs: main\nboard:\n  record: on\ndeploy:\n  paths: ["${MANUAL}"]\n---\n`;
 interface Change { kind: Work; file: string; doc: (now: unknown) => unknown }
 
@@ -161,6 +163,16 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
     },
     // Every Git with this command runs out of time, until told otherwise.
     gitFails(command: string | undefined) { git.state.fails = command; },
+    // Each Git takes so long, and one about a commit of these specs never ends by itself.
+    gitTakes(ms: number, hangsOn?: Work) {
+      git.state.took = (isHung) => { now += isHung ? HANG_MS : ms; };
+      if (hangsOn) git.state.hangsOn = hangsOn;
+      else delete git.state.hangsOn;
+    },
+    now: () => now,
+    // What somebody who looks at the board hears.
+    hears: () => hearStuck(hub, PROJECT, now),
+    releases: () => valueOf(releaseChecks(hub, PROJECT)),
     workOf: (kind: Work) => works.find(({ spec }) => spec.startsWith(`${kind}-`))!,
     // The process ends at this question to Git.
     async diesAt(question: number) {

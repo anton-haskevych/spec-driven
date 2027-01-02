@@ -1,3 +1,4 @@
+import type { Contained } from "../plan/delivery-history";
 import { expect, test } from "bun:test";
 import { hubFolder } from "./hub-fixture";
 import { observeReleases } from "../sync/release-observe";
@@ -19,7 +20,7 @@ test("observers share one round, rotate past ten failing releases and reuse sett
     runs: async sha1 => { asked.push(sha1); return sha1 === sha(11) ? [] : [{ ...run, sha: sha1 }]; },
     successes: async () => [],
   };
-  const round = (when: number, db = hub) => observeReleases({ hub: db, project: "p", github, contains: () => true, now: () => when }, merges);
+  const round = (when: number, db = hub) => observeReleases({ hub: db, project: "p", github, contains: () => "yes", now: () => when }, merges);
   await Promise.all([round(at), round(at, other)]);
   expect(asked).toHaveLength(10);
   expect(new Set(asked).size).toBe(10);
@@ -35,18 +36,20 @@ test("observers share one round, rotate past ten failing releases and reuse sett
 test("missing runs cannot erase a failure, and recovery needs proven ancestry", async () => {
   using folder = hubFolder();
   const hub = folder.open();
-  let missing = false, contains = false;
+  let missing = false, contains: Contained = "unknown";
   const github = {
     mergeDetails: async () => ({ time }),
     runs: async () => missing ? [] : [run],
     successes: async () => [{ ...run, id: 2, sha: sha(2), started: at, result: "success" as const }],
   };
   const round = async (n: number) => (await observeReleases({ hub, project: "p", github, contains: () => contains, now: () => at + n * HOUR }, [merges[0]!]))?.checks.get(sha(1));
+  expect((await round(-1))?.reason, "nobody knows whether the later run has it").toBe("release evidence unavailable");
+  contains = "no";
   expect((await round(0))?.reason).toContain("Deploy");
   missing = true;
   expect((await round(1))?.settled).toBeFalse();
   missing = false;
-  contains = true;
+  contains = "yes";
   expect((await round(2))?.settled).toBeTrue();
 });
 
@@ -57,7 +60,7 @@ test("each release has its own time, and the earliest one is the next look", asy
   let asked: string[] = [], now = start, isHeld = true;
   const look = async () => {
     asked = [];
-    const seen = await observeReleases({ hub, project: "p", contains: () => false, now: () => now, github: {
+    const seen = await observeReleases({ hub, project: "p", contains: () => "no", now: () => now, github: {
       mergeDetails: async ({ number }) => ({ time: new Date(mergedAt.get(number)!).toISOString(), files: ["app.ts"] }),
       runs: async (commit) => { asked.push(commit); return [{ ...run, sha: commit, result: commit === fresh!.mergedSha ? "pending" as const : "failure" as const }]; },
       successes: async () => [],

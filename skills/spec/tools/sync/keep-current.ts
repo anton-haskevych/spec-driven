@@ -167,10 +167,9 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const turn = bookkeeping.takeLease(hub, settleLease(project), holder, began, SETTLE_MS, processGone);
     if (!turn.ok || !turn.value) return;
     const lease = turn.value, before = seenNow(hub, project);
-    const ending = before.ok ? await ports.settle(hub, began).catch(() => failed("release observation failed")) : failed(before.reason);
+    const ending = before.ok ? await ports.settle(hub, began).catch((error: unknown) => failed(`release observation failed: ${error instanceof Error ? error.message : String(error)}`)) : failed(before.reason);
     change(hub, (db) => {
       if (isHeld(db, lease)) {
-        db.run("UPDATE synced SET release_problem = ? WHERE project = ?", [ending.why ?? null, project]);
         if (before.ok) noteJudged(db, project, { readAt, began }, before.value, ending);
       }
       giveBack(db, lease);

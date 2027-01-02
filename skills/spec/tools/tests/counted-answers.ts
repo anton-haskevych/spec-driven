@@ -23,7 +23,8 @@ export function madeUpGit(root: string, works: readonly MergedWork[]) {
   merges(works.filter(({ onMain }) => onMain));
   const late = works.filter(({ onMain }) => !onMain);
   for (const { merge } of late) parents.set(merge, [main()]);
-  const state: { fails?: string; diesAfter?: number } = {};
+  const state: { fails?: string; diesAfter?: number; hangsOn?: string; took?: (isHung: boolean) => void } = {};
+  const isAbout = (kind: string, argv: readonly string[]) => works.some(({ spec, work, head, merge }) => spec.startsWith(`${kind}-`) && argv.some((word) => [work, head, merge].some((commit) => word.startsWith(commit))));
   const fetched = (ref: string) => {
     for (const { head, work, number } of works) if (`refs/pull/${number}/head` === ref) { parents.set(work, [ROOT]); parents.set(head, [work]); }
     return said("");
@@ -44,7 +45,9 @@ export function madeUpGit(root: string, works: readonly MergedWork[]) {
       if (words.includes("--git-common-dir")) return said(join(root, ".git"));
       if (state.diesAfter !== undefined && state.diesAfter-- === 0) throw Error("killed");
       count(asked, command);
-      if (command === state.fails) return { code: 124, stdout: "", stderr: "timed out after 20000 ms" };
+      const isHung = state.hangsOn !== undefined && isAbout(state.hangsOn, words);
+      state.took?.(isHung);
+      if (isHung || command === state.fails) return { code: 124, stdout: "", stderr: "timed out after 20000 ms" };
       const known = history.answer(argv);
       if (known) return known;
       if (command === "fetch") return fetched(words.at(-1)!);

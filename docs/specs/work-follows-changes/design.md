@@ -77,14 +77,14 @@ Details: [Git's answers](technical.md#gits-answers) and [has anything moved](tec
 
 | When | Words |
 |---|---|
-| The check couldn't finish a spec | `Couldn't check whether <spec> shipped: <why>. Trying again at <time>. Nothing for you to do.` |
+| The check couldn't finish a spec, and couldn't at its second try either | `Couldn't check whether <spec> shipped: <why>. Trying again at <time>. Nothing for you to do.` |
 | GitHub or the board can't be reached | The line of today (`silenceLine`), and no second one |
 | A PR merged and the check hasn't seen it yet, or couldn't read something | What an overseer reads today: `PR #7 of <spec> merged and a phase waits for it. A normal crew tick records it`. Never the advice to clear the wait |
 | A merge can't be proven and nobody waits for it | Nothing new. The release line of its phase gives the reason, as today |
-| A backlog isn't done after a minute | Nothing. That is normal work |
+| A backlog isn't done after a minute, or a spec failed once | Nothing. The next start goes on |
 | Everything is fine | Nothing |
 
-`<why>` is one of a fixed list: `GitHub didn't answer in time`, `Git took too long`, `Git couldn't read the history`, `the board refused the change`. The raw error stays in the hub. Words like stamp, kept and judged never reach a person.
+`<why>` is one of a fixed list: `GitHub didn't answer in time`, `Git took too long`, `Git couldn't read the history`, `the board refused the change`. The raw error stays in the hub. Several specs with one reason are one line. It is said once per spec and reason, only while the next try is ahead: under a context pack, `list` and `board`, and in the tick of an overseer, which follows each wait. A wait isn't ended for it, because nobody has anything to do. Words like stamp, kept and judged never reach a person.
 
 ## Edge cases
 

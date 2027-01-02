@@ -9,7 +9,7 @@ import type { RemoteState } from "../sync/fetch";
 import { pullAnswer } from "../pr/pull-answers";
 import type { Known } from "../sync/fetch";
 import type { UpkeepPorts } from "../sync/keep-current";
-import { DAILY } from "../sync/settle-ending";
+import { DAILY } from "../sync/stuck-specs-rules";
 
 interface Commit extends RecordCommit {
   id: string;

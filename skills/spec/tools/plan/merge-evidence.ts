@@ -3,11 +3,12 @@ import type { Git } from "../core/git";
 import { originTip } from "../core/local-commits";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
+import { gitFailureReason } from "../core/git";
 import { answersHere } from "./answers-here";
 import type { Contained, HeadEvidence, MergeEvidence } from "./delivery-history";
 import { answerBook, type Bring } from "./git-answers";
 import type { IsAncestor } from "./pr-sync";
-import { isNoCode, type GitAnswers, type KeptAnswers } from "./stored-answers";
+import { isNoCode, type GitAnswers, type GitStop, type KeptAnswers } from "./stored-answers";
 
 // What Git knows about merges, in the words of the rules of proof.
 
@@ -64,14 +65,14 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
 
 // Each ref is tried once. One that didn't come counts as failed from then on.
 export function broughtOnce(git: Git, here: readonly string[] = []): Bring {
-  const isHere = new Map(here.map((ref) => [ref, true]));
+  const tried = new Map<string, GitStop | undefined>(here.map((ref) => [ref, undefined]));
   return (ref, isNeeded = () => true) => {
-    const before = isHere.get(ref);
-    if (before !== undefined) return before ? "not needed" : "failed";
+    if (tried.has(ref)) return tried.get(ref) ?? "not needed";
     if (!isNeeded()) return "not needed";
-    const came = networkGit(git).run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK).code === 0;
-    isHere.set(ref, came);
-    return came ? "came" : "failed";
+    const { code, stderr } = networkGit(git).run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK);
+    const stop: GitStop | undefined = code === 0 ? undefined : { why: "GitHub was silent", raw: `fetch ${ref}: ${gitFailureReason(stderr) || `exit ${code}`}` };
+    tried.set(ref, stop);
+    return stop ?? "came";
   };
 }
 

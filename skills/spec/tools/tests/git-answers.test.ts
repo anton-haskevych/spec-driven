@@ -135,3 +135,13 @@ test("another clone's answer doesn't stand for a PR's commits that have to be he
   expect(lacking.history.parents.has(head)).toBe(true);
   expect(hasShipped(clone(HISTORY.filter(([sha]) => sha !== head)).git, { number: 7, head })).toBe(false);
 });
+
+test.each([["rev-parse", "a clone that is cut off"], ["cat-file", "a commit that is missing"]])("a %s that runs out of time doesn't look like %s", (command) => {
+  using folder = hubFolder();
+  const here = clone(command === "cat-file" ? HISTORY.filter(([sha]) => sha !== work) : HISTORY);
+  const slow: Runner = { run: (argv) => argv.includes(command) ? { code: 124, stdout: "", stderr: "timed out after 20000 ms" } : here.runner.run(argv) };
+  const evidence = evidenceBySpec(gitAt("/repo", slow), { name: "main", tip: merge }, answersInHub(folder.open(), "p"));
+  expect(evidence.answers("x").isIn(command === "cat-file" ? work : later, head)).toBe("unknown");
+  expect(evidence.stops.get("x")).toMatchObject({ why: "too slow" });
+  expect([...evidence.unanswerable, evidence.hasLearned()]).toEqual([false]);
+});

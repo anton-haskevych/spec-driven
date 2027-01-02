@@ -7,14 +7,12 @@ import { read, type Hub } from "../hub/open";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
 import { listsIn } from "../pr/seen-pulls";
 import { blockedSpecs } from "./blocked-specs";
-import { DAILY, type SettleEnding } from "./settle-ending";
+import { SETTLE_RULES, type SettleEnding } from "./settle-ending";
+import { stuckIn } from "./stuck-specs";
+import { DAILY, firstTry, stillStuck } from "./stuck-specs-rules";
 
 // Whether anything moved since a settle last looked at all of a project, or a time has come. `startedFor` is a read of the PRs.
 // `againAt` is a time of the clock, and null means with the next read.
-
-// Raise it when a rule of proof or release changes, or boards where nothing moves hear of it a day later. Two versions beside each
-// other judge once each, and not in turns.
-const SETTLE_RULES = 1;
 
 export const settleLease = (project: string) => `settle ${project}`;
 
@@ -75,10 +73,13 @@ export function lookedAt(db: Database, project: string): LookedAt {
 }
 
 // `seen` is from before the settle looked. What changed since then, also by its own write, starts one more. A claim can come and
-// go meanwhile, and then only the settle knows that it passed the spec over.
-export function noteJudged(db: Database, project: string, { readAt, began }: { readAt: number; began: number }, { stamp, blocked }: Seen, { again, passedOver, unanswerable }: SettleEnding): void {
+// go meanwhile, and then only the settle knows that it passed the spec over. What is stuck is read here and not before the settle,
+// because somebody can hear of it meanwhile.
+export function noteJudged(db: Database, project: string, { readAt, began }: { readAt: number; began: number }, { stamp, blocked }: Seen, { end, why, again, stuck = new Map(), withheld, passedOver, unanswerable }: SettleEnding): void {
   const isMissed = [...passedOver ?? []].some((spec) => !blocked.has(spec));
-  db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at, unanswerable) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-    ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5, unanswerable = ?6`,
-  [project, SETTLE_RULES, readAt, stamp, isMissed ? null : began + again, unanswerable ? JSON.stringify([...unanswerable]) : null]);
+  const before = stuckIn(db, project), rows = withheld ? stillStuck(before, { stuck, withheld }, began) : before;
+  const againAt = Math.min(began + again, firstTry(rows, began) ?? Infinity);
+  db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at, unanswerable, stuck, failure) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5, unanswerable = ?6, stuck = ?7, failure = ?8`,
+  [project, SETTLE_RULES, readAt, stamp, isMissed ? null : againAt, unanswerable ? JSON.stringify([...unanswerable]) : null, rows.length ? JSON.stringify(rows) : null, end === "failed" ? why ?? null : null]);
 }

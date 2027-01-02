@@ -40,6 +40,9 @@ export function ranOutOfTime(result: RunResult): boolean {
   return TIMED_OUT.test(result.stderr);
 }
 
+// Somebody or its limit ended it, so it says nothing.
+export const endedEarly = (result: RunResult): boolean => ranOutOfTime(result) || result.code === KILLED;
+
 // Our machine-readable status queries, which get a time limit of their own.
 function statusRead(argv: readonly string[]) {
   const [command, option] = gitCommand(argv);
@@ -137,6 +140,10 @@ export const systemAsyncRunner: AsyncRunner = {
     }
   },
 };
+
+// For a job in the background, where nobody would end a command that hangs. Whoever names a limit keeps it.
+export const withTimeLimit = (runner: Runner, timeoutMs: number): Runner =>
+  ({ run: (argv, options) => runner.run(argv, { ...options, timeoutMs: options?.timeoutMs ?? timeoutMs }) });
 
 // At most so many commands at a time. Never rejects: one that throws becomes a 127 result, so one bad worktree can't sink a scan.
 export function limited(runner: AsyncRunner, concurrency: number): AsyncRunner {

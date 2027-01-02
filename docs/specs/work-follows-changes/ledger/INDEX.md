@@ -13,10 +13,12 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-a-cut-clone-lies-about-more-than-no.md` — [phase 3+, load-bearing] — Shallow clones and killed Gits give firm wrong answers; what may be kept
 - `gotcha-checked-is-only-when-github-was-asked.md` — [phase 7, load-bearing] — A held merge has `checked: 0`; a fresh one without its time would count as old
 - `gotcha-a-wait-has-to-come-from-every-merge.md` — [phase 4, 7, load-bearing] — Never read the pause from `why`; a new cause needs its own `again`
+- `gotcha-a-time-limit-turns-helper-questions-into-facts.md` — [phase 7, 8, load-bearing] — Look at each `code === 0` behind a limit; "had to wait" is no "no"
 
 ## Principles
 ## Domain
 ## Decisions
 - `decision-what-the-check-remembers.md` — [phase 3+, load-bearing] — Keep facts from Git, work conclusions out in memory
+- `decision-who-hears-that-a-spec-is-stuck.md` — [phase 7, 8] — After the second failed try, in the tick and under board views; never from a wait
 
 ## Workarounds

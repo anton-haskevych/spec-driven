@@ -4,7 +4,6 @@ import { mainDocuments } from "../mainline/main-documents";
 import { answersInHub } from "../plan/git-answer-store";
 import { recordSeenPrs } from "../plan/record-seen-prs";
 import { evidenceBySpec, type SpecEvidence } from "../plan/spec-evidence";
-import type { Doubt } from "../plan/stored-answers";
 import type { Unwritten } from "../plan/write-specs";
 import { publishedSettings } from "../playbook/settings";
 import { toPrRows } from "../pr/checks/rollup";
@@ -14,8 +13,10 @@ import { confirmedRecord } from "../record/confirmed";
 import type { RecordPort } from "../record/ref";
 import { stillPublished } from "./live-policy";
 import { publishable } from "./publish-live";
-import { failed, HOURLY, type SettleEnding } from "./settle-ending";
+import { failed, type SettleEnding } from "./settle-ending";
 import { settleLive } from "./settle-live";
+import { putOffSpecs } from "./stuck-specs";
+import { HOURLY, SOON, refusals, type Stop } from "./stuck-specs-rules";
 import { storedMain, storedMainTip } from "./tips";
 
 export interface BoardSettlePorts {
@@ -33,30 +34,44 @@ export interface BoardSettlePorts {
 
 interface Main { name: string; tip: string }
 
-const WHY_UNSURE = "Git gave no answer", WAITS_FOR_COMMIT = "waiting for a commit that this clone lacks";
+// After this it goes on with what is kept. Each answer is kept at once, so the next one begins there.
+const ASKS_FOR_MS = 60_000;
+const CAME_UP_LATE = "a question came up while the board was written", WAITS_FOR_COMMIT = "waiting for a commit that this clone lacks";
 
 // Puts what GitHub decided about the board's PRs onto the board: first which work they merged, then what of it is released.
 export async function settle(ports: BoardSettlePorts, at: number): Promise<SettleEnding> {
   const { hub, project, git, record } = ports;
   const main = storedMain(hub, project), lists = storedLists(hub, project), board = confirmedRecord(hub, project);
   if (!main.ok || !main.value || !lists.ok || !board.ok) return failed("incomplete published board");
-  const evidence = evidenceBySpec(git, main.value, answersInHub(hub, project));
+  const putOff = putOffSpecs(hub, project, at);
+  let isTimeUp = false;
+  const evidence = evidenceBySpec(git, main.value, answersInHub(hub, project), (spec) => {
+    const took = ports.now() - at;
+    // Nobody knows how long it took when the clock went back.
+    isTimeUp ||= !putOff.has(spec) && (took < 0 || took >= ASKS_FOR_MS);
+    return !isTimeUp && !putOff.has(spec);
+  });
   const unrecorded = await recordSeenPrs(record, board.value, toPrRows(lists.value.open, lists.value.recent), main.value.name, evidence);
   const released = await settleReleases(ports, main.value, at, evidence);
-  const isAllRead = ![...evidence.doubts.values()].some(isUnread);
-  return { ...endingOf(unrecorded, released, evidence.doubts), ...(isAllRead && { unanswerable: evidence.unanswerable }) };
+  const isAllRead = !evidence.withheld.size && ![...evidence.doubts.values()].some((whys) => whys.has("failed") || whys.has("not asked"));
+  return { ...endingOf(unrecorded, released, evidence, isTimeUp), withheld: evidence.withheld, ...(isAllRead && { unanswerable: evidence.unanswerable }) };
 }
 
-const isUnread = (whys: ReadonlySet<Doubt>) => whys.has("failed") || whys.has("not asked");
-
-// What nobody could find out is no "no", so it is a failure and is looked at again.
-function endingOf(unrecorded: Unwritten, released: SettleEnding, doubts: SpecEvidence["doubts"]): SettleEnding {
-  const unread = [...doubts].flatMap(([spec, whys]): [string, string][] => isUnread(whys) ? [[spec, WHY_UNSURE]] : []);
-  const unsure = { ...Object.fromEntries([...unread, ...unrecorded.specs]), ...released.unsure };
-  const again = doubts.size ? Math.min(released.again, HOURLY) : released.again;
-  const why = unrecorded.why ?? [...unrecorded.specs.values()][0] ?? (released.end === "failed" ? released.why : Object.values(unsure)[0]);
-  if (why !== undefined) return { ...released, ...failed(why, again), ...(Object.keys(unsure).length && { unsure }) };
-  return { ...released, again, ...(doubts.size && released.end === "finished" && { end: "waits", why: WAITS_FOR_COMMIT }) };
+// What nobody could find out is no "no", so it is looked at again.
+function endingOf(unrecorded: Unwritten, released: SettleEnding, { doubts, stops, withheld, hasLearned }: SpecEvidence, isTimeUp: boolean): SettleEnding {
+  const stuck = new Map<string, Stop>([...refusals(unrecorded.refused), ...released.stuck ?? [], ...stops]);
+  const isOpen = (spec: string) => !stuck.has(spec) && !withheld.has(spec);
+  const late = [...unrecorded.later].find(([spec]) => isOpen(spec))?.[1] ?? ([...doubts].some(([spec, whys]) => whys.has("not asked") && isOpen(spec)) ? CAME_UP_LATE : undefined);
+  const why = unrecorded.why ?? late ?? [...stuck.values()][0]?.raw ?? (released.end === "failed" ? released.why : undefined);
+  const times = [released.again];
+  if (doubts.size) times.push(HOURLY);
+  if (unrecorded.why !== undefined || late !== undefined) times.push(SOON);
+  // Without a new answer and without a spec that is put off from now on, the next one would end at the same question.
+  if (isTimeUp) times.push(hasLearned() || stops.size ? 0 : SOON);
+  const ending = { ...released, again: Math.min(...times), stuck };
+  if (why !== undefined) return { ...ending, end: "failed", why };
+  if (isTimeUp) return { ...ending, end: "time was up" };
+  return { ...ending, ...(doubts.size && released.end === "finished" && { end: "waits", why: WAITS_FOR_COMMIT }) };
 }
 
 async function settleReleases({ hub, project, now, git, record, github, source, allowedStatuses }: BoardSettlePorts, main: Main, at: number, evidence: SpecEvidence): Promise<SettleEnding> {
@@ -71,11 +86,13 @@ async function settleReleases({ hub, project, now, git, record, github, source, 
     policy: publishedSettings(docs.value), github: github(main.name),
     paths(sha, spec) {
       const answers = evidence.answers(spec), paths = answers.isOnMain(sha) === "yes" ? answers.changedPaths(sha) : undefined;
-      return paths === "unknown" ? undefined : paths;
+      if (paths !== undefined && paths !== "unknown") return paths;
+      return evidence.withheld.has(spec) ? "not asked" : undefined;
     },
     contains(sha, next, spec) {
       const answers = evidence.answers(spec);
-      return answers.isIn(sha, next) === "yes" && answers.isOnMain(next) === "yes";
+      const isInRun = answers.isIn(sha, next);
+      return isInRun === "yes" ? answers.isOnMain(next) : isInRun;
     },
     current() {
       const publication = publishable(hub, project, allowedStatuses(), docs.value.specs());

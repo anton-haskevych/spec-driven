@@ -4,7 +4,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 36;
+export const SCHEMA = 37;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -88,8 +88,9 @@ const TABLES: Record<TableName, Table> = {
   },
   // What the last settle of a project saw, per number of its rules, saved by sync/judged-projects.ts. `started_for` is the read
   // of the PRs somebody started one for. From `again_at` on one starts though nothing moved, and without it with the next read. `unanswerable` are
-  // the questions about merges that its clone could not answer, as JSON. Without it not everything was asked.
-  judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, unanswerable TEXT, PRIMARY KEY (project, rules)" },
+  // the questions about merges that its clone could not answer, as JSON. Without it not everything was asked. `stuck` are the specs it
+  // could not judge or write, as JSON (sync/stuck-specs-rules.ts), and `failure` is what went wrong, as Git or the board said it.
+  judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, unanswerable TEXT, stuck TEXT, failure TEXT, PRIMARY KEY (project, rules)" },
   // What Git said about commits, saved by plan/git-answer-store.ts. Every clone and version reads it. With `main_tip` it is about that main.
   git_answers: { comesBackFrom: "a new hub", columns: "project TEXT, question TEXT, about TEXT, against TEXT, answer TEXT NOT NULL, main_tip TEXT, PRIMARY KEY (project, question, about, against)" },
   // Only what the remote confirmed.

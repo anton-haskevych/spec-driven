@@ -10,7 +10,13 @@ import { outlivesMain, pathsOf, type Question } from "./git-answer-rules";
 export type Unknown = "missing" | "failed" | "not asked";
 // "cut clone": there is an answer, and a clone with all of the history could give another one.
 export type Doubt = Unknown | "cut clone";
-export type Hears = (why: Doubt, question: Question) => void;
+export type Hears = (why: Doubt, question: Question, stop?: GitStop) => void;
+
+// Why Git gave no answer, and how it said so.
+export interface GitStop {
+  why: "GitHub was silent" | "too slow" | "unreadable";
+  raw: string;
+}
 
 export interface GitAnswers {
   // `comesFrom`: the ref of origin that has `tip`, for a clone that lacks it.
@@ -27,7 +33,7 @@ export interface KeptAnswers extends GitAnswers {
 
 export const isNoCode = (paths: readonly string[]) => paths.every(isSpecDocPath);
 
-export type Heard = { answer: string; isFromCutClone?: true } | { unknown: Unknown };
+export type Heard = { answer: string; isFromCutClone?: true } | { unknown: "missing" | "not asked" } | { unknown: "failed"; stop: GitStop };
 export type Find = (question: Question, comesFrom?: string) => Heard;
 export interface Main { name: string; rev: string }
 
@@ -67,7 +73,7 @@ export function readerOf(find: Find, main: string, hears: Hears = () => {}): Git
       if (found.isFromCutClone) hears("cut clone", question);
       return found.answer;
     }
-    hears(found.unknown, question);
+    hears(found.unknown, question, "stop" in found ? found.stop : undefined);
     return undefined;
   };
   const yesOrNo = (question: Question, comesFrom?: string): Contained => {

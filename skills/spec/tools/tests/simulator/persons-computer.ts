@@ -1,4 +1,4 @@
-import { DAILY } from "../../sync/settle-ending";
+import { DAILY } from "../../sync/stuck-specs-rules";
 import { claimOfRow } from "../../claims/claim-row";
 import { claimsOf } from "../../claims/claim-store";
 import type { ClaimWorld } from "../../claims/world";

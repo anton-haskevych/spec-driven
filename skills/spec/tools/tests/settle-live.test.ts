@@ -57,7 +57,7 @@ function fixture() {
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
-    contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
+    contains: () => "yes", current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
   const refresh = async (readOnly = false) => {
     // Also one that failed is tried again after this. What changed since is a commit on main here.

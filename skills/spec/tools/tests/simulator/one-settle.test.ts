@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { manyMerges } from "../many-merges";
 import { task } from "../record-factories";
 
+const FIVE_MINUTES = 5 * 60_000;
+
 test("a settle proves a merge that GitHub shows, and none whose work wasn't in the PR or isn't on main yet", async () => {
   using at = manyMerges({ merged: 1, ahead: 1, beside: 1, missing: 1, stacked: 1 });
   expect(at.docOf("merged", "prs/default")).toMatchObject({ state: "open" });
@@ -106,7 +108,7 @@ test("a task that appears while the merge is written gets no credit and makes it
   at.othersWrite([[{ kind: "merged", file: "phases/1", doc: phaseWith(...late) }]]);
   const first = await at.settle();
   expect(at.docOf("merged", "phases/1")).toMatchObject({ tasks: [{ id: "1.1" }, { id: "1.2" }, { id: "1.3" }], merges: [{ tasks: ["1.1"] }] });
-  expect(first.said).toMatchObject({ end: "failed", unsure: { [spec]: expect.any(String) } });
+  expect(first.said).toMatchObject({ end: "failed", stuck: new Map() });
   await at.settle();
   expect(at.docOf("merged", "phases/1")).toMatchObject({ merges: [{ tasks: ["1.1"] }, { tasks: ["1.2"] }] });
 });
@@ -116,21 +118,23 @@ test("a newer PR waits for the credit of a task that appears while it is written
   await at.untilQuiet();
   const { spec } = at.workOf("held"), head = at.opensAnother("held", 99);
   at.othersWrite([[{ kind: "held", file: "phases/1", doc: phaseWith(task({ id: "1.2", done: true, evidence: `${head} on origin/feat/${spec}` }), task({ id: "1.3" })) }]]);
-  expect((await at.settle()).said).toMatchObject({ end: "failed", unsure: { [spec]: expect.any(String) } });
+  expect((await at.settle()).said).toMatchObject({ end: "failed", stuck: new Map() });
   expect(at.docOf("held", "prs/default")).toMatchObject({ number: 1 });
   await at.settle();
   expect(at.docOf("held", "phases/1")).toMatchObject({ merges: [{ tasks: ["1.1"] }, { number: 1, tasks: ["1.2"] }] });
   expect(at.docOf("held", "prs/default")).toMatchObject({ number: 99, state: "open" });
 });
 
-test.each([["merge-base", "merged"], ["log", "stacked"], ["diff", "merged"]] as const)("when git %s runs out of time nothing follows from it, and the next settle asks again", async (command, kind) => {
+test.each([["merge-base", "merged"], ["log", "stacked"], ["diff", "merged"]] as const)("when git %s runs out of time nothing follows from it, and it is asked again when its time comes", async (command, kind) => {
   using at = manyMerges({ merged: 1, stacked: 1, held: 1 });
   at.gitFails(command);
   const { spec } = at.workOf(kind), failed = await at.settle();
-  expect(failed.said).toMatchObject({ end: "failed", why: "Git gave no answer", unsure: { [spec]: "Git gave no answer" } });
+  expect(failed.said.end).toBe("failed");
+  expect(failed.said.stuck?.get(spec)).toEqual({ why: "too slow", raw: expect.stringContaining("timed out after") });
   expect("deployed" in (at.docOf("merged", "phases/1") as object)).toBe(kind !== "merged");
   at.gitFails(undefined);
-  expect((await at.settle()).said).not.toHaveProperty("unsure");
+  expect((await at.settle()).said.withheld, "too early").toContain(spec);
+  expect((await at.settle(FIVE_MINUTES)).said.stuck).toEqual(new Map());
   await at.settle();
   expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
   expect(at.docOf("stacked", "phases/1")).not.toHaveProperty("merges");
@@ -145,7 +149,7 @@ test("a spec that the board turns down is named, and the others land", async () 
   using at = manyMerges({ merged: 2, done: 1 });
   const { spec } = at.workOf("merged");
   at.othersWrite([[{ kind: "merged", file: "spec", doc: (now) => ({ ...(now as object), name: "another" }) }]]);
-  expect((await at.settle()).said).toMatchObject({ end: "failed", unsure: { [spec]: `${spec} is not on the board` } });
+  expect((await at.settle()).said).toMatchObject({ end: "failed", stuck: new Map([[spec, { why: "refused", raw: `${spec} is not on the board` }]]) });
   expect(at.docOf("merged", "phases/1")).not.toHaveProperty("merges");
   expect(at.otherDocOf("merged-2", "phases/1")).toHaveProperty("merges");
 });

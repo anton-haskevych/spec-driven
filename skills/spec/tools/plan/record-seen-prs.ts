@@ -10,7 +10,7 @@ import { mergeProofPlan } from "./merge-proof";
 import { prSyncPlan, readSpecPrDocs } from "./pr-sync";
 import type { Doubt } from "./stored-answers";
 import type { SpecEvidence } from "./spec-evidence";
-import { writeSpecs, type Unwritten } from "./write-specs";
+import { nothingLeft, writeSpecs, type Unwritten } from "./write-specs";
 import { planSourceOf, type PlanSource } from "./read-plans";
 import { unrecordedPrs, type JudgedBy } from "./seen-prs";
 import { joinedSpecState } from "./state-source";
@@ -22,7 +22,7 @@ const OWED = "a merge has to be proven before its document changes", UNREAD = "G
 // Writes what GitHub shows about the board's PRs onto their documents and phases. It compares everything each time, so what
 // a process left undone is done by the next one. Git is asked while it compares. The writes run again when the board moves,
 // and take what is known by then.
-export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string, evidence: SpecEvidence): Promise<Unwritten> {
+export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string, evidence: Pick<SpecEvidence, "asking" | "kept">): Promise<Unwritten> {
   const plans = planSourceOf({ kind: "read", view: confirmed, live: true });
   const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, evidence.asking);
   const merging = [...new Set(merged.map(({ spec }) => spec))], seen = [...new Set(sightings.map(({ spec }) => spec))];
@@ -43,20 +43,21 @@ export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, row
     const open = new Set<Doubt>(), by = evidence.kept(spec, (why) => open.add(why));
     const isOwed = "ops" in allProofs(view, spec, by) && !unwanted.has(spec), planned = sync(spec, by)(view);
     if (!("ops" in planned)) return planned;
-    return open.has("failed") || open.has("not asked") ? { refused: UNREAD } : isOwed ? { refused: OWED } : planned;
+    return open.has("failed") || open.has("not asked") ? { refused: UNREAD, waits: true } : isOwed ? { refused: OWED, waits: true } : planned;
   };
   const prove = (specs: readonly string[]) => writeSpecs(port, specs, (spec) => proof(spec, evidence.kept(spec)));
   const done = await guardedWrite(async (): Promise<Unwritten> => {
     const first = await prove(provable);
     if (first.why) return first;
-    const synced = await writeSpecs(port, seen.filter((spec) => !first.specs.has(spec)), syncOnceProven);
-    if (synced.why) return { why: synced.why, specs: new Map([...first.specs, ...synced.specs]) };
-    const left = new Map([...first.specs, ...synced.specs]);
-    const last = await prove(merging.filter((spec) => seen.includes(spec) && !left.has(spec)));
-    return { ...last, specs: new Map([...left, ...last.specs]) };
+    const synced = await writeSpecs(port, seen.filter((spec) => !isLeft(first, spec)), syncOnceProven);
+    const both = together(first, synced);
+    return both.why ? both : together(both, await prove(merging.filter((spec) => seen.includes(spec) && !isLeft(both, spec))));
   });
-  return done.ok ? done.value : { why: done.reason, specs: new Map() };
+  return done.ok ? done.value : { why: done.reason, ...nothingLeft() };
 }
+
+const isLeft = ({ refused, later }: Unwritten, spec: string) => refused.has(spec) || later.has(spec);
+const together = (a: Unwritten, b: Unwritten): Unwritten => ({ ...b, refused: new Map([...a.refused, ...b.refused]), later: new Map([...a.later, ...b.later]) });
 
 const mergedPrs = (view: RecordView, spec: string) =>
   readSpecPrDocs(view, spec).flatMap(({ number, state }) => number !== undefined && state === "merged" ? [{ spec, number }] : []);

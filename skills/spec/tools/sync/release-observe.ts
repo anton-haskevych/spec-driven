@@ -3,6 +3,7 @@ import { bookkeeping, change } from "../hub/change";
 import { isHeld, LEASE_LOST } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
+import type { Contained } from "../plan/delivery-history";
 import { nextLook, releaseDecision, type WorkflowRun } from "../plan/live-rules";
 import type { releaseGitHub } from "../pr/release-github";
 import { mergeTimes } from "../pr/seen-pulls";
@@ -12,7 +13,7 @@ export interface Observer {
   project: string;
   now(): number;
   github: ReturnType<typeof releaseGitHub>;
-  contains(merge: string, descendant: string): boolean;
+  contains(merge: string, descendant: string): Contained;
 }
 
 export interface Check {
@@ -132,6 +133,7 @@ async function observe(ports: Observer, merge: PhaseMerge, before?: Check, polic
     if (row.runs && row.runs.split(",").some(id => !ids.has(id))) return { ...row, reason };
     row.runs = [...ids].join(",");
     const later = await recoveries(ports, sha, runs);
+    if (!later) return { ...row, reason };
     const decision = releaseDecision(runs, Date.parse(row.merged), now, later);
     if (decision.kind === "failed") return { ...row, reason: `release failed: ${decision.workflows.join(", ")}` };
     return { ...row, settled: decision.kind === "live", reason: decision.kind === "live" ? "" : "release pending" };
@@ -140,14 +142,18 @@ async function observe(ports: Observer, merge: PhaseMerge, before?: Check, polic
   }
 }
 
-async function recoveries({ github, contains }: Observer, sha: string, runs: WorkflowRun[]) {
+// Undefined: nobody knows whether a later run brought it after all.
+async function recoveries({ github, contains }: Observer, sha: string, runs: WorkflowRun[]): Promise<WorkflowRun[] | undefined> {
   const later: WorkflowRun[] = [];
   const failures = runs.filter(run => run.result === "failure" || run.result === "cancelled");
   for (const workflow of new Set(failures.map(run => run.workflow))) {
     const since = Math.min(...failures.filter(run => run.workflow === workflow).map(run => run.started));
     const successes = await github.successes(workflow, since);
-    for (const run of successes ?? []) {
-      if (contains(sha, run.sha)) later.push({ ...run, containsMergeOnDefault: true });
+    if (!successes) return undefined;
+    for (const run of successes) {
+      const contained = contains(sha, run.sha);
+      if (contained === "unknown") return undefined;
+      if (contained === "yes") later.push({ ...run, containsMergeOnDefault: true });
     }
   }
   return later;

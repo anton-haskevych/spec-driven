@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { upkeepOn } from "../sync/keep-current";
-import { DAILY, failed, type SettleEnding } from "../sync/settle-ending";
+import { DAILY } from "../sync/stuck-specs-rules";
+import { failed, type SettleEnding } from "../sync/settle-ending";
 import { fakeOrigin, originPorts, pullReading } from "./fake-origin";
-import { hubFolder, valueOf } from "./hub-fixture";
+import { hubFolder } from "./hub-fixture";
 
 const READ_MS = 30_000, FIVE_MINUTES = 5 * 60_000;
 const FINISHED: SettleEnding = { end: "finished", again: DAILY };
@@ -28,7 +29,7 @@ function computer() {
   };
   const one = session();
   return Object.assign(at, {
-    origin, session, runs: () => one.settle(), problem: () => valueOf(one.freshness()).releaseProblem,
+    origin, session, runs: () => one.settle(), problem: () => one.hub.db.query<{ failure: string | null }, []>("SELECT failure FROM judged_projects").get()?.failure ?? undefined,
     // One more read of everything, and how many processes it started.
     async round(after = READ_MS) {
       const before = at.started;

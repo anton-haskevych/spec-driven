@@ -1,5 +1,5 @@
 import { listOrigin } from "./origin-in-hub";
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { branchProblem } from "../commands/crew/before-start";
@@ -32,6 +32,8 @@ let tree: Tree, hub: Hub, project: string, said: string[], asked: string[], look
 let quiet: ReturnType<typeof spyOn<Console, "error">>;
 
 beforeEach(() => {
+  // What a pack shows of a session depends on today.
+  setSystemTime(new Date(NOW));
   tree = createTree();
   withSettings(tree);
   joinedFiles(tree, PHASES);
@@ -42,6 +44,7 @@ beforeEach(() => {
   quiet = spyOn(console, "error").mockImplementation((line: string) => void said.push(line));
 });
 afterEach(() => {
+  setSystemTime();
   quiet.mockRestore();
   valueOf(change(hub, (db) => {
     for (const table of ["folders", "remote_refs", "closings", "workers", "events", "synced", "documents", "claims", "unsent_claims", "unsent", "main_documents", "leases", "clones", "projects"]) db.run(`DELETE FROM ${table}`);
