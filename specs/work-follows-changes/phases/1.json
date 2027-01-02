@@ -68,7 +68,21 @@
     {
       "id": "1.4",
       "text": "A test sees a first settle do its work, then holds today's exact number of Git processes of a second one with nothing to do, so later phases can only lower it",
-      "done": false
+      "done": true,
+      "evidence": "93685a6dff5d3601b7b6ec3d9481568ca5fda461 on origin/feat/work-follows-changes-pr-a",
+      "doneAt": "2027-01-02T03:08:50.773Z",
+      "doneBy": "0f36853f-bc7c-4915-85bf-fab7cb13ffba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0f36853f-bc7c-4915-85bf-fab7cb13ffba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-a"
     }
   ]
 }
