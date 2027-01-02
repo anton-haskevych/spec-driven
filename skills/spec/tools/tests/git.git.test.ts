@@ -5,6 +5,9 @@ import { authorName, checkoutPaths, gitAt, gitCommonDir, gitFailureReason, runne
 import { networkGit } from "../core/remote-git";
 import { commonDirOnDisk, gitExecutable } from "../core/git-process";
 import { systemRunner } from "../core/run";
+import { answersInHub } from "../plan/git-answer-store";
+import { answerBook } from "../plan/git-answers";
+import { hubFolder } from "./hub-fixture";
 import { anonymousRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { stubRunner } from "./stub-runner";
 
@@ -201,4 +204,27 @@ describe("the shared Git folder read from disk", () => {
     expect(gitExecutable(ASK, { env })).toEqual(ASK);
     expect(systemRunner.run(ASK, { cwd: repo.dir, env }).stdout).toBe("stand-in\n");
   });
+});
+
+// tests/fake-history.ts says the same of a clone that is cut off.
+test("a cut clone is wrong about history and added paths, and nothing of that is kept for a whole one", () => {
+  using folder = hubFolder();
+  const repo = repoWithOrigin("git-answers-"), dir = join(repo.root, "cut");
+  try {
+    const commit = (path: string) => { repo.write(path, path); repo.commitAll(path); return repo.git("rev-parse", "HEAD"); };
+    const old = commit("src/old.ts"), base = commit("src/base.ts"), notes = commit("docs/specs/x/notes.md"), tip = commit("src/new.ts");
+    repo.git("push", "-q", "origin", "HEAD:main");
+    // One branch has everything, and `old` comes in with a name of its own.
+    repo.git("push", "-q", "origin", `${old}:refs/heads/old`);
+    repo.git("clone", "-q", "--depth", "2", "--no-single-branch", `file://${repo.origin}`, dir);
+    const store = answersInHub(folder.open(), "p");
+    const all = (cwd: string) => {
+      const asking = (rev: string) => answerBook(gitAt(cwd, isolatedRunner), { name: "main", rev }, () => false, store).asking();
+      const answers = asking(tip), fromOld = asking(old);
+      return { isIn: answers.isIn(old, tip), isBaseIn: answers.isIn(base, tip), added: fromOld.addedPaths(notes, old), changed: answers.changedPaths(tip) };
+    };
+    expect(all(dir)).toEqual({ isIn: "no", isBaseIn: "unknown", added: expect.arrayContaining(["src/old.ts"]), changed: ["src/new.ts"] });
+    expect(all(repo.dir)).toEqual({ isIn: "yes", isBaseIn: "yes", added: ["docs/specs/x/notes.md", "src/base.ts"], changed: ["src/new.ts"] });
+    expect(answerBook(gitAt(dir, isolatedRunner), { name: "main", rev: tip }, () => false, store).asking().isIn(old, tip)).toBe("yes");
+  } finally { repo.cleanup(); }
 });

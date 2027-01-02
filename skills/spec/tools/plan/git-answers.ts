@@ -41,87 +41,86 @@ export const isNoCode = (paths: readonly string[]) => paths.every(isSpecDocPath)
 export type Bring = (ref: string, isNeeded?: () => boolean) => boolean;
 
 type Heard = { answer: string } | { unknown: Unknown };
+type Find = (question: Question, comesFrom?: string) => Heard;
 type Said = { answer: string } | { unknown: Exclude<Unknown, "not asked"> };
 
 // `rev` is main as Git is asked about it. Only answers about a full commit can be kept.
 export function answerBook(git: Git, main: { name: string; rev: string }, bring: Bring, store?: AnswerStore): AnswerBook {
-  const heard = new Map<string, Heard>(), missing = new Set<string>();
-  const keyOf = (question: Question) => JSON.stringify(question);
-  const isWhole = wholeSince(git);
+  const heard = new Map<string, Heard>(), keyOf = (question: Question) => JSON.stringify(question);
+  const commits = commitsHere(git, main.rev, bring), isWhole = wholeSince(git);
 
-  // An answer about an older main moves on to the new one when that has everything of the old one. Otherwise main was rewritten.
-  function stored(question: Question, find: (question: Question) => Heard | undefined): string | undefined {
-    const row = store?.find(question);
-    if (!row || row.main === undefined || row.main === main.rev) return row?.answer;
-    if (!outlivesMain(question, row.answer, isNoCode)) return undefined;
-    const link = find({ asks: "in commit", about: row.main, against: main.rev });
-    if (!link || !("answer" in link) || link.answer !== "yes") return undefined;
-    store?.keep(question, { answer: row.answer, main: main.rev });
-    return row.answer;
-  }
-
-  function known(question: Question, find: (question: Question) => Heard | undefined): Heard | undefined {
+  function known(question: Question, find: Find): Heard | undefined {
     const key = keyOf(question), now = heard.get(key);
     if (now) return now;
-    const answer = stored(question, find);
+    const answer = store && storedFor(store, question, main.rev, find);
     if (answer === undefined) return undefined;
     heard.set(key, { answer });
     return { answer };
   }
+  const keptOnly: Find = (question) => known(question, keptOnly) ?? { unknown: "not asked" };
 
-  const keptOnly = (question: Question) => known(question, keptOnly);
-
-  const commitsCame = () => {
-    missing.clear();
-    for (const [key, answer] of heard) if ("unknown" in answer) heard.delete(key);
-  };
-
-  // A commit that isn't here leaves every question about it open.
-  function said(question: Question): Said {
-    const commits = commitsOf(question, main.rev);
-    if (commits.some((commit) => missing.has(commit))) return { unknown: "missing" };
-    const result = askGit(git, question, main.rev);
-    if ("answer" in result || result.code !== FATAL) return "answer" in result ? result : { unknown: "failed" };
-    const lacked = commits.find((commit) => !hasCommit(git, commit));
-    if (lacked !== undefined) missing.add(lacked);
-    return { unknown: lacked === undefined ? "failed" : "missing" };
+  function keep(question: Question, answer: string): void {
+    const lasts = lastsFor(question, answer, { main: main.rev, isWhole: isWhole.still });
+    if (lasts) store?.keep(question, { answer, ...(lasts === "with main" && { main: main.rev }) });
   }
-
-  // Asking again only helps when what was missing is the tip itself. A commit that a tip here doesn't name isn't in it.
-  function asked(question: Question, comesFrom: string | undefined): Said {
-    const first = said(question), tip = question.asks === "in commit" ? question.against : main.rev;
-    if (!("unknown" in first) || first.unknown !== "missing" || !comesFrom || !bring(comesFrom, () => missing.has(tip) || !hasCommit(git, tip))) return first;
-    commitsCame();
-    return said(question);
-  }
-
-  function ask(question: Question, comesFrom?: string): Heard {
+  const commitsCame = () => { for (const [key, answer] of heard) if ("unknown" in answer) heard.delete(key); };
+  const ask: Find = (question, comesFrom) => {
     const before = known(question, ask);
     if (before && isSettled(question, before)) return before;
     if (store && question.asks !== "paths changed") isWhole.before();
-    const now = asked(question, comesFrom);
+    const now = commits.ask(question, comesFrom, commitsCame);
     heard.set(keyOf(question), now);
-    if (store && "answer" in now) {
-      const lasts = lastsFor(question, now.answer, { main: main.rev, isWhole: isWhole.still });
-      if (lasts) store.keep(question, { answer: now.answer, ...(lasts === "with main" && { main: main.rev }) });
-    }
+    if (store && "answer" in now) keep(question, now.answer);
     return now;
-  }
-
+  };
   // Main as a name can move while this runs, and what it has it keeps.
   const isSettled = (question: Question, before: Heard) => !("answer" in before) || before.answer === "yes"
     || lastsFor(question, before.answer, { main: main.rev, isWhole: () => true }) !== undefined;
 
   return {
-    asking: (hears) => ({
-      ...readerOf(ask, main.name, hears),
-      commitsCame,
-    }),
-    kept: (hears) => ({ ...readerOf((question) => keptOnly(question) ?? { unknown: "not asked" }, main.name, hears), neverAsks: true }),
+    asking: (hears) => ({ ...readerOf(ask, main.name, hears), commitsCame() { commits.forget(); commitsCame(); } }),
+    kept: (hears) => ({ ...readerOf(keptOnly, main.name, hears), neverAsks: true }),
   };
 }
 
-function readerOf(find: (question: Question, comesFrom?: string) => Heard, main: string, hears: Hears = () => {}): GitAnswers {
+// An answer about an older main moves on to this one when that has everything of the old one. Otherwise main was rewritten.
+function storedFor(store: AnswerStore, question: Question, main: string, find: Find): string | undefined {
+  const row = store.find(question);
+  if (!row || row.main === undefined || row.main === main) return row?.answer;
+  if (!outlivesMain(question, row.answer, isNoCode)) return undefined;
+  const link = find({ asks: "in commit", about: row.main, against: main });
+  if (!("answer" in link) || link.answer !== "yes") return undefined;
+  store.keep(question, { answer: row.answer, main });
+  return row.answer;
+}
+
+// Asks Git, and knows which commits this clone lacks: each leaves every question about it open.
+function commitsHere(git: Git, main: string, bring: Bring) {
+  const missing = new Set<string>();
+  function said(question: Question): Said {
+    const commits = commitsOf(question, main);
+    if (commits.some((commit) => missing.has(commit))) return { unknown: "missing" };
+    const result = askGit(git, question, main);
+    if ("answer" in result) return result;
+    const lacked = result.code === FATAL ? commits.find((commit) => !hasCommit(git, commit)) : undefined;
+    if (lacked === undefined) return { unknown: "failed" };
+    missing.add(lacked);
+    return { unknown: "missing" };
+  }
+  return {
+    forget: () => missing.clear(),
+    // Asking again only helps when what was missing is the tip itself. A commit that a tip here doesn't name isn't in it.
+    ask(question: Question, comesFrom: string | undefined, came: () => void): Said {
+      const first = said(question), tip = question.asks === "in commit" ? question.against : main;
+      if (!("unknown" in first) || first.unknown !== "missing" || !comesFrom || !bring(comesFrom, () => missing.has(tip) || !hasCommit(git, tip))) return first;
+      missing.clear();
+      came();
+      return said(question);
+    },
+  };
+}
+
+function readerOf(find: Find, main: string, hears: Hears = () => {}): GitAnswers {
   const answerTo = (question: Question, comesFrom?: string): string | undefined => {
     const found = find(question, comesFrom);
     if ("answer" in found) return found.answer;

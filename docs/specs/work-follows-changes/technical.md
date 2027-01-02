@@ -41,13 +41,13 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 | Question | Asked by | Kept |
 |---|---|---|
 | Is commit A in commit B? | `inHead`, `staleForDoc` (`mergedSha` in `cutFrom`), the release half | "Yes" for good. "No" for good, but only from a clone that isn't shallow |
-| Is commit A on main? | `onDefault`, the release half | "Yes" for good, as the memo does today. "No" with `main_tip`, until main moves |
+| Is commit A on main? | `onDefault`, the release half | With `main_tip`. When main moved and has all of the old main, "yes" moves on to the new tip, and "no" is asked again. When it was rewritten, both are |
 | Which paths did merge A change? | `changedPaths` | For good |
-| Does A add code that neither the PR nor main has? | `addsNoCode` | It reads main (`plan/merge-proof.ts:149`). "Adds none" for good, "adds some" with `main_tip`. When A lacks the head, the first question has answered already and main isn't read |
+| Which paths does A add that neither the PR nor main has? | `addsNoCode` | It reads main, so with `main_tip`. Without code among them they move on with main like a "yes". Which path is code is our rule, so it is applied when they are read. Only from a clone that isn't shallow. When A lacks the head, the first question has answered already and main isn't read |
 
 - **Only full commit ids.** A name like `origin/main` is turned into its tip first.
 - **"Unknown" is never kept.** A commit can still come, and a slow moment of the Mac isn't a fact.
-- **A "no" from a shallow clone isn't kept.** All clones of a project share the hub, and only one of them may be cut.
+- **A "no" and added paths from a shallow clone aren't kept.** All clones of a project share the hub, and only one of them may be cut. A fetch can cut or complete it while Git answers, so it has to be whole before and after.
 - **Saved as soon as it is there**, a few at a time. A process that dies leaves its answers to the next one.
 - It starts empty after damage (`comesBackFrom` is not the damaged file). Then everything is asked once.
 - Two versions of the plugin share it: what Git says doesn't depend on our rules. If the meaning of a question changes, it gets another name.
@@ -128,7 +128,7 @@ Built in phase 2. One transaction finds that something moved, that nobody settle
 ## Judge, write, note
 
 1. **Judge** the whole board once, in memory, with the functions of today and answers that are kept or asked. 75 ms without Git (wave 3).
-2. **Write** what is owed, all together, with `snapshot: true`. At a new tip the plan judges again with kept answers only. A refused batch is written again spec by spec.
+2. **Write** what is owed, all together, with `snapshot: true`. Each plan ran once before on the board that was judged, and asked what it needs. At a new tip it runs again with kept answers only. What the board wouldn't take of one spec is left out inside the plan (`plan/write-specs.ts`), so the others land in the same write.
 3. **Note** how it ended in the row of the project.
 
 Order inside a spec stays: prove a merge before a newer PR replaces its document (`ship-completed-phases`, `principle-ask-the-phase-not-the-group`).

@@ -44,8 +44,9 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
   const specPath = (kind: Work, file: string) => `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`;
 
   async function settle() {
-    // As after a new read of the PRs.
+    // As after a new read of the board and the PRs.
     now += 60_000;
+    storeWrite(hub, PROJECT, historyOf(record.port), record.port.tip!, now);
     const before = record.port.tip;
     for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
     const ports = settlePorts(hub, PROJECT, { cwd: root, commonDir: join(root, ".git"), runner, network }, record.port, () => now);
@@ -67,16 +68,27 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
     },
     // The document of the first spec of this kind.
     docOf: (kind: Work, file: string) => docOf(record.port, specPath(kind, file)),
+    otherDocOf: (spec: string, file: string) => docOf(record.port, `specs/${spec}/${file}.json`),
     // Somebody else's change lands right before each of the next pushes, so each of them is turned down.
     othersWrite(changes: readonly { kind: Work; file: string; doc: (now: unknown) => unknown }[][]) {
-      const left = [...changes];
+      const left = [...changes], askedByThen: number[] = [];
       const next = () => {
+        askedByThen.push(Object.values(git.asked).reduce((sum, each) => sum + each, 0));
         const now = left.shift();
         if (!now) return;
-        if (left.length) record.port.racerBeforeNextPush = next;
+        record.port.racerBeforeNextPush = next;
         record.port.landFromAnotherMachine(now.map(({ kind, file, doc }) => ({ path: specPath(kind, file), text: serializeDoc(doc(docOf(record.port, specPath(kind, file)))) })));
       };
       record.port.racerBeforeNextPush = next;
+      // How often Git was asked before each push from then on.
+      return askedByThen;
+    },
+    // Somebody opens the next PR from the branch of a merged one.
+    opensAnother(kind: Work, number: number) {
+      const { spec, head, merge } = works.find((work) => work.spec.startsWith(`${kind}-`))!;
+      const pr = { ...listedPr(works[0]!), number, headRefName: `feat/${spec}`, headRefOid: merge, state: "OPEN", mergeCommit: null, mergedAt: null };
+      valueOf(storePulls(hub, PROJECT, [pullAnswer(pr)!], now, lease));
+      return head;
     },
     // Every Git with this command runs out of time, until told otherwise.
     gitFails(command: string | undefined) { git.state.fails = command; },

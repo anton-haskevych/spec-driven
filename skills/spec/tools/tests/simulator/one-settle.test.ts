@@ -84,17 +84,66 @@ test("a commit that arrives late proves its merge, though the hub knows nothing 
   expect(at.docOf("missing", "phases/1")).toMatchObject({ merges: [{ number: 1, tasks: ["1.1"] }] });
 });
 
-const nothingNew = { kind: "done", file: "phases/1", doc: (now: unknown) => ({ ...(now as object), name: `Renamed ${Math.random()}` }) } as const;
+const phaseWith = (...more: unknown[]) => (now: unknown) => ({ ...(now as object), tasks: [...(now as { tasks: unknown[] }).tasks, ...more] });
+
+test("a board that moves at each of four tries costs no further Git, and the fifth lands", async () => {
+  using at = manyMerges({ merged: 2, done: 1, missing: 1 }), calm = manyMerges({ merged: 2, done: 1, missing: 1 });
+  const byThen = at.othersWrite(Array.from({ length: 4 }, (_, n) => [{ kind: "done", file: "phases/1", doc: (now) => ({ ...(now as object), title: `Title ${n}` }) }]));
+  const raced = await at.settle();
+  expect(byThen.slice(0, 5)).toEqual(Array(5).fill(byThen[0]!));
+  expect(raced.git).toEqual((await calm.settle()).git);
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect(at.docOf("done", "phases/1")).toHaveProperty("title", "Title 3");
+});
 
 test("a task that appears while the merge is written gets no credit and makes its spec unsure, and the next settle credits it", async () => {
   using at = manyMerges({ merged: 1, done: 1 });
   const { head, spec } = at.workOf("merged");
   // The phase stays open, so only the next settle looks at it again.
   const late = [task({ id: "1.2", done: true, evidence: `${head} on origin/feat/${spec}` }), task({ id: "1.3" })];
-  at.othersWrite([[{ kind: "merged", file: "phases/1", doc: (now) => ({ ...(now as object), tasks: [...(now as { tasks: unknown[] }).tasks, ...late] }) }]]);
+  at.othersWrite([[{ kind: "merged", file: "phases/1", doc: phaseWith(...late) }]]);
   const first = await at.settle();
   expect(at.docOf("merged", "phases/1")).toMatchObject({ tasks: [{ id: "1.1" }, { id: "1.2" }, { id: "1.3" }], merges: [{ tasks: ["1.1"] }] });
   expect(first.said).toMatchObject({ end: "failed", unsure: { [spec]: expect.any(String) } });
   await at.settle();
   expect(at.docOf("merged", "phases/1")).toMatchObject({ merges: [{ tasks: ["1.1"] }, { tasks: ["1.2"] }] });
+});
+
+test("a newer PR waits for the credit of a task that appears while it is written", async () => {
+  using at = manyMerges({ held: 1 });
+  await at.untilQuiet();
+  const { spec } = at.workOf("held"), head = at.opensAnother("held", 99);
+  at.othersWrite([[{ kind: "held", file: "phases/1", doc: phaseWith(task({ id: "1.2", done: true, evidence: `${head} on origin/feat/${spec}` }), task({ id: "1.3" })) }]]);
+  expect((await at.settle()).said).toMatchObject({ end: "failed", unsure: { [spec]: expect.any(String) } });
+  expect(at.docOf("held", "prs/default")).toMatchObject({ number: 1 });
+  await at.settle();
+  expect(at.docOf("held", "phases/1")).toMatchObject({ merges: [{ tasks: ["1.1"] }, { number: 1, tasks: ["1.2"] }] });
+  expect(at.docOf("held", "prs/default")).toMatchObject({ number: 99, state: "open" });
+});
+
+test.each([["merge-base", "merged"], ["log", "stacked"], ["diff", "merged"]] as const)("when git %s runs out of time nothing follows from it, and the next settle asks again", async (command, kind) => {
+  using at = manyMerges({ merged: 1, stacked: 1, held: 1 });
+  at.gitFails(command);
+  const { spec } = at.workOf(kind), failed = await at.settle();
+  expect(failed.said).toMatchObject({ end: "failed", why: "Git gave no answer", unsure: { [spec]: "Git gave no answer" } });
+  expect("deployed" in (at.docOf("merged", "phases/1") as object)).toBe(kind !== "merged");
+  at.gitFails(undefined);
+  expect((await at.settle()).said).not.toHaveProperty("unsure");
+  await at.settle();
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect(at.docOf("stacked", "phases/1")).not.toHaveProperty("merges");
+});
+
+test("a commit that this clone lacks is no failure", async () => {
+  using at = manyMerges({ missing: 1 });
+  expect((await at.untilQuiet()).said).toEqual({ end: "waits", why: "waiting for a commit that this clone lacks", nextRead: false });
+});
+
+test("a spec that the board turns down is named, and the others land", async () => {
+  using at = manyMerges({ merged: 2, done: 1 });
+  const { spec } = at.workOf("merged");
+  at.othersWrite([[{ kind: "merged", file: "spec", doc: (now) => ({ ...(now as object), name: "another" }) }]]);
+  expect((await at.settle()).said).toMatchObject({ end: "failed", unsure: { [spec]: `${spec} is not on the board` } });
+  expect(at.docOf("merged", "phases/1")).not.toHaveProperty("merges");
+  expect(at.otherDocOf("merged-2", "phases/1")).toHaveProperty("merges");
 });

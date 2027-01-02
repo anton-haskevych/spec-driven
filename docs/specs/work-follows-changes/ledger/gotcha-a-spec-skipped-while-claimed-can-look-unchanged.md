@@ -1,6 +1,6 @@
 ---
 kind: gotcha
-applies-to: [phase 6, load-bearing]
+applies-to: [phase 3, load-bearing]
 created: 2027-01-01T19:19:39-08:00
 ---
 

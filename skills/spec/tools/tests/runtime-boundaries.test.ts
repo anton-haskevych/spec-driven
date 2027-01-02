@@ -135,7 +135,7 @@ test("Codex entry points load only their own adapters and adapters never import 
 
 const NEVER_REACHES: { who: RegExp; never: (path: string) => boolean }[] = [
   { who: /^hub\//, never: (path) => !/^(hub|core)\//.test(path) || GIT.test(path) },
-  { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store|record\/unsent|sync\/(judged-projects|blocked-specs))\./, never: (path) => HOST.test(path) || GIT.test(path) },
+  { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store|record\/unsent|plan\/git-answer-store|sync\/(judged-projects|blocked-specs))\./, never: (path) => HOST.test(path) || GIT.test(path) },
   { who: /^runtime\/(claude|codex)\/worker-host\./, never: (path) => /^(hub|crew|claims)\//.test(path) },
   { who: /^sync\//, never: (path) => HOST.test(path) || ENTRY.test(path) },
 ];
