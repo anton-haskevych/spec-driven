@@ -47,12 +47,16 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
   const held = new Set(own.map((claim) => claim.phase)), before = releasedBy(world.hub, world.project, session, deps.host);
   // Also what a release that died in the middle gave back.
   const gone = [...released, ...before.ok ? before.value.filter((claim) => about(claim) && !held.has(claim.phase)).map((claim) => claim.phase) : []];
-  for (const each of gone) leavePhase(world.hub, session, spec, each);
+  // No news tells it about these any more, so the answer does.
+  const unheard = gone.filter((each) => {
+    const left = leavePhase(world.hub, session, spec, each);
+    return left.ok && left.value;
+  });
   const line = [
     ...(released.length > 0 ? [`claim: released ${spec} phase ${released.join(", ")}`] : []),
     ...refused,
     ...world.claims.filter((claim) => about(claim) && claim.takenFrom === session).map((claim) => takenOverLine(world, claim)),
-  ].join("\n") || `claim: nothing to release for ${spec}`;
+  ].join("\n") || `claim: nothing to release for ${spec}${unheard.length ? `. You don't have phase ${unheard.join(", ")} any more` : ""}`;
   const free = refused.length > 0 && !released.length || !places || await places.leave(session, spec, phase && !refused.length ? [phase] : gone);
   return free ? line : `${line}\n${STILL_IN_PLACE}`;
 }

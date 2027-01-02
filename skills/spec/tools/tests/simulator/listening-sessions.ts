@@ -127,7 +127,11 @@ export function listeningSessions(folder: string, reached = new Set<Moment>()) {
     async release(session: Session) {
       const phase = told.minds.get(session)?.holds;
       if (!phase || isBusy(session) || hooksOf(session).length > 0) return;
-      await computer.release(session, { spec: "alpha", phase }, (line) => { if (/^claim: (released|.* goes back by itself)/.test(line)) told.leaves(session, phase); });
+      await computer.release(session, { spec: "alpha", phase }, (line) => {
+        const isGone = line.includes("You don't have phase");
+        if (isGone && origin.holderOf({ spec: "alpha", phase })?.claim.sessionId === session) told.wrong.push(`${session} heard "${line}", and origin has it as theirs`);
+        if (isGone || /^claim: (released|.* goes back by itself)/.test(line)) told.leaves(session, phase);
+      });
     },
     // Another person takes a phase over, or gives back what they have.
     takesOver(by: Other, phase: string) {

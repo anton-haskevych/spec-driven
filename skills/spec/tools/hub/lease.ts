@@ -17,6 +17,11 @@ export function take(db: Database, name: string, holder: string, now: number, ms
   return taken ? { name, holder, epoch: taken.epoch } : undefined;
 }
 
+// Whoever asks last has it, for as long as they say. For a note that runs out by itself.
+export function keep(db: Database, name: string, holder: string, now: number, ms: number): void {
+  db.run("INSERT INTO leases (name, holder, epoch, until) VALUES (?1, ?2, 1, ?3) ON CONFLICT (name) DO UPDATE SET holder = excluded.holder, epoch = epoch + 1, until = excluded.until", [name, holder, now + ms]);
+}
+
 // From whoever took it to the process that works under it. The epoch stays.
 export function handOn(db: Database, { name, epoch }: Lease, holder: string, now: number, ms: number): boolean {
   return db.run("UPDATE leases SET holder = ?, until = ? WHERE name = ? AND epoch = ? AND until > 0", [holder, now + ms, name, epoch]).changes > 0;
