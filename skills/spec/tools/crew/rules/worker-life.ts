@@ -114,13 +114,17 @@ export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
   return { ...worker, state: "started", session: id, ...(firstTurn && { turn: firstTurn }) };
 }
 
-// What became of a message. One that woke a worker arrived when the worker runs. One to a worker that ran already says
-// nothing by that. Claude can't say that a message never arrived, so the end of the worker decides then.
+// What became of a message. A person can resume a worker while the message that wakes it is on its way, so that it runs says
+// nothing until its host named the turn or the message can't come any more. Settled too early, the worker could end, its
+// phase start anew and the message wake it beside the new one. Claude can't say that a message never arrived, so the end of
+// the worker decides then.
 export type MessageFate = "arrived" | "never arrived" | "ended without it";
 
 export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]; liveness: Liveness }, now: number): MessageFate | undefined {
-  if (seen.lookup === "found" || (worker.state === "uncertain" && seen.liveness.kind === "running")) return "arrived";
-  if (canStillArrive(worker.sentAt, now)) return undefined;
+  if (seen.lookup === "found") return "arrived";
+  const mayCome = canStillArrive(worker.sentAt, now);
+  if (worker.state === "uncertain" && seen.liveness.kind === "running" && (worker.message?.accepted || !mayCome)) return "arrived";
+  if (mayCome) return undefined;
   if (seen.liveness.kind === "ended") return "ended without it";
   return worker.state === "started" && seen.lookup === "absent" ? "never arrived" : undefined;
 }

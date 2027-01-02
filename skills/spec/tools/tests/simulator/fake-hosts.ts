@@ -146,7 +146,6 @@ export function fakeHosts(world: HostWorld) {
       async send({ id, title }, { resume }, gate) {
         const luck = await self.outside(`wake ${title}`);
         const session = find(id);
-        const turns = session?.turns;
         const runs = session !== undefined && alive(session);
         // Claude can only wake one that ended.
         if (luck === "refused" || !session || (runs ? name === "claude" : !resume)) return { kind: "not-delivered", reason: "it can't be told" };
@@ -154,8 +153,7 @@ export function fakeHosts(world: HostWorld) {
         const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input }, () => send(self, luck, { title, cwd: session.cwd, input, ...(runs ? { tells: true } : { wakes: true }), arrive(at) {
           if (runs && alive(session)) session.told.push(input);
           if (runs) return session;
-          // It lived again meanwhile and ended again. Then this counts like a person's resume: nobody expects it any more.
-          Object.assign(session, { life: "working", woken: { at, endedAt: session.changedAt }, changedAt: at, ...(session.turns !== turns && { byHand: true }) });
+          Object.assign(session, { life: "working", woken: { at, endedAt: session.changedAt }, changedAt: at });
           session.told.push(input);
           session.turns++;
           return session;
