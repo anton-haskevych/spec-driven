@@ -61,9 +61,9 @@ Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 differe
 
 ## Has anything moved?
 
-A second table, `judged_projects`: `project` and `rules` as the key, then `stamp`, `judged_at`, `again_at`, `unsure`, `problems`. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
+A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. Both times are reads of the PRs (`prs_at`). `unsure` and `problems` come with the phases that read them. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
-The stamp is made of `record_tip`, `main_tip`, `docs_tip`, each PR as `prObservedOfRow` gives it, with its exact merge time, the claims and the unsent changes. It opens no document. Measured: 0.6 ms with 326 PRs.
+The stamp is made of `record_tip`, main's name and `main_tip`, each PR without CI, reviews and labels, and the specs that claims or unsent changes block. `docs_tip` isn't in it: it only follows `main_tip`, and a settle moves it itself. It opens no document. Measured: 0.6 ms with 326 PRs.
 
 **A settle is due** when there is no row, the stamp differs or `again_at` has come. Nothing else starts one.
 
@@ -99,7 +99,7 @@ It still judges everything, so nothing can be left out by a wrong choice of spec
 | A commit that arrives later | `again_at`, because it was unknown |
 | A spec that was claimed or had unsent changes | Claims, unsent changes |
 | A release that settles with time | `again_at` |
-| A changed release policy on main | `docs_tip` |
+| A changed release policy on main | `main_tip` |
 
 A spec that only exists in files can wait for one on the board. The settle doesn't see that wait today (`joinedSpecs` in `plan/record-seen-prs.ts`), and a board load does. That stays as it is.
 
@@ -117,11 +117,10 @@ Nothing runs while no session, page or crew is there. That is the case today too
 
 ## Who starts it
 
-`takeSendingWhenLeft` (`record/sending-turn.ts:45`) is the model: one transaction finds that work is left and takes the turn.
+Built in phase 2. One transaction finds that something moved, that nobody settles, and that nobody started a settle for this read of the PRs, and then notes the read in `started_for` (`mayStartSettle`, `sync/judged-projects.ts`).
 
-- **Sign with a process number from the start.** The sender signs "starting" for 20 seconds, and `processGone` can't tell that such a holder died (`core/pid-file.ts:32`). Here the turn lasts 30 minutes, so a child that never comes up would block the job that long. Take it with the starter's number, start the child, and `handOn` to the child's number at once.
-- **The child doesn't take the turn. It gets it.** The starter passes the lease along, as `sync/start-sender.ts` does. The child confirms it with its epoch before any work, as `keepsSending` does, and stops when somebody else has it. Today `settle()` takes the lease itself. It would find it held and leave, each time.
-- The starter gives the turn back when the start throws or starts nothing. `startLook` has to return the process number for this. Today it returns only the end.
+- **Nothing is handed over.** The process takes the lease itself, as before. So a start that fails, a process that never comes up or a starter that dies holds nothing, and the next read starts the next one.
+- Without `started_for` each of 8 readers in turn would start one again after a settle that died, or whose own write moved the board. Two processes of two reads meet at the lease.
 - The lease keeps its name `settle <project>` and its 30 minutes. 2.140.1 and later then stay out while it is held. One name has one length (`gotcha-one-lease-name-has-one-length`).
 - 2.140.0 and older know no lease. They go on until those sessions restart.
 - Who may not write (`writes: false`) starts nothing, as today.
