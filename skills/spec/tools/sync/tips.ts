@@ -12,6 +12,11 @@ export function storedMain(hub: Hub, project: string): Result<{ name: string; ti
   });
 }
 
+export function storedMainTip(hub: Hub, project: string): string | undefined {
+  const main = storedMain(hub, project);
+  return main.ok ? main.value?.tip : undefined;
+}
+
 // Every tip the hub has, by branch name.
 export function storedTips(hub: Hub, project: string): Result<Map<string, string>> {
   const main = storedMain(hub, project);

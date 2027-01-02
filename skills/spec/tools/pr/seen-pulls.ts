@@ -50,11 +50,12 @@ export function mergeTimes(hub: Hub, project: string): ReadonlyMap<number, strin
 }
 
 // The two lists as GitHub gave them. Only the first says anything about CI.
-export function storedLists(hub: Hub, project: string): Result<PrLists> {
-  const answers = read(hub, (db) => db.query<{ answer: string }, [string]>("SELECT answer FROM pulls WHERE project = ? AND answer IS NOT NULL ORDER BY number DESC").all(project).map(({ answer }) => parseJson(answer)));
-  if (!answers.ok) return answers;
+export const storedLists = (hub: Hub, project: string): Result<PrLists> => read(hub, (db) => listsIn(db, project));
+
+export function listsIn(db: Database, project: string): PrLists {
+  const answers = db.query<{ answer: string }, [string]>("SELECT answer FROM pulls WHERE project = ? AND answer IS NOT NULL ORDER BY number DESC").all(project).map(({ answer }) => parseJson(answer));
   const isOpen = (answer: unknown) => isRecord(answer) && "statusCheckRollup" in answer;
-  return { ok: true, value: { open: answers.value.filter(isOpen), recent: answers.value.filter((answer) => !isOpen(answer)) } };
+  return { open: answers.filter(isOpen), recent: answers.filter((answer) => !isOpen(answer)) };
 }
 
 function rowsOf(db: Database, project: string): Row[] {

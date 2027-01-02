@@ -2,14 +2,14 @@ import { isDeepStrictEqual } from "node:util";
 import { notOpenedPrDoc, prBranch, type PrDoc } from "../docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../docs/default-pr-group";
 import { shipsAloneIn } from "../docs/spec-branch-rules";
-import { shipment, unprovenShipped, type HeadEvidence } from "../delivery-history";
+import { shipment, unprovenShipped, type HeadEvidence, type Kept } from "../delivery-history";
 import type { PhaseDoc } from "../docs/phase-doc";
 import { prDocPath } from "../kinds";
 import { specPrs } from "../spec-prs";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../state-source";
 import { isArchivedPr, readSpecPrDocs } from "../pr-sync";
 import { specBranchPlan, type SpecBranchIntent } from "./spec-branch";
-import type { RecordPlan } from "../../record/write";
+import type { AskingPlan, RecordPlan } from "../../record/write";
 import type { RecordView } from "../../record/view";
 
 // Lanes with work no PR has shipped: open phases, and phases finished after the merge.
@@ -34,6 +34,8 @@ export function unchangedDelivery(view: RecordView, before: JoinedPlan, docs: Pr
 // Continue a merged delivery without rewriting any task, approval or assignment.
 // Keep the original PR under its own group. Only unfinished lanes need a new delivery. A shipped phase whose merge can't
 // be proven stays with the original PR, because its lane's document starts over.
+export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string, evidence?: Kept<HeadEvidence>): RecordPlan;
+export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string, evidence?: HeadEvidence): AskingPlan;
 export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs: PrDoc[], endedAt?: string, evidence?: HeadEvidence): RecordPlan {
   return view => {
     const { spec } = intent;

@@ -18,7 +18,7 @@ export interface TickWorld {
   gap?: import("../../plan/previous-delivery").DeliveryGap;
   knownClaims?: BoardInputs["knownClaims"];
   prFailure?: string;
-  // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
+  // Merges a waiting phase needs that are proven, or that no settle has looked at yet. A board writes none of them.
   owedMerges?: BoardInputs["owedMerges"];
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: BoardInputs["joinedActivity"];

@@ -66,6 +66,23 @@ test("finish replans already released work when a new phase arrives during the p
   expect(docOf(record, spec)).toMatchObject({ status: "active", phases: ["1", "2"] });
 });
 
+test.each([[true, 0], [false, 1]])("origin is asked once whether main is still the judged one, and what this computer hears meanwhile counts (main moves: %s)", async (moves, released) => {
+  const record = fakeRecord();
+  seedRecord(record, docs);
+  let heard = "judged", asked = 0;
+  const main = { tip: "judged", heard: () => heard, isPublished: () => { asked++; return true; } };
+  let tries = 0;
+  const race = () => {
+    if (++tries < 4) record.racerBeforeNextPush = race;
+    else if (moves) heard = "newer";
+    record.landFromAnotherMachine([{ path: "cards/0/c9.json", text: `{"try":${tries}}` }]);
+  };
+  record.racerBeforeNextPush = race;
+  const result = await publishLive(record, viewOf(docs), ready, day, current, undefined, main);
+  expect({ asked, tries, why: result.why }).toEqual({ asked: 1, tries: 4, why: moves ? "published policy changed" : undefined });
+  expect(Number("deployed" in (docOf(record, path) as object))).toBe(released);
+});
+
 test("a check gains a named consumer at publication without losing the release", () => {
   const check = phaseDoc({ id: "2", work: "check", code: false });
   const before = viewOf(joinedDocs("x", [phase, check], { layout: 4, status: "active" }));

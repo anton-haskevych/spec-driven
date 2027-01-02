@@ -30,6 +30,12 @@ function selected({ names, joined }: ReadingPlans, prefix: string): Selection {
   } };
 }
 
+// The same from the main folder of a clone, for whoever has the hub open. What the hub has costs no process.
+export function mainDocuments(git: Git, hub: Hub, project: string, commit: string): Result<CommittedDocs> {
+  const files = filesFrom(git, hub, project, commit);
+  return files.ok ? { ok: true, value: committedDocs(commit, files.value) } : files;
+}
+
 export function documentsAt(git: Git, commit: string, scope?: ReadingPlans): Result<CommittedDocs> {
   const prefix = git.out(["rev-parse", "--show-prefix"]);
   if (!prefix.ok) return prefix;

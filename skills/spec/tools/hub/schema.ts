@@ -4,7 +4,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 33;
+export const SCHEMA = 37;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -28,7 +28,7 @@ interface Table {
 }
 
 type TableName = keyof typeof documentTables | keyof typeof claimTables | "meta" | "projects" | "clones" | "events" | "unsent" | "displaced_changes"
-  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "documents" | "pulls" | "branches" | "remote_refs" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
+  | "release_checks" | "doc_conflicts" | "doc_receipts" | "publications" | "leases" | "synced" | "judged_projects" | "git_answers" | "documents" | "pulls" | "branches" | "remote_refs" | "cloud_tips" | "cloud_observations" | "main_folders" | "folders" | "kept_folders" | "main_documents"
   | "listeners" | "phase_folders" | "closings" | "run_overseers" | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "run_instructions" | "rotations" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -86,6 +86,13 @@ const TABLES: Record<TableName, Table> = {
     columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
       tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER, left_at INTEGER`,
   },
+  // What the last settle of a project saw, per number of its rules, saved by sync/judged-projects.ts. `started_for` is the read
+  // of the PRs somebody started one for. From `again_at` on one starts though nothing moved, and without it with the next read. `unanswerable` are
+  // the questions about merges that its clone could not answer, as JSON. Without it not everything was asked. `stuck` are the specs it
+  // could not judge or write, as JSON (sync/stuck-specs-rules.ts), and `failure` is what went wrong, as Git or the board said it.
+  judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, unanswerable TEXT, stuck TEXT, failure TEXT, PRIMARY KEY (project, rules)" },
+  // What Git said about commits, saved by plan/git-answer-store.ts. Every clone and version reads it. With `main_tip` it is about that main.
+  git_answers: { comesBackFrom: "a new hub", columns: "project TEXT, question TEXT, about TEXT, against TEXT, answer TEXT NOT NULL, main_tip TEXT, PRIMARY KEY (project, question, about, against)" },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
   ...claimTables,

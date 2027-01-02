@@ -31,6 +31,7 @@ import { knownWorker } from "../../crew/worker-identity";
 import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { ownSessionId } from "../../sessions/own";
+import { hearStuck } from "../../sync/stuck-specs";
 import { hearKept } from "../../workspaces/kept-folders";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { isCloudHeld } from "./cloud-filling";
@@ -68,6 +69,7 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
     result.report.forYou.push(...hearKept(gitAt(root, deps.runner)));
     const unnoted = unnotedLine(await readChats(crews.hub, run.id, deps.chatOf), spec);
     if (unnoted) result.report.done.push(unnoted);
+    result.report.done.push(...hearStuck(crews.hub, crews.project, deps.now().getTime()));
   }
   return renderTick(result, spec);
 }

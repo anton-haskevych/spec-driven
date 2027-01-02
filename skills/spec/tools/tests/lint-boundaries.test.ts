@@ -1,17 +1,9 @@
 import { expect, test } from "bun:test";
-import { lintConfig, type Exceptions } from "./lint-config";
+import { lintTools, type Exceptions } from "./lint-config";
 import { importScanner } from "./real-git/scan";
 import { createTree } from "./tree";
 
-function lint(files: Record<string, string>, counts?: Exceptions["counts"]) {
-  const tree = createTree();
-  try {
-    lintConfig(tree, counts);
-    for (const [name, source] of Object.entries(files)) tree.write("skills/spec/tools/" + name, source);
-    const result = Bun.spawnSync([process.execPath, "lint", "--format=unix", "--quiet"], { cwd: tree.root });
-    return { status: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
-  } finally { tree.cleanup(); }
-}
+const lint = (files: Record<string, string>, counts?: Exceptions["counts"]) => lintTools(files, { counts });
 
 test("configured lint rejects an indirect cycle but permits an erased return edge", () => {
   const chain = { "a.ts": 'import { b } from "./b"; export type A = string; export const a = () => b();', "b.ts": 'import { c } from "./c"; export const b = () => c();' };

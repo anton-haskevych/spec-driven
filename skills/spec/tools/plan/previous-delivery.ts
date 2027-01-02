@@ -6,7 +6,7 @@ import { deliveryBranch, readPrDoc, type PrDoc } from "./docs/pr-doc";
 import { shipsAloneIn } from "./docs/spec-branch-rules";
 import { readSpecDoc, type SpecBranch } from "./docs/spec-doc";
 import { prDocPath, specDocPath } from "./kinds";
-import { localHeads } from "./merge-proof";
+import { localHeads } from "./merge-evidence";
 import { unfinishedGroups } from "./ops/continue-branch";
 import type { PlanSource } from "./read-plans";
 

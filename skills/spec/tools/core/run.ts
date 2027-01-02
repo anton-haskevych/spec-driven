@@ -27,6 +27,8 @@ export interface AsyncRunner {
 }
 
 const COMMAND_NOT_FOUND = 127;
+// Somebody ended it with a signal. No command says this itself, so nobody takes it for an answer.
+const KILLED = 137;
 const TIMED_OUT = /^timed out after \d+ ms$/;
 
 // What a runner reports as stderr when it killed a command at its limit.
@@ -37,6 +39,9 @@ export function timedOutAfter(ms: number | undefined): string {
 export function ranOutOfTime(result: RunResult): boolean {
   return TIMED_OUT.test(result.stderr);
 }
+
+// Somebody or its limit ended it, so it says nothing.
+export const endedEarly = (result: RunResult): boolean => ranOutOfTime(result) || result.code === KILLED;
 
 // Our machine-readable status queries, which get a time limit of their own.
 function statusRead(argv: readonly string[]) {
@@ -61,7 +66,7 @@ export const systemRunner: Runner = {
         timeout: options.timeoutMs,
       });
       const stderr = result.exitedDueToTimeout ? timedOutAfter(options.timeoutMs) : result.stderr.toString();
-      return { code: result.exitedDueToTimeout ? 124 : result.exitCode ?? 1, stdout: result.stdout.toString(), stderr };
+      return { code: result.exitedDueToTimeout ? 124 : result.exitCode ?? KILLED, stdout: result.stdout.toString(), stderr };
     } catch (cause) {
       return failedToRun(cause);
     }
@@ -135,6 +140,10 @@ export const systemAsyncRunner: AsyncRunner = {
     }
   },
 };
+
+// For a job in the background, where nobody would end a command that hangs. Whoever names a limit keeps it.
+export const withTimeLimit = (runner: Runner, timeoutMs: number): Runner =>
+  ({ run: (argv, options) => runner.run(argv, { ...options, timeoutMs: options?.timeoutMs ?? timeoutMs }) });
 
 // At most so many commands at a time. Never rejects: one that throws becomes a 127 result, so one bad worktree can't sink a scan.
 export function limited(runner: AsyncRunner, concurrency: number): AsyncRunner {

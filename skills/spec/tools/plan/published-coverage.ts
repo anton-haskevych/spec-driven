@@ -1,9 +1,11 @@
 import type { Git } from "../core/git";
+import { LAND_ATTEMPTS, RETRY, retryRaces } from "../core/land-on-ref";
 import type { CommittedDocs } from "../core/spec-docs";
 import type { RecordView } from "../record/view";
 import { effectiveSpec } from "../cards/delivery";
 import { specCard } from "../cards/spec-card";
 import { documentsAt } from "../mainline/main-documents";
+import { watchMain, type HeardMain } from "../mainline/main-moved";
 import { publishedSettings } from "../playbook/settings";
 import { pinDefault } from "../publish/snapshot";
 import type { RecordPort } from "../record/ref";
@@ -20,25 +22,30 @@ export function publishedCard(view: RecordView, docs: CommittedDocs, name: strin
   return specCard(view, name, facts.seed, at, facts.fields);
 }
 
-// The main and record tips can both move between attempts.
-export async function coverPublishedSpec(git: Git, branch: string, port: RecordPort, name: string, at: string) {
-  let confirmed: string | undefined;
-  const result = await writeRecord(port, view => {
+// Nobody asks for this card again, so when main moves while the board is written, it starts over with the new one.
+export async function coverPublishedSpec(git: Git, branch: string, port: RecordPort, name: string, at: string, heardMain: HeardMain): Promise<string> {
+  const unconfirmed = (reason: string) => `Card coverage for ${name} is unconfirmed. ${reason}`;
+  return retryRaces(LAND_ATTEMPTS, async () => {
+    const movedFrom = watchMain(heardMain);
     const pinned = pinDefault(git, branch);
-    if (!pinned.ok) return { refused: pinned.reason };
+    if (!pinned.ok) return unconfirmed(pinned.reason);
     const docs = documentsAt(git, pinned.value);
-    if (!docs.ok) return { refused: docs.reason };
+    if (!docs.ok) return unconfirmed(docs.reason);
     const { settings, problems } = publishedSettings(docs.value);
-    if (problems.length || !settings.board.record || settings.docs !== "main") return { unchanged: true };
-    if (!docs.value.named(name).length) return { unchanged: true };
-    const made = publishedCard(view, docs.value, name, at);
-    if (!made) return { unchanged: true };
-    if ("refused" in made) return made;
-    confirmed = made.id;
-    return { ops: made.ops, message: `record: cover ${name} with ${made.id}` };
-  }, { validate: validateRecordDoc });
-  if (result.kind === "unchanged") return "";
-  if (result.kind === "landed") return `Work on ${name} continues on ${confirmed}.`;
-  const reason = result.kind === "invalid" ? result.problems.join("; ") : result.kind === "conflict" ? result.path : result.reason;
-  return `Card coverage for ${name} is unconfirmed. ${reason}`;
+    if (problems.length || !settings.board.record || settings.docs !== "main" || !docs.value.named(name).length) return "";
+    let confirmed: string | undefined, hasMoved = false;
+    const result = await writeRecord(port, view => {
+      hasMoved = movedFrom(pinned.value);
+      if (hasMoved) return { refused: "main moved" };
+      const made = publishedCard(view, docs.value, name, at);
+      if (!made) return { unchanged: true };
+      if ("refused" in made) return made;
+      confirmed = made.id;
+      return { ops: made.ops, message: `record: cover ${name} with ${made.id}` };
+    }, { validate: validateRecordDoc });
+    if (hasMoved) return RETRY;
+    if (result.kind === "unchanged") return "";
+    if (result.kind === "landed") return `Work on ${name} continues on ${confirmed}.`;
+    return unconfirmed(result.kind === "invalid" ? result.problems.join("; ") : result.kind === "conflict" ? result.path : result.reason);
+  }, unconfirmed(`${branch} keeps moving`));
 }

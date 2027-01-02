@@ -128,6 +128,15 @@ describe("prSyncPlan ends spec-branch mode when the final PR merges", () => {
     });
   });
 
+  test.each([["before", 0], ["after", 1]])("a lane whose own PR is seen %s the final one changes once", (_, order) => {
+    const lane = { spec: "checkout", seen: seen({ number: 12, branch: "feat/checkout-pr-a", state: "merged", mergedAt: "2026-11-16", mergedSha: "aaa111" }) };
+    const both = [lane, { spec: "checkout", seen: merged }];
+    const planned = prSyncPlan(order ? both.toReversed() : both)(inMode());
+    const paths = "ops" in planned ? planned.ops.map((op) => op.path) : [];
+    expect(paths.toSorted()).toEqual([prDocPath("checkout", "A"), prDocPath("checkout", "B"), prDocPath("checkout", "default"), specDocPath("checkout")].toSorted());
+    expect("ops" in planned && planned.ops.find((op) => op.path === prDocPath("checkout", "A"))).toMatchObject({ doc: { state: "merged" } });
+  });
+
   test("a final document already merged with the mode still on ends it", () => {
     const already = { ...finalOpen, state: "merged" as const, mergedAt: "2026-11-17", mergedSha: "eee555", method: "squash" as const };
     const planned = prSyncPlan([{ spec: "checkout", seen: merged }])(inMode(already));

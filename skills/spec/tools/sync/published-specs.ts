@@ -11,7 +11,7 @@ import { withoutUndefined } from "../core/read-fields";
 import { PUBLISHED_OBJECTS } from "../mainline/committed-files";
 import { documentsAt } from "../mainline/main-documents";
 import type { Upkeep } from "./keep-current";
-import { storedMain } from "./tips";
+import { storedMain, storedMainTip } from "./tips";
 
 // A card can be published before its prep folder. Absence alone cannot prove deletion.
 export function publishedSpecs(git: Git, { hub, project }: Pick<Upkeep, "hub" | "project">): PublishedSpecs {
@@ -41,7 +41,7 @@ export function recheckPublished(git: Git, { hub, project }: Pick<Upkeep, "hub" 
     const main = storedMain(hub, project);
     if (!main.ok || !main.value) return;
     for (const spec of specs) {
-      const text = await coverPublishedSpec(git, main.value.name, record, spec, isoTimestamp(new Date(now())));
+      const text = await coverPublishedSpec(git, main.value.name, record, spec, isoTimestamp(new Date(now())), () => storedMainTip(hub, project));
       if (text) change(hub, () => ({ ok: true, value: undefined, events: [{ project, spec, kind: "card-replaced", text }] }));
     }
   };

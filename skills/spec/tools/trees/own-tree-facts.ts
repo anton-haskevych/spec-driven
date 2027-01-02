@@ -1,4 +1,4 @@
-import { gitAncestry } from "../plan/git-ancestry";
+import { contains } from "../core/contains-commit";
 import type { Git } from "../core/git";
 import { hasCommit, originTip } from "../core/local-commits";
 import { pendingSpecDocs } from "../publish/snapshot";
@@ -19,7 +19,7 @@ export interface Published {
 
 // Whatever can't be read keeps the folder.
 export function ownTreeFacts(git: Git, { branch, head }: BranchHead, { main, shared, mergedShared, tipOf }: Published): OwnTreeFacts {
-  const isIn = gitAncestry(git);
+  const isIn = (sha: string, tip: string) => contains(git, tip, sha) === true;
   const isOnOrigin = [main, ...mergedShared].some((tip) => isIn(head, tip)) || [branch, ...(shared === undefined ? [] : [shared])].some((name) => {
     const tip = tipOf(name);
     return tip !== undefined && isIn(head, tip);

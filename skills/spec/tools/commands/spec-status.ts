@@ -6,6 +6,7 @@ import { coverPublishedSpec } from "../plan/published-coverage";
 import type { SpecFieldEdit } from "../core/land-spec-field";
 import { systemRunner, type Runner } from "../core/run";
 import { defaultBranch } from "../sync/default-branch";
+import { mainHeardAt } from "../sync/shared";
 import { allowedStatuses } from "../core/taxonomy";
 import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart, landFileField } from "./spec-field-write";
 
@@ -27,6 +28,6 @@ export async function specStatusCommand(projectDir: string, args: readonly strin
   const git = gitAt(projectDir, runner), branch = defaultBranch(projectDir, runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!branch || !port) return `${line}\nCard coverage for ${spec} is unconfirmed.`;
-  const coverage = await coverPublishedSpec(git, branch, port, spec, isoTimestamp(deps.now()));
+  const coverage = await coverPublishedSpec(git, branch, port, spec, isoTimestamp(deps.now()), mainHeardAt(git));
   return coverage ? `${line}\n${coverage}` : line;
 }

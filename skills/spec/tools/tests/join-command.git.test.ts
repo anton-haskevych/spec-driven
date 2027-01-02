@@ -1,3 +1,4 @@
+import { nothingHeard } from "./upkeep-project";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { joinCommand, type JoinDeps } from "../commands/join";
@@ -84,7 +85,7 @@ describe("spec.ts join (real git)", () => {
   const upkeep = (runner = isolatedRunner) => {
     const git = gitAt(repo.dir, runner);
     return boardUpkeep({ git, port: gitRecordPort(git)!, branch: "main", asyncRunner: isolatedAsyncRunner,
-      now: () => NOW, authorized: () => true });
+      now: () => NOW, authorized: () => true, ...nothingHeard });
   };
 
   test("whole plans and their banners land in two commits without touching the index", async () => {

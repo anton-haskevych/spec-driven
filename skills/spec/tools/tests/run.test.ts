@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { localDaemon } from "../runtime/codex/daemon";
 import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
-import { limited, systemAsyncRunner, systemRunner, type AsyncRunner } from "../core/run";
+import { limited, systemAsyncRunner, systemRunner, type AsyncRunner, withTimeLimit } from "../core/run";
 import { defaultBranch } from "../sync/default-branch";
 import { stubRunner } from "./stub-runner";
 
@@ -184,3 +184,9 @@ ${end}`;
     expect(stopped).toBeTrue();
   }
 }, 6000);
+
+test("a runner with a limit of its own ends what hangs, and a command that names one keeps it", () => {
+  const limited = withTimeLimit(systemRunner, 200);
+  expect(limited.run(["sleep", "5"])).toMatchObject({ code: 124, stderr: "timed out after 200 ms" });
+  expect(limited.run(["sleep", "0.4"], { timeoutMs: 5_000 }).code).toBe(0);
+});

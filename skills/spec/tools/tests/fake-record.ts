@@ -30,7 +30,16 @@ export type FakeRecord = FakeRef & RecordPort & { fetchedAt: Date | undefined; o
 // (record-port-contract.ts): git's lease rules plus offline, busy and failed-fetch switches; absent by default.
 export function fakeRecord(): FakeRecord {
   const ref = fakeRef();
-  const blobs = () => new Map([...ref.commits.values()].flatMap((commit) => [...commit.files.values()].map((text) => [blobVersion(text), text] as const)));
+  // A commit never changes, so its files are hashed once.
+  const known = new Map<string, string>(), hashed = new Set<string>();
+  const blobs = () => {
+    for (const [sha, { files }] of ref.commits) {
+      if (hashed.has(sha)) continue;
+      hashed.add(sha);
+      for (const text of files.values()) known.set(blobVersion(text), text);
+    }
+    return known;
+  };
   return Object.assign(ref, {
     retryPause: async () => {},
     fetchedAt: undefined as Date | undefined,

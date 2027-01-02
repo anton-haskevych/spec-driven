@@ -6,7 +6,7 @@ import { LIVE_LAYOUT, META_PATH } from "../record/layout";
 import { readWritablePlan } from "../plan/state-source";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { docOf, fakeRecord, seedRecord, viewOfTexts, viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, releaseRequest, task } from "./record-factories";
+import { joinedDocs, noAncestor, phaseDoc, prDoc, releaseRequest, task } from "./record-factories";
 
 const phase = phaseDoc({ pr: "A", tasks: [task({ done: true })] });
 const board = (layout: number, extra = {}) => viewOf({ ...joinedDocs("x", [phase], { layout, ...extra }),
@@ -14,7 +14,7 @@ const board = (layout: number, extra = {}) => viewOf({ ...joinedDocs("x", [phase
 
 test("the merge protects only the tracked spec and never skips an upgrade or active release handoff", () => {
   const seen = { number: 7, state: "merged" as const, branch: prDoc().branch, mergedSha: "a".repeat(40) };
-  const result = (layout: number, extra = {}) => prSyncPlan([{ spec: "x", seen }], () => false)(board(layout, extra));
+  const result = (layout: number, extra = {}) => prSyncPlan([{ spec: "x", seen }], noAncestor)(board(layout, extra));
   expect(result(4)).toMatchObject({ ops: [expect.anything(), { path: specDocPath("x"), patch: { layout: LIVE_LAYOUT } }] });
   for (const r of [result(3), result(4, { status: "done" }), result(4, { release: releaseRequest() })])
     expect("ops" in r && r.ops).toHaveLength(1);
@@ -31,7 +31,7 @@ test("a current sender refuses ambiguous old completion and deployment against p
 
 test("a past merge on a reused branch leaves the new work on its original layout", () => {
   const seen = { number: 6, state: "merged" as const, branch: prDoc().branch, mergedSha: "a".repeat(40) };
-  expect(prSyncPlan([{ spec: "x", seen }], () => false)(board(4))).toEqual({ unchanged: true });
+  expect(prSyncPlan([{ spec: "x", seen }], noAncestor)(board(4))).toEqual({ unchanged: true });
 });
 
 test("a proof conversion and a later tracked merge raise only their own writer floors", async () => {
@@ -52,7 +52,7 @@ test("a proof conversion and a later tracked merge raise only their own writer f
   const deployed = { spec: "x", phase: "2", day: "2026-12-01" };
   expect(changePlanners.field!(done)?.(view())).toHaveProperty("ops");
   expect(changePlanners.deployed!(deployed)?.(view())).toHaveProperty("ops");
-  await save(prSyncPlan([{ spec: "x", seen: { number: 7, state: "merged", branch: prDoc().branch, mergedSha: "a".repeat(40) } }], () => false));
+  await save(prSyncPlan([{ spec: "x", seen: { number: 7, state: "merged", branch: prDoc().branch, mergedSha: "a".repeat(40) } }], noAncestor));
   expect(readWritablePlan(view(), "x")!.spec.layout).toBe(8);
   expect(changePlanners.field!(done)?.(view())).toHaveProperty("refused");
   expect(changePlanners.deployed!(deployed)?.(view())).toHaveProperty("refused");

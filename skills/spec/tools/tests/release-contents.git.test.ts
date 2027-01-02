@@ -58,7 +58,7 @@ describe("what the shared branch would ship (real git)", () => {
         repo.git("push", "-q", "origin", "main");
         return routeGh(sequencedRunner([
           [["gh", "api", "repos/{owner}/{repo}"], [{ stdout: "main\n" }]],
-          [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number, state: "MERGED", headRefName: branch, headRefOid, mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: "2026-12-30T10:00:00Z" }) }]],
+          [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number, state: "MERGED", headRefName: branch, headRefOid, mergeCommit: repo.git("rev-parse", "HEAD"), closedAt: new Date().toISOString() }) }]],
         ]), isolatedRunner);
       },
       crews,

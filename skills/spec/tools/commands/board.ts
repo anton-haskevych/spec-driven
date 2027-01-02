@@ -1,3 +1,4 @@
+import { withUpkeepNotice } from "../plan/upkeep-notice";
 import type { SessionReader } from "../runtime/read-sessions";
 import { codexSessions } from "./crew/worker-hosts";
 import { parseArgs } from "node:util";
@@ -37,7 +38,8 @@ export function systemBoardDeps(runner: Runner = systemRunner): BoardDeps {
 export async function boardCommand(projectDir: string, args: readonly string[], deps: BoardDeps = systemBoardDeps()): Promise<string> {
   const parsed = parseBoardArgs(args);
   if (typeof parsed === "string") return parsed;
-  return boardOutput(await displayBoard(projectDir, parsed, deps), parsed);
+  const text = boardOutput(await displayBoard(projectDir, parsed, deps), parsed);
+  return parsed.json || parsed.local ? text : withUpkeepNotice(text, projectDir, deps);
 }
 
 export function boardOutput(loaded: Result<Board>, args: BoardArgs, readOnly = false): string {

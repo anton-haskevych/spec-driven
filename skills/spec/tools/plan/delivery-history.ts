@@ -6,14 +6,17 @@ import { taskBranch, taskCommit } from "./docs/task-evidence";
 import { NO_PRS, type SpecPrs } from "./spec-prs";
 
 // Unknown: a commit this clone can't read. It never counts as "not merged".
-type Contained = "yes" | "no" | "unknown";
+export type Contained = "yes" | "no" | "unknown";
 
 export interface MergeEvidence {
   onDefault(sha: string): Contained;
   inHead(sha: string, pr: { number: number; head: string }): Contained;
   // This commit has everything of the PR, and no code that neither the PR nor the default branch has.
-  addsNoCode(sha: string, pr: { head: string }): boolean;
+  addsNoCode(sha: string, pr: { head: string }): Contained;
 }
+
+// It starts no process. The plan of a board write, which runs again with each lost race, takes only this.
+export type Kept<Evidence> = Evidence & { readonly neverAsks: true };
 
 interface PhaseProof {
   phase: string;
@@ -144,7 +147,7 @@ function stillHolds(carried: DeliveredPhase, delivery: Delivery, head: string, c
 // However late it was ticked. A tick made on the restarted branch names a commit that the PR never had.
 function carriedIn(task: Task, pr: { number: number; head: string }, evidence: MergeEvidence): boolean {
   const commit = taskCommit(task);
-  return commit !== undefined && (evidence.inHead(commit, pr) === "yes" || evidence.addsNoCode(commit, pr));
+  return commit !== undefined && (evidence.inHead(commit, pr) === "yes" || evidence.addsNoCode(commit, pr) === "yes");
 }
 
 function coveredIds(phase: PhaseDoc): Set<string> {

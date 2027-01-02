@@ -23,7 +23,7 @@ function evidence(contents: Record<string, string[]> = { [head]: [work] }, onMai
   return {
     onDefault: (sha) => (onMain.includes(sha) ? "yes" : "no"),
     inHead: (sha, pr) => (sha === pr.head || contents[pr.head]?.includes(sha) ? "yes" : contents[pr.head] ? "no" : "unknown"),
-    addsNoCode: (sha) => noCode.includes(sha),
+    addsNoCode: (sha) => noCode.includes(sha) ? "yes" : "no",
   };
 }
 
@@ -95,7 +95,7 @@ test("an open phase of another spec asks for the proof an older plugin didn't wr
     const folders = ["checkout", "billing"].map((name) => ({ name, dir: `/nowhere/${name}` }));
     const states = new Map(folders.map((folder) => [folder.name, plans.state(folder)]));
     const nodes = new Map(folders.map((spec) => [spec.name, specNode({ spec, phases: plans.marks(spec.name) ?? [] })]));
-    return owedMerges({ states, nodes, joined: plans.joined, specPrs: plans.specPrs }, evidence());
+    return owedMerges({ states, nodes, joined: plans.joined, specPrs: plans.specPrs }, () => evidence());
   };
   expect(board(producer())).toEqual([{ spec: "checkout", number: 7, phases: ["1"] }]);
   const [proven] = prove([producer()], [landed(submitted())]);
@@ -108,14 +108,14 @@ test("a deploy waiter alone gets proof for a ticked producer without saved deliv
     [prDocPath("checkout", "A")]: landed(prDoc({ number: 7, headRefOid: head })) });
   const plans = planSourceOf({ kind: "read", view, live: true });
   const states = new Map(["checkout", "billing"].map(name => [name, plans.state({ name, dir: "/nowhere" })]));
-  expect(owedMerges({ states, nodes: new Map(), joined: plans.joined, specPrs: plans.specPrs }, evidence())).toMatchObject([{ spec: "checkout", number: 7, phases: ["1"] }]);
+  expect(owedMerges({ states, nodes: new Map(), joined: plans.joined, specPrs: plans.specPrs }, () => evidence())).toMatchObject([{ spec: "checkout", number: 7, phases: ["1"] }]);
 });
 
 test("a finished spec that nobody waits for is asked about only when a late tick makes its shipped work look new", () => {
   const owed = (mergedAt: string) => {
     const view = viewOf({ ...joinedDocs("checkout", [producer()], { layout: 2 }), [prDocPath("checkout", "A")]: landed(prDoc({ number: 7, headRefOid: head, mergedAt })) });
     const plans = planSourceOf({ kind: "read", view, live: true });
-    return owedMerges({ states: new Map([["checkout", plans.state({ name: "checkout", dir: "/nowhere" })]]), nodes: new Map(), joined: plans.joined, specPrs: plans.specPrs }, evidence());
+    return owedMerges({ states: new Map([["checkout", plans.state({ name: "checkout", dir: "/nowhere" })]]), nodes: new Map(), joined: plans.joined, specPrs: plans.specPrs }, () => evidence());
   };
   expect([owed("2026-12-20"), owed("2026-12-18")]).toEqual([[], [{ spec: "checkout", number: 7, phases: ["1"] }]]);
 });

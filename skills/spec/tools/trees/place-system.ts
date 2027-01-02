@@ -29,7 +29,7 @@ import { keepFolder } from "./folder-turn";
 import { bringForward, followBase, type OpenFolder, type Stay } from "./freshness";
 import { moveToRestart, type MissingMerge } from "./restart-merged";
 import { contains, provenIn } from "../core/contains-commit";
-import { gitMergeEvidence } from "../plan/merge-proof";
+import { hasShipped } from "../plan/merge-evidence";
 import { previousDelivery } from "../plan/previous-delivery";
 import { pullsOfBranch } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";
@@ -62,7 +62,7 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     followBase: (folder, base, published, stay) => followBase(folder, base, published, guarded(stay), deps.runner),
     missingMerge: (folder, main) => missingMerge(folder, main, deps.runner),
     contains: (tip, commit) => contains(git, tip, commit) === true,
-    fetchShipped: ({ number, head }, main) => gitMergeEvidence(git, main).inHead(head, { number, head }) === "yes",
+    fetchShipped: (pull) => hasShipped(git, pull),
     moveToRestart: (folder, restart, stay) => moveToRestart(folder, restart, guarded(stay), deps.runner),
   };
 }

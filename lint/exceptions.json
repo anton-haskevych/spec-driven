@@ -37,7 +37,7 @@
     "plan/board-upkeep.ts": {"remote": 4, "kind": "sync", "why": "upkeep in the background"},
     "plan/land-banner.ts": {"remote": 1, "kind": "publication", "why": "lands the banner of a joined plan on main"},
     "plan/lane-delivery.ts": {"remote": 1, "kind": "push", "why": "a merge back checks the published plan"},
-    "plan/merge-proof.ts": {"remote": 1, "kind": "merge", "why": "proves a merge with a commit this clone may not have"},
+    "plan/merge-evidence.ts": {"remote": 1, "kind": "merge", "why": "proves a merge with a commit this clone may not have"},
     "plan/published-coverage.ts": {"remote": 1, "kind": "publication", "why": "makes the card of a published spec"},
     "plan/read-plans.ts": {"remote": 2, "kind": "publication", "why": "where the reads from origin are made"},
     "plan/release-request.ts": {"remote": 3, "kind": "push", "why": "a push asks whether its release is closed"},

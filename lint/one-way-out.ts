@@ -1,6 +1,7 @@
 import { gitCommand } from "../skills/spec/tools/core/git-process";
 import { LOCAL_VERBS } from "../skills/spec/tools/core/local-verbs";
 import exceptions from "./exceptions.json";
+import { defined, fileOf, type Context, type Node } from "./syntax";
 
 // Commands read and save in the hub. Only the sync, publishing and the host adapters go out from here, and what
 // lint/exceptions.json lists.
@@ -26,30 +27,6 @@ const ADVICE: Record<Way, string> = {
   process: "This starts a program. Git in this clone goes through gitAt, an app through its adapter in runtime/, work in the background through sync/. Last resort: lint/exceptions.json, with the reason.",
 };
 
-interface Node {
-  type: string;
-  parent: Node;
-  value?: unknown;
-  name?: string;
-  callee?: Node;
-  object?: Node;
-  property?: Node;
-  arguments?: Node[];
-  elements?: (Node | null)[];
-  specifiers?: { imported?: Node }[];
-}
-
-interface Scope {
-  set: Map<string, { defs: unknown[] }>;
-  upper: Scope | null;
-}
-
-interface Context {
-  filename: string;
-  sourceCode: { ast: Node; getScope(node: Node): Scope };
-  report(finding: { node: Node; message: string }): void;
-}
-
 const PREPARED_SQL = /^(query|prepare)$/;
 
 // A list that is the first argument of `run` or `out`, unless a prepared SQL statement runs it.
@@ -58,11 +35,6 @@ function isRun(list: Node): boolean {
   if (list.parent.type !== "CallExpression" || given?.[0] !== list) return false;
   const name = callee?.name ?? callee?.property?.name;
   return (name === "run" || name === "out") && !PREPARED_SQL.test(callee?.object?.callee?.property?.name ?? "");
-}
-
-function isGlobal(name: string, from: Scope): boolean {
-  for (let scope: Scope | null = from; scope; scope = scope.upper) if (scope.set.get(name)?.defs.length) return false;
-  return true;
 }
 
 // Words that somebody handed over, behind "git" alone. A Git types them.
@@ -76,7 +48,7 @@ const wordsOf = ({ elements = [] }: Node) => elements.map((word) => typeof word?
 const listed = new Map<string, { remote?: number; process?: number }>(Object.entries(exceptions.counts));
 
 function create(context: Context) {
-  const file = context.filename.split("/skills/spec/tools/")[1] ?? "";
+  const file = fileOf(context);
   if (ADAPTERS.test(file)) return {};
   const found: Record<Way, Node[]> = { remote: [], process: [] };
   const remote = (node: Node) => void found.remote.push(node), starts = (node: Node) => void found.process.push(node);
@@ -88,7 +60,7 @@ function create(context: Context) {
       if (way) found[way].push(node);
     },
     'CallExpression[callee.name="fetch"]'(node: Node) {
-      if (isGlobal("fetch", context.sourceCode.getScope(node))) remote(node);
+      if (!defined(context, "fetch", node)) remote(node);
     },
     "CallExpression[callee.name=/^(remoteGit|networkGit)$/]": remote,
     // They ask origin or push for whoever calls them.
@@ -113,4 +85,4 @@ function create(context: Context) {
   };
 }
 
-export default { meta: { name: "spec-driven" }, rules: { "one-way-out": { meta: { type: "problem", schema: [] }, create } } };
+export default { meta: { type: "problem", schema: [] }, create };

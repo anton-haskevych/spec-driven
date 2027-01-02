@@ -16,11 +16,11 @@ import { deliveryBranch, prBranch, type PrDoc } from "../../plan/docs/pr-doc";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { validateRecordDoc } from "../../plan/kinds";
 import { continuePlan, unchangedDelivery, unfinishedGroups } from "../../plan/ops/continue-branch";
-import { gitMergeEvidence, mergeProofPlan } from "../../plan/merge-proof";
+import { gitAncestry, gitMergeEvidence, hasShipped } from "../../plan/merge-evidence";
+import { mergeProofPlan } from "../../plan/merge-proof";
 import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr, staleForDoc, type PrObserved } from "../../plan/pr-sync";
 import { endRelease } from "../../plan/ops/release";
-import { gitAncestry } from "../../plan/git-ancestry";
 import { failureOf, PLAN_OPS, recordPr } from "../../plan/pr-sync-send";
 import { writeRelease } from "../../plan/write-release";
 import { ghClient, prLookup } from "../../pr/gh";
@@ -29,7 +29,7 @@ import { pushTogether } from "../../publish/atomic-push";
 import { pinDefault } from "../../publish/snapshot";
 import { RECORD_REF } from "../../record/layout";
 import type { RecordPort } from "../../record/ref";
-import { writeRecord } from "../../record/write";
+import { forSomebodyWaiting, writeRecord } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
 
 const uncertain = "Publication unconfirmed. Recheck this run with crew continue before launching.";
@@ -138,8 +138,8 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
   // The lanes start over below. What this merge shipped has to be on its phases before that.
   const evidence = gitMergeEvidence(git, branch, true);
   const prove = mergeProofPlan([{ spec, number: last.number }], evidence);
-  const proof = failureOf(await writeRecord(port, view => unchangedDelivery(view, before.plan, before.docs)
-    ? prove(view) : { refused: "The spec changed. Check current work before continuing." }, { validate: validateRecordDoc, maxOps: PLAN_OPS }));
+  const proof = failureOf(await writeRecord(port, forSomebodyWaiting(view => unchangedDelivery(view, before.plan, before.docs)
+    ? prove(view) : { refused: "The spec changed. Check current work before continuing." }), { validate: validateRecordDoc, maxOps: PLAN_OPS }));
   if (proof) return held(`crew continue: the merge of #${last.number} is not on its phases yet: ${proof}. Run it again`);
   const proven = currentPlan(run);
   if (proven.kind === "held") return proven;
@@ -155,12 +155,12 @@ async function publishNext(run: Run, before: Snapshot, expected?: Transition): P
     || [last.branch, ...lanes].includes(row.headRefName));
   if (open) return held("crew continue: an open PR still uses " + (isRecord(open) ? stringField(open, "headRefName") : "a delivery branch") + ". Merge or close it first");
   const head = pr.value.headRefOid;
-  if (evidence.inHead(head, { number: last.number, head }) !== "yes") return held(`crew continue: cannot fetch what PR #${last.number} shipped (${head.slice(0, 7)}). Run it again`);
+  if (!hasShipped(git, { number: last.number, head })) return held(`crew continue: cannot fetch what PR #${last.number} shipped (${head.slice(0, 7)}). Run it again`);
   const from = joinHistories(git, base.value.tip, head, `Continue ${spec} after PR #${last.number}`);
   if (!from.ok) return held("crew continue: " + from.reason);
   const intent = { spec, shipAlone: cut.shipAlone, isolated: true as const, cutFrom: from.value, cutAt: deps.now().toISOString() };
   const atomic = continuationPort(port, git, deliveryBranch(spec, intent), from.value, crew);
-  const save = stampedBy(git, deps.env, root, deps.now())(continuePlan(intent, proven.plan, proven.docs, pr.value.closedAt, evidence));
+  const save = stampedBy(git, deps.env, root, deps.now())(forSomebodyWaiting(continuePlan(intent, proven.plan, proven.docs, pr.value.closedAt, evidence)));
   const written = await writeRecord(atomic, save, { validate: validateRecordDoc, snapshot: true });
   if (written.kind === "refused" || written.kind === "failed") return held("crew continue: " + written.reason);
   if (written.kind === "invalid") return held("crew continue: " + written.problems.join(", "));

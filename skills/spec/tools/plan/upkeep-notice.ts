@@ -9,6 +9,7 @@ import { fromHub } from "../workspaces/clone-hub";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import type { Hub } from "../hub/open";
+import { hearStuck } from "../sync/stuck-specs";
 import type { UpkeepReport } from "./board-upkeep";
 import type { Stayed } from "./upkeep-choices";
 
@@ -59,11 +60,12 @@ export function takeUpkeep(hub: Hub, project: string): string | undefined {
   return result.ok ? result.value : undefined;
 }
 
-export function withUpkeepNotice(text: string, dir: string, deps: { runner: Runner; env: Env }) {
-  const notice = fromHub(gitAt(dir, deps.runner), (hub, project) => {
+export function withUpkeepNotice(text: string, dir: string, deps: { runner: Runner; env: Env; now: Date | (() => Date) }) {
+  const now = (typeof deps.now === "function" ? deps.now() : deps.now).getTime();
+  const notices = fromHub(gitAt(dir, deps.runner), (hub, project) => {
     const own = ownSessionId(deps.env);
     if (own && crewStore(hub).read().workers.some(worker => worker.run && isSession(worker, own))) return;
-    return takeUpkeep(hub, project);
+    return [takeUpkeep(hub, project), ...hearStuck(hub, project, now)];
   });
-  return notice ? text + "\n" + notice : text;
+  return [text, ...notices?.filter((line) => line !== undefined) ?? []].join("\n");
 }

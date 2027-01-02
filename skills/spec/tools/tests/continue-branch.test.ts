@@ -6,7 +6,7 @@ import { prSyncPlan, readSpecPrDocs } from "../plan/pr-sync";
 import { planWrites } from "../record/plan-writes";
 import { viewWith, type RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
-import { joinedDocs, phaseDoc, prDoc, questionDoc, task } from "./record-factories";
+import { joinedDocs, noAncestor, phaseDoc, prDoc, questionDoc, task } from "./record-factories";
 import { viewOf } from "./fake-record";
 
 const spec = "checkout";
@@ -55,9 +55,9 @@ test("a new delivery keeps prior merges, phase progress, holds and the answered 
   expect(next.doc(path("default"))).toEqual(prDoc({ group: "default", branch }));
   expect(prSyncPlan([{ spec, seen: { ...merged, branch: prior.branch } }], () => true)(next)).toEqual({ unchanged: true });
   // History stays: the filed PR seen again as reopened, and a new PR somebody opens from its old branch.
-  expect(prSyncPlan([{ spec, seen: { number: 23, branch: prior.branch, state: "open" } }], () => false)(next)).toEqual({ unchanged: true });
-  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open", headRefOid: prior.headRefOid } }], () => false)(next)).toHaveProperty("refused");
-  const shipped = apply(next, prSyncPlan([{ spec, seen: { ...merged, branch, number: 24, mergedSha: "d".repeat(40) } }], () => false));
+  expect(prSyncPlan([{ spec, seen: { number: 23, branch: prior.branch, state: "open" } }], noAncestor)(next)).toEqual({ unchanged: true });
+  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open", headRefOid: prior.headRefOid } }], noAncestor)(next)).toHaveProperty("refused");
+  const shipped = apply(next, prSyncPlan([{ spec, seen: { ...merged, branch, number: 24, mergedSha: "d".repeat(40) } }], noAncestor));
   expect(shipped.doc(path("O"))).toMatchObject({ state: "merged", number: 24 });
   for (const group of ["pr23", "F", "H"]) expect(shipped.doc(path(group))).toEqual(next.doc(path(group)));
 });
@@ -84,7 +84,7 @@ test("a live lane called pr23 keeps its name when PR #23 is filed, and the filed
   expect(next.doc(path("pr23b"))).toEqual({ ...prior, group: "pr23b" });
   expect(readWritablePlan(next, spec)!.phases.find(({ id }) => id === "5")?.pr).toBe("pr23");
   expect(prSyncPlan([{ spec, seen: { ...merged, branch: prior.branch } }], () => true)(next)).toEqual({ unchanged: true });
-  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open" } }], () => false)(next)).toHaveProperty("refused");
+  expect(prSyncPlan([{ spec, seen: { number: 25, branch: prior.branch, state: "open" } }], noAncestor)(next)).toHaveProperty("refused");
 });
 
 test("new work on a phase filed with a shipped PR is told to take a lane", () => {

@@ -5,7 +5,15 @@ import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-
 import type { RecordPort } from "./ref";
 import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
+// It runs again with each lost race, so whatever takes time is read before the write. A promise doesn't fit here.
 export type RecordPlan = (view: RecordView) => Planned | Refusal | { unchanged: true };
+
+// A plan whose evidence asks Git each time it runs. No write takes it, and before one it can be looked at. Nothing ever returns
+// `asks`: it only tells the two apart.
+export type AskingPlan = (view: RecordView) => ReturnType<RecordPlan> | { asks: true };
+
+// For one write of a command that somebody waits for. lint/retried-plans.json names who may.
+export const forSomebodyWaiting = (plan: AskingPlan) => plan as RecordPlan;
 
 interface Planned {
   ops: RecordOp[];
@@ -31,8 +39,6 @@ interface Refusal {
 
 type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };
 type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string; waits?: true } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
-type Prepared = ReturnType<RecordPlan> | Interrupted;
-export type PreparedPlan = (view: RecordView) => Prepared | Promise<Prepared>;
 
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
@@ -46,7 +52,7 @@ export interface WriteOptions {
 
 const DEFAULT_MESSAGE = "record: write";
 
-export async function writeRecord(port: RecordPort, plan: PreparedPlan, options: WriteOptions): Promise<StoreWrite> {
+export async function writeRecord(port: RecordPort, plan: RecordPlan, options: WriteOptions): Promise<StoreWrite> {
   const began = Date.now();
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
@@ -59,15 +65,14 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-async function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, snapshot }: WriteOptions): Promise<RefEdit<Record<string, string>, Stopped>> {
+function planEdit(port: RecordPort, tip: Tip, plan: RecordPlan, { validate, maxOps, snapshot }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
   const view = snapshot && tip.kind === "at" ? readRecordSnapshot(port, tip.sha) : openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
   if (layout === undefined && view.value.version(META_PATH) !== undefined) return stop({ kind: "refused", reason: "unreadable board layout" });
   if (layout !== undefined && layout > BOARD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
 
-  const intent = await plan(view.value);
-  if ("kind" in intent) return stop(intent);
+  const intent = plan(view.value);
   if ("refused" in intent) return stop({ kind: "refused", reason: intent.refused, ...(intent.waits && { waits: intent.waits }) });
   if ("unchanged" in intent) return stop({ kind: "unchanged" });
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);

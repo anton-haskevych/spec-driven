@@ -1,35 +1,33 @@
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { boardObserver } from "../commands/crew/observe-board";
 import type { AsyncRunner, Runner } from "../core/run";
-import { bookkeeping } from "../hub/change";
 import type { Hub } from "../hub/open";
-import { blobVersion, serializeDoc } from "../record/document";
-import { storeStep } from "../record/confirmed";
 import type { LookDoes } from "../sync/look-soon";
 import { catchUpOnFolders } from "../board/catch-up";
 import { crewDepsOn } from "./crew-fake-deps";
 import { fakeHistory } from "./fake-history";
 import { putClaim } from "./claims-in-hub";
-import { hubFolder, valueOf } from "./hub-fixture";
+import { PROJECT, projectInHub, saw, seedProject } from "./project-in-hub";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { gitStub } from "./stub-runner";
-import { createTree } from "./tree";
+import { bookkeeping } from "../hub/change";
+import { pullAnswer } from "../pr/pull-answers";
+import { storePulls } from "../pr/seen-pulls";
+import { valueOf } from "./hub-fixture";
+import { listedPr, ROOT, type MergedWork } from "./merged-work";
 
-const PROJECT = "example.test/o/r";
 const main = (n: number) => `${n}`.padStart(40, "a");
 const SPEC_FILES = { "code-map.md": "| File | Why |\n|---|---|\n| `src/shared.ts` | both |\n", "CLAUDE.md": "---\nstatus: active\n---\n# Spec\n" };
 
 // A clone with this many worktrees, each with a commit of its own, and 18 workers here and in the cloud. The board loader,
 // its rules and the hub are the real ones. Git is made up, and every question to it is counted.
-export function manyFolders(count: number, specs: readonly string[] = ["alpha", "beta", "gamma"]) {
-  const home = hubFolder(), tree = createTree("many-folders-"), root = realpathSync(tree.root);
-  const before = process.env.SPEC_HUB;
-  process.env.SPEC_HUB = home.root;
+// `merged`: specs whose PR GitHub merged, and no settle has looked at them.
+export function manyFolders(count: number, specs: readonly string[] = ["alpha", "beta", "gamma"], merged: readonly MergedWork[] = []) {
+  const project = projectInHub("many-folders-"), { root, hub } = project;
   mkdirSync(join(root, "claude", "sessions"), { recursive: true });
-  const hub = home.open();
   let now = 1_800_000_000_000, tip = 0;
-  const history = fakeHistory(new Map([[main(0), []]]));
+  const history = fakeHistory(new Map<string, readonly string[]>([[ROOT, []], ...merged.flatMap(({ merge, parents }) => [[merge, [ROOT]] as const, ...parents]), [main(0), [ROOT, ...merged.map(({ merge }) => merge)]]]), new Map(), new Map(merged.flatMap(({ files }) => files)));
   const folders = new Map<string, { head: string; edits: string; commits: string }>(Array.from({ length: count }, (_, n) => {
     const head = `${n}`.padStart(40, "b");
     history.parents.set(head, [main(0)]);
@@ -69,7 +67,7 @@ export function manyFolders(count: number, specs: readonly string[] = ["alpha", 
   const looks: { dir: string; does?: LookDoes }[] = [];
   const deps = crewDepsOn(runner, { asyncRunner, startLook: (dir, does) => void looks.push({ dir, ...(does && { does }) }), claudeHome: join(root, "claude"), now: () => new Date(now), env: { CLAUDE_CODE_SESSION_ID: "overseer" },
     upkeep: () => ({ ok: true, value: { hub, project: PROJECT, news: () => 0, close() {}, freshness: () => ({ ok: false, reason: "not asked" }), settle: async () => {}, current: async () => {}, refresh: async () => { saw(hub, main(tip), now); return true; } } }) });
-  seed(hub, root, count, now, specs);
+  seed(hub, root, count, now, specs, merged);
 
   return {
     root, hub, deps, folders, slow, held, asked,
@@ -94,28 +92,15 @@ export function manyFolders(count: number, specs: readonly string[] = ["alpha", 
       return { statuses, history: past, other: news.length - statuses.length - past };
     },
     crew: () => boardObserver(root, deps),
-    [Symbol.dispose]() {
-      if (before === undefined) delete process.env.SPEC_HUB; else process.env.SPEC_HUB = before;
-      home[Symbol.dispose]();
-      tree.cleanup();
-    },
+    [Symbol.dispose]: () => project[Symbol.dispose](),
   };
 }
 
-function saw(hub: Hub, tip: string, at: number) {
-  hub.db.run("PRAGMA query_only = OFF");
-  hub.db.run(`INSERT INTO synced (project, record_at, claims_at, main_at, tried_at, prs_at, prs_tried_at, main_name, main_tip) VALUES (?1, ?2, ?2, ?2, ?2, ?2, ?2, 'main', ?3)
-    ON CONFLICT (project) DO UPDATE SET record_at = ?2, claims_at = ?2, main_at = ?2, tried_at = ?2, main_tip = ?3, docs_tip = ?3`, [PROJECT, at, tip]);
-  hub.db.run("PRAGMA query_only = ON");
-}
-
-function seed(hub: Hub, root: string, count: number, at: number, specs: readonly string[]) {
-  valueOf(bookkeeping.rememberClone(hub, { commonDir: join(root, ".git"), mainDir: root, origin: "https://example.test/o/r.git" }));
-  saw(hub, main(0), at);
-  const files = new Map(specs.flatMap((spec) => Object.entries(SPEC_FILES).filter(([file]) => spec !== "gamma" || file !== "code-map.md").map(([file, text]) => [`docs/specs/${spec}/${file}`, text] as const)));
-  valueOf(bookkeeping.keepMainDocuments(hub, PROJECT, { was: null, tip: main(0), layout: 2, files }));
-  const docs = Object.entries(Object.assign({}, ...specs.map((spec) => joinedDocs(spec, [1, 2, 3, 4, 5, 6].map((id) => phaseDoc({ id: `${id}` }))))) as Record<string, unknown>);
-  valueOf(storeStep(hub, PROJECT, { from: undefined, tip: "record-1", events: [], landed: [], documents: { all: true, changes: docs.map(([path, doc]) => ({ path, text: serializeDoc(doc), version: blobVersion(serializeDoc(doc)) })) } }));
+function seed(hub: Hub, root: string, count: number, at: number, specs: readonly string[], merged: readonly MergedWork[]) {
+  const files = new Map([...specs, ...merged.map(({ spec }) => spec)].flatMap((spec) => Object.entries(SPEC_FILES).filter(([file]) => spec !== "gamma" || file !== "code-map.md").map(([file, text]) => [`docs/specs/${spec}/${file}`, text] as const)));
+  const docs: Record<string, unknown> = Object.assign({}, ...specs.map((spec) => joinedDocs(spec, [1, 2, 3, 4, 5, 6].map((id) => phaseDoc({ id: `${id}` })))), ...merged.map((work) => work.docs));
+  seedProject(hub, root, { main: main(0), at, files, record: { tip: "record-1", docs } });
+  valueOf(storePulls(hub, PROJECT, merged.map((work) => pullAnswer(listedPr(work))!), at, valueOf(bookkeeping.takeLease(hub, "round", "round", at, 1000))!));
   // Half of them in the cloud, which is no folder here.
   for (let n = 0; n < 18; n++) putClaim(hub, PROJECT, { spec: specs[n % specs.length]!, phase: `${Math.floor(n / specs.length) + 1}`, sessionId: `worker-${n}`, workspace: `/w/${n % count}`, claimedAt: new Date(at).toISOString() }, n % 2 ? { host: "cloud", sha: `${n}`.padStart(40, "c") } : { sha: `${n}`.padStart(40, "c") });
 }

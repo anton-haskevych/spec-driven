@@ -1,0 +1,5 @@
+{
+  "commands/crew/continue.ts": { "plans": 2, "why": "crew continue proves what the merged PR shipped and starts its lanes over. Main was just brought, so most of it is known by then" },
+  "plan/pr-sync-send.ts": { "plans": 2, "why": "a pr command records the PR that it has just seen, and the proof of its merge" },
+  "plan/revision/save.ts": { "plans": 1, "why": "a revision of boards and files together reads its inputs again at each tip and refuses when they changed. More than this line asks there: prepare and prepareFiles read main, the checkout and the push gate" }
+}

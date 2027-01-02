@@ -1,41 +1,44 @@
-import type { MergeEvidence } from "../plan/delivery-history";
-import { olderMerges, recordOlderMerges } from "./older-merges";
 import { isoDay } from "../core/schedule";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
 import { releaseCandidates } from "../plan/live-candidates";
 import type { Publication, ReleaseProof } from "../plan/ops/live";
 import type { DeploySetting, ParsedSettings } from "../playbook/settings";
+import type { Contained } from "../plan/delivery-history";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
-import { publishLive } from "./publish-live";
+import { publishLive, type JudgedMain } from "./publish-live";
 import { observeReleases, type Observer } from "./release-observe";
+import { failed, type SettleEnding } from "./settle-ending";
+import { DAILY, refusals } from "./stuck-specs-rules";
 
-interface LivePorts extends Observer {
+interface LivePorts extends Omit<Observer, "contains"> {
+  // When this settle began.
+  at: number;
   source: boolean;
-  evidence: MergeEvidence;
   record: RecordPort;
   view: RecordView;
   policy: ParsedSettings;
-  paths(sha: string): string[] | undefined;
-  published?(): boolean;
+  // For a spec, which hears about it when nobody knows. "not asked": another settle does.
+  paths(sha: string, spec: string): readonly string[] | "not asked" | undefined;
+  contains(merge: string, descendant: string, spec: string): Contained;
+  main?: JudgedMain;
   current(): Publication | undefined;
 }
 
-type Route = { kind: "automatic" } | { kind: "gate"; gate: string } | { kind: "held"; reason: string };
+type Route = { kind: "automatic" } | { kind: "gate"; gate: string } | { kind: "manual" } | { kind: "held"; reason: string };
 
-function releaseRoute(deploy: DeploySetting | undefined, paths: string[] | undefined): Route {
+function releaseRoute(deploy: DeploySetting | undefined, paths: readonly string[] | undefined): Route {
   if (!paths?.length) return { kind: "held", reason: "changed paths unavailable" };
   if (deploy?.paths.some(pattern => paths.some(path => new Bun.Glob(pattern).match(path))))
-    return deploy.gate ? { kind: "gate", gate: deploy.gate } : { kind: "held", reason: "awaiting manual release" };
+    return deploy.gate ? { kind: "gate", gate: deploy.gate } : { kind: "manual" };
   return { kind: "automatic" };
 }
 
-function releasePolicy(merges: PhaseMerge[], { paths, policy }: LivePorts) {
+type SpecMerge = PhaseMerge & { spec: string };
+
+function releasePolicy({ policy }: LivePorts, changes: ReadonlyMap<string, readonly string[] | undefined>) {
   const { deploy } = policy.settings;
-  const changes = new Map<string, string[] | undefined>();
-  for (const { mergedSha } of merges) if (!changes.has(mergedSha)) changes.set(mergedSha, paths(mergedSha));
   const route = (sha: string, files: string[] | null): Route => {
-    if (!changes.has(sha)) return { kind: "held", reason: "waiting for merge proof" };
     const local = changes.get(sha);
     if (deploy && !files) return { kind: "held", reason: "PR files unavailable" };
     return releaseRoute(deploy, local?.length ? [...local, ...(files ?? [])] : undefined);
@@ -46,28 +49,34 @@ function releasePolicy(merges: PhaseMerge[], { paths, policy }: LivePorts) {
     hold(sha: string, files: string[] | null) {
       const result = route(sha, files);
       if (result.kind === "gate") return `awaiting gate ${result.gate}`;
+      if (result.kind === "manual") return "awaiting manual release";
       if (result.kind === "held") return result.reason;
     },
   };
 }
 
-export async function settleLive(ports: LivePorts): Promise<string | undefined> {
-  const { record, view, policy, current, at } = ports;
-  if (ports.source) return "source checkout";
-  if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return "published board settings unavailable";
-  const merges = releaseCandidates(view).flatMap(row => row.merges);
-  const routing = releasePolicy(merges, ports);
-  const older = olderMerges(view);
-  const checks = await observeReleases(ports, [...older, ...merges], routing);
-  if (!checks) return "another observer or an unavailable release history";
-  const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
-    const check = checks.get(mergedSha);
-    return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha }] : [];
-  });
-  if (seen.length) {
-    const problem = await recordOlderMerges(record, ports.evidence, seen);
-    if (problem) return problem;
+// Nothing is said about the release of a merge that Git wasn't asked about yet.
+function judgeable(all: SpecMerge[], { paths }: LivePorts) {
+  const changes = new Map<string, readonly string[] | undefined>(), unasked = new Set<string>();
+  for (const { mergedSha, spec } of all) {
+    if (changes.has(mergedSha) || unasked.has(mergedSha)) continue;
+    const found = paths(mergedSha, spec);
+    if (found === "not asked") unasked.add(mergedSha);
+    else changes.set(mergedSha, found);
   }
+  return { changes, merges: all.filter(({ mergedSha }) => !unasked.has(mergedSha)) };
+}
+
+export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
+  const { record, view, policy, current, at } = ports;
+  if (ports.source) return { end: "not here", why: "source checkout", again: DAILY };
+  if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return { end: "not here", why: "published board settings unavailable", again: DAILY };
+  const { merges, changes } = judgeable(releaseCandidates(view).flatMap(({ spec, merges }) => merges.map(merge => ({ ...merge, spec }))), ports);
+  const routing = releasePolicy(ports, changes);
+  const specOf = new Map(merges.map(({ mergedSha, spec }) => [mergedSha, spec]));
+  const observed = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, merges, routing);
+  if (!observed) return failed("another observer or an unavailable release history");
+  const { checks, next } = observed, again = next === undefined ? DAILY : Math.min(DAILY, Math.max(0, next - at));
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {
@@ -80,5 +89,10 @@ export async function settleLive(ports: LivePorts): Promise<string | undefined> 
     else if (route.kind === "automatic" && check.settled) proofs.set(sha, { number, head, policy: "automatic" });
     else waiting ??= routing.hold(sha, check.files) ?? check.reason;
   }
-  return await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.published) ?? waiting;
+  const unpublished = await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.main);
+  const stuck = refusals(unpublished.refused), left = unpublished.why ?? [...unpublished.later.values()][0];
+  if (left !== undefined) return { ...failed(left, again), stuck };
+  const [refused] = stuck.values();
+  if (refused) return { end: "failed", why: refused.raw, again, stuck };
+  return waiting ? { end: "waits", why: waiting, again } : { end: "finished", again };
 }

@@ -5,9 +5,9 @@ import { withoutUndefined } from "../core/read-fields";
 import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
 import { pathsIn, type RecordView } from "../record/view";
-import type { RecordPlan } from "../record/write";
+import type { AskingPlan, RecordPlan } from "../record/write";
 import { protectTracking } from "./live-candidates";
-import { withDelivery } from "./delivery-history";
+import { withDelivery, type Kept } from "./delivery-history";
 import type { Delivery } from "./docs/delivery-doc";
 import { readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
@@ -128,18 +128,21 @@ export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
 }
 
 // Planned at the tip, so an open or merge someone else recorded meanwhile is compared, not overwritten blind.
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: Kept<IsAncestor>, observed?: RecordView, defaultBranch?: string): RecordPlan;
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView, defaultBranch?: string): AskingPlan;
 export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView, defaultBranch?: string): RecordPlan {
   let before = observed;
   return (view) => {
     before ??= view;
-    const ops: RecordOp[] = [];
-    const tracking = new Set<string>();
+    const ops = new Map<string, RecordOp>(), tracking = new Set<string>();
+    // A final PR changes its lanes too, and one of them can have news of its own. So the later one builds on the earlier.
+    const changed = new Map<string, PrDoc>();
     let ended = false;
     for (const { spec, seen, delivery } of sightings) {
       const specDoc = readSpecDoc(view.doc(specDocPath(spec))).doc;
       if (!specDoc || specDoc.name !== spec) return { refused: `${spec} is not on the board` };
       if (!supportsSpecLayout(specDoc.layout)) return { refused: `unsupported layout for ${spec}` };
-      const docs = readSpecPrDocs(view, spec);
+      const docs = readSpecPrDocs(view, spec).map((doc) => changed.get(prDocPath(spec, doc.group)) ?? doc);
       if (docs.some((doc) => isArchivedPr(doc) && doc.number === seen.number)) continue;
       const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor, defaultBranch));
       const doc = matchPrDoc(fresh, seen);
@@ -151,14 +154,18 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       if (seen.state === "merged" && (synced ?? doc).number === seen.number) tracking.add(spec);
       const submitted = withDelivery(synced ?? doc, delivery);
       const after = isDeepStrictEqual(submitted, doc) ? undefined : submitted;
-      if (after) ops.push({ op: "replace", path: prDocPath(spec, doc.group), doc: after });
       const modeEnd = modeEndOps(specDoc, docs, after ?? doc);
       if (modeEnd.length && !samePrSet(before, view, spec)) return { refused: `${spec} changed since observation` };
       ended ||= modeEnd.length > 0;
-      ops.push(...modeEnd);
+      for (const op of [...(after ? [{ op: "replace", path, doc: after } as const] : []), ...modeEnd]) {
+        ops.set(op.path, op);
+        const made = op.op === "replace" && readPrDoc(op.doc).doc;
+        if (made) changed.set(op.path, made);
+      }
     }
-    protectTracking(view, tracking, ops);
-    return ops.length === 0 ? { unchanged: true } : { ops: ops.map((op) => withPrExtensions(view, op)), message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
+    const made = [...ops.values()];
+    protectTracking(view, tracking, made);
+    return made.length === 0 ? { unchanged: true } : { ops: made.map((op) => withPrExtensions(view, op)), message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
   };
 }
 

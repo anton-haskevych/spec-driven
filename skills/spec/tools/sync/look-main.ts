@@ -1,3 +1,4 @@
+import { constants, setPriority } from "node:os";
 import { stillPublished } from "./live-policy";
 import { runsFromSource } from "../core/from-source";
 import { allowedStatuses } from "../core/taxonomy";
@@ -7,10 +8,10 @@ import { confirmedRecord } from "../record/confirmed";
 import { publishable, publishLive } from "./publish-live";
 import { gitAt, gitCommonDir } from "../core/git";
 import { bringLeftWork } from "./left-work";
-import { systemAsyncRunner, systemRunner } from "../core/run";
+import { systemAsyncRunner, systemRunner, withTimeLimit } from "../core/run";
 import { documentsAt } from "../mainline/main-documents";
 import { openUpkeep, type Upkeep } from "./keep-current";
-import { storedMain } from "./tips";
+import { storedMain, storedMainTip } from "./tips";
 import { catchUpOnFolders } from "../board/catch-up";
 import { defaultClaudeHome } from "../sessions/live";
 
@@ -18,9 +19,12 @@ import { defaultClaudeHome } from "../sessions/live";
 // it: what a spec needs from others is in its CLAUDE.md. With `--settle` it only puts what GitHub decided onto the board,
 // with `--bring` it only fetches what others left, and with `--folders` it only reads folders.
 const [mainDir, does, finish, ...more] = Bun.argv.slice(2);
-const upkeep = mainDir ? openUpkeep(mainDir, systemRunner, systemAsyncRunner) : undefined;
+// Nobody waits for a settle and nobody would end it, so it makes room for everybody else, and no Git of it hangs for good.
+const isSettle = does === "--settle", SETTLE_GIT_MS = 20_000;
+if (isSettle) setPriority(constants.priority.PRIORITY_LOW);
+const upkeep = mainDir ? openUpkeep(mainDir, isSettle ? withTimeLimit(systemRunner, SETTLE_GIT_MS) : systemRunner, systemAsyncRunner) : undefined;
 if (mainDir && upkeep?.ok) {
-  if (does === "--settle") await upkeep.value.settle();
+  if (isSettle) await upkeep.value.settle();
   else if (does === "--bring") await bring(mainDir, upkeep.value, [finish, ...more].filter((name) => name !== undefined));
   else {
     if (does !== "--folders") await look(mainDir, upkeep.value);
@@ -44,5 +48,5 @@ async function look(mainDir: string, { hub, project, refresh }: Upkeep): Promise
   if (!finish || !main || !docs || !docs.ok || runsFromSource()) return;
   const observed = confirmedRecord(hub, project), port = gitRecordPort(git);
   if (observed.ok && port) await publishLive(port, observed.value, new Map(), isoDay(new Date()),
-    () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, () => stillPublished(git, main));
+    () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, { tip: main.tip, heard: () => storedMainTip(hub, project), isPublished: () => stillPublished(git, main) });
 }

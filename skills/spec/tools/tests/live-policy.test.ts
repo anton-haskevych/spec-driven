@@ -1,18 +1,21 @@
 import { expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { changedPaths, stillPublished } from "../sync/live-policy";
+import { DAILY, SOON } from "../sync/stuck-specs-rules";
+import { stillPublished } from "../sync/live-policy";
+import { answerBook } from "../plan/git-answers";
 import { originPorts, fakeOrigin } from "./fake-origin";
-import { hubFolder, valueOf } from "./hub-fixture";
-import { upkeepOn } from "../sync/keep-current";
+import { hubFolder } from "./hub-fixture";
+import { upkeepOn, type UpkeepPorts } from "../sync/keep-current";
 
 const sha = "a".repeat(40);
 const git = (stdout: string, code = 0) => gitAt("/repo", { run: () => ({ stdout, code, stderr: "" }) });
 
 test("a changed path is a NUL-delimited name, including newlines and both sides of a rename", () => {
-  expect(changedPaths(git("infra/a\nb\0app/b\0"), sha)).toEqual(["infra/a\nb", "app/b"]);
-  expect(changedPaths(git("app/b\0infra/a"), sha)).toBeUndefined();
-  expect(changedPaths(git("app/b\0", 1), sha)).toBeUndefined();
-  expect(changedPaths(git("app/b\0\ufffd\0"), sha)).toBeUndefined();
+  const changedPaths = (from: ReturnType<typeof git>, commit: string) => answerBook(from, { name: "main", rev: sha }, () => "not needed").asking().changedPaths(commit);
+  expect(changedPaths(git("infra/a\nb\0app/b\0"), sha)).toEqual(["app/b", "infra/a\nb"]);
+  expect(changedPaths(git("app/b\0infra/a"), sha)).toBe("unknown");
+  expect(changedPaths(git("app/b\0", 1), sha)).toBe("unknown");
+  expect(changedPaths(git("app/b\0\ufffd\0"), sha)).toBe("unknown");
 });
 
 test("an old published policy cannot authorize the record retry", () => {
@@ -24,12 +27,12 @@ test("an old published policy cannot authorize the record retry", () => {
   expect(stillPublished(git(listed.replace(sha, "b".repeat(40))), main)).toBeFalse();
 });
 
-test("fresh PRs after a failed Git round never authorize settlement, and a deferred reason stays readable", async () => {
+test("fresh PRs after a failed Git round never authorize settlement", async () => {
   using folder = hubFolder();
   let at = 100000, started = 0, calls = 0;
   const ports = originPorts(fakeOrigin(), () => at), remote = ports.remote;
   const upkeep = upkeepOn(folder.open(), "p", { ...ports, remote: async known => at === 100000 ? { ok: false, reason: "offline" } : remote(known),
-    settleSoon: () => void started++, settle: async () => { calls++; return "release pending"; } });
+    settleSoon: () => void started++, settle: async () => { calls++; return { end: "waits", why: "release pending", again: SOON }; } });
   await upkeep.refresh({ every: 0 });
   await upkeep.settle();
   expect({ started, calls }).toEqual({ started: 0, calls: 0 });
@@ -37,14 +40,14 @@ test("fresh PRs after a failed Git round never authorize settlement, and a defer
   await upkeep.refresh({ every: 0 });
   expect({ started, calls }, "whoever found the news doesn't settle it").toEqual({ started: 1, calls: 0 });
   await upkeep.settle();
-  expect(valueOf(upkeep.freshness()).releaseProblem).toBe("release pending");
+  expect(calls).toBe(1);
 });
 
 test("while one session settles, another leaves it alone, and the next one settles again", async () => {
   using folder = hubFolder();
   let at = 100000, calls = 0;
   const running = Promise.withResolvers<void>();
-  const ports = { ...originPorts(fakeOrigin(), () => at), settle: async () => { calls++; await running.promise; } };
+  const ports: UpkeepPorts = { ...originPorts(fakeOrigin(), () => at), settle: async () => { calls++; await running.promise; return { end: "finished", again: DAILY }; } };
   const one = upkeepOn(folder.open(), "p", ports), other = upkeepOn(folder.open(), "p", ports);
   await one.refresh({ every: 0 });
   const first = one.settle();

@@ -3,17 +3,13 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
-import { settlePublished } from "./live-policy";
 import { bookkeeping, change } from "../hub/change";
 import { newestEvent } from "../hub/events";
-import { LEASE_LOST } from "../hub/lease";
+import { giveBack, isHeld, LEASE_LOST } from "../hub/lease";
 import { openHub, type Hub } from "../hub/open";
 import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
 import { sharedBranches } from "../plan/shared-branches";
-import { recordSeenPrs } from "../plan/record-seen-prs";
-import { toPrRows } from "../pr/checks/rollup";
-import { storedLists } from "../pr/seen-pulls";
 import { confirmedRecord } from "../record/confirmed";
 import { gitHistory } from "../record/git-history";
 import { gitRecordPort } from "../record/ref";
@@ -24,9 +20,13 @@ import { readRemote } from "./fetch";
 import { freshnessOf, type Freshness } from "./freshness";
 import { isWorkMissing } from "./left-work";
 import { followMain, type Clone } from "./main-folder";
+import { mayStartSettle, noteJudged, seenNow, settleLease } from "./judged-projects";
 import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
 import { leftDue, PULLS_EVERY_MS, roundDue } from "./rules";
+import { settle } from "./settle";
+import { failed, type SettleEnding } from "./settle-ending";
+import { settlePorts } from "./settle-ports";
 import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
 
@@ -74,7 +74,7 @@ export interface UpkeepPorts extends RoundPorts {
   pause(ms: number): Promise<void>;
   // Puts what GitHub decided about the board's PRs onto the board. Without the lease of a round, because it takes as long as
   // the remote does.
-  settle(hub: Hub, at: number): Promise<void | string>;
+  settle(hub: Hub, began: number): Promise<SettleEnding>;
   // Starts a process that does it. Whoever found the news goes on.
   settleSoon(): void;
   // The same for the work of others that a round found and that isn't in this clone yet.
@@ -120,12 +120,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
     now,
     history: gitHistory(git, port),
     pause: (ms) => Bun.sleep(ms),
-    async settle(hub, at) {
-      const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
-      if (!main.ok || !main.value || !lists.ok || !record.ok) return "incomplete published board";
-      await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
-      return settlePublished(hub, project, clone, port, main.value, at, now);
-    },
+    settle: (hub, began) => settle(settlePorts(hub, project, clone, port, now), began),
     settleSoon: () => void startLook(cwd, { settle: true }),
     bringSoon: (hub) => { if (isWorkMissing(hub, project, git)) void startLook(cwd, { bring: [] }); },
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
@@ -152,27 +147,34 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const before = freshness();
     const newEnough = await rounds(need);
     const now = freshness();
-    if (need.writes !== false && before.ok && now.ok && isSettleable(now.value) && now.value.pulls > before.value.pulls) ports.settleSoon();
+    if (need.writes !== false && now.ok && isSettleable(now.value) && mayStartSettle(hub, project, now.value.pulls, ports.now())) startsSettle();
     if (before.ok && now.ok && now.value.left > before.value.left) ports.bringSoon(hub);
     if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
   }
+  function startsSettle() {
+    try {
+      ports.settleSoon();
+    } catch {
+      // The next read tries again.
+    }
+  }
   async function settle(): Promise<void> {
     const seen = freshness();
     if (!seen.ok || !isSettleable(seen.value)) return;
+    const readAt = seen.value.pulls, began = ports.now();
     // Every one compares everything, so a second beside it only takes the computer away from the first.
-    const turn = bookkeeping.takeLease(hub, `settle ${project}`, holder, ports.now(), SETTLE_MS, processGone);
+    const turn = bookkeeping.takeLease(hub, settleLease(project), holder, began, SETTLE_MS, processGone);
     if (!turn.ok || !turn.value) return;
-    try {
-      const at = seen.value.pulls;
-      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
-      change(hub, db => {
-        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
-        return { ok: true, value: undefined, events: "bookkeeping" };
-      });
-    } finally {
-      bookkeeping.giveBackLease(hub, turn.value);
-    }
+    const lease = turn.value, before = seenNow(hub, project);
+    const ending = before.ok ? await ports.settle(hub, began).catch((error: unknown) => failed(`release observation failed: ${error instanceof Error ? error.message : String(error)}`)) : failed(before.reason);
+    change(hub, (db) => {
+      if (isHeld(db, lease)) {
+        if (before.ok) noteJudged(db, project, { readAt, began }, before.value, ending);
+      }
+      giveBack(db, lease);
+      return { ok: true, value: undefined, events: "bookkeeping" };
+    });
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();

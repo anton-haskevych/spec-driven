@@ -98,7 +98,8 @@ test("registered Claude and Codex commands report configured lint on a tenth mov
     expect(readFileSync(join(root, "scripts/fixable.ts"), "utf8")).toBe("debugger;");
     expect(registered(root, "Write", { file_path: "task1.ts" })).toBe("");
   } finally { tree.cleanup(); }
-});
+  // Seven real commands one after the other, and each has the limit of its hook.
+}, 30_000);
 
 test("configured warnings reach the editor after errors, even in a large patch with unrelated files nearby", () => {
   const tree = createTree();

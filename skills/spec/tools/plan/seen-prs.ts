@@ -54,19 +54,26 @@ export interface SeenWorld {
   defaultBranch?: string;
 }
 
+// What Git says for one spec.
+export interface JudgedBy {
+  isAncestor: IsAncestor;
+  evidence: MergeEvidence;
+}
+
 // What GitHub shows and the board doesn't have yet: newer PR documents, and merges a phase can be credited with.
-export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: SeenWorld, isAncestor: IsAncestor, evidence: MergeEvidence): SeenPrDocs & { merged: OwedMerge[] } {
+export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: SeenWorld, judgedBy: (spec: string) => JudgedBy): SeenPrDocs & { merged: OwedMerge[] } {
   const stale: StaleForDoc = (spec, doc, seen) => {
     const joined = plans.joined(spec);
-    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor, defaultBranch);
+    return joined !== undefined && staleForDoc(joined.spec, doc, seen, judgedBy(spec).isAncestor, defaultBranch);
   };
   const { docs, sightings } = seenPrDocs([...states.keys()], plans.prs, rows, stale);
-  const merged = owedMerges({ states, nodes, joined: plans.joined, specPrs: (spec) => plans.specPrs(spec, withReplacedMerges(docs.get(spec), plans.prs(spec))) }, evidence);
+  const merged = owedMerges({ states, nodes, joined: plans.joined, specPrs: (spec) => plans.specPrs(spec, withReplacedMerges(docs.get(spec), plans.prs(spec))) }, (spec) => judgedBy(spec).evidence);
   return { docs, sightings, merged };
 }
 
-// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven.
+// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven. Lanes that
+// it shipped have its number too, and not its head.
 function withReplacedMerges(seen: readonly PrDoc[] | undefined, recorded: readonly PrDoc[] = []): readonly PrDoc[] {
   if (!seen) return recorded;
-  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ number }) => number === doc.number))];
+  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ group, number }) => group === doc.group && number === doc.number))];
 }
