@@ -13,7 +13,10 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-answer-store.ts` | The table `git_answers` | 6 |
 | `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
 | `mainline/main-moved.ts` | `watchMain`: has main moved since it was read. Asks only the hub | 6a |
-| `tests/many-merges.ts` | A made-up board with merges, of any size. Counts what Git, the board and GitHub are asked | 1 |
+| `sync/settle-ending.ts` | How a settle ended and when to look again, with the pauses | 3 |
+| `tests/many-merges.ts` | A made-up board with merges, of any size. `settle` runs one, `round` only when one is due | 1, 3 |
+| `tests/counted-answers.ts` | What Git, the board and GitHub answer there, counted | 3 |
+| `tests/simulator/{one-settle,next-settle,same-board}.test.ts` | What one costs, what starts the next, and that kept answers change no board | 3 |
 | `tests/merged-work.ts` | The kinds of merged work on it, each for another reason to ask | 1 |
 | `tests/project-in-hub.ts` | A clone and its hub for a made-up board, shared with `tests/many-folders.ts` | 1 |
 

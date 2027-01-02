@@ -7,7 +7,7 @@ code: true
 
 **Goal:** Both halves of a settle use the kept answers, and a settle with nothing new asks Git nothing.
 
-**Outcome:** One merged PR costs one small check, however large the board is. Work that can't be proven stops coming back.
+**Outcome:** One merged PR costs one small check, however large the board is. Work that can't be proven stops coming back. A release that failed and a write that is always refused still do, every five minutes, until phases 4 and 7.
 
 **Files to touch:**
 - skills/spec/tools/sync/settle.ts
@@ -18,6 +18,9 @@ code: true
 - skills/spec/tools/sync/older-merges.ts
 - skills/spec/tools/plan/record-seen-prs.ts
 - skills/spec/tools/sync/judged-projects.ts
+- skills/spec/tools/sync/settle-ending.ts
+- skills/spec/tools/plan/seen-prs.ts
+- skills/spec/tools/plan/git-answers.ts
 - skills/spec/tools/tests/simulator/ (new file)
 
 ## Implementation guidance
