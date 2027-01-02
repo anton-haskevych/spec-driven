@@ -13,7 +13,21 @@
     {
       "id": "4.1",
       "text": "A running release is checked with each read in its first hour and then at growing pauses up to an hour",
-      "done": false
+      "done": true,
+      "evidence": "0d4d7d8e176b948cb93fde3364c03d68006a00d3 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:13:51.860Z",
+      "doneBy": "44def122-05ad-47e5-91e8-1be8a9e19510",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "44def122-05ad-47e5-91e8-1be8a9e19510"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "4.2",
