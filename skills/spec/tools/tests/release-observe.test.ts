@@ -53,6 +53,18 @@ test("missing runs cannot erase a failure, and recovery needs proven ancestry", 
   expect((await round(2))?.settled).toBeTrue();
 });
 
+test("the newest later run that has the merge decides, and the older ones aren't asked about", async () => {
+  using folder = hubFolder();
+  const asked: string[] = [], runs = Array.from({ length: 50 }, (_, n) => ({ ...run, id: n + 2, sha: sha(100 + n), started: at + n, result: "success" as const }));
+  const seen = await observeReleases({ hub: folder.open(), project: "p", now: () => at + HOUR, contains: (_, next) => { asked.push(next); return next === sha(149) ? "no" : "yes"; }, github: {
+    mergeDetails: async () => ({ time }),
+    runs: async () => [run, { ...run, id: 99, started: at + 20 }],
+    successes: async () => runs,
+  } }, [merges[0]!]);
+  expect(seen?.checks.get(sha(1))?.settled).toBeTrue();
+  expect(asked).toEqual([sha(149), sha(148)]);
+});
+
 test("each release has its own time, and the earliest one is the next look", async () => {
   using folder = hubFolder();
   const hub = folder.open(), [stuck, fresh, manual] = merges, start = at + 50 * HOUR;

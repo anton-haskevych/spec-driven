@@ -142,7 +142,8 @@ async function observe(ports: Observer, merge: PhaseMerge, before?: Check, polic
   }
 }
 
-// Undefined: nobody knows whether a later run brought it after all.
+// The newest run that has the merge makes up for each failure that an older one could, so nobody asks Git about those. Undefined:
+// nobody knows whether a later run brought it after all.
 async function recoveries({ github, contains }: Observer, sha: string, runs: WorkflowRun[]): Promise<WorkflowRun[] | undefined> {
   const later: WorkflowRun[] = [];
   const failures = runs.filter(run => run.result === "failure" || run.result === "cancelled");
@@ -150,10 +151,12 @@ async function recoveries({ github, contains }: Observer, sha: string, runs: Wor
     const since = Math.min(...failures.filter(run => run.workflow === workflow).map(run => run.started));
     const successes = await github.successes(workflow, since);
     if (!successes) return undefined;
-    for (const run of successes) {
+    for (const run of successes.toSorted((a, b) => b.started - a.started)) {
       const contained = contains(sha, run.sha);
       if (contained === "unknown") return undefined;
-      if (contained === "yes") later.push({ ...run, containsMergeOnDefault: true });
+      if (contained === "no") continue;
+      later.push({ ...run, containsMergeOnDefault: true });
+      break;
     }
   }
   return later;
