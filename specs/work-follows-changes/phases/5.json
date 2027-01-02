@@ -70,7 +70,21 @@
     {
       "id": "6.4",
       "text": "Commands and the settle keep Git's answers in one place, and the memo of PR #224 is part of it",
-      "done": false
+      "done": true,
+      "evidence": "c50a9ec98cf46fd312d8302ee5258b0726f50fa2 on origin/feat/work-follows-changes-pr-c",
+      "doneAt": "2027-01-02T05:29:12.608Z",
+      "doneBy": "519f5177-feab-4fbb-bb9c-042be2159f62",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "519f5177-feab-4fbb-bb9c-042be2159f62"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-c"
     }
   ],
   "why": {
