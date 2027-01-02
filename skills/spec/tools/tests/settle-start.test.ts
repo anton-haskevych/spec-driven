@@ -11,7 +11,7 @@ const FINISHED: SettleEnding = { end: "finished", again: DAILY };
 // starts with `runs`, so it decides whether that one ever comes up.
 function computer() {
   const folder = hubFolder(), origin = fakeOrigin();
-  const at = { now: 1_000_000, started: 0, main: "a".repeat(40), gitDown: false, start: () => {}, ends: async (): Promise<SettleEnding> => FINISHED };
+  const at = { now: 1_800_000_000_000, started: 0, main: "a".repeat(40), gitDown: false, start: () => {}, ends: async (): Promise<SettleEnding> => FINISHED };
   const session = () => {
     const ports = originPorts(origin, () => at.now);
     return upkeepOn(folder.open(), "p", {

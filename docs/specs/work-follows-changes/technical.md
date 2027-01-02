@@ -134,7 +134,7 @@ Nothing runs while no session, page or crew is there. That is the case today too
 
 ## Who starts it
 
-Built in phase 2. One transaction finds that something moved, that nobody settles, and that nobody started a settle for this read of the PRs, and then notes the read in `started_for` (`mayStartSettle`, `sync/judged-projects.ts`).
+Built in phase 2. One transaction finds that something moved or a time has come, that nobody settles, and that nobody started a settle for this read of the PRs, and then notes the read in `started_for` (`mayStartSettle`, `sync/judged-projects.ts`).
 
 - **Nothing is handed over.** The process takes the lease itself, as before. So a start that fails, a process that never comes up or a starter that dies holds nothing, and the next read starts the next one.
 - Without `started_for` each of 8 readers in turn would start one again after a settle that died, or whose own write moved the board. Two processes of two reads meet at the lease.
