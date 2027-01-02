@@ -32,7 +32,21 @@
     {
       "id": "5.2",
       "text": "A PR that just merged shows as merged before its spec was judged",
-      "done": false
+      "done": true,
+      "evidence": "0fd038ed8cd700c00e5fb5de245d16c2fd8af825 on origin/feat/work-follows-changes-pr-c",
+      "doneAt": "2027-01-02T05:17:18.075Z",
+      "doneBy": "519f5177-feab-4fbb-bb9c-042be2159f62",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "519f5177-feab-4fbb-bb9c-042be2159f62"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-c"
     },
     {
       "id": "5.3",
