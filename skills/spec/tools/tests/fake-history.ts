@@ -1,7 +1,8 @@
 import type { RunResult } from "../core/run";
 
-// Commits that are only their parents, and what Git answers about them. The newest parent comes first.
-export function fakeHistory(parents: Map<string, readonly string[]>) {
+// Commits that are only their parents, and what Git answers about them. The newest parent comes first. `refs` are names of
+// commits.
+export function fakeHistory(parents: Map<string, readonly string[]>, refs = new Map<string, string>()) {
   const reach = (commits: readonly string[]) => {
     const seen = new Set<string>(), left = [...commits];
     for (let next = left.pop(); next !== undefined; next = left.pop()) {
@@ -20,13 +21,20 @@ export function fakeHistory(parents: Map<string, readonly string[]>) {
     }
     return undefined;
   };
+  const isAncestor = (a: string, b: string): RunResult => {
+    const missing = [a, b].find((commit) => !parents.has(commit));
+    if (missing !== undefined) return { code: 128, stdout: "", stderr: `fatal: Not a valid commit name ${missing}` };
+    return { code: reach([b]).has(a) ? 0 : 1, stdout: "", stderr: "" };
+  };
   const said = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
   return {
-    parents,
+    parents, refs, reach,
     // Undefined: it is no question about history.
     answer(argv: readonly string[]): RunResult | undefined {
       if (argv.includes("merge-base")) {
-        const [a, b] = argv.slice(-2) as [string, string], base = mergeBase(a, b);
+        const [a, b] = argv.slice(-2).map((name) => refs.get(name) ?? name) as [string, string];
+        if (argv.includes("--is-ancestor")) return isAncestor(a, b);
+        const base = mergeBase(a, b);
         return base === undefined ? { code: 1, stdout: "", stderr: "" } : said(`${base}\n`);
       }
       if (!argv.includes("rev-list") || !argv.includes("--parents")) return undefined;
