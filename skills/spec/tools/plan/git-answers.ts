@@ -5,14 +5,9 @@ import type { AnswerStore } from "./git-answer-store";
 import { lastsFor, questionKey, type Question } from "./git-answer-rules";
 import { readerOf, storedFor, type Find, type GitAnswers, type Heard, type Hears, type KeptAnswers, type Main, type Unknown } from "./stored-answers";
 
-export interface AskingAnswers extends GitAnswers {
-  // Commits came in, so what was missing may be there.
-  commitsCame(): void;
-}
-
 // What one job heard from Git, in front of what the hub keeps. Each reader is told when something stays unknown.
 export interface AnswerBook {
-  asking(hears?: Hears): AskingAnswers;
+  asking(hears?: Hears): GitAnswers;
   kept(hears?: Hears): KeptAnswers;
 }
 
@@ -45,6 +40,7 @@ export function answerBook(git: Git, main: Main, bring: Bring, store?: AnswerSto
     return lasts !== undefined || !couldLast(question, answer);
   }
   const couldLast = (question: Question, answer: string) => lastsFor(question, answer, { main: main.rev, isWhole: () => true }) !== undefined;
+  // What was missing may be there now.
   const commitsCame = () => { for (const [key, answer] of heard) if ("unknown" in answer) heard.delete(key); };
   const ask: Find = (question, comesFrom) => {
     const before = known(question, ask);
@@ -60,7 +56,7 @@ export function answerBook(git: Git, main: Main, bring: Bring, store?: AnswerSto
     || couldLast(question, before.answer);
 
   return {
-    asking: (hears) => ({ ...readerOf(ask, main.name, hears), commitsCame() { commits.forget(); commitsCame(); } }),
+    asking: (hears) => readerOf(ask, main.name, hears),
     kept: (hears) => ({ ...readerOf(keptOnly, main.name, hears), neverAsks: true }),
   };
 }
@@ -79,7 +75,6 @@ function commitsHere(git: Git, main: string, bring: Bring) {
     return { unknown: "missing" };
   }
   return {
-    forget: () => missing.clear(),
     // Asking again only helps when what was missing is the tip itself. A commit that a tip here doesn't name isn't in it.
     ask(question: Question, comesFrom: string | undefined, came: () => void): Said {
       const first = said(question), tip = question.asks === "in commit" ? question.against : main;

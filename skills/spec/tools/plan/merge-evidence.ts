@@ -1,9 +1,12 @@
 import { contains } from "../core/contains-commit";
 import type { Git } from "../core/git";
+import { originTip } from "../core/local-commits";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
+import { answersHere } from "./answers-here";
 import type { Contained, HeadEvidence, MergeEvidence } from "./delivery-history";
 import { answerBook, type Bring } from "./git-answers";
+import type { IsAncestor } from "./pr-sync";
 import { isNoCode, type GitAnswers, type KeptAnswers } from "./stored-answers";
 
 // What Git knows about merges, in the words of the rules of proof.
@@ -15,23 +18,48 @@ export interface KeptEvidence extends MergeEvidence {
 
 export const keptEvidence = (answers: KeptAnswers): KeptEvidence => ({ ...evidenceFrom(answers), neverAsks: true });
 
+// Of commits that are here. Nothing is fetched, and main isn't asked about.
+function commitAnswers(git: Git): Pick<GitAnswers, "isIn"> {
+  return answerBook(git, { name: "", rev: "" }, () => "not needed", answersHere(git)).asking();
+}
+
 export function localHeads(git: Git): HeadEvidence {
-  return { inHead: (sha, { head }) => {
-    const isThere = contains(git, head, sha);
-    return isThere === "unknown" ? isThere : isThere ? "yes" : "no";
-  } };
+  const answers = commitAnswers(git);
+  return { inHead: (sha, { head }) => answers.isIn(sha, head) };
+}
+
+export function gitAncestry(git: Git): IsAncestor {
+  const answers = commitAnswers(git);
+  return (sha, of) => answers.isIn(sha, of) === "yes";
+}
+
+// What a PR shipped is in this clone and Git can read it, brought if need be. Another clone can have answered about it, so no
+// kept answer says that.
+export function hasShipped(git: Git, { number, head }: { number: number; head: string }): boolean {
+  const isHere = () => contains(git, head, head) === true;
+  return isHere() || (broughtOnce(git)(headOf(number)) === "came" && isHere());
 }
 
 // `fetched`: the caller has just brought the default branch up to date.
 export function gitMergeEvidence(git: Git, branch: string, fetched = false): MergeEvidence {
-  const bring = broughtOnce(git, fetched ? [branch] : []);
-  const answers = answerBook(git, { name: branch, rev: `refs/remotes/origin/${branch}` }, bring).asking();
-  return { ...evidenceFrom(answers), onDefault(sha) {
-    const known = answers.isOnMain(sha);
-    if (known === "yes" || bring(branch) !== "came") return known;
-    answers.commitsCame();
-    return answers.isOnMain(sha);
-  } };
+  const bring = broughtOnce(git, fetched ? [branch] : []), store = answersHere(git);
+  // Answers belong to one tip of main. So main is brought here, and then they start over with the new one.
+  const bringPr: Bring = (ref, isNeeded) => ref === branch ? "not needed" : bring(ref, isNeeded);
+  const aboutMainNow = () => {
+    const tip = originTip(git, branch);
+    return answerBook(git, { name: branch, rev: tip.ok && tip.value ? tip.value : `refs/remotes/origin/${branch}` }, bringPr, store).asking();
+  };
+  let answers = aboutMainNow();
+  return {
+    onDefault(sha) {
+      const known = answers.isOnMain(sha);
+      if (known === "yes" || bring(branch) !== "came") return known;
+      answers = aboutMainNow();
+      return answers.isOnMain(sha);
+    },
+    inHead: (sha, pr) => evidenceFrom(answers).inHead(sha, pr),
+    addsNoCode: (sha, pr) => evidenceFrom(answers).addsNoCode(sha, pr),
+  };
 }
 
 // Each ref is tried once. One that didn't come counts as failed from then on.
@@ -48,10 +76,12 @@ export function broughtOnce(git: Git, here: readonly string[] = []): Bring {
 }
 
 // A squash merge leaves the PR's own commits on no branch; GitHub keeps them under refs/pull.
+const headOf = (number: number) => `refs/pull/${number}/head`;
+
 export function evidenceFrom(answers: GitAnswers): MergeEvidence {
   return {
     onDefault: answers.isOnMain,
-    inHead: (sha, { number, head }) => answers.isIn(sha, head, `refs/pull/${number}/head`),
+    inHead: (sha, { number, head }) => answers.isIn(sha, head, headOf(number)),
     addsNoCode(sha, { head }): Contained {
       const hasPr = answers.isIn(head, sha);
       if (hasPr !== "yes") return hasPr;

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { gitAt, type Git } from "../core/git";
-import { systemRunner } from "../core/run";
+import { systemRunner, type Runner } from "../core/run";
 import { answersInHub, type AnswerStore } from "../plan/git-answer-store";
 import { answerBook } from "../plan/git-answers";
+import { gitMergeEvidence, hasShipped } from "../plan/merge-evidence";
 import { evidenceBySpec } from "../plan/spec-evidence";
 import { fakeHistory } from "./fake-history";
 import { hubFolder } from "./hub-fixture";
@@ -14,12 +15,12 @@ const HISTORY: [string, string[]][] = [[root, []], [work, [root]], [head, [work]
 // A clone of these commits. Each Git it starts is noted.
 function clone(commits = HISTORY, onFetch: (parents: Map<string, readonly string[]>) => void = () => {}) {
   const history = fakeHistory(new Map(commits)), asked: string[] = [];
-  const git = gitAt("/repo", { run(argv) {
+  const runner: Runner = { run(argv) {
     asked.push(argv.find((word) => ["merge-base", "fetch", "log", "diff", "cat-file", "rev-parse"].includes(word))!);
     if (argv.includes("fetch")) onFetch(history.parents);
     return history.answer(argv) ?? { code: 0, stdout: "", stderr: "" };
-  } });
-  return { git, asked, history };
+  } };
+  return { git: gitAt("/repo", runner), runner, asked, history };
 }
 const main = (tip: string) => ({ name: "main", rev: tip });
 const never = () => "not needed" as const;
@@ -98,4 +99,39 @@ test("a hub that can't save loses no answer of this job", () => {
 
 test("a command that somebody kills never says no", () => {
   expect(systemRunner.run(["sh", "-c", "kill -9 $$"]).code).toBe(137);
+});
+
+test("the next command asks nothing about a merge, and a merge that comes with the fetch is on main", () => {
+  using folder = hubFolder();
+  const before = process.env.SPEC_HUB;
+  process.env.SPEC_HUB = folder.root;
+  try {
+    const command = () => {
+      const here = clone(), tips = { main: merge };
+      const git = gitAt("/repo", { run(argv) {
+        if (argv.includes("get-url")) return { code: 0, stdout: "https://example.test/o/r.git\n", stderr: "" };
+        if (argv.includes("--git-common-dir")) return { code: 0, stdout: "/repo/.git\n", stderr: "" };
+        if (argv.includes("refs/remotes/origin/main^{commit}")) return { code: 0, stdout: `${tips.main}\n`, stderr: "" };
+        if (argv.includes("fetch")) tips.main = later;
+        return here.runner.run(argv);
+      } });
+      return { evidence: gitMergeEvidence(git, "main"), asked: here.asked };
+    };
+    const ask = ({ evidence }: ReturnType<typeof command>) => [evidence.inHead(work, { number: 7, head }), evidence.inHead(merge, { number: 7, head }), evidence.onDefault(merge)];
+    const first = command(), next = command();
+    expect(ask(first)).toEqual(["yes", "no", "yes"]);
+    expect(first.asked).toContain("merge-base");
+    expect(ask(next)).toEqual(["yes", "no", "yes"]);
+    expect(next.asked).toEqual([]);
+    expect(next.evidence.onDefault(later)).toBe("yes");
+  } finally {
+    if (before === undefined) delete process.env.SPEC_HUB; else process.env.SPEC_HUB = before;
+  }
+});
+
+test("another clone's answer doesn't stand for a PR's commits that have to be here", () => {
+  const lacking = clone(HISTORY.filter(([sha]) => sha !== head), (parents) => parents.set(head, [work]));
+  expect(hasShipped(lacking.git, { number: 7, head })).toBe(true);
+  expect(lacking.history.parents.has(head)).toBe(true);
+  expect(hasShipped(clone(HISTORY.filter(([sha]) => sha !== head)).git, { number: 7, head })).toBe(false);
 });
