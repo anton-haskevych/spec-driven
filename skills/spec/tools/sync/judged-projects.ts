@@ -58,11 +58,24 @@ function isDue(db: Database, project: string, at: number): boolean {
   return judged.againAt === null || judged.againAt <= at || judged.stamp !== seenIn(db, project).stamp;
 }
 
+// What a settle found out about merges, for whoever reads Git's answers and asks nothing.
+export interface LookedAt {
+  // Nothing moved since, and Git answered.
+  isCurrent: boolean;
+  unanswerable: ReadonlySet<string>;
+}
+
+export function lookedAt(db: Database, project: string): LookedAt {
+  const row = db.query<{ stamp: string | null; unanswerable: string | null }, [string, number]>("SELECT stamp, unanswerable FROM judged_projects WHERE project = ? AND rules = ?").get(project, SETTLE_RULES);
+  if (!row?.unanswerable) return { isCurrent: false, unanswerable: new Set() };
+  return { isCurrent: row.stamp === seenIn(db, project).stamp, unanswerable: new Set(JSON.parse(row.unanswerable) as string[]) };
+}
+
 // `seen` is from before the settle looked. What changed since then, also by its own write, starts one more. A claim can come and
 // go meanwhile, and then only the settle knows that it passed the spec over.
-export function noteJudged(db: Database, project: string, at: number, { stamp, blocked }: Seen, { again, passedOver }: SettleEnding): void {
+export function noteJudged(db: Database, project: string, at: number, { stamp, blocked }: Seen, { again, passedOver, unanswerable }: SettleEnding): void {
   const isMissed = [...passedOver ?? []].some((spec) => !blocked.has(spec));
-  db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at) VALUES (?1, ?2, ?3, ?4, ?5)
-    ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5`,
-  [project, SETTLE_RULES, at, stamp, isMissed ? at + 1 : at + Math.max(again, 1)]);
+  db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at, unanswerable) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+    ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5, unanswerable = ?6`,
+  [project, SETTLE_RULES, at, stamp, isMissed ? at + 1 : at + Math.max(again, 1), unanswerable ? JSON.stringify([...unanswerable]) : null]);
 }

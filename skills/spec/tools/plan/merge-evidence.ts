@@ -3,7 +3,8 @@ import type { Git } from "../core/git";
 import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import type { Contained, HeadEvidence, MergeEvidence } from "./delivery-history";
-import { answerBook, isNoCode, type Bring, type GitAnswers, type KeptAnswers } from "./git-answers";
+import { answerBook, type Bring } from "./git-answers";
+import { isNoCode, type GitAnswers, type KeptAnswers } from "./stored-answers";
 
 // What Git knows about merges, in the words of the rules of proof.
 

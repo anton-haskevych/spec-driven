@@ -26,7 +26,9 @@ export function answersInHub(hub: Hub, project: string): AnswerStore {
     },
     keep(question, { answer, main }) {
       change(hub, (db) => {
-        db.run(`INSERT INTO git_answers (project, question, about, against, answer, main_tip) VALUES (?, ?, ?, ?, ?, ?)
+        // A clone that is behind, or ahead right after its own push, leaves what the others know about the main of the hub.
+        db.run(`INSERT INTO git_answers (project, question, about, against, answer, main_tip) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+          WHERE ?6 IS NULL OR ?6 = coalesce((SELECT main_tip FROM synced WHERE project = ?1), ?6)
           ON CONFLICT (project, question, about, against) DO UPDATE SET answer = excluded.answer, main_tip = excluded.main_tip`, [...keyOf(project, question), answer, main ?? null]);
         return { ok: true, value: undefined, events: "bookkeeping" };
       });

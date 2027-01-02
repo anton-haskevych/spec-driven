@@ -10,12 +10,14 @@ import { gitRecordPort } from "../record/ref";
 import { catchUp, sharedRecord, type SharedRecord } from "../record/shared-record";
 import { fromHub, projectHere } from "../workspaces/clone-hub";
 import { cloudPushes } from "./cloud-tips";
+import { lookedAt, type LookedAt } from "./judged-projects";
 import { heldBy, type HeldBack } from "./main-folder";
 import { storedMain, storedTips } from "./tips";
 
 // What the remote last said, as every session of this computer shares it. Read in one look: an old plan beside newer
 // claims would show a finished phase as open and free.
 export interface Shared {
+  project: string;
   // When its oldest part was read.
   readAt: number;
   // Why the last try to read it failed.
@@ -30,6 +32,7 @@ export interface Shared {
   // Why this clone's main folder stays behind.
   mainFolder?: HeldBack;
   pulls: SharedPulls;
+  lookedAt: LookedAt;
 }
 
 // GitHub answers for itself: it can be down while everything else is current.
@@ -55,7 +58,7 @@ export function readShared(git: Git): Shared | undefined {
       const readAt = Math.min(record?.readAt ?? 0, times?.claims ?? 0, times?.main ?? 0);
       if (!record || !main.ok || !lists.ok || !readAt) return undefined;
       const pulls = { readAt: times?.prs ?? 0, lists: lists.value, ...(times?.problem && { problem: times.problem }) };
-      return { readAt, record, pulls, cloudProviders: cloudProviders(db, project), claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], cloudPushes: pushes.ok ? pushes.value : new Map(), ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
+      return { project, readAt, record, pulls, lookedAt: lookedAt(db, project), cloudProviders: cloudProviders(db, project), claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], cloudPushes: pushes.ok ? pushes.value : new Map(), ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
     });
     return found.ok ? found.value : undefined;
   });

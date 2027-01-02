@@ -12,6 +12,8 @@ export type Question =
   // What a commit brings that neither `against` nor main has.
   | { asks: "paths added"; about: string; against: string };
 
+export const questionKey = (question: Question) => JSON.stringify([question.asks, question.about, question.asks === "paths changed" ? "" : question.against]);
+
 interface Asked {
   // Main as Git was asked about it.
   main: string;

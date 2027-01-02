@@ -9,6 +9,8 @@ export interface SettleEnding {
   again: number;
   // Specs that somebody worked on while this settle wrote, so nothing was released or finished for them.
   passedOver?: ReadonlySet<string>;
+  // What this clone could not say about merges, by questionKey. Absent: not all was asked, or Git failed.
+  unanswerable?: ReadonlySet<string>;
 }
 
 export const NEXT_READ = 0;

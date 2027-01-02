@@ -203,7 +203,7 @@ test("named session reads resolve published settings before selecting peer phase
     } });
     const readAt = now.getTime();
     const view = viewOf(joinedDocs("beta", [phaseDoc({ needs: ["alpha#1"] })]));
-    const shared = { readAt, record: { view, readAt, unsent: [] }, tips: [], cloudPushes: new Map(),
+    const shared = { project: "p", lookedAt: { isCurrent: false, unanswerable: new Set<string>() }, readAt, record: { view, readAt, unsent: [] }, tips: [], cloudPushes: new Map(),
       claims: { ok: true as const, value: [] }, pulls: { readAt, lists: { open: [], recent: [] } } };
     const result = loadMainline(git, "main", { now, from: "hub", timeoutMs: 1000, shared, names: ["alpha"] });
     if (!result.ok) throw Error(result.reason);

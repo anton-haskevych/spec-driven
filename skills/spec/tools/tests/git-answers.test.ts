@@ -54,6 +54,15 @@ test("when main moves on, a yes goes along with one question for all, and a no i
   expect(at(head).book.asking().isOnMain(merge)).toBe("no");
 });
 
+test("a clone that is behind leaves what the hub knows about its own main", () => {
+  using folder = hubFolder();
+  const hub = folder.open(), store = answersInHub(hub, "p");
+  folder.raw((db) => db.run("INSERT INTO synced (project, main_name, main_tip) VALUES ('p', 'main', ?)", [later]));
+  const ask = (tip: string) => answerBook(clone().git, main(tip), never, store).asking().isOnMain(later);
+  expect([ask(later), ask(merge)]).toEqual(["yes", "no"]);
+  expect(answerBook(clone().git, main(later), never, store).kept().isOnMain(later)).toBe("yes");
+});
+
 test("a clone without the PR's head brings it, also when another clone answered about it", () => {
   using folder = hubFolder();
   const store = answersInHub(folder.open(), "p"), pr = { number: 7, head };

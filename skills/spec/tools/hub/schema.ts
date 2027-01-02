@@ -4,7 +4,7 @@ import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 // Of two branches the one that merges second takes a number above both, or a hub that the first one opened never gets its columns.
-export const SCHEMA = 35;
+export const SCHEMA = 36;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = DOCUMENT_WRITER;
 export const COVERAGE_WRITER = 7;
@@ -87,8 +87,9 @@ const TABLES: Record<TableName, Table> = {
       tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, release_problem TEXT, docs_tip TEXT, docs_layout INTEGER, left_at INTEGER`,
   },
   // What the last settle of a project saw, per number of its rules, saved by sync/judged-projects.ts. `started_for` is the read
-  // of the PRs somebody started one for, and a read from `again_at` on starts one though nothing moved.
-  judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, PRIMARY KEY (project, rules)" },
+  // of the PRs somebody started one for, and a read from `again_at` on starts one though nothing moved. `unanswerable` are the
+  // questions about merges that its clone could not answer, as JSON. Without it not everything was asked.
+  judged_projects: { comesBackFrom: "a new hub", columns: "project TEXT, rules INTEGER, started_for INTEGER NOT NULL, stamp TEXT, again_at INTEGER, unanswerable TEXT, PRIMARY KEY (project, rules)" },
   // What Git said about commits, saved by plan/git-answer-store.ts. Every clone and version reads it. With `main_tip` it is about that main.
   git_answers: { comesBackFrom: "a new hub", columns: "project TEXT, question TEXT, about TEXT, against TEXT, answer TEXT NOT NULL, main_tip TEXT, PRIMARY KEY (project, question, about, against)" },
   // Only what the remote confirmed.

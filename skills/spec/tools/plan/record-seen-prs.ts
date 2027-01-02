@@ -8,7 +8,7 @@ import type { RecordPlan } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 import { mergeProofPlan } from "./merge-proof";
 import { prSyncPlan, readSpecPrDocs } from "./pr-sync";
-import type { Doubt } from "./git-answers";
+import type { Doubt } from "./stored-answers";
 import type { SpecEvidence } from "./spec-evidence";
 import { writeSpecs, type Unwritten } from "./write-specs";
 import { planSourceOf, type PlanSource } from "./read-plans";

@@ -4,6 +4,7 @@ import { mainDocuments } from "../mainline/main-documents";
 import { answersInHub } from "../plan/git-answer-store";
 import { recordSeenPrs } from "../plan/record-seen-prs";
 import { evidenceBySpec, type SpecEvidence } from "../plan/spec-evidence";
+import type { Doubt } from "../plan/stored-answers";
 import type { Unwritten } from "../plan/write-specs";
 import { publishedSettings } from "../playbook/settings";
 import { toPrRows } from "../pr/checks/rollup";
@@ -42,12 +43,15 @@ export async function settle(ports: BoardSettlePorts, at: number): Promise<Settl
   const evidence = evidenceBySpec(git, main.value, answersInHub(hub, project));
   const unrecorded = await recordSeenPrs(record, board.value, toPrRows(lists.value.open, lists.value.recent), main.value.name, evidence);
   const released = await settleReleases(ports, main.value, at, evidence);
-  return endingOf(unrecorded, released, evidence.doubts);
+  const isAllRead = ![...evidence.doubts.values()].some(isUnread);
+  return { ...endingOf(unrecorded, released, evidence.doubts), ...(isAllRead && { unanswerable: evidence.unanswerable }) };
 }
+
+const isUnread = (whys: ReadonlySet<Doubt>) => whys.has("failed") || whys.has("not asked");
 
 // What nobody could find out is no "no", so it is a failure and is looked at again.
 function endingOf(unrecorded: Unwritten, released: SettleEnding, doubts: SpecEvidence["doubts"]): SettleEnding {
-  const unread = [...doubts].flatMap(([spec, whys]): [string, string][] => whys.has("failed") || whys.has("not asked") ? [[spec, WHY_UNSURE]] : []);
+  const unread = [...doubts].flatMap(([spec, whys]): [string, string][] => isUnread(whys) ? [[spec, WHY_UNSURE]] : []);
   const unsure = { ...Object.fromEntries([...unread, ...unrecorded.specs]), ...released.unsure };
   const again = doubts.size ? Math.min(released.again, HOURLY) : released.again;
   const why = unrecorded.why ?? [...unrecorded.specs.values()][0] ?? (released.end === "failed" ? released.why : Object.values(unsure)[0]);

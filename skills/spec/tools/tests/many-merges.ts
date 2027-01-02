@@ -6,19 +6,27 @@ import { bookkeeping } from "../hub/change";
 import { newestEvent } from "../hub/events";
 import { FILES_LAYOUT } from "../mainline/committed-files";
 import { pullAnswer } from "../pr/pull-answers";
-import { storePulls } from "../pr/seen-pulls";
+import { storedLists, storePulls } from "../pr/seen-pulls";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { serializeDoc } from "../record/document";
 import { storeWrite } from "../record/confirm-write";
 import { settle as settleBoard } from "../sync/settle";
 import type { SettleEnding } from "../sync/settle-ending";
 import { upkeepOn } from "../sync/keep-current";
+import { lookedAt } from "../sync/judged-projects";
+import { storedMain } from "../sync/tips";
+import { seenMerges } from "../board/seen-merges";
+import { read } from "../hub/open";
+import { planSourceOf } from "../plan/read-plans";
+import { toPrRows } from "../pr/checks/rollup";
+import { confirmedRecord } from "../record/confirmed";
 import { settlePorts } from "../sync/settle-ports";
 import { countedRecord, madeUpGit, madeUpGitHub } from "./counted-answers";
 import { fakeOrigin, originPorts } from "./fake-origin";
 import { docOf, fakeRecord, historyOf, seedRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
 import { listedPr, MANUAL, MERGED_AT, mergedWork, type Work } from "./merged-work";
+import { specNode } from "./factories";
 import { PROJECT, projectInHub, saw, seedProject } from "./project-in-hub";
 
 const READ_MS = 30_000;
@@ -90,6 +98,14 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
 
   return {
     settle, round,
+    // The specs whose merge a board calls owed, with what the hub has now.
+    boardOwes() {
+      const plans = planSourceOf({ kind: "read", view: valueOf(confirmedRecord(hub, PROJECT)), live: true }), { open, recent } = valueOf(storedLists(hub, PROJECT));
+      const specs = works.map(({ spec }) => ({ name: spec, dir: `docs/specs/${spec}` }));
+      const states = new Map(specs.map((spec) => [spec.name, plans.state(spec)])), nodes = new Map(specs.map((spec) => [spec.name, specNode({ spec, phases: plans.marks(spec.name) ?? [] })]));
+      const main = valueOf(storedMain(hub, PROJECT))!, shared = { project: PROJECT, main, lookedAt: valueOf(read(hub, (db) => lookedAt(db, PROJECT))) };
+      return seenMerges({ states, nodes, plans, rows: toPrRows(open, recent), defaultBranch: main.name }, shared).merged.map(({ spec }) => spec.replace(/-\d+$/, "")).sort();
+    },
     // How long until a round starts the next one, when nothing happens meanwhile.
     async untilDue(limit: number) {
       for (let waited = READ_MS; waited <= limit; waited += READ_MS) if (await round()) return waited;

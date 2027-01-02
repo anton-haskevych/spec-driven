@@ -1,34 +1,13 @@
 import type { Git } from "../core/git";
 import { hasCommit } from "../core/local-commits";
 import type { RunResult } from "../core/run";
-import { isSpecDocPath } from "../core/spec-folders";
-import type { Contained } from "./delivery-history";
 import type { AnswerStore } from "./git-answer-store";
-import { lastsFor, outlivesMain, pathsOf, type Question } from "./git-answer-rules";
-
-// Why nobody knows. "missing": this clone lacks a commit. "failed": Git gave no answer. "not asked": whoever wants to know may
-// not ask, and nobody did before.
-export type Unknown = "missing" | "failed" | "not asked";
-// "cut clone": there is an answer, and a clone with all of the history could give another one.
-export type Doubt = Unknown | "cut clone";
-export type Hears = (why: Doubt) => void;
-
-export interface GitAnswers {
-  // `comesFrom`: the ref of origin that has `tip`, for a clone that lacks it.
-  isIn(sha: string, tip: string, comesFrom?: string): Contained;
-  isOnMain(sha: string): Contained;
-  addedPaths(sha: string, head: string): readonly string[] | "unknown";
-  changedPaths(sha: string): readonly string[] | "unknown";
-}
+import { lastsFor, questionKey, type Question } from "./git-answer-rules";
+import { readerOf, storedFor, type Find, type GitAnswers, type Heard, type Hears, type KeptAnswers, type Main, type Unknown } from "./stored-answers";
 
 export interface AskingAnswers extends GitAnswers {
   // Commits came in, so what was missing may be there.
   commitsCame(): void;
-}
-
-// For whatever may run again and again: it starts no process.
-export interface KeptAnswers extends GitAnswers {
-  readonly neverAsks: true;
 }
 
 // What one job heard from Git, in front of what the hub keeps. Each reader is told when something stays unknown.
@@ -37,25 +16,23 @@ export interface AnswerBook {
   kept(hears?: Hears): KeptAnswers;
 }
 
-export const isNoCode = (paths: readonly string[]) => paths.every(isSpecDocPath);
-
 // Brings a ref from origin. "came": just now. "not needed": nobody has to look again.
 export type Bring = (ref: string, isNeeded?: () => boolean) => "came" | "not needed" | "failed";
 
-type Heard = { answer: string; isFromCutClone?: true } | { unknown: Unknown };
-type Find = (question: Question, comesFrom?: string) => Heard;
 type Said = { answer: string } | { unknown: Exclude<Unknown, "not asked"> };
 
 // `rev` is main as Git is asked about it. Only answers about a full commit can be kept.
-export function answerBook(git: Git, main: { name: string; rev: string }, bring: Bring, store?: AnswerStore): AnswerBook {
-  const heard = new Map<string, Heard>(), keyOf = (question: Question) => JSON.stringify(question);
+export function answerBook(git: Git, main: Main, bring: Bring, store?: AnswerStore): AnswerBook {
+  const heard = new Map<string, Heard>();
   const commits = commitsHere(git, main.rev, bring), isWhole = wholeSince(git);
 
   function known(question: Question, find: Find): Heard | undefined {
-    const key = keyOf(question), now = heard.get(key);
+    const key = questionKey(question), now = heard.get(key);
     if (now) return now;
-    const answer = store && storedFor(store, question, main.rev, find);
-    if (answer === undefined) return undefined;
+    const stored = store && storedFor(store, question, main.rev, find);
+    if (!stored) return undefined;
+    const { answer } = stored;
+    if (stored.isOfOlderMain) store.keep(question, { answer, main: main.rev });
     heard.set(key, { answer });
     return { answer };
   }
@@ -75,7 +52,7 @@ export function answerBook(git: Git, main: { name: string; rev: string }, bring:
     if (store && question.asks !== "paths changed") isWhole.before();
     const said = commits.ask(question, comesFrom, commitsCame);
     const now: Heard = store && "answer" in said && !keep(question, said.answer) ? { ...said, isFromCutClone: true } : said;
-    heard.set(keyOf(question), now);
+    heard.set(questionKey(question), now);
     return now;
   };
   // Main as a name can move while this runs, and what it has it keeps.
@@ -86,17 +63,6 @@ export function answerBook(git: Git, main: { name: string; rev: string }, bring:
     asking: (hears) => ({ ...readerOf(ask, main.name, hears), commitsCame() { commits.forget(); commitsCame(); } }),
     kept: (hears) => ({ ...readerOf(keptOnly, main.name, hears), neverAsks: true }),
   };
-}
-
-// An answer about an older main moves on to this one when that has everything of the old one. Otherwise main was rewritten.
-function storedFor(store: AnswerStore, question: Question, main: string, find: Find): string | undefined {
-  const row = store.find(question);
-  if (!row || row.main === undefined || row.main === main) return row?.answer;
-  if (!outlivesMain(question, row.answer, isNoCode)) return undefined;
-  const link = find({ asks: "in commit", about: row.main, against: main });
-  if (!("answer" in link) || link.answer !== "yes") return undefined;
-  store.keep(question, { answer: row.answer, main });
-  return row.answer;
 }
 
 // Asks Git, and knows which commits this clone lacks: each leaves every question about it open.
@@ -124,32 +90,6 @@ function commitsHere(git: Git, main: string, bring: Bring) {
       came();
       return said(question);
     },
-  };
-}
-
-function readerOf(find: Find, main: string, hears: Hears = () => {}): GitAnswers {
-  const answerTo = (question: Question, comesFrom?: string): string | undefined => {
-    const found = find(question, comesFrom);
-    if ("answer" in found) {
-      if (found.isFromCutClone) hears("cut clone");
-      return found.answer;
-    }
-    hears(found.unknown);
-    return undefined;
-  };
-  const yesOrNo = (question: Question, comesFrom?: string): Contained => {
-    const answer = answerTo(question, comesFrom);
-    return answer === undefined ? "unknown" : answer === "yes" ? "yes" : "no";
-  };
-  const paths = (question: Question) => {
-    const answer = answerTo(question);
-    return answer === undefined ? "unknown" : pathsOf(answer);
-  };
-  return {
-    isIn: (about, against, comesFrom) => yesOrNo({ asks: "in commit", about, against }, comesFrom),
-    isOnMain: (about) => yesOrNo({ asks: "on main", about, against: main }, main),
-    addedPaths: (about, against) => paths({ asks: "paths added", about, against }),
-    changedPaths: (about) => paths({ asks: "paths changed", about }),
   };
 }
 

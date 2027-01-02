@@ -71,7 +71,7 @@ export interface BoardInputs {
   prsNote?: string;
   // Spec → its PR documents as GitHub has them now; only specs on layout 2.
   prDocs: ReadonlyMap<string, readonly PrDoc[]>;
-  // Merged PRs that are proven but not written on their phases yet.
+  // Merged PRs that are proven, or that no settle has looked at yet, and not written on their phases.
   owedMerges?: readonly OwedMerge[];
   // Spec → PR numbers its pr-opening.md links, oldest first.
   prLinks: ReadonlyMap<string, readonly number[]>;

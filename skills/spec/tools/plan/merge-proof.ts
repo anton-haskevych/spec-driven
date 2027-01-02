@@ -69,7 +69,7 @@ export interface MergeWorld {
 }
 
 export interface OwedMerge extends MergedPr {
-  // The phases this read could prove.
+  // The phases this read could prove. On a board also those that a settle may still prove (board/seen-merges.ts).
   phases: string[];
 }
 
