@@ -54,7 +54,21 @@
     {
       "id": "8.4",
       "text": "AGENTS.md says who owns the answer and where it is stored",
-      "done": false
+      "done": true,
+      "evidence": "24751c56ffbcd939607b80659b2108166b23fb17 on origin/feat/work-follows-changes-pr-e",
+      "doneAt": "2027-01-02T06:25:18.151Z",
+      "doneBy": "fd003974-58a7-45f7-857f-4bf6146ac173",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "fd003974-58a7-45f7-857f-4bf6146ac173"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-e"
     },
     {
       "id": "8.5",
