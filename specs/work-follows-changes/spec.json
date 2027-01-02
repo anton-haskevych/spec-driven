@@ -23,5 +23,6 @@
     "cutFrom": "031576fd417e4b76248e011c6594fee4ebc848fb",
     "cutAt": "2027-01-02T02:58:29.529Z",
     "shipAlone": []
-  }
+  },
+  "ship": "auto"
 }
