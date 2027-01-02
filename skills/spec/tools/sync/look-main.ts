@@ -10,7 +10,7 @@ import { bringLeftWork } from "./left-work";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { documentsAt } from "../mainline/main-documents";
 import { openUpkeep, type Upkeep } from "./keep-current";
-import { storedMain } from "./tips";
+import { storedMain, storedMainTip } from "./tips";
 import { catchUpOnFolders } from "../board/catch-up";
 import { defaultClaudeHome } from "../sessions/live";
 
@@ -44,5 +44,5 @@ async function look(mainDir: string, { hub, project, refresh }: Upkeep): Promise
   if (!finish || !main || !docs || !docs.ok || runsFromSource()) return;
   const observed = confirmedRecord(hub, project), port = gitRecordPort(git);
   if (observed.ok && port) await publishLive(port, observed.value, new Map(), isoDay(new Date()),
-    () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, () => stillPublished(git, main));
+    () => publishable(hub, project, allowedStatuses(mainDir), docs.value.specs()), finish, { tip: main.tip, heard: () => storedMainTip(hub, project), isPublished: () => stillPublished(git, main) });
 }

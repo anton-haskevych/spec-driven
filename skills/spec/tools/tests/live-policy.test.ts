@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { changedPaths, stillPublished } from "../sync/live-policy";
+import { stillPublished } from "../sync/live-policy";
+import { answerBook } from "../plan/git-answers";
 import { originPorts, fakeOrigin } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { upkeepOn, type UpkeepPorts } from "../sync/keep-current";
@@ -9,10 +10,11 @@ const sha = "a".repeat(40);
 const git = (stdout: string, code = 0) => gitAt("/repo", { run: () => ({ stdout, code, stderr: "" }) });
 
 test("a changed path is a NUL-delimited name, including newlines and both sides of a rename", () => {
-  expect(changedPaths(git("infra/a\nb\0app/b\0"), sha)).toEqual(["infra/a\nb", "app/b"]);
-  expect(changedPaths(git("app/b\0infra/a"), sha)).toBeUndefined();
-  expect(changedPaths(git("app/b\0", 1), sha)).toBeUndefined();
-  expect(changedPaths(git("app/b\0\ufffd\0"), sha)).toBeUndefined();
+  const changedPaths = (from: ReturnType<typeof git>, commit: string) => answerBook(from, { name: "main", rev: sha }, () => false).asking().changedPaths(commit);
+  expect(changedPaths(git("infra/a\nb\0app/b\0"), sha)).toEqual(["app/b", "infra/a\nb"]);
+  expect(changedPaths(git("app/b\0infra/a"), sha)).toBe("unknown");
+  expect(changedPaths(git("app/b\0", 1), sha)).toBe("unknown");
+  expect(changedPaths(git("app/b\0\ufffd\0"), sha)).toBe("unknown");
 });
 
 test("an old published policy cannot authorize the record retry", () => {

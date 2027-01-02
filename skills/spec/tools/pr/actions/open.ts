@@ -23,7 +23,7 @@ import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr, isFiledClosedPr, type PrObserved } from "../../plan/pr-sync";
 import type { DeliveredPhase } from "../../plan/docs/delivery-doc";
 import { deliveryOf, phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
-import { gitMergeEvidence } from "../../plan/merge-proof";
+import { gitMergeEvidence } from "../../plan/merge-evidence";
 import type { JoinedPlan } from "../../plan/state-source";
 import { recordPr, type PrSyncDeps } from "../../plan/pr-sync-send";
 

@@ -1,14 +1,14 @@
 import { fullCommit } from "../core/commit";
-import { uncoveredTasks, type MergeEvidence } from "../plan/delivery-history";
+import { uncoveredTasks } from "../plan/delivery-history";
 import { prGroupOf } from "../plan/docs/pr-doc";
-import { validateRecordDoc } from "../plan/kinds";
 import { awaitsRelease, openPlans } from "../plan/live-candidates";
 import { mergeProofPlan, type MergedPr } from "../plan/merge-proof";
 import { docsAfterMerge, readSpecPrDocs } from "../plan/pr-sync";
-import { failureOf, PLAN_OPS } from "../plan/pr-sync-send";
+import type { JudgedBy } from "../plan/seen-prs";
+import type { SpecEvidence } from "../plan/spec-evidence";
+import { writeSpecs, type Unwritten } from "../plan/write-specs";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
-import { writeRecord } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 
 export function olderMerges(view: RecordView) {
@@ -23,7 +23,10 @@ export function olderMerges(view: RecordView) {
   });
 }
 
-export async function recordOlderMerges(record: RecordPort, evidence: MergeEvidence, merged: MergedPr[]) {
-  const result = await guardedWrite(() => writeRecord(record, mergeProofPlan(merged, evidence), { validate: validateRecordDoc, maxOps: PLAN_OPS }));
-  return result.ok ? failureOf(result.value) : result.reason;
+// Only what can be proven goes to the board. Git is asked before.
+export async function recordOlderMerges(record: RecordPort, view: RecordView, evidence: SpecEvidence, merged: readonly MergedPr[]): Promise<Unwritten> {
+  const proof = (spec: string, by: JudgedBy) => mergeProofPlan(merged.filter((pr) => pr.spec === spec), by.evidence);
+  const provable = [...new Set(merged.map(({ spec }) => spec))].filter((spec) => "ops" in proof(spec, evidence.asking(spec))(view));
+  const result = await guardedWrite(() => writeSpecs(record, provable, (spec) => proof(spec, evidence.kept(spec))));
+  return result.ok ? result.value : { why: result.reason, specs: new Map() };
 }

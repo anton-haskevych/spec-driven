@@ -54,14 +54,20 @@ export interface SeenWorld {
   defaultBranch?: string;
 }
 
+// What Git says for one spec.
+export interface JudgedBy {
+  isAncestor: IsAncestor;
+  evidence: MergeEvidence;
+}
+
 // What GitHub shows and the board doesn't have yet: newer PR documents, and merges a phase can be credited with.
-export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: SeenWorld, isAncestor: IsAncestor, evidence: MergeEvidence): SeenPrDocs & { merged: OwedMerge[] } {
+export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: SeenWorld, judgedBy: (spec: string) => JudgedBy): SeenPrDocs & { merged: OwedMerge[] } {
   const stale: StaleForDoc = (spec, doc, seen) => {
     const joined = plans.joined(spec);
-    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor, defaultBranch);
+    return joined !== undefined && staleForDoc(joined.spec, doc, seen, judgedBy(spec).isAncestor, defaultBranch);
   };
   const { docs, sightings } = seenPrDocs([...states.keys()], plans.prs, rows, stale);
-  const merged = owedMerges({ states, nodes, joined: plans.joined, specPrs: (spec) => plans.specPrs(spec, withReplacedMerges(docs.get(spec), plans.prs(spec))) }, evidence);
+  const merged = owedMerges({ states, nodes, joined: plans.joined, specPrs: (spec) => plans.specPrs(spec, withReplacedMerges(docs.get(spec), plans.prs(spec))) }, (spec) => judgedBy(spec).evidence);
   return { docs, sightings, merged };
 }
 

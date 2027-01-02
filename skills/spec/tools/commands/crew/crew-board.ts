@@ -1,6 +1,6 @@
 import { startFacts, type StartFacts } from "../../crew/start-evidence";
 import { gitAt } from "../../core/git";
-import { localHeads } from "../../plan/merge-proof";
+import { localHeads } from "../../plan/merge-evidence";
 import { pendingDocumentWork } from "../../hub/document-tables";
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";

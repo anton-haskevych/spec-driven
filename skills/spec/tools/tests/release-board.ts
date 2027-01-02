@@ -29,7 +29,7 @@ export class Board {
   readonly evidence: MergeEvidence = {
     onDefault: (commit) => (this.onMain.has(commit) ? "yes" : "no"),
     inHead: (commit, { head }) => (commit === head || this.heads.get(head)?.includes(commit) ? "yes" : this.heads.has(head) ? "no" : "unknown"),
-    addsNoCode: () => false,
+    addsNoCode: () => "no",
   };
 
   constructor(phases: PhaseDoc[]) {
@@ -94,7 +94,7 @@ export class Board {
   readProofs() {
     const plans = planSourceOf({ kind: "read", view: this.view, live: true });
     const folder = { name: SPEC, dir: `/nowhere/${SPEC}` };
-    const owed = owedMerges({ states: new Map([[SPEC, plans.state(folder)]]), nodes: new Map([[SPEC, specNode({ spec: folder, phases: plans.marks(SPEC) ?? [] })]]), joined: plans.joined, specPrs: plans.specPrs }, this.evidence);
+    const owed = owedMerges({ states: new Map([[SPEC, plans.state(folder)]]), nodes: new Map([[SPEC, specNode({ spec: folder, phases: plans.marks(SPEC) ?? [] })]]), joined: plans.joined, specPrs: plans.specPrs }, () => this.evidence);
     if (owed.length) this.apply(mergeProofPlan(owed, this.evidence));
     return owed.map(({ number, phases }) => ({ number, phases }));
   }

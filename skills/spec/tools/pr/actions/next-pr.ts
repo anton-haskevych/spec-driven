@@ -2,7 +2,7 @@ import { contains, provenIn } from "../../core/contains-commit";
 import type { Git } from "../../core/git";
 import { phasesToShip, uncoveredTasks, unprovenShipped, type HeadEvidence } from "../../plan/delivery-history";
 import { taskCommit } from "../../plan/docs/task-evidence";
-import { gitMergeEvidence } from "../../plan/merge-proof";
+import { gitMergeEvidence } from "../../plan/merge-evidence";
 import { NO_PRS, specPrs, type SpecPrs } from "../../plan/spec-prs";
 import type { JoinedPlan } from "../../plan/state-source";
 import type { PrView } from "../checks/types";

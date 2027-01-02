@@ -1,7 +1,9 @@
 import { read, type Hub } from "../hub/open";
+import { watchMain, type HeardMain } from "../mainline/main-moved";
 import { validateRecordDoc } from "../plan/kinds";
 import { livePlan, type Publication, type ReleaseProof } from "../plan/ops/live";
 import { failureOf, PLAN_OPS } from "../plan/pr-sync-send";
+import { withoutRefused, type Unwritten } from "../plan/write-specs";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
@@ -13,12 +15,26 @@ export function publishable(hub: Hub, project: string, allowed: string[], files?
   return blocked.ok ? { allowed, blocked: blocked.value, files } : undefined;
 }
 
+// The main whose settings and documents a release was judged by.
+export interface JudgedMain {
+  tip: string;
+  heard: HeardMain;
+  // Asks origin.
+  isPublished(): boolean;
+}
+
 export async function publishLive(port: RecordPort, observed: RecordView, proofs: ReadonlyMap<string, ReleaseProof>, day: string,
-  current: () => Publication | undefined, only?: string, published?: () => boolean): Promise<string | undefined> {
-  const plan = livePlan(observed, proofs, day, current, only);
+  current: () => Publication | undefined, only?: string, main?: JudgedMain): Promise<Unwritten> {
+  const left = new Map<string, string>();
+  const plan = withoutRefused(livePlan(observed, proofs, day, current, only), left);
   const check = plan(observed);
-  if ("refused" in check) return check.refused;
-  if ("unchanged" in check) return;
-  const result = await guardedWrite(() => writeRecord(port, view => published && !published() ? { refused: "published policy changed" } : plan(view), { snapshot: true, validate: validateRecordDoc, maxOps: PLAN_OPS }));
-  return result.ok ? failureOf(result.value) : result.reason;
+  if ("refused" in check) return { why: check.refused, specs: left };
+  if ("unchanged" in check) return { specs: left };
+  const result = await guardedWrite(() => {
+    // Origin is asked once. What it gets after that counts when this computer heard of it before the write is through.
+    const movedFrom = main && watchMain(main.heard), isCurrent = !main || main.isPublished();
+    return writeRecord(port, (view) => !isCurrent || (main && movedFrom?.(main.tip)) ? { refused: "published policy changed" } : plan(view), { snapshot: true, validate: validateRecordDoc, maxOps: PLAN_OPS });
+  });
+  const why = result.ok ? failureOf(result.value) : result.reason;
+  return { ...(why && { why }), specs: left };
 }

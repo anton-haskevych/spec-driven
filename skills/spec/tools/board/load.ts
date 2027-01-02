@@ -39,7 +39,7 @@ import { stamp } from "./cells";
 import { joinedActivity } from "./joined-activity";
 import { isArchivedPr } from "../plan/pr-sync";
 import { gitAncestry } from "../plan/git-ancestry";
-import { gitMergeEvidence } from "../plan/merge-proof";
+import { gitMergeEvidence } from "../plan/merge-evidence";
 import { unrecordedPrs } from "../plan/seen-prs";
 import { docsOf, type AnySpec } from "../core/spec-docs";
 
@@ -187,7 +187,8 @@ async function projectInputs({ named, projectDir, git, mainline, shared, lists: 
   const workspaces = loadWorkspaceViews(scans, nodes, plans.isJoined);
   const lists = await asked;
   const prs = lists ? prRows(lists, checkRules(settings.checks)) : "local";
-  const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, gitAncestry(git), gitMergeEvidence(git, base.branch, true));
+  const judgedBy = { isAncestor: gitAncestry(git), evidence: gitMergeEvidence(git, base.branch, true) };
+  const { docs: prDocs, merged } = unrecordedPrs({ states, nodes, plans, rows: prs !== "local" && prs.ok ? prs.value : [], defaultBranch: base.branch }, () => judgedBy);
   const files = !named && settings.board.record && plans.record.kind === "none" ? loadBacklog(projectDir) : backlog;
   const evidence = !named && settings.board.record && plans.record.kind === "read" ? fileEvidence(git, plans.record.view, files, projectDir) : undefined;
   const behind = !named && mainBehind(git, shared?.mainFolder, trees, base.branch);

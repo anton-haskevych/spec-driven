@@ -1,4 +1,3 @@
-import type { MergeEvidence } from "../plan/delivery-history";
 import { olderMerges, recordOlderMerges } from "./older-merges";
 import { isoDay } from "../core/schedule";
 import { mergeTimes } from "../pr/seen-pulls";
@@ -8,34 +7,39 @@ import type { Publication, ReleaseProof } from "../plan/ops/live";
 import type { DeploySetting, ParsedSettings } from "../playbook/settings";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
-import { publishLive } from "./publish-live";
+import type { SpecEvidence } from "../plan/spec-evidence";
+import { publishLive, type JudgedMain } from "./publish-live";
 import { observeReleases, releaseChecks, type Check, type Observer } from "./release-observe";
 import { failed, type SettleEnding } from "./settle-ending";
 
-interface LivePorts extends Observer {
+interface LivePorts extends Omit<Observer, "contains"> {
   source: boolean;
-  evidence: MergeEvidence;
+  evidence: SpecEvidence;
   record: RecordPort;
   view: RecordView;
   policy: ParsedSettings;
-  paths(sha: string): string[] | undefined;
-  published?(): boolean;
+  // For a spec, which hears about it when nobody knows.
+  paths(sha: string, spec: string): readonly string[] | undefined;
+  contains(merge: string, descendant: string, spec: string): boolean;
+  main?: JudgedMain;
   current(): Publication | undefined;
 }
 
 type Route = { kind: "automatic" } | { kind: "gate"; gate: string } | { kind: "manual" } | { kind: "held"; reason: string };
 
-function releaseRoute(deploy: DeploySetting | undefined, paths: string[] | undefined): Route {
+function releaseRoute(deploy: DeploySetting | undefined, paths: readonly string[] | undefined): Route {
   if (!paths?.length) return { kind: "held", reason: "changed paths unavailable" };
   if (deploy?.paths.some(pattern => paths.some(path => new Bun.Glob(pattern).match(path))))
     return deploy.gate ? { kind: "gate", gate: deploy.gate } : { kind: "manual" };
   return { kind: "automatic" };
 }
 
-function releasePolicy(merges: PhaseMerge[], { paths, policy }: LivePorts) {
+type SpecMerge = PhaseMerge & { spec: string };
+
+function releasePolicy(merges: SpecMerge[], { paths, policy }: LivePorts) {
   const { deploy } = policy.settings;
-  const changes = new Map<string, string[] | undefined>();
-  for (const { mergedSha } of merges) if (!changes.has(mergedSha)) changes.set(mergedSha, paths(mergedSha));
+  const changes = new Map<string, readonly string[] | undefined>();
+  for (const { mergedSha, spec } of merges) if (!changes.has(mergedSha)) changes.set(mergedSha, paths(mergedSha, spec));
   const route = (sha: string, files: string[] | null): Route => {
     if (!changes.has(sha)) return { kind: "held", reason: "waiting for merge proof" };
     const local = changes.get(sha);
@@ -60,20 +64,19 @@ export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
   const { record, view, policy, current, at } = ports;
   if (ports.source) return { end: "not here", why: "source checkout" };
   if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return { end: "not here", why: "published board settings unavailable" };
-  const merges = releaseCandidates(view).flatMap(row => row.merges);
+  const merges = releaseCandidates(view).flatMap(({ spec, merges }) => merges.map(merge => ({ ...merge, spec })));
   const routing = releasePolicy(merges, ports);
   const older = olderMerges(view);
-  const checks = await observeReleases(ports, [...older, ...merges], routing);
+  const specOf = new Map([...older, ...merges].map(({ mergedSha, spec }) => [mergedSha, spec]));
+  const checks = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, [...older, ...merges], routing);
   const nextRead = isUndecided(ports, { older, merges }, checks, routing.route);
   if (!checks) return { ...failed("another observer or an unavailable release history"), nextRead };
   const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
     const check = checks.get(mergedSha);
     return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha }] : [];
   });
-  if (seen.length) {
-    const problem = await recordOlderMerges(record, ports.evidence, seen);
-    if (problem) return { ...failed(problem), nextRead };
-  }
+  const unproven = await recordOlderMerges(record, view, ports.evidence, seen);
+  if (unproven.why) return { ...failed(unproven.why), nextRead };
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {
@@ -86,8 +89,10 @@ export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
     else if (route.kind === "automatic" && check.settled) proofs.set(sha, { number, head, policy: "automatic" });
     else waiting ??= routing.hold(sha, check.files) ?? check.reason;
   }
-  const unpublished = await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.published);
-  if (unpublished) return { ...failed(unpublished), nextRead };
+  const unpublished = await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.main);
+  if (unpublished.why) return { ...failed(unpublished.why), nextRead };
+  const unsure = Object.fromEntries([...unproven.specs, ...unpublished.specs]);
+  if (Object.keys(unsure).length) return { ...failed(Object.values(unsure)[0]!), unsure, nextRead };
   return waiting ? { end: "waits", why: waiting, nextRead } : { end: "finished", nextRead };
 }
 

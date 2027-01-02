@@ -29,7 +29,7 @@ import { keepFolder } from "./folder-turn";
 import { bringForward, followBase, type OpenFolder, type Stay } from "./freshness";
 import { moveToRestart, type MissingMerge } from "./restart-merged";
 import { contains, provenIn } from "../core/contains-commit";
-import { gitMergeEvidence } from "../plan/merge-proof";
+import { gitMergeEvidence } from "../plan/merge-evidence";
 import { previousDelivery } from "../plan/previous-delivery";
 import { pullsOfBranch } from "../pr/seen-pulls";
 import { pullOf } from "../publish/branch-rules";

@@ -27,6 +27,8 @@ export interface AsyncRunner {
 }
 
 const COMMAND_NOT_FOUND = 127;
+// Somebody ended it with a signal. No command says this itself, so nobody takes it for an answer.
+const KILLED = 137;
 const TIMED_OUT = /^timed out after \d+ ms$/;
 
 // What a runner reports as stderr when it killed a command at its limit.
@@ -61,7 +63,7 @@ export const systemRunner: Runner = {
         timeout: options.timeoutMs,
       });
       const stderr = result.exitedDueToTimeout ? timedOutAfter(options.timeoutMs) : result.stderr.toString();
-      return { code: result.exitedDueToTimeout ? 124 : result.exitCode ?? 1, stdout: result.stdout.toString(), stderr };
+      return { code: result.exitedDueToTimeout ? 124 : result.exitCode ?? KILLED, stdout: result.stdout.toString(), stderr };
     } catch (cause) {
       return failedToRun(cause);
     }

@@ -5,6 +5,7 @@ import { bookkeeping } from "../hub/change";
 import { pullAnswer } from "../pr/pull-answers";
 import { storePulls } from "../pr/seen-pulls";
 import { SETTINGS_FILE } from "../playbook/settings";
+import { serializeDoc } from "../record/document";
 import { storeWrite } from "../record/confirm-write";
 import { settle as settleBoard } from "../sync/settle";
 import { settlePorts } from "../sync/settle-ports";
@@ -17,7 +18,6 @@ import { STUB_ORIGIN } from "./stub-runner";
 
 const SETTINGS = `---\ndocs: main\nboard:\n  record: on\ndeploy:\n  paths: ["${MANUAL}"]\n---\n`;
 const said = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
-const inZ = (paths: readonly string[]) => paths.map((path) => `${path}\0`).join("");
 
 type Counts = Record<string, number>;
 const count = (counts: Counts, what: string) => { counts[what] = (counts[what] ?? 0) + 1; };
@@ -40,6 +40,8 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
   valueOf(storePulls(hub, PROJECT, works.map((work) => pullAnswer(listedPr(work))!), now, lease));
   // As the real port does it after a push.
   record.port.landed = (tip, began) => storeWrite(hub, PROJECT, historyOf(record.port), tip, began);
+
+  const specPath = (kind: Work, file: string) => `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`;
 
   async function settle() {
     // As after a new read of the PRs.
@@ -64,7 +66,21 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
       throw Error("the settle always finds something to do");
     },
     // The document of the first spec of this kind.
-    docOf: (kind: Work, file: string) => docOf(record.port, `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`),
+    docOf: (kind: Work, file: string) => docOf(record.port, specPath(kind, file)),
+    // Somebody else's change lands right before each of the next pushes, so each of them is turned down.
+    othersWrite(changes: readonly { kind: Work; file: string; doc: (now: unknown) => unknown }[][]) {
+      const left = [...changes];
+      const next = () => {
+        const now = left.shift();
+        if (!now) return;
+        if (left.length) record.port.racerBeforeNextPush = next;
+        record.port.landFromAnotherMachine(now.map(({ kind, file, doc }) => ({ path: specPath(kind, file), text: serializeDoc(doc(docOf(record.port, specPath(kind, file)))) })));
+      };
+      record.port.racerBeforeNextPush = next;
+    },
+    // Every Git with this command runs out of time, until told otherwise.
+    gitFails(command: string | undefined) { git.state.fails = command; },
+    workOf: (kind: Work) => works.find(({ spec }) => spec.startsWith(`${kind}-`))!,
     boardIsAway(isAway: boolean) { record.port.offline = isAway; },
     // The commits that were in no clone here turn out to be in their PRs.
     commitsArrive: () => git.arrive(),
@@ -76,19 +92,16 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
 
 function madeUpGit(root: string, works: readonly MergedWork[]) {
   const asked: Counts = {}, files = new Map(works.flatMap((work) => work.files));
-  const history = fakeHistory(new Map<string, readonly string[]>([[ROOT, []], ...works.flatMap(({ parents }) => parents)])), { parents, refs, reach } = history;
+  const history = fakeHistory(new Map<string, readonly string[]>([[ROOT, []], ...works.flatMap(({ parents }) => parents)]), undefined, files), { parents, refs } = history;
   const origin = "refs/remotes/origin/main", main = () => refs.get(origin)!;
   const merges = (these: readonly MergedWork[]) => { for (const { merge } of these) { parents.set(merge, [main()]); refs.set(origin, merge); } };
   refs.set(origin, ROOT);
   merges(works.filter(({ onMain }) => onMain));
   const late = works.filter(({ onMain }) => !onMain);
   for (const { merge } of late) parents.set(merge, [main()]);
-  const ownFiles = (words: readonly string[]) => {
-    const end = words.indexOf("--not"), known = reach(words.slice(end + 1).map((name) => refs.get(name) ?? name));
-    return [...reach([words[end - 1]!])].filter((commit) => !known.has(commit)).flatMap((commit) => files.get(commit) ?? []);
-  };
+  const state: { fails?: string } = {};
   return {
-    asked, main,
+    asked, main, state,
     arrive() { for (const { head, work } of works.filter(({ isMissing }) => isMissing)) { parents.set(work, [ROOT]); parents.set(head, [work]); } },
     moves() { merges(late.splice(0)); return main(); },
     answer(argv: readonly string[]) {
@@ -96,9 +109,11 @@ function madeUpGit(root: string, works: readonly MergedWork[]) {
       // Git's own files answer it, without a process (core/git-process.ts).
       if (words.includes("--git-common-dir")) return said(join(root, ".git"));
       count(asked, command);
-      if (command === "merge-base") return history.answer(argv);
-      if (command === "log") return said(inZ(ownFiles(words)));
-      if (command === "diff") return said(inZ(files.get(words.at(-2)!) ?? []));
+      if (command === state.fails) return { code: 124, stdout: "", stderr: "timed out after 20000 ms" };
+      const known = history.answer(argv);
+      if (known) return known;
+      // A PR's commits come in with it. Nobody has more of these.
+      if (command === "fetch") return said("");
       if (command === "ls-remote" && words.includes("--symref")) return said(`ref: refs/heads/main\tHEAD\n${main()}\tHEAD\n`);
       if (command === "remote") return said(STUB_ORIGIN);
       return words.includes("--show-prefix") ? said("") : undefined;

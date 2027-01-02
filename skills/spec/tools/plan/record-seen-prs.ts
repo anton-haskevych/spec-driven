@@ -1,41 +1,65 @@
-import type { Git } from "../core/git";
 import { readSpecMeta } from "../core/spec-meta";
 import type { SpecState } from "../core/spec-state";
 import { markRequiredChecks, type SpecNode } from "../graph/nodes";
 import type { PrRow } from "../pr/checks/rollup";
-import { recordViewOf } from "../record/read";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
-import { writeRecord } from "../record/write";
+import type { RecordPlan } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
-import { validateRecordDoc } from "./kinds";
-import { gitMergeEvidence, mergeProofPlan } from "./merge-proof";
-import { prSyncPlan } from "./pr-sync";
-import { gitAncestry } from "./git-ancestry";
-import { failureOf, PLAN_OPS } from "./pr-sync-send";
+import { mergeProofPlan } from "./merge-proof";
+import { prSyncPlan, readSpecPrDocs } from "./pr-sync";
+import type { Unknown } from "./git-answers";
+import type { SpecEvidence } from "./spec-evidence";
+import { writeSpecs, type Unwritten } from "./write-specs";
 import { planSourceOf, type PlanSource } from "./read-plans";
-import { unrecordedPrs } from "./seen-prs";
+import { unrecordedPrs, type JudgedBy } from "./seen-prs";
 import { joinedSpecState } from "./state-source";
 
 const SPEC_DOC = /^specs\/([^/]+)\/spec\.json$/;
 
+const OWED = "a merge has to be proven before its document changes", UNREAD = "Git gave no answer";
+
 // Writes what GitHub shows about the board's PRs onto their documents and phases. It compares everything each time, so what
-// a process left undone is done by the next one. Answers with why something couldn't be written.
-export async function recordSeenPrs(git: Git, port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string): Promise<string | undefined> {
+// a process left undone is done by the next one. Git is asked while it compares. The writes run again when the board moves,
+// and take what is known by then.
+export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string, evidence: SpecEvidence): Promise<Unwritten> {
   const plans = planSourceOf({ kind: "read", view: confirmed, live: true });
-  const isAncestor = gitAncestry(git), evidence = gitMergeEvidence(git, defaultBranch, true);
-  const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, isAncestor, evidence);
-  if (!sightings.length && !merged.length) return;
-  const options = { validate: validateRecordDoc, maxOps: PLAN_OPS };
-  const done = await guardedWrite(async () => {
-    // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
-    const prove = async () => merged.length ? failureOf(await writeRecord(port, mergeProofPlan(merged, evidence), options)) : undefined;
-    const unproven = await prove();
-    if (unproven || !sightings.length) return unproven;
-    return failureOf(await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record), defaultBranch), options)) ?? await prove();
+  const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, evidence.asking);
+  const merging = [...new Set(merged.map(({ spec }) => spec))], seen = [...new Set(sightings.map(({ spec }) => spec))];
+  const proof = (spec: string, by: JudgedBy) => mergeProofPlan(merged.filter((pr) => pr.spec === spec), by.evidence);
+  const allProofs = (view: RecordView, spec: string, by: JudgedBy) => mergeProofPlan(mergedPrs(view, spec), by.evidence)(view);
+  const sync = (spec: string, by: JudgedBy) => prSyncPlan(sightings.filter((pr) => pr.spec === spec), by.isAncestor, confirmed, defaultBranch);
+
+  // What the writes will ask, asked now. A finished spec nobody waits for can have a proof that nobody wants.
+  const provable = merging.filter((spec) => "ops" in proof(spec, evidence.asking(spec))(confirmed));
+  const unwanted = new Set<string>();
+  for (const spec of seen) {
+    sync(spec, evidence.asking(spec))(confirmed);
+    if ("ops" in allProofs(confirmed, spec, evidence.asking(spec)) && !merging.includes(spec)) unwanted.add(spec);
+  }
+
+  // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
+  const syncOnceProven = (spec: string): RecordPlan => (view) => {
+    const open = new Set<Unknown>(), by = evidence.kept(spec, (why) => open.add(why));
+    const isOwed = "ops" in allProofs(view, spec, by) && !unwanted.has(spec), planned = sync(spec, by)(view);
+    if (!("ops" in planned)) return planned;
+    return open.has("failed") || open.has("not asked") ? { refused: UNREAD } : isOwed ? { refused: OWED } : planned;
+  };
+  const prove = (specs: readonly string[]) => writeSpecs(port, specs, (spec) => proof(spec, evidence.kept(spec)));
+  const done = await guardedWrite(async (): Promise<Unwritten> => {
+    const first = await prove(provable);
+    if (first.why) return first;
+    const synced = await writeSpecs(port, seen.filter((spec) => !first.specs.has(spec)), syncOnceProven);
+    if (synced.why) return { why: synced.why, specs: new Map([...first.specs, ...synced.specs]) };
+    const left = new Map([...first.specs, ...synced.specs]);
+    const last = await prove(merging.filter((spec) => seen.includes(spec) && !left.has(spec)));
+    return { ...last, specs: new Map([...left, ...last.specs]) };
   });
-  return done.ok ? done.value : done.reason;
+  return done.ok ? done.value : { why: done.reason, specs: new Map() };
 }
+
+const mergedPrs = (view: RecordView, spec: string) =>
+  readSpecPrDocs(view, spec).flatMap(({ number, state }) => number !== undefined && state === "merged" ? [{ spec, number }] : []);
 
 // Every spec on the board, from the record alone. A spec in files that waits for one of them isn't known here, and its
 // merge is proven when any phase of the producer is still open.

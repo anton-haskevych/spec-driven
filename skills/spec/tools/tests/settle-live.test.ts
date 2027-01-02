@@ -7,6 +7,8 @@ import { viewOfTexts, fakeRecord, seedRecord } from "./fake-record";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { unsentChanges } from "../record/unsent";
+import type { Contained, MergeEvidence } from "../plan/delivery-history";
+import type { SpecEvidence } from "../plan/spec-evidence";
 import { settleLive } from "../sync/settle-live";
 import { releaseChecks } from "../sync/release-observe";
 import { parseSettings, publishedSettings, SETTINGS_FILE } from "../playbook/settings";
@@ -37,6 +39,13 @@ deploy:
 ${gate ? "  gate: publish" : ""}
 ---`);
 
+// What Git says about every task of a PR.
+function saying(inHead: Contained): SpecEvidence {
+  const evidence: MergeEvidence = { onDefault: () => "yes", inHead: () => inHead, addsNoCode: () => "no" }, isAncestor = () => false;
+  return { doubts: new Map(), asking: () => ({ isAncestor, evidence }), kept: () => ({ isAncestor, evidence: { ...evidence, neverAsks: true } }),
+    answers: () => { throw Error("not asked here"); } };
+}
+
 function fixture() {
   const folder = hubFolder(), hub = folder.open(), record = fakeRecord();
   const docs = { ...joinedDocs("x", [phase], { layout: 4, status: "active" }),
@@ -56,7 +65,7 @@ function fixture() {
     successes: async () => [],
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
-    evidence: { onDefault: () => "yes", inHead: () => "unknown", addsNoCode: () => false },
+    evidence: saying("unknown"),
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
@@ -137,7 +146,7 @@ test("a PR outside recent lists without delivery gets exact timing and containme
   const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
   const github = { mergeDetails: async () => ({ time, files: ["app.ts"] }), runs: async () => [], successes: async () => [] };
   const refresh = (at: number, proven: boolean) => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: false,
-    evidence: { onDefault: () => "yes", inHead: () => proven ? "yes" : "unknown", addsNoCode: () => false },
+    evidence: saying(proven ? "yes" : "unknown"),
     policy: settings(), paths: () => ["app.ts"], contains: () => true, current: () => ({ allowed: [], blocked: new Set() }) });
   await refresh(start, false);
   expect(view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("merges");

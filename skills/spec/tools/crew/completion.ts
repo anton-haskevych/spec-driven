@@ -14,7 +14,7 @@ import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecPrs } from "../plan/spec-prs";
 import { specPlanProblems } from "../plan/docs/spec-plan";
-import { localHeads } from "../plan/merge-proof";
+import { localHeads } from "../plan/merge-evidence";
 import type { PlanSource } from "../plan/read-plans";
 import { remainingWork } from "../plan/remaining";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";

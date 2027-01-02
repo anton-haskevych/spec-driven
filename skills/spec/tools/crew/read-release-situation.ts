@@ -8,7 +8,7 @@ import { defaultBranch } from "../sync/default-branch";
 import { deliveryBranch, type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { ReleaseRequest, SealedRelease } from "../plan/docs/release-doc";
-import { gitMergeEvidence } from "../plan/merge-proof";
+import { gitMergeEvidence } from "../plan/merge-evidence";
 import { prObservedOf, prObservedOfRow } from "../plan/pr-observed";
 import { isFiledClosedPr, type PrObserved } from "../plan/pr-sync";
 import { readRelease } from "../plan/release-request";
