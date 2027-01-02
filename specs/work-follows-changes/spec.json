@@ -22,7 +22,17 @@
   "specBranch": {
     "cutFrom": "031576fd417e4b76248e011c6594fee4ebc848fb",
     "cutAt": "2027-01-02T02:58:29.529Z",
-    "shipAlone": []
+    "shipAlone": [],
+    "pushes": [
+      {
+        "from": "031576fd417e4b76248e011c6594fee4ebc848fb",
+        "to": "5b4c8269af00db5fdfcf8ad471a8e26c069cd66c",
+        "by": {
+          "lane": "D",
+          "phase": "6a"
+        }
+      }
+    ]
   },
   "ship": "auto"
 }
