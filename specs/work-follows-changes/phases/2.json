@@ -89,7 +89,21 @@
     {
       "id": "2.5",
       "text": "A start that fails, a process that never comes up and a starter that dies before the hand-over each block nobody and leave one settle at most",
-      "done": false
+      "done": true,
+      "evidence": "8a873ac7ab616f32db94a92b1b0156ffd2cc03c5 on origin/feat/work-follows-changes-pr-a",
+      "doneAt": "2027-01-02T03:21:04.532Z",
+      "doneBy": "1a2cbe3e-a171-43b5-8b62-1efc4db6dacb",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1a2cbe3e-a171-43b5-8b62-1efc4db6dacb"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-a"
     },
     {
       "id": "2.6",
