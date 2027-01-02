@@ -25,6 +25,8 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | `plan/git-answer-rules.ts` | Pure: which answer may be kept, and how long it holds | Files, Git, hub, clock |
 | `plan/git-answer-store.ts` | The table `git_answers` | Git, a host adapter |
 | `plan/git-answers.ts` | Looks in the store first, asks Git when allowed, keeps what may be kept | |
+| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Turn answers into what the rules of proof ask, for one caller and for many specs. `KeptEvidence` starts no process | |
+| `plan/write-specs.ts` | One write for many specs, without what the board wouldn't take | |
 
 ## What exists
 
@@ -55,7 +57,7 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 
 **Two ways to read it.** *Asking* looks in the store and then asks Git: the settle while it judges, and commands. *Kept only* never asks, and what isn't there is "unknown": a retry of a write, and a board load. They are different types, so nobody can hand the asking one to a write of the settle.
 
-**"Unknown" must come through.** Today three places turn it into "no": `sync/settle.ts:48` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and it is noted that something stayed unknown.
+**"Unknown" comes through** since phase 6, also from a Git that was killed (`core/run.ts`). Each reader of the answers is made for one spec and hears why something stayed unknown: a commit is missing, Git failed, or nobody asked (`plan/spec-evidence.ts`). Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no". A newer PR then doesn't replace a merged one on its document until Git has answered, and until the merge has its credit (`plan/record-seen-prs.ts`).
 
 Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 different answers. 7 never change, 3 end before main is read, 6 depend on main. The release half has 31 merges with two answers each, all for good once they are on main.
 
