@@ -46,13 +46,18 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
     origin, jobs, computers, project, saved, wrong, told, pass, now, letRun, hereOf,
     // Every run has the same two files.
     newsBefore: new Map(hubs.map((hub) => [hub, valueOf(newestEvent(hub))])),
-    // The one of the branch that two people share.
+    // The one of the branch that two people share. Without a state it is closed. As on GitHub, one that is over stays in the
+    // list, and the next one gets a number of its own. That one needs a branch that has the last merge.
     openPr(state: "draft" | "in review" | "merged" | undefined) {
-      // One that is merged stays merged. The next one needs a branch that has that merge.
-      const merged = origin.pulls.filter((pull) => pull.state === "MERGED"), last = merged.at(-1), number = (last?.number ?? 6) + 1;
-      if (last?.mergeCommit && !origin.branches.get("feat/alpha")?.includes(last.mergeCommit.oid)) return;
+      const over = origin.pulls.filter((pull) => pull.state !== "OPEN"), open = origin.pulls.find((pull) => pull.state === "OPEN");
+      const merge = over.findLast((pull) => pull.state === "MERGED")?.mergeCommit, number = open?.number ?? (over.at(-1)?.number ?? 6) + 1;
+      if (!state) {
+        if (open) origin.pulls = [...over, { ...open, state: "CLOSED" }];
+        return;
+      }
+      if (merge && !origin.branches.get("feat/alpha")?.includes(merge.oid)) return;
       const next = { number, headRefName: "feat/alpha", baseRefName: "main", isDraft: state === "draft" };
-      origin.pulls = [...merged, ...(state === "merged" ? [{ ...next, state: "MERGED" as const, mergeCommit: { oid: `merge${number}` } }] : state ? [{ ...next, state: "OPEN" as const }] : [])];
+      origin.pulls = [...over, state === "merged" ? { ...next, state: "MERGED", mergeCommit: { oid: `merge${number}` } } : { ...next, state: "OPEN" }];
     },
     async take(who: Session, phase: Phase, takeOver: boolean) {
       if (!isBusy(who)) await computers[who.on].take(who.id, phase, takeOver, told.takes(who.id, phase));

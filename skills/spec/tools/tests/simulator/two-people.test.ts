@@ -275,6 +275,23 @@ test("commits go to their branch and edits to a copy, a PR in review gets neithe
   expect([there(), wrongNow(world)]).toEqual([[3, []], []]);
 });
 
+test("a PR is closed without a merge: the commits that waited for its review go to the branch", async () => {
+  const world = await started(), { origin, computers: [mac] } = world, steps: Step[] = [
+    { does: "line", who: ANTON }, { does: "PR", state: "in review" }, { does: "takes", who: ANTON, at: ALPHA, over: false }, { does: "goes on", which: 0 },
+    { does: "line", who: ANTON }, { does: "commits one file", who: ANTON }, { does: "goes on", which: 0 }, { does: "all go on" },
+    { does: "PR", state: undefined }, { does: "starts again", who: ANTON }, { does: "goes on", which: 0 },
+  ];
+  for (const each of steps) {
+    await play(world, each);
+    expect(wrongNow(world)).toEqual([]);
+  }
+  expect([origin.branches.size, origin.copies.size], "they wait in a copy").toEqual([0, 1]);
+  expect(await calmDown(world)).toEqual([]);
+  expect([origin.branches.get("feat/alpha"), origin.copies.size]).toEqual([mac.folders.of(ANTON.id).commits, 0]);
+  world.openPr("draft");
+  expect(origin.pulls.map(({ number, state }) => [number, state])).toEqual([[7, "CLOSED"], [8, "OPEN"]]);
+});
+
 test("a merged branch starts again, and what comes after goes to it and into a second PR", async () => {
   const world = await started(), { origin, computers: [mac] } = world, { folders } = mac, mine = () => folders.of(ANTON.id).commits;
   const turn = async (...does: ("commit" | "start again")[]) => {
