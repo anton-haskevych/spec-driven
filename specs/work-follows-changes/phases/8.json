@@ -73,7 +73,21 @@
     {
       "id": "8.5",
       "text": "The Git processes of a quiet round, one changed spec and a backlog on the real board are in the ledger beside those of 2026-12-31",
-      "done": false
+      "done": true,
+      "evidence": "0edcb0f0ed77d0e5d349af36792c7c8e917cdf96 on origin/feat/work-follows-changes-pr-e",
+      "doneAt": "2027-01-02T06:28:47.178Z",
+      "doneBy": "fd003974-58a7-45f7-857f-4bf6146ac173",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "fd003974-58a7-45f7-857f-4bf6146ac173"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-e"
     }
   ]
 }
