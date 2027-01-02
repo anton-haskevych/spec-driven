@@ -13,19 +13,21 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-answer-store.ts` | The table `git_answers` | 6 |
 | `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
 | `mainline/main-moved.ts` | `watchMain`: has main moved since it was read. Asks only the hub | 6a |
-| `tests/many-merges.ts` | A made-up board with merges, of any size | 1 |
+| `tests/many-merges.ts` | A made-up board with merges, of any size. Counts what Git, the board and GitHub are asked | 1 |
+| `tests/merged-work.ts` | The kinds of merged work on it, each for another reason to ask | 1 |
+| `tests/project-in-hub.ts` | A clone and its hub for a made-up board, shared with `tests/many-folders.ts` | 1 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `sync/keep-current.ts` | Starts the settle, holds its lease, hides its ports in `gitPorts` | |
+| `sync/keep-current.ts` | Starts the settle, holds its lease | |
 | `sync/look-soon.ts` | `startLook` starts the process and is the place for the hand-over | |
 | `plan/record-seen-prs.ts` | The PR half | |
 | `plan/merge-proof.ts` | Evidence from Git, and which merges are owed | |
 | `plan/delivery-history.ts` | The rules of proof. Verdicts stay | |
 | `plan/git-ancestry.ts`, `core/contains-commit.ts` | Two ways to ask the same question. Only the second knows "unknown" | |
-| `sync/live-policy.ts`, `sync/settle-live.ts`, `sync/release-observe.ts` | The release half | |
+| `sync/live-policy.ts`, `sync/settle-live.ts`, `sync/release-observe.ts` | The release half. Its wiring is in `sync/settle.ts` | |
 | `sync/publish-live.ts`, `plan/ops/live.ts` | Writes what is live and finished | |
 | `plan/live-rules.ts` | When a release counts. Verdicts stay | |
 | `hub/schema.ts` | The new table | |
