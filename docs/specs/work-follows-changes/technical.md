@@ -20,7 +20,7 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | File | Does | May not load |
 |---|---|---|
 | `sync/settle.ts` | The order of the steps: judge, write, note how it ended. Takes its ports from outside | `commands/`, `hooks/`, a host adapter |
-| `sync/settle-ports.ts` | The only place that builds the real ports. Today `gitPorts` and `settlePublished` both do | |
+| `sync/settle-ports.ts` | The only place that builds the real ports (`BoardSettlePorts`). The record's port comes from `gitPorts`, which reads the history with it | |
 | `sync/judged-projects.ts` | The row per project, and whether anything moved | Git, a host adapter |
 | `plan/git-answer-rules.ts` | Pure: which answer may be kept, and how long it holds | Files, Git, hub, clock |
 | `plan/git-answer-store.ts` | The table `git_answers` | Git, a host adapter |
@@ -29,8 +29,8 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 ## What exists
 
 - A round stores PRs (`pr/seen-pulls.ts`, `storePulls`), board documents (`record/confirmed.ts`, `storeStep`) and main (`sync/tips.ts`).
-- `refresh` starts a settle when `prs_at` moved (`sync/keep-current.ts:155`). `prs_at` moves with every answer of GitHub, changed or not.
-- A settle has two halves: `recordSeenPrs` (`plan/record-seen-prs.ts`) and `settlePublished` with `settleLive` (`sync/live-policy.ts`, `sync/settle-live.ts`). The first makes its own board port and returns nothing after a failed write (`:36-39`).
+- `refresh` starts a settle when `prs_at` moved (`sync/keep-current.ts:148`). `prs_at` moves with every answer of GitHub, changed or not.
+- A settle has two halves: `recordSeenPrs` (`plan/record-seen-prs.ts`) and `settleReleases` with `settleLive` (`sync/settle.ts`, `sync/settle-live.ts`). The first returns nothing after a failed write (`:32-35`). A settle with nothing to do also [goes to the board](ledger/gotcha-a-quiet-check-still-visits-the-board.md) for work that can't be proven.
 - `gitMergeEvidence` (`plan/merge-proof.ts:116`) already keeps answers, for one process: a "yes" always, a "no" only to a full commit, never "unknown". This spec gives that memory a place in the hub.
 - What counts as merged is in `plan/delivery-history.ts` and `plan/merge-proof.ts`. What counts as released is in `plan/live-rules.ts` and `plan/ops/live.ts`. **No verdict changes here.** One type does: `addsNoCode` gets a third answer, "unknown", and the rules go on treating only "yes" as yes.
 
@@ -55,7 +55,7 @@ One new table, `git_answers`: `project`, `question`, `about`, `against` as the k
 
 **Two ways to read it.** *Asking* looks in the store and then asks Git: the settle while it judges, and commands. *Kept only* never asks, and what isn't there is "unknown": a retry of a write, and a board load. They are different types, so nobody can hand the asking one to a write of the settle.
 
-**"Unknown" must come through.** Today three places turn it into "no": `sync/live-policy.ts:40` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and it is noted that something stayed unknown.
+**"Unknown" must come through.** Today three places turn it into "no": `sync/settle.ts:48` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and it is noted that something stayed unknown.
 
 Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 different answers. 7 never change, 3 end before main is read, 6 depend on main. The release half has 31 merges with two answers each, all for good once they are on main.
 
@@ -101,7 +101,7 @@ It still judges everything, so nothing can be left out by a wrong choice of spec
 | A release that settles with time | `again_at` |
 | A changed release policy on main | `docs_tip` |
 
-A spec that only exists in files can wait for one on the board. The settle doesn't see that wait today (`plan/record-seen-prs.ts:43-44`), and a board load does. That stays as it is.
+A spec that only exists in files can wait for one on the board. The settle doesn't see that wait today (`joinedSpecs` in `plan/record-seen-prs.ts`), and a board load does. That stays as it is.
 
 ## When time alone changes something
 
