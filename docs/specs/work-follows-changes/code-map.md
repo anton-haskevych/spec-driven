@@ -13,7 +13,10 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-answer-store.ts` | The table `git_answers` | 6 |
 | `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
 | `mainline/main-moved.ts` | `watchMain`: has main moved since it was read. Asks only the hub | 6a |
-| `sync/settle-ending.ts` | How a settle ended and when to look again, with the pauses | 3 |
+| `sync/settle-ending.ts` | How a settle ended and when to look again | 3 |
+| `sync/stuck-specs-rules.ts` | Pure: the pauses, when a stuck spec is tried again, and when people hear of it | 7 |
+| `sync/stuck-specs.ts` | Reads and tells them from `judged_projects.stuck` | 7 |
+| `tests/simulator/settle-limits.test.ts` | A slow or hanging Git with a made-up clock | 7 |
 | `plan/stored-answers.ts` | What is kept, read without a Git, and what may still come out of an open question | 5 |
 | `board/seen-merges.ts` | Which merges a board shows and calls owed | 5 |
 | `plan/answers-here.ts` | The hub's answers for a command | 5 |
