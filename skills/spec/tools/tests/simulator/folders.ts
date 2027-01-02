@@ -55,7 +55,7 @@ export function foldersOf(origin: SharedOrigin, line: { offline: boolean }, { hu
     const held = valueOf(claimsOf(hub, project)), rows = valueOf(phaseFolders(hub, project)).filter((row) => row.session === session);
     const isFree = (at: { spec: string; phase: string }) => !held.some((claim) => claim.spec === at.spec && claim.phase === at.phase);
     if (!held.some((claim) => claim.session === session) && !rows.some((row) => row.isReleased && isFree(row))) wrong.push(`${session} pushed ${branch} and has no phase`);
-    const seen = valueOf(read(hub, (db) => db.query<{ number: number; state: string; draft: number }, [string, string]>("SELECT number, state, draft FROM pulls WHERE project = ? AND branch = ? AND state IS NOT NULL ORDER BY number DESC LIMIT 1").get(project, branch)));
+    const seen = valueOf(read(hub, (db) => db.query<{ number: number; state: string; draft: number }, [string, string]>("SELECT number, state, draft FROM pulls WHERE project = ? AND branch = ? AND state <> 'CLOSED' ORDER BY number DESC LIMIT 1").get(project, branch)));
     if ((seen?.state === "MERGED" && !sent.includes(`merge${seen.number}`)) || (seen?.state === "OPEN" && !seen.draft)) wrong.push(`${session} pushed ${branch}, and its PR is ${seen.state}`);
   }
 
@@ -192,9 +192,10 @@ export function vanished({ copies, branches }: SharedOrigin, { dropped, contents
   ]);
 }
 
-// By what origin has, without asking the code under test: a PR in review, or a merge that the folder lacks.
+// By what origin has, without asking the code under test: a PR in review, or a merge that the folder lacks. A closed PR
+// changes nothing about either.
 function takesNone({ pulls }: SharedOrigin, { branch, commits }: Folder): boolean {
-  const newest = pulls.filter(({ headRefName }) => headRefName === branch).at(-1);
+  const newest = pulls.filter(({ headRefName, state }) => headRefName === branch && state !== "CLOSED").at(-1);
   return newest !== undefined && (newest.state === "MERGED" ? !commits.includes(`merge${newest.number}`) : !newest.isDraft);
 }
 
