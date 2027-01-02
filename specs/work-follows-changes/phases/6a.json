@@ -49,7 +49,21 @@
     {
       "id": "6a.3",
       "text": "The card for a published spec reads main once, and a reopened spec keeps its card",
-      "done": false
+      "done": true,
+      "evidence": "2d48492a316a156550934e52a50a7dc3a86ffba8 on origin/feat/work-follows-changes-pr-d",
+      "doneAt": "2027-01-02T03:06:46.000Z",
+      "doneBy": "b38b9b91-5794-4b31-9842-cb3ab4963bca",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b38b9b91-5794-4b31-9842-cb3ab4963bca"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-d"
     },
     {
       "id": "6a.4",
