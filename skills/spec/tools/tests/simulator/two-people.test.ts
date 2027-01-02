@@ -292,6 +292,28 @@ test("a PR is closed without a merge: the commits that waited for its review go 
   expect(origin.pulls.map(({ number, state }) => [number, state])).toEqual([[7, "CLOSED"], [8, "OPEN"]]);
 });
 
+// SIM_SEED=31337. The sender copies a restart that came while it waited for origin, and then the folder is lost.
+test.each([false, true])("the copy of a folder that is gone stays for a later commit, and not for a restart alone (later commit: %s)", async (isLater) => {
+  const world = await started(), { origin, computers: [mac] } = world, { folders } = mac;
+  const turn = () => play(world, { does: "ends a turn", who: ANTON }), steps = async (...all: Step[]) => { for (const each of all) await play(world, each); };
+  await world.take(ANTON, ALPHA, false);
+  folders.commit(ANTON.id, false, "a");
+  world.openPr("merged");
+  await steps({ does: "work trouble", lost: true }, { does: "all go on" });
+  await turn();
+  await steps({ does: "goes on", which: 0 }, { does: "starts again", who: ANTON });
+  if (isLater) folders.commit(ANTON.id, false, "a");
+  const waits = folders.of(ANTON.id).commits.slice(1);
+  await world.letRun();
+  const copied = () => [...origin.copies.values()].map(({ commits }) => commits);
+  expect(copied()).toEqual([waits]);
+  folders.remake(ANTON.id);
+  await turn();
+  await world.letRun();
+  expect(copied()).toEqual(isLater ? [waits] : []);
+  expect(await calmDown(world)).toEqual([]);
+});
+
 test("a merged branch starts again, and what comes after goes to it and into a second PR", async () => {
   const world = await started(), { origin, computers: [mac] } = world, { folders } = mac, mine = () => folders.of(ANTON.id).commits;
   const turn = async (...does: ("commit" | "start again")[]) => {

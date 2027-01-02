@@ -54,13 +54,16 @@ const UNFINISHED: readonly [During, marker: string, other?: string][] = [
   ["merge", "MERGE_HEAD", "MERGE_HEAD"], ["cherry-pick", "CHERRY_PICK_HEAD"], ["revert", "REVERT_HEAD"],
 ];
 
-// `other`: work that HEAD doesn't lead to at that moment.
-function underWay(git: Git): { what: During; other?: string } | undefined {
+// Where Git keeps the edits it took out of the folder until that is finished (--autostash).
+const PUT_ASIDE = ["rebase-merge/autostash", "rebase-apply/autostash", "MERGE_AUTOSTASH"];
+
+// `other`: work that HEAD doesn't lead to at that moment. `hasPutAside`: edits that the folder doesn't show either.
+function underWay(git: Git): { what: During; other?: string; hasPutAside: boolean } | undefined {
   const at = git.out(["rev-parse", "--path-format=absolute", "--git-dir"]);
   const found = at.ok ? UNFINISHED.find(([, marker]) => existsSync(join(at.value, marker))) : undefined;
   if (!at.ok || !found) return undefined;
   const [what, , file] = found, other = file && git.out(["rev-parse", "--verify", "-q", file === "MERGE_HEAD" ? file : `${readTextIfExists(join(at.value, file))?.trim()}^{commit}`]);
-  return { what, ...(other && other.ok && other.value && { other: other.value }) };
+  return { what, hasPutAside: PUT_ASIDE.some((file) => existsSync(join(at.value, file))), ...(other && other.ok && other.value && { other: other.value }) };
 }
 
 export type CopyOutcome =
@@ -125,6 +128,8 @@ function build(git: Git, cwd: string, index: string): Result<Built> {
   const look = lookAtFolder(git);
   if (!look.ok) return look;
   const { head, edited, ahead, held } = look.value, during = underWay(git), other = during?.other && during.other !== head ? [during.other] : [];
+  // A copy made now would replace the only one that has them.
+  if (during?.hasPutAside) return { ok: false, reason: `Git put your edits aside for a ${during.what} that isn't finished (autostash). Once it is, they are copied again` };
   // An unfinished merge or rebase leads to commits that were not looked at yet.
   const hidden = other.length && !held ? heldCommit(git, other) : { ok: true as const, value: held };
   if (!hidden.ok) return hidden;
