@@ -31,6 +31,14 @@
           "lane": "D",
           "phase": "6a"
         }
+      },
+      {
+        "from": "5b4c8269af00db5fdfcf8ad471a8e26c069cd66c",
+        "to": "4e26d340d9463acf21804ba6e101dd4a7c827142",
+        "by": {
+          "lane": "D",
+          "phase": "6a"
+        }
       }
     ]
   },
