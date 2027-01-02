@@ -9,5 +9,9 @@
   "pr": "B",
   "work": "code",
   "code": true,
-  "tasks": []
+  "tasks": [],
+  "retired": {
+    "reason": "Facts from Git are kept, not conclusions per spec. Both halves need the same small change",
+    "replacedBy": "3"
+  }
 }
