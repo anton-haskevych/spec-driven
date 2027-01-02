@@ -32,7 +32,21 @@
     {
       "id": "7.2",
       "text": "A Git call that hangs ends, and only its spec is marked as stopped",
-      "done": false
+      "done": true,
+      "evidence": "25de1efc2215fbd89b033f149741046d4d576f35 on origin/feat/work-follows-changes-pr-c",
+      "doneAt": "2027-01-02T06:04:47.791Z",
+      "doneBy": "1b4ecb47-5d3e-4266-a831-a395ee1a8da2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1b4ecb47-5d3e-4266-a831-a395ee1a8da2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-c"
     },
     {
       "id": "7.3",
