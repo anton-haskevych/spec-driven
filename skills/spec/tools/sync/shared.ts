@@ -3,12 +3,12 @@ import { cloudProviders } from "../crew/crew-store";
 import { claimsOf } from "../claims/claim-store";
 import { gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { read } from "../hub/open";
+import { inHub, read } from "../hub/open";
 import type { PrLists } from "../pr/gh-lists";
 import { storedLists } from "../pr/seen-pulls";
 import { gitRecordPort } from "../record/ref";
 import { catchUp, sharedRecord, type SharedRecord } from "../record/shared-record";
-import { fromHub } from "../workspaces/clone-hub";
+import { fromHub, projectHere } from "../workspaces/clone-hub";
 import { cloudPushes } from "./cloud-tips";
 import { heldBy, type HeldBack } from "./main-folder";
 import { storedMain, storedTips } from "./tips";
@@ -67,4 +67,13 @@ export function sharedMain(git: Git): Shared["main"] {
     const main = storedMain(hub, project);
     return main.ok ? main.value : undefined;
   });
+}
+
+// The same for a question that comes up again and again: the project is found once, and asking starts no Git.
+export function mainHeardAt(git: Git): () => string | undefined {
+  const here = projectHere(git);
+  return () => {
+    const main = here && inHub((hub) => storedMain(hub, here.project));
+    return main?.ok ? main.value?.tip : undefined;
+  };
 }
