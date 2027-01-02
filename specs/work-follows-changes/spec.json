@@ -103,6 +103,14 @@
           "lane": "B",
           "phase": "3"
         }
+      },
+      {
+        "from": "3f5395fe47285be005e1a81b3ea93dfb7479a921",
+        "to": "0d4d7d8e176b948cb93fde3364c03d68006a00d3",
+        "by": {
+          "lane": "B",
+          "phase": "4"
+        }
       }
     ]
   },
