@@ -269,6 +269,23 @@ test("in the middle of a merge the copy keeps the other side and says so", () =>
   expect(copy.at("src/edited.ts").stdout).toContain("<<<<<<<");
 });
 
+test.each([["rebase", "--abort"], ["merge", "--abort"]] as const)("edits that Git put aside for a %s stay in the copy from before it", (does, abort) => {
+  repo.write("src/edited.ts", "ours\n");
+  repo.commitAll("ours");
+  repo.git("checkout", "-q", "main");
+  repo.write("src/edited.ts", "main's\n");
+  repo.commitAll("on main");
+  repo.git("checkout", "-q", BRANCH);
+  repo.write("src/both.ts", "nobody committed this\n");
+  const copy = saved();
+  expect(isolatedRunner.run(["git", does, "--autostash", "main"], { cwd: repo.dir }).code).not.toBe(0);
+  expect(readFileSync(join(repo.dir, "src/both.ts"), "utf8"), "the folder doesn't show them").toBe("both\n");
+  expect(save(copy)).toEqual({ kind: "failed", reason: expect.stringContaining(`put your edits aside for a ${does}`) });
+  expect(repo.git("ls-remote", "origin", "refs/spec-saved/*")).toBe(`${copy.sha}\t${ref()}`);
+  repo.git(does, abort);
+  expect(save(copy).kind, "they are back").toBe("same");
+});
+
 // Somebody else's folder, on the branch as the remote has it.
 function other(name: string) {
   const folder = repo.clone(name);

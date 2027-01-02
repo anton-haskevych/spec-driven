@@ -188,7 +188,8 @@ export function vanished({ copies, branches }: SharedOrigin, { dropped, contents
     || shas.some((sha) => { const commit = contents.get(sha), is = commit?.edits[file] ?? 0; return is === version || (is > version && commit?.path === from.path && commit.made === from.made); });
   return dropped.filter(({ isExcused }) => !isExcused).flatMap((each) => [
     ...Object.entries(each.edits).filter(([file, version]) => !has(file, version, each)).map(([file, version]) => `${each.path}: version ${version} of ${file} was in ${each.copy}, and nobody has it now`),
-    ...each.commits.filter((sha) => !shas.includes(sha)).map((sha) => `${each.path}: ${sha} was in ${each.copy}, and nobody has it now`),
+    // A restart has no change of its own. Placing the phase makes it again.
+    ...each.commits.filter((sha) => isEdited(contents.get(sha)!) && !shas.includes(sha)).map((sha) => `${each.path}: ${sha} was in ${each.copy}, and nobody has it now`),
   ]);
 }
 
