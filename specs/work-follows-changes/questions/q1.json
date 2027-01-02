@@ -5,5 +5,10 @@
   "askedAt": "2026-12-31T23:05:26-08:00",
   "askedBy": "238d3231-5fe7-4a3a-b533-2a824f2a788b",
   "question": "What should the background check remember: a conclusion per spec (the current plan), or only facts from Git that never change, with the conclusion worked out again in memory each time something changed? See ledger/decision-what-the-check-remembers.md. Phases 1, 2 and 6a don't wait for this.",
-  "recommend": "Facts. The merge half needs only 16 different answers from Git for 158 specs, and at most 6 can change. Nothing can go stale, and phases 3, 3a and 3b become about one."
+  "recommend": "Facts. The merge half needs only 16 different answers from Git for 158 specs, and at most 6 can change. Nothing can go stale, and phases 3, 3a and 3b become about one.",
+  "answer": {
+    "text": "Facts. \"facts. Lock it in\" (Anton, 2027-01-01)",
+    "by": "anton-haskevych",
+    "at": "2027-01-01T18:52:20-08:00"
+  }
 }
