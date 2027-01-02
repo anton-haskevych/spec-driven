@@ -3,7 +3,6 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { processGone, processHolder } from "../core/pid-file";
 import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
-import { settlePublished } from "./live-policy";
 import { bookkeeping, change } from "../hub/change";
 import { newestEvent } from "../hub/events";
 import { LEASE_LOST } from "../hub/lease";
@@ -11,9 +10,6 @@ import { openHub, type Hub } from "../hub/open";
 import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
 import { sharedBranches } from "../plan/shared-branches";
-import { recordSeenPrs } from "../plan/record-seen-prs";
-import { toPrRows } from "../pr/checks/rollup";
-import { storedLists } from "../pr/seen-pulls";
 import { confirmedRecord } from "../record/confirmed";
 import { gitHistory } from "../record/git-history";
 import { gitRecordPort } from "../record/ref";
@@ -27,6 +23,8 @@ import { followMain, type Clone } from "./main-folder";
 import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
 import { leftDue, PULLS_EVERY_MS, roundDue } from "./rules";
+import { settle } from "./settle";
+import { settlePorts } from "./settle-ports";
 import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
 
@@ -120,12 +118,7 @@ function gitPorts(hub: Hub, project: string, clone: Clone, now: () => number): U
     now,
     history: gitHistory(git, port),
     pause: (ms) => Bun.sleep(ms),
-    async settle(hub, at) {
-      const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
-      if (!main.ok || !main.value || !lists.ok || !record.ok) return "incomplete published board";
-      await recordSeenPrs(git, port, record.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
-      return settlePublished(hub, project, clone, port, main.value, at, now);
-    },
+    settle: (hub, at) => settle(settlePorts(hub, project, clone, port, now), at),
     settleSoon: () => void startLook(cwd, { settle: true }),
     bringSoon: (hub) => { if (isWorkMissing(hub, project, git)) void startLook(cwd, { bring: [] }); },
     sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),

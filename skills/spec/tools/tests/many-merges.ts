@@ -2,16 +2,12 @@ import { join } from "node:path";
 import { gitCommand } from "../core/git-process";
 import type { AsyncRunner, Runner, RunResult } from "../core/run";
 import { bookkeeping } from "../hub/change";
-import { toPrRows } from "../pr/checks/rollup";
 import { pullAnswer } from "../pr/pull-answers";
-import { storePulls, storedLists } from "../pr/seen-pulls";
-import { recordSeenPrs } from "../plan/record-seen-prs";
+import { storePulls } from "../pr/seen-pulls";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { confirmedRecord } from "../record/confirmed";
 import { storeWrite } from "../record/confirm-write";
-import { gitAt } from "../core/git";
-import { settlePublished } from "../sync/live-policy";
-import { storedMain } from "../sync/tips";
+import { settle as settleBoard } from "../sync/settle";
+import { settlePorts } from "../sync/settle-ports";
 import { fakeHistory } from "./fake-history";
 import { docOf, fakeRecord, historyOf, seedRecord, type FakeRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
@@ -46,18 +42,27 @@ export function manyMerges(wanted: Partial<Record<Work, number>>) {
   record.port.landed = (tip, began) => storeWrite(hub, PROJECT, historyOf(record.port), tip, began);
 
   async function settle() {
+    // As after a new read of the PRs.
     now += 60_000;
+    const before = record.port.tip;
     for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
-    const clone = { cwd: root, commonDir: join(root, ".git"), runner, network };
-    const main = valueOf(storedMain(hub, PROJECT))!, lists = valueOf(storedLists(hub, PROJECT));
-    await recordSeenPrs(gitAt(root, runner), record.port, valueOf(confirmedRecord(hub, PROJECT)), toPrRows(lists.open, lists.recent), main.name);
-    const answer = await settlePublished(hub, PROJECT, clone, record.port, main, now, () => now);
+    const ports = settlePorts(hub, PROJECT, { cwd: root, commonDir: join(root, ".git"), runner, network }, record.port, () => now);
+    // The tests run from a source checkout, which releases nothing.
+    const answer = await settleBoard({ ...ports, source: false }, now);
     if (unanswered.length) throw Error(`nobody made up an answer to ${unanswered.join(", ")}`);
-    return { said: answer, git: { ...git.asked }, board: { ...record.asked }, github: { ...github.asked } };
+    return { said: answer, wrote: record.port.tip !== before, git: { ...git.asked }, board: { ...record.asked }, github: { ...github.asked } };
   }
 
   return {
     settle,
+    // The first settle that neither writes nor asks GitHub. One looks at ten merges at most.
+    async untilQuiet() {
+      for (let left = works.length; left >= 0; left--) {
+        const done = await settle();
+        if (!done.wrote && !Object.keys(done.github).length) return done;
+      }
+      throw Error("the settle always finds something to do");
+    },
     // The document of the first spec of this kind.
     docOf: (kind: Work, file: string) => docOf(record.port, `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`),
     // Main gets the merges that it lacked.
