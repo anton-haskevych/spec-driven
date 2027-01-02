@@ -12,6 +12,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-answer-rules.ts` | Pure: what may be kept, and how long it holds | 6 |
 | `plan/git-answer-store.ts` | The table `git_answers` | 6 |
 | `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
+| `mainline/main-moved.ts` | `watchMain`: has main moved since it was read. Asks only the hub | 6a |
 | `tests/many-merges.ts` | A made-up board with merges, of any size | 1 |
 
 ## Existing files touched
@@ -31,7 +32,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `board/load.ts`, `plan/seen-prs.ts` | Every board load repeats the comparison | |
 | `crew/release-check.ts` | Turns an unproven merge into advice to clear a wait | |
 | `record/write.ts` | The retry that runs a plan again | |
-| `plan/board-upkeep.ts`, `plan/published-coverage.ts` | Two more plans that ask Git inside the retry | |
+| `plan/board-upkeep.ts`, `plan/published-coverage.ts` | Gather first since phase 6a. A retry asks only the hub | |
 | `tests/simulator/`, `tests/runtime-boundaries.test.ts` | Run with every `verify` | |
 
 ## External references
