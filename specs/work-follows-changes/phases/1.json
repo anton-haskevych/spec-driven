@@ -49,7 +49,21 @@
     {
       "id": "1.3",
       "text": "A made-up board of any size with merged, unproven and released work, and a test that sees the real settle prove a merge on it",
-      "done": false
+      "done": true,
+      "evidence": "93685a6dff5d3601b7b6ec3d9481568ca5fda461 on origin/feat/work-follows-changes-pr-a",
+      "doneAt": "2027-01-02T03:08:50.442Z",
+      "doneBy": "0f36853f-bc7c-4915-85bf-fab7cb13ffba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "0f36853f-bc7c-4915-85bf-fab7cb13ffba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-a"
     },
     {
       "id": "1.4",
