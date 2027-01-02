@@ -5,7 +5,7 @@ import type { Claim } from "../claims/claim";
 import { releaseOnRemote } from "../claims/release";
 import { remoteClaimOf, type RemotePort } from "../claims/remote";
 import type { RemoteClaim } from "../claims/remote-payload";
-import { notePush, unsentClaims, type UnsentClaim } from "../claims/unsent-claims";
+import { notePush, renewUnsent, unsentClaims, type UnsentClaim } from "../claims/unsent-claims";
 import { canStillArrive, identityOf, standingOf } from "../claims/unsent-rules";
 import type { Answer } from "../crew/rules/release-hold";
 import type { Hub } from "../hub/open";
@@ -107,7 +107,9 @@ function settle({ hub, remote, mayKeep, now }: ClaimPorts, unsent: UnsentClaim, 
   if (answer === "yes") return settled(keepClaim(hub, unsent, there, since, now()));
   if (answer.unread) return { open: answer.reason };
   const { spec, phase } = there.claim, released = releaseOnRemote(remote, { spec, phase, sha: there.sha });
-  return released.kind === "stays" ? { open: released.reason } : settled(withdrawClaim(hub, unsent, answer.reason, now()));
+  if (released.kind === "gone") return settled(withdrawClaim(hub, unsent, answer.reason, now()));
+  renewUnsent(hub, unsent, now());
+  return { open: released.reason };
 }
 
 const settled = (outcome: ReturnType<typeof keepClaim>): Step => outcome.ok ? "done" : outcome.reason === MOVED ? "again" : { open: outcome.reason };

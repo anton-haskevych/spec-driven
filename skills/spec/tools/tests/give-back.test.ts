@@ -6,6 +6,7 @@ import { holdForRelease } from "../crew/crew-store";
 import { claimsOf } from "../claims/claim-store";
 import { sendUntilNothingIsLeft } from "../sync/sender";
 import { giveBack, type GiveBackPorts } from "../sync/give-back";
+import { sendClaims } from "../sync/send-claims";
 import type { Sent } from "../sync/send";
 import { takeSendingWhenLeft } from "../record/sending-turn";
 import { beginGivingBack, closingsOf, endLater, forgetClosing, givePhasesBack, keepPhase } from "../sessions/closings";
@@ -154,11 +155,14 @@ test("when sending fails everything stays here, and the next command that looks 
 test("a session that takes its phase again keeps it, and hears when that comes too late", async () => {
   const f = closed();
   using _ = f.home;
-  const own = { project: f.project, session: SESSION, ...ON }, [row] = valueOf(claimsOf(f.hub, f.project));
+  const own = { project: f.project, session: SESSION, ...ON }, [first] = valueOf(claimsOf(f.hub, f.project));
   f.close();
-  expect(keepPhase(f.hub, own, 1_000).ok).toBe(true);
+  expect(keepPhase(f.hub, own, 1_000)).toEqual({ ok: true, value: true });
+  expect(sendClaims({ ...f.ports, remote: f.origin, mayKeep: () => "yes" }, () => true)).toBeUndefined();
+  const [row] = valueOf(claimsOf(f.hub, f.project));
+  expect(f.origin.remove("alpha", "1", first!.sha!).kind, "a delete that comes late").toBe("refused");
   f.folderIsSent();
-  expect([await f.step(), f.origin.refs.size]).toEqual([NOTHING, 1]);
+  expect([await f.step(), f.origin.refs.get("alpha/1")?.sha]).toEqual([NOTHING, row!.sha!]);
   f.close();
   const [closing] = valueOf(closingsOf(f.hub, f.project));
   valueOf(change(f.hub, db => ({ok:true, events:"bookkeeping", value:db.run(

@@ -18,6 +18,8 @@ interface Around {
   wrong: string[];
   // Whether the hub of this session says that the phase is its own.
   isOwnHere(session: string, at: At): boolean;
+  // Whether it has still to send the claim it took for this session.
+  isOnItsWay(session: string, at: At): boolean;
   // The changes of a session about a spec that its computer has still to send, without those that wait for a release.
   // `asked`: only of the first so many.
   unsent(session: string, spec: string, asked?: number): { marker: string }[];
@@ -26,7 +28,7 @@ interface Around {
   hears(session: string, at: At): boolean;
 }
 
-export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar, hears }: Around) {
+export function toldAboutClaims({ origin, wrong, isOwnHere, isOnItsWay, unsent, savedSoFar, hears }: Around) {
   // The commit of a claim that a session was told is theirs, until they give it back or somebody takes it over.
   const theirs = new Map<string, { session: string; sha: string }>();
   // By phase and session, the last word.
@@ -36,9 +38,6 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar, 
   // The commits that were on their way then.
   const leaving = new Map<string, readonly string[]>();
   const isSafe = (sha: string) => [...origin.branches.values(), ...[...origin.copies.values()].map(({ commits }) => commits)].some((commits) => commits.includes(sha));
-
-  // Claims whose delete got no answer. It can still arrive, also when their session takes the phase again meanwhile.
-  const maybeGone = new Set<string>();
 
   // From the moment a command runs, the claim can go before anybody hears it.
   function setAside(session: string, at: At) {
@@ -71,10 +70,8 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar, 
         const there = origin.holderOf(at), isOpen = line.includes("Your claim stays");
         if (line.startsWith("claim: ")) {
           heard.set(name, "theirs");
-          if (there?.claim.sessionId === session) {
-            if (!maybeGone.has(there.sha)) theirs.set(key, { session, sha: there.sha });
-          }
-          // It is on its way, or another computer took it over and this one hears that later.
+          // Else it is on its way, or another computer took it over and this one hears that later.
+          if (there?.claim.sessionId === session && !isOnItsWay(session, at)) theirs.set(key, { session, sha: there.sha });
           if (!isOwnHere(session, at)) wrong.push(`${session} was told "${line}", and its computer says otherwise`);
         } else if (line.includes(GOES_BY_ITSELF) || line.includes("claim: released")) {
           askedAt.set(name, savedSoFar());
@@ -94,9 +91,8 @@ export function toldAboutClaims({ origin, wrong, isOwnHere, unsent, savedSoFar, 
         const goes = line.includes(GOES_BY_ITSELF), isDone = line.startsWith("claim: ") && !goes, there = origin.holderOf(at), isThere = had !== undefined && there?.sha === had.sha;
         if (goes) heard.set(`${key}/${session}`, "going");
         if (isDone) heard.set(`${key}/${session}`, "given back");
-        if (isDone && isThere) wrong.push(`${session} was told that ${key} is free, and origin still has the claim`);
-        // Origin was asked. The session is told to release it again.
-        if (!goes && there?.claim.sessionId === session) maybeGone.add(there.sha);
+        // One that somebody took over here goes when theirs arrives.
+        if (isDone && isThere && !line.includes(" was taken over by ")) wrong.push(`${session} was told that ${key} is free, and origin still has the claim`);
       };
     },
     problems: (): string[] => [...theirs].filter(([key, { sha }]) => origin.claims.refs.get(key)?.sha !== sha).map(([key, { session }]) => `${session} was told that ${key} is theirs, and the claim is gone`),

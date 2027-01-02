@@ -47,6 +47,7 @@ export async function takeCommand(projectDir: string, world: ClaimWorld, taking:
 
   const kept = keepPhase(world.hub, { project: world.project, session, spec, phase }, Date.now());
   if (!kept.ok) return `claim refused: ${spec} phase ${phase}: ${kept.reason}. Nothing was taken.`;
+  if (kept.value) await sendSoon(world, deps);
 
   const replaces = had !== undefined && !isOwn, plans = readPlansAt(projectDir, deps, deps.now);
   // By what this computer knows. The sender asks origin about the release again once the claim is there.

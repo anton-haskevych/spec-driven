@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
+import { heldBy, RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import type { Result } from "../core/result";
 import { waitingForDocuments } from "../hub/document-tables";
 import { change } from "../hub/change";
@@ -7,8 +7,8 @@ import { holding, take, type Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { unsentIn } from "../record/unsent";
 import { crewId } from "../runtime/identity";
-import { giveBackUnsent, isClaimUnsent, keepUnsent, unsentClaimIn, unsentClaimsIn, type UnsentClaim } from "../claims/unsent-claims";
-import { releasedEvent } from "../claims/claim-store";
+import { giveBackUnsent, isClaimUnsent, keepUnsent, renewClaim, unsentClaimIn, unsentClaimsIn, type UnsentClaim } from "../claims/unsent-claims";
+import { claimKey, claimsIn, releasedEvent } from "../claims/claim-store";
 import { leaveFolderIn, workHereIn } from "./phase-folders";
 
 // What sessions that closed still have on the remote. Nobody waits for it: it is noted here, and whoever sends gives it back
@@ -105,15 +105,16 @@ const keyOf = ({ project, session, phase }: Pick<Closing, "project" | "session" 
 const drop = (db: Database, closing: Pick<Closing, "project" | "session" | "phase">) => void db.run(`DELETE FROM closings WHERE ${HERE}`, keyOf(closing));
 
 // The session takes the phase again. Refused while its claim is being deleted. That and `beginGivingBack` are decided in
-// one change each, so one of the two always sees the other.
-export function keepPhase(hub: Hub, { project, session, ...phase }: { project: string; session: string; spec: string; phase: string }, now: number): Result<void> {
-  return change(hub, (db) => {
+// one change each, so one of the two always sees the other. True: origin has to get a new claim for it.
+export function keepPhase(hub: Hub, { project, session, ...phase }: { project: string; session: string; spec: string; phase: string }, now: number): Result<boolean> {
+  return change<boolean>(hub, (db) => {
     if (waitingForDocuments(db, project, phase.spec)) return { ok: false, reason: "saved documents are still being published" };
-    const isGoing = db.query(`SELECT 1 FROM closings WHERE ${HERE}`).get(...keyOf({ project, session, phase })) !== null;
-    if (isGoing && holding(db, releaseOf({ project, ...phase }), now)) return { ok: false, reason: "you gave it back, and that is under way. Try again in a moment" };
-    if (isGoing) drop(db, { project, session, phase });
+    const going = db.query<{ host: string }, string[]>(`SELECT host FROM closings WHERE ${HERE}`).get(...keyOf({ project, session, phase }));
+    if (going && holding(db, releaseOf({ project, ...phase }), now)) return { ok: false, reason: "you gave it back, and that is under way. Try again in a moment" };
+    if (going) drop(db, { project, session, phase });
     keepUnsent(db, project, session, phase);
-    return { ok: true, value: undefined, events: "bookkeeping" };
+    const held = going && claimsIn(db, project).find((row) => claimKey(row) === claimKey(phase) && row.sha !== undefined && heldBy(row, { session, host: going.host }));
+    return held ? { ok: true, value: true, events: [renewClaim(db, held, now)] } : { ok: true, value: false, events: "bookkeeping" };
   });
 }
 
