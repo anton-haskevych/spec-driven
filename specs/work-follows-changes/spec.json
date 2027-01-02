@@ -18,5 +18,10 @@
   "joinedFrom": "e3af238444cac1e16008ccf0cfa39a27e131df5d",
   "layout": 5,
   "status": "draft",
-  "lastRevision": "5fb642b63d2506955ef0c213e164f149cbd254f84fe7cfa77366e36067d806df"
+  "lastRevision": "5fb642b63d2506955ef0c213e164f149cbd254f84fe7cfa77366e36067d806df",
+  "specBranch": {
+    "cutFrom": "031576fd417e4b76248e011c6594fee4ebc848fb",
+    "cutAt": "2027-01-02T02:58:29.529Z",
+    "shipAlone": []
+  }
 }
