@@ -18,7 +18,7 @@ import { endPlan } from "../sessions/stamp";
 import { fakeCheckout, joinDeps, phaseDeps, recordDeps } from "./command-deps";
 import { valueOf } from "./hub-fixture";
 import { fakeChanges, docOf, seedRecord, viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, questionDoc, releaseRequest, sealedRelease, sessionDoc, specDoc } from "./record-factories";
+import { joinedDocs, noAncestor, phaseDoc, prDoc, questionDoc, releaseRequest, sealedRelease, sessionDoc, specDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 const spec = "alpha";
@@ -163,14 +163,14 @@ const seen = { number: 44, state: "open" as const, branch: prDoc().branch, headR
 
 test("PR sync keeps extensions and clears obsolete merge details for a new number", async () => {
   const deps = fixture({ ...docs, [prPath]: { ...prDoc({ number: 43, state: "merged", mergedSha: "old" }), custom: { keep: 1 } } });
-  const plan = prSyncPlan([{ spec, seen }], () => false);
+  const plan = prSyncPlan([{ spec, seen }], noAncestor);
   expect((await writeRecord(deps.record, plan, options)).kind).toBe("landed");
   expect(docOf(deps.record, prPath)).toEqual({ ...prDoc(seen), custom: { keep: 1 } });
 });
 
 test("a stale GitHub observation cannot roll back a new head or a merge", async () => {
   const deps = fixture({ ...docs, [prPath]: prDoc() });
-  const plan = prSyncPlan([{ spec, seen }], () => false);
+  const plan = prSyncPlan([{ spec, seen }], noAncestor);
   const changed = prDoc({ ...seen, headRefOid: "newer", state: "merged", mergedSha: "shipped" });
   deps.record.racerBeforeNextPush = () => { seedRecord(deps.record, { [prPath]: changed }); };
   await writeRecord(deps.record, plan, options);

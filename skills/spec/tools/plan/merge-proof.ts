@@ -3,8 +3,8 @@ import type { SpecNode } from "../graph/nodes";
 import { waitDetail } from "../core/wait-reasons";
 import { resolvePhaseRef } from "../ready/refs";
 import type { RecordOp } from "../record/plan-writes";
-import type { RecordPlan } from "../record/write";
-import { mergeProofs, shipment, type MergeEvidence } from "./delivery-history";
+import type { AskingPlan, RecordPlan } from "../record/write";
+import { mergeProofs, shipment, type Kept, type MergeEvidence } from "./delivery-history";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { prGroupOf, type PrDoc } from "./docs/pr-doc";
 import { NO_PRS, type SpecPrs } from "./spec-prs";
@@ -21,6 +21,8 @@ export interface MergedPr {
 }
 
 // Planned at the tip, from the PR document as it is there: whoever recorded the merge, and with which version.
+export function mergeProofPlan(merged: readonly MergedPr[], evidence: Kept<MergeEvidence>): RecordPlan;
+export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvidence): AskingPlan;
 export function mergeProofPlan(merged: readonly MergedPr[], evidence: MergeEvidence): RecordPlan {
   return (view) => {
     const ops: RecordOp[] = [];

@@ -5,19 +5,18 @@ import { networkGit } from "../core/remote-git";
 import { NETWORK } from "../core/remote-push";
 import { gitFailureReason } from "../core/git";
 import { answersHere } from "./answers-here";
-import type { Contained, HeadEvidence, MergeEvidence } from "./delivery-history";
+import type { Contained, HeadEvidence, Kept, MergeEvidence } from "./delivery-history";
 import { answerBook, type Bring } from "./git-answers";
 import type { IsAncestor } from "./pr-sync";
 import { isNoCode, type GitAnswers, type GitStop, type KeptAnswers } from "./stored-answers";
 
 // What Git knows about merges, in the words of the rules of proof.
 
-// Of answers that start no process. The plan of a write that runs again takes only this.
-export interface KeptEvidence extends MergeEvidence {
-  readonly neverAsks: true;
-}
+export const keptEvidence = (answers: KeptAnswers): Kept<MergeEvidence> => ({ ...evidenceFrom(answers), neverAsks: true });
 
-export const keptEvidence = (answers: KeptAnswers): KeptEvidence => ({ ...evidenceFrom(answers), neverAsks: true });
+export const keptAncestry = (answers: KeptAnswers): Kept<IsAncestor> => Object.assign(ancestryFrom(answers), { neverAsks: true } as const);
+
+export const ancestryFrom = (answers: Pick<GitAnswers, "isIn">): IsAncestor => (sha, of) => answers.isIn(sha, of) === "yes";
 
 // Of commits that are here. Nothing is fetched, and main isn't asked about.
 function commitAnswers(git: Git): Pick<GitAnswers, "isIn"> {
@@ -29,10 +28,7 @@ export function localHeads(git: Git): HeadEvidence {
   return { inHead: (sha, { head }) => answers.isIn(sha, head) };
 }
 
-export function gitAncestry(git: Git): IsAncestor {
-  const answers = commitAnswers(git);
-  return (sha, of) => answers.isIn(sha, of) === "yes";
-}
+export const gitAncestry = (git: Git): IsAncestor => ancestryFrom(commitAnswers(git));
 
 // What a PR shipped is in this clone and Git can read it, brought if need be. Another clone can have answered about it, so no
 // kept answer says that.

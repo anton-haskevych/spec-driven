@@ -4,7 +4,7 @@ preload = ["./skills/spec/tools/tests/real-git/sweep-guard.ts", "./skills/spec/t
 pathIgnorePatterns = ["**/fixtures/**"]
 
 [lint]
-plugins = ["./lint/one-way-out.ts"]
+plugins = ["./lint/plugin.ts"]
 inlineConfig = false
 
 [lint.rules]
@@ -80,3 +80,10 @@ files = ["skills/spec/tools/**/*.{ts,tsx,js}"]
 excludeFiles = ["skills/spec/tools/tests/**", "**/rules/**", "**/rules.ts", "**/*-rules.ts"]
 [lint.overrides.rules]
 "spec-driven/one-way-out" = "error"
+
+[[lint.overrides]]
+files = ["skills/spec/tools/**/*.{ts,tsx,js}"]
+excludeFiles = ["skills/spec/tools/tests/**"]
+[lint.overrides.rules]
+"spec-driven/merge-questions" = "error"
+"spec-driven/retried-plans" = "error"

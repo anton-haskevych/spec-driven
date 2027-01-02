@@ -1,6 +1,6 @@
 import type { Env } from "../core/env";
 import type { Runner } from "../core/run";
-import { writeRecord, type StoreWrite } from "../record/write";
+import { forSomebodyWaiting, writeRecord, type StoreWrite } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 import type { Delivery } from "./docs/delivery-doc";
 import { validateRecordDoc } from "./kinds";
@@ -29,12 +29,13 @@ export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrO
     if (world.identityProblem) return [`${command}: PR #${seen.number} not recorded: ${world.identityProblem}`];
     const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
     if (!world.port) return [...notes, `${command}: PR #${seen.number} not recorded: this repo has no origin`];
-    const written = await writeRecord(world.port, prSyncPlan([{ spec, seen, ...(delivery && { delivery }) }], gitAncestry(world.git), undefined, world.defaultBranch), { validate: validateRecordDoc, maxOps: PLAN_OPS });
+    const sync = prSyncPlan([{ spec, seen, ...(delivery && { delivery }) }], gitAncestry(world.git), undefined, world.defaultBranch);
+    const written = await writeRecord(world.port, forSomebodyWaiting(sync), { validate: validateRecordDoc, maxOps: PLAN_OPS });
     const failure = failureOf(written);
     if (failure) return [...notes, `${command}: PR #${seen.number} not recorded on the board: ${failure}; the next pr status records it`];
     if (seen.state === "merged" && world.defaultBranch && seen.base === world.defaultBranch) {
       const proof = mergeProofPlan([{ spec, number: seen.number }], gitMergeEvidence(world.git, world.defaultBranch));
-      const unproven = failureOf(await writeRecord(world.port, proof, { validate: validateRecordDoc, maxOps: PLAN_OPS }));
+      const unproven = failureOf(await writeRecord(world.port, forSomebodyWaiting(proof), { validate: validateRecordDoc, maxOps: PLAN_OPS }));
       if (unproven) notes.push(`${command}: the merge of #${seen.number} is not on its phases yet: ${unproven}; the next board read tries again`);
     }
     return notes;

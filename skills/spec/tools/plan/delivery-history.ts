@@ -15,6 +15,9 @@ export interface MergeEvidence {
   addsNoCode(sha: string, pr: { head: string }): Contained;
 }
 
+// It starts no process. The plan of a board write, which runs again with each lost race, takes only this.
+export type Kept<Evidence> = Evidence & { readonly neverAsks: true };
+
 interface PhaseProof {
   phase: string;
   merge: PhaseMerge;

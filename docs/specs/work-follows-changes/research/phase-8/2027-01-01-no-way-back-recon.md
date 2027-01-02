@@ -27,5 +27,5 @@ Paths are relative to `skills/spec/tools/`. Two read-only explorers, one wave. T
 First test, in a new `tests/merge-questions.test.ts` beside the examples of lint (that file is near 250 lines): a new file `board/fresh.ts` that imports `gitMergeEvidence` fails `bun lint`, and the message names `plan/git-answers.ts`. Command: `bun test ./skills/spec/tools/tests/merge-questions.test.ts`. Expected today: lint exits 0. The new file needs its row in `ARCHITECTURE` and in `tests/phase-tests.test.ts`.
 
 ## For the measurement
-- Installed is 2.141.0. It has phases 1 and 2. Phases 3 to 7 are on the spec branch, not released. So the numbers come from a copy of this branch's code with `source: false` handed to the ports.
+- Installed is 2.141.0, and it has none of this spec: phases 1 to 7 are on the spec branch, not released. So the numbers come from this branch's code with `source: false` handed to the ports.
 - `isOffLimits` refuses a push from a source checkout, so the real runner stays safe beside a board port that pushes nothing.

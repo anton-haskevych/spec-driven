@@ -40,7 +40,7 @@ function instructionChecks(path: string) {
 }
 
 const TESTS = "skills/spec/tools/tests/";
-const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "one-way-out", "host-decisions",
+const ARCHITECTURE = ["runtime-boundaries", "module-boundaries", "lint-boundaries", "one-way-out", "who-asks-git", "host-decisions",
   "contributor-checks", "contributor-hooks", "phase-tests",
   "packaged-imports", "workflow-parity", "crew-one-spec-wiring", "revision-hosts", "revision-review", "close-board", "cloud-batch", "real-git-allowlist"];
 

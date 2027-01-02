@@ -2,12 +2,15 @@ import type { Git } from "../core/git";
 import { questionKey } from "./git-answer-rules";
 import { answerBook } from "./git-answers";
 import type { AnswerStore } from "./git-answer-store";
-import { broughtOnce, evidenceFrom, keptEvidence, type KeptEvidence } from "./merge-evidence";
+import type { Kept, MergeEvidence } from "./delivery-history";
+import { ancestryFrom, broughtOnce, evidenceFrom, keptAncestry, keptEvidence } from "./merge-evidence";
+import type { IsAncestor } from "./pr-sync";
 import type { JudgedBy } from "./seen-prs";
 import type { Doubt, GitAnswers, GitStop, Hears } from "./stored-answers";
 
 export interface KeptBy extends JudgedBy {
-  evidence: KeptEvidence;
+  isAncestor: Kept<IsAncestor>;
+  evidence: Kept<MergeEvidence>;
 }
 
 // What one job knows from Git about many specs, and whose question stayed open.
@@ -45,18 +48,17 @@ export function evidenceBySpec(git: Git, main: { name: string; tip: string }, st
     // One that hangs would hang again at its next question.
     return book.asking((why, question, stop) => void (why === "not asked" ? withheld.add(spec) : hears(why, question, stop)), () => !hung.has(spec) && mayAsk(spec));
   };
-  const ancestryOf = (answers: GitAnswers) => (sha: string, of: string) => answers.isIn(sha, of) === "yes";
   return {
     doubts, stops, withheld, unanswerable,
     hasLearned: () => hasLearned,
     answers: askingOf,
     asking(spec) {
       const answers = askingOf(spec);
-      return { isAncestor: ancestryOf(answers), evidence: evidenceFrom(answers) };
+      return { isAncestor: ancestryFrom(answers), evidence: evidenceFrom(answers) };
     },
     kept(spec, hears) {
       const answers = book.kept(hearsOf(spec, hears));
-      return { isAncestor: ancestryOf(answers), evidence: keptEvidence(answers) };
+      return { isAncestor: keptAncestry(answers), evidence: keptEvidence(answers) };
     },
   };
 }

@@ -5,7 +5,7 @@ import type { MergeEvidence } from "../plan/delivery-history";
 import { phaseDocPath, prDocPath } from "../plan/kinds";
 import { recordSeenPrs } from "../plan/record-seen-prs";
 import { docOf, fakeRecord, seedRecord, viewOfTexts } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
+import { joinedDocs, noAncestor, phaseDoc, prDoc, task } from "./record-factories";
 
 const row = (overrides: Partial<PrRow> = {}): PrRow => ({ number: 7, branch: "feat/checkout-pr-a", state: "OPEN", draft: false, url: "", headRefOid: "aaa111", ...overrides });
 
@@ -58,7 +58,7 @@ test("a final PR that shipped lanes is proven before a newer PR from its branch 
   const final = prDoc({ group: "default", branch: "feat/x", headRefOid: head, ...shipped }), lane = prDoc({ group: "A", branch: "feat/x-pr-a", ...shipped, headRefOid: undefined });
   seedRecord(record, { ...joinedDocs("x", [phaseDoc({ pr: "A", tasks: [task({ done: true, evidence: work })] })], { layout: 8, status: "active" }), [prDocPath("x", "default")]: final, [prDocPath("x", "A")]: lane });
   const evidence = { onDefault: () => "yes", inHead: (sha: string, pr: { head: string }) => sha === work && pr.head === head ? "yes" : "no", addsNoCode: () => "no" } satisfies MergeEvidence;
-  const by = { isAncestor: () => false, evidence }, git: Parameters<typeof recordSeenPrs>[4] = { asking: () => by, kept: () => ({ ...by, evidence: { ...evidence, neverAsks: true } }) };
+  const by = { isAncestor: () => false, evidence }, git: Parameters<typeof recordSeenPrs>[4] = { asking: () => by, kept: () => ({ isAncestor: noAncestor, evidence: { ...evidence, neverAsks: true } }) };
   const view = viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
   await recordSeenPrs(record, view, [row({ number: 21, branch: "feat/x", headRefOid: "4".repeat(40) })], "main", git);
   expect(docOf(record, phaseDocPath("x", "1"))).toMatchObject({ merges: [{ number: 20, head, mergedSha, tasks: ["1.1"] }] });

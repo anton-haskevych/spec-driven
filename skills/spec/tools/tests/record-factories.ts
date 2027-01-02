@@ -5,7 +5,9 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import type { PhaseDoc, Task } from "../plan/docs/phase-doc";
 import type { ReleaseRequest, SealedRelease } from "../plan/docs/release-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
+import type { Kept } from "../plan/delivery-history";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
+import type { IsAncestor } from "../plan/pr-sync";
 import type { QuestionDoc } from "../questions/question-doc";
 import { CLAUDE_CODE_SOURCE, type SessionDoc } from "../sessions/session-doc";
 
@@ -118,3 +120,6 @@ export function joinedDocs(spec: string, phases: readonly PhaseDoc[], overrides:
     ...Object.fromEntries(phases.map((phase) => [phaseDocPath(spec, phase.id), phase])),
   };
 }
+
+// No commit is in another one, and no Git is asked about it.
+export const noAncestor: Kept<IsAncestor> = Object.assign(() => false, { neverAsks: true } as const);

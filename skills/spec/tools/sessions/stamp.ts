@@ -7,8 +7,8 @@ import type { RecordPlan } from "../record/write";
 import type { TreeWork } from "../workspaces/changes";
 import { readSessionDoc, sameActor, sessionDocPath, type SessionActor, type SessionDoc, type SessionMode } from "./session-doc";
 
-// What the command layer knows about the session writing: gathered once per command, never inside a plan,
-// which runs again on every tip it loses a race to.
+// What the command layer knows about the session writing: gathered once per command, at the first try that writes something. The
+// plan runs again on every tip it loses a race to, and then it is known.
 export interface SessionFacts extends SessionActor {
   who: string;
   tree: string;

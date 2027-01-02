@@ -5,9 +5,9 @@ import { withoutUndefined } from "../core/read-fields";
 import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
 import { pathsIn, type RecordView } from "../record/view";
-import type { RecordPlan } from "../record/write";
+import type { AskingPlan, RecordPlan } from "../record/write";
 import { protectTracking } from "./live-candidates";
-import { withDelivery } from "./delivery-history";
+import { withDelivery, type Kept } from "./delivery-history";
 import type { Delivery } from "./docs/delivery-doc";
 import { readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "./docs/default-pr-group";
@@ -128,6 +128,8 @@ export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
 }
 
 // Planned at the tip, so an open or merge someone else recorded meanwhile is compared, not overwritten blind.
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: Kept<IsAncestor>, observed?: RecordView, defaultBranch?: string): RecordPlan;
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView, defaultBranch?: string): AskingPlan;
 export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView, defaultBranch?: string): RecordPlan {
   let before = observed;
   return (view) => {

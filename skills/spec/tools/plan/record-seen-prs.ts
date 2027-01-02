@@ -26,26 +26,25 @@ export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, row
   const plans = planSourceOf({ kind: "read", view: confirmed, live: true });
   const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, evidence.asking);
   const merging = [...new Set(merged.map(({ spec }) => spec))], seen = [...new Set(sightings.map(({ spec }) => spec))];
-  const proof = (spec: string, by: JudgedBy) => mergeProofPlan(merged.filter((pr) => pr.spec === spec), by.evidence);
+  const mergedOf = (spec: string) => merged.filter((pr) => pr.spec === spec), sightingsOf = (spec: string) => sightings.filter((pr) => pr.spec === spec);
   const allProofs = (view: RecordView, spec: string, by: JudgedBy) => mergeProofPlan(mergedPrs(view, spec), by.evidence)(view);
-  const sync = (spec: string, by: JudgedBy) => prSyncPlan(sightings.filter((pr) => pr.spec === spec), by.isAncestor, confirmed, defaultBranch);
 
   // What the writes will ask, asked now. A finished spec nobody waits for can have a proof that nobody wants.
-  const provable = merging.filter((spec) => "ops" in proof(spec, evidence.asking(spec))(confirmed));
+  const provable = merging.filter((spec) => "ops" in mergeProofPlan(mergedOf(spec), evidence.asking(spec).evidence)(confirmed));
   const unwanted = new Set<string>();
   for (const spec of seen) {
-    sync(spec, evidence.asking(spec))(confirmed);
+    prSyncPlan(sightingsOf(spec), evidence.asking(spec).isAncestor, confirmed, defaultBranch)(confirmed);
     if ("ops" in allProofs(confirmed, spec, evidence.asking(spec)) && !merging.includes(spec)) unwanted.add(spec);
   }
 
   // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
   const syncOnceProven = (spec: string): RecordPlan => (view) => {
     const open = new Set<Doubt>(), by = evidence.kept(spec, (why) => open.add(why));
-    const isOwed = "ops" in allProofs(view, spec, by) && !unwanted.has(spec), planned = sync(spec, by)(view);
+    const isOwed = "ops" in allProofs(view, spec, by) && !unwanted.has(spec), planned = prSyncPlan(sightingsOf(spec), by.isAncestor, confirmed, defaultBranch)(view);
     if (!("ops" in planned)) return planned;
     return open.has("failed") || open.has("not asked") ? { refused: UNREAD, waits: true } : isOwed ? { refused: OWED, waits: true } : planned;
   };
-  const prove = (specs: readonly string[]) => writeSpecs(port, specs, (spec) => proof(spec, evidence.kept(spec)));
+  const prove = (specs: readonly string[]) => writeSpecs(port, specs, (spec) => mergeProofPlan(mergedOf(spec), evidence.kept(spec).evidence));
   const done = await guardedWrite(async (): Promise<Unwritten> => {
     const first = await prove(provable);
     if (first.why) return first;

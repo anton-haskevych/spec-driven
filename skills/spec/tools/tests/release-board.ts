@@ -1,4 +1,4 @@
-import { deliveryOf, type MergeEvidence } from "../plan/delivery-history";
+import { deliveryOf, type Kept, type MergeEvidence } from "../plan/delivery-history";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { deliveryBranch } from "../plan/docs/pr-doc";
 import { phaseDocPath, prDocPath, validateRecordDoc } from "../plan/kinds";
@@ -14,7 +14,7 @@ import { viewWith, type RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { specNode } from "./factories";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
+import { joinedDocs, noAncestor, phaseDoc, prDoc, task } from "./record-factories";
 
 const SPEC = "checkout";
 export const sha = (mark: string) => mark.repeat(40).slice(0, 40);
@@ -26,7 +26,8 @@ export class Board {
   private heads = new Map<string, string[]>();
   private onMain = new Set<string>();
   private built: string[] = [];
-  readonly evidence: MergeEvidence = {
+  readonly evidence: Kept<MergeEvidence> = {
+    neverAsks: true,
     onDefault: (commit) => (this.onMain.has(commit) ? "yes" : "no"),
     inHead: (commit, { head }) => (commit === head || this.heads.get(head)?.includes(commit) ? "yes" : this.heads.has(head) ? "no" : "unknown"),
     addsNoCode: () => "no",
@@ -77,7 +78,7 @@ export class Board {
     const cut = this.plan().spec.specBranch!;
     const seen: PrObserved = { number, branch: deliveryBranch(SPEC, cut), base: "main", state: "open", headRefOid: head };
     const delivery = membership ? deliveryOf(this.plan().phases, { number, head, base: "main" }, this.evidence) : undefined;
-    this.apply(prSyncPlan([{ spec: SPEC, seen, ...(delivery && { delivery }) }], () => false));
+    this.apply(prSyncPlan([{ spec: SPEC, seen, ...(delivery && { delivery }) }], noAncestor));
     return seen;
   }
 
@@ -88,7 +89,7 @@ export class Board {
     return { ...seen, state: "merged", mergedSha, endedAt };
   }
 
-  record = (seen: PrObserved) => this.apply(prSyncPlan([{ spec: SPEC, seen }], () => false));
+  record = (seen: PrObserved) => this.apply(prSyncPlan([{ spec: SPEC, seen }], noAncestor));
 
   // What an ordinary board read finds and writes.
   readProofs() {

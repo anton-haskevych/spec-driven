@@ -8,6 +8,13 @@ import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } fro
 // It runs again with each lost race, so whatever takes time is read before the write. A promise doesn't fit here.
 export type RecordPlan = (view: RecordView) => Planned | Refusal | { unchanged: true };
 
+// A plan whose evidence asks Git each time it runs. No write takes it, and before one it can be looked at. Nothing ever returns
+// `asks`: it only tells the two apart.
+export type AskingPlan = (view: RecordView) => ReturnType<RecordPlan> | { asks: true };
+
+// For one write of a command that somebody waits for. lint/retried-plans.json names who may.
+export const forSomebodyWaiting = (plan: AskingPlan) => plan as RecordPlan;
+
 interface Planned {
   ops: RecordOp[];
   alongside?: RecordOp[];
