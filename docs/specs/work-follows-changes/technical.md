@@ -1,6 +1,6 @@
 # Technical
 
-Paths are relative to `skills/spec/tools/`. Names of new things are final unless the code forbids one. Numbers are from 2026-12-31, one Mac, CRM board, unless they say otherwise.
+Paths are relative to `skills/spec/tools/`. Names of new things are final unless the code forbids one. What is remembered was decided on 2027-01-01: [facts, not conclusions](ledger/decision-what-the-check-remembers.md). Numbers are from 2026-12-31, one Mac, CRM board, unless they say otherwise.
 
 ## Words
 
@@ -9,123 +9,109 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | Word | Means |
 |---|---|
 | settle | The background job, as today |
-| stamp | The fingerprint of the facts of one spec |
-| judge | Work out from facts and answers what shipped |
-| judged | The stamp and time of the last judgment |
-| due | Has to be judged again |
-| unproven | A merged PR whose proof was asked for and is missing, with every answer known |
-| unsure | An answer was "unknown": failed, timed out, or a commit isn't here |
+| answer | What Git said to one question between fixed commits |
+| kept | Saved in the hub, because it can't change |
+| unknown | Git failed, ran out of time or lacks a commit. Or, where nobody may ask, nothing is kept |
+| stamp | The fingerprint of everything the hub knows of a project that a settle reads |
+| current | The project's row has today's stamp, and nothing in that settle stayed unanswered |
 
 ## New modules
 
 | File | Does | May not load |
 |---|---|---|
-| `sync/settle.ts` | The job: due specs, gather and judge, write, remember. Takes its ports from outside | `commands/`, `hooks/`, a host adapter |
-| `sync/due-rules.ts` | Pure: stamp, due, the next time | Files, Git, hub, clock |
-| `sync/judged-specs.ts` | The store | Git, a host adapter |
+| `sync/settle.ts` | The order of the steps: judge, write, note how it ended. Takes its ports from outside | `commands/`, `hooks/`, a host adapter |
 | `sync/settle-ports.ts` | The only place that builds the real ports. Today `gitPorts` and `settlePublished` both do | |
-| `plan/recorded-evidence.ts` | Keeps every answer, and answers a retry from them | Git |
+| `sync/judged-projects.ts` | The row per project, and whether anything moved | Git, a host adapter |
+| `plan/git-answer-rules.ts` | Pure: which answer may be kept, and how long it holds | Files, Git, hub, clock |
+| `plan/git-answer-store.ts` | The table `git_answers` | Git, a host adapter |
+| `plan/git-answers.ts` | Looks in the store first, asks Git when allowed, keeps what may be kept | |
 
 ## What exists
 
 - A round stores PRs (`pr/seen-pulls.ts`, `storePulls`), board documents (`record/confirmed.ts`, `storeStep`) and main (`sync/tips.ts`).
 - `refresh` starts a settle when `prs_at` moved (`sync/keep-current.ts:155`). `prs_at` moves with every answer of GitHub, changed or not.
 - A settle has two halves: `recordSeenPrs` (`plan/record-seen-prs.ts`) and `settlePublished` with `settleLive` (`sync/live-policy.ts`, `sync/settle-live.ts`). The first makes its own board port and returns nothing after a failed write (`:36-39`).
+- `gitMergeEvidence` (`plan/merge-proof.ts:116`) already keeps answers, for one process: a "yes" always, a "no" only to a full commit, never "unknown". This spec gives that memory a place in the hub.
 - What counts as merged is in `plan/delivery-history.ts` and `plan/merge-proof.ts`. What counts as released is in `plan/live-rules.ts` and `plan/ops/live.ts`. **No verdict changes here.** One type does: `addsNoCode` gets a third answer, "unknown", and the rules go on treating only "yes" as yes.
 
-## The table
+## Git's answers
 
-> **Open.** What is remembered, conclusions per spec or facts from Git, is a question to Anton ([decision](ledger/decision-what-the-check-remembers.md)). This section, the stamp of a spec and phases 6, 3, 3a, 3b, 4 and 5 hold for conclusions. Phases 1, 2 and 6a hold for both.
+One new table, `git_answers`: `project`, `question`, `about`, `against` as the key, then `answer` and `main_tip`. `SCHEMA` goes up. `WRITER` stays, because older versions don't need it.
 
-One new table, `judged_specs`, beside `judged_projects` ([has anything moved](#has-anything-moved)). `SCHEMA` goes up. `WRITER` stays, because older versions don't need it.
+| Question | Asked by | Kept |
+|---|---|---|
+| Is commit A in commit B? | `inHead`, `staleForDoc` (`mergedSha` in `cutFrom`), the release half | "Yes" for good. "No" for good, but only from a clone that isn't shallow |
+| Is commit A on main? | `onDefault`, the release half | "Yes" for good, as the memo does today. "No" with `main_tip`, until main moves |
+| Which paths did merge A change? | `changedPaths` | For good |
+| Does A add code that neither the PR nor main has? | `addsNoCode` | It reads main (`plan/merge-proof.ts:149`). "Adds none" for good, "adds some" with `main_tip`. When A lacks the head, the first question has answered already and main isn't read |
 
-| Column | Holds |
-|---|---|
-| `project`, `rules`, `spec` | Key. `rules` is `SETTLE_RULES`, the number of the rules |
-| `stamp` | What was judged |
-| `judged_at` | When |
-| `again_at` | When it has to be judged again though nothing changed. Always set |
-| `main_tip` | Main's tip, if an answer about main was anything but "yes". Else empty |
-| `unproven` | Numbers of the merged PRs that are unproven, as JSON |
-| `unsure_since` | Since when an answer was unknown, or the job failed here. Else empty |
-| `problem` | The code of the reason a person should hear. Else empty |
-| `told_at` | When somebody heard it, as in `kept_folders` |
+- **Only full commit ids.** A name like `origin/main` is turned into its tip first.
+- **"Unknown" is never kept.** A commit can still come, and a slow moment of the Mac isn't a fact.
+- **A "no" from a shallow clone isn't kept.** All clones of a project share the hub, and only one of them may be cut.
+- **Saved as soon as it is there**, a few at a time. A process that dies leaves its answers to the next one.
+- It starts empty after damage (`comesBackFrom` is not the damaged file). Then everything is asked once.
+- Two versions of the plugin share it: what Git says doesn't depend on our rules. If the meaning of a question changes, it gets another name.
+- Answers about commits nobody mentions any more stay. They are small. Nothing cleans them up until that costs something.
 
-**Due** is a spec without a row, with another stamp, with an `again_at` that has come, or with a `main_tip` that isn't main's tip any more. Nothing else decides it.
+**Two ways to read it.** *Asking* looks in the store and then asks Git: the settle while it judges, and commands. *Kept only* never asks, and what isn't there is "unknown": a retry of a write, and a board load. They are different types, so nobody can hand the asking one to a write of the settle.
 
-- It starts empty after damage (`comesBackFrom` is not the damaged file).
-- **Two versions.** Each reads and writes only rows with its own number. Whoever comes second finds the work done and writes nothing to the board. Rows of another number are removed when nobody judged with it for a week.
-- **When a row is written.** After the spec's writes landed or proved unnecessary, or after the job failed on it, then with `problem` and a near `again_at`. A process that died wrote no row.
-- **The stamp saved is the one that was judged**, taken before judging, never one taken afterwards. Its own write then makes the spec due once more. That second look writes nothing. A stamp taken afterwards could hide what somebody else changed meanwhile.
-- Times of releases stay per merge commit in `release_checks` (`merged`, `checked`, `settled`). A spec can have one that runs, one that failed and one that waits for a person. Its `again_at` is the earliest time of them all.
+**"Unknown" must come through.** Today three places turn it into "no": `sync/live-policy.ts:40` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and it is noted that something stayed unknown.
+
+Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 different answers. 7 never change, 3 end before main is read, 6 depend on main. The release half has 31 merges with two answers each, all for good once they are on main.
 
 ## Has anything moved?
 
-A table of its own, `judged_projects`: `project` and `rules` as the key, `stamp`, `judged_at`, `again_at`. The stamp is made of `record_tip`, `main_tip`, `docs_tip`, the observed fields of all PRs, the claims and the unsent changes. It opens no document. Measured: 0.6 ms with 326 PRs. Its `again_at` is the earliest time at which something has to be looked at again.
+A second table, `judged_projects`: `project` and `rules` as the key, then `stamp`, `judged_at`, `again_at`, `unsure`, `problems`. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
-- `prs_at` is not in it. An answer of GitHub that only changes CI starts nothing.
-- Main moves about 93 times a day. Each starts one process. It asks Git only where an answer depended on main.
-- It is saved as it was when the job began, and depends on how the job ended:
+The stamp is made of `record_tip`, `main_tip`, `docs_tip`, each PR as `prObservedOfRow` gives it, with its exact merge time, the claims and the unsent changes. It opens no document. Measured: 0.6 ms with 326 PRs.
 
-| The settle ended | Examples | Stamp | `again_at` |
+**A settle is due** when there is no row, the stamp differs or `again_at` has come. Nothing else starts one.
+
+- `prs_at` is not in the stamp. An answer of GitHub that only changes CI starts nothing.
+- Hash what the judge gets, whole, with `core/digest.ts`, and not a list of fields beside it. Draft state and end time decide too (`plan/pr-sync.ts:44-52,78`).
+- Main moves about 93 times a day. Each starts one process, which asks Git again only the questions that read main.
+- The stamp saved is the one from before judging, never one taken afterwards. Its own write then starts one more settle, which asks nothing and writes nothing.
+- The allowed statuses come from a file in the folder of whoever runs the job (`core/taxonomy.ts`) and aren't in the stamp. A change there shows after a day at most.
+
+| The settle ended | Examples | `again_at` | `unsure` |
 |---|---|---|---|
-| finished | | saved | 5 minutes until the next releases know what they missed, later a day |
-| not here | The board is off, docs aren't on main (both are defaults), a source checkout | saved | a day |
-| waits for a person | `awaiting manual release`, `awaiting gate` | saved | as finished |
-| waits for time | A release that runs, in its first hour | saved | with the next read of the PRs |
-| failed | A refused write, GitHub or Git gave no answer | not saved | after 5 minutes |
+| finished | | After a day | no |
+| not here | The board is off, docs aren't on main (both are defaults), a source checkout | After a day | no |
+| waits for a person | `awaiting manual release`, `awaiting gate` | After a day | no |
+| waits for time | A release that runs, or one that failed | See below | no |
+| a commit is missing | Origin was asked for it and this clone still lacks it (`hasCommit`) | As failed | no |
+| time was up | A large backlog | At once | yes |
+| failed | A refused write, or Git or GitHub gave no answer | After 5 minutes, then the time since it began, at most an hour | yes |
 
-Today one text stands for all of these (`sync/settle-live.ts:56-84`), and the PR half says nothing after a failed write. Read as failures, ordinary waits would start a process every round again. Read as success, a failure would be forgotten.
-- The stamps of the specs need the whole board (about 50 ms). Only the started process works them out, never a reader and never inside a transaction.
+The stamp is saved each time. The earliest time wins. A process that died saved nothing.
 
-## What is in a stamp
-
-Everything comes from the hub, in memory, without Git.
-
-| Part | From | Why |
-|---|---|---|
-| Path and version of each document of the spec | `documents` | Tasks, PR documents, merges, gates, layout |
-| Each PR it owns, as `prObservedOfRow` gives it | `pulls`, matched as `ownsPr` does | Hash what the judge gets, whole, and not a list of fields beside it. Draft, merge day and end time decide too (`plan/pr-sync.ts:44-52,78`). CI, review and labels aren't in it |
-| The exact merge time of those PRs | `mergeTimes` | Tells a late tick from a shipped one |
-| Which of its phases another spec waits for | `mergeWaits` over all specs | A new waiter makes an old merge matter |
-| Which of its checks another phase requires | `requiredChecks`, with the specs in main's files | Decides whether it can be done |
-| Whether a claim or an unsent change blocks it | `claims_now`, `unsent` | Publishing skips it meanwhile |
-| Main's release policy | `main_documents` | Gates and manual paths |
-
-Not in it:
-- **Main's tip.** See `main_tip` above. `addsNoCode` leaves out what main has (`plan/merge-proof.ts:149`), so its "no" depends on main as well.
-- **The number of the rules.** It is in the key.
-- **The allowed statuses.** They come from a file in the folder of whoever runs the job (`core/taxonomy.ts`), and the row belongs to all clones. Two clones with different files would undo each other's answers. A change there shows after a day at most.
+Today one text stands for all of these (`sync/settle-live.ts:56-84`), and the PR half says nothing after a failed write. Read as failures, ordinary waits would start a process every round again. Read as success, a failure would be forgotten. Until phase 6 an unseen failure can't be told from a "no", so until then `again_at` is 5 minutes at most.
 
 ### What the full check repairs today
 
-Each has one of the three ways to become due, and one test.
+It still judges everything, so nothing can be left out by a wrong choice of specs. What is left is when it starts.
 
-| Leftover | Becomes due by |
+| Leftover | Started by |
 |---|---|
-| A settle that crashed | No row |
+| A settle that crashed | No new row |
 | A write that failed | `again_at` |
-| An older plugin recorded a merge without proof | Documents |
-| A commit that arrives later | `again_at`, and `main_tip` for one that came with main |
-| A late tick | Documents |
-| A new wait in another spec | Waiters |
-| A spec that was claimed or had unsent changes | Blocked |
+| An older plugin recorded a merge without proof, a late tick, a new wait in another spec | `record_tip` |
+| A commit that arrives later | `again_at`, because it was unknown |
+| A spec that was claimed or had unsent changes | Claims, unsent changes |
 | A release that settles with time | `again_at` |
-| A changed release policy on main | Policy |
+| A changed release policy on main | `docs_tip` |
 
-A spec that only exists in files can wait for one on the board. The settle doesn't see that wait today (`plan/record-seen-prs.ts:43-44`), and a board load does. That stays as it is. What an overseer reads about it must not change either, see phase 5.
+A spec that only exists in files can wait for one on the board. The settle doesn't see that wait today (`plan/record-seen-prs.ts:43-44`), and a board load does. That stays as it is.
 
-## When an answer runs out
+## When time alone changes something
 
 | Case | Look again |
 |---|---|
 | Release running or failed | 30 seconds later (`PULLS_EVERY_MS`) in the first hour after the merge. Every 5 minutes on the first day. Then every hour |
 | Merge without workflow runs | Ten minutes after the merge, as the rule says |
 | Waits for a gate or a manual release | Not by time. The board changes when somebody passes it |
-| Unsure, or the job failed on it | After the time since `unsure_since`, at least 5 minutes, at most an hour |
-| Everything else | After a day |
 
-The pauses come from times that are stored anyway, so nothing counts tries. They are the agent's choice. Only the ten minutes exist today. The clock is the real one. Today `prs_at` serves as the clock, and `observeReleases` refuses a second pass for the same one (`sync/release-observe.ts:57`). That goes.
+Worked out per merge commit from `release_checks` (`merged`, `checked`, `settled`), so nothing counts tries, and a stuck release never slows down a fresh one. The pauses are the agent's choice. Only the ten minutes exist today. The clock is the real one. Today `prs_at` serves as the clock, and `observeReleases` refuses a second pass for the same one (`sync/release-observe.ts:57`). That goes.
 
 Nothing runs while no session, page or crew is there. That is the case today too.
 
@@ -140,31 +126,29 @@ Nothing runs while no session, page or crew is there. That is the case today too
 - 2.140.0 and older know no lease. They go on until those sessions restart.
 - Who may not write (`writes: false`) starts nothing, as today.
 
-## Judge, write, remember
+## Judge, write, note
 
-Ten due specs at a time. The clock is looked at between specs.
-
-1. **Judge** once against the hub's board with the functions of today. Every question goes through `plan/recorded-evidence.ts`, which asks Git or GitHub and keeps question and answer. So nobody has to know beforehand what will be asked.
-2. **Write** all of them together, with `snapshot: true`. At a new tip the plan judges again, and its only evidence is what was kept. A refused batch is written again spec by spec.
-3. **Remember** a row for each.
+1. **Judge** the whole board once, in memory, with the functions of today and answers that are kept or asked. 75 ms without Git (wave 3).
+2. **Write** what is owed, all together, with `snapshot: true`. At a new tip the plan judges again with kept answers only. A refused batch is written again spec by spec.
+3. **Note** how it ended in the row of the project.
 
 Order inside a spec stays: prove a merge before a newer PR replaces its document (`ship-completed-phases`, `principle-ask-the-phase-not-the-group`).
 
-**A question nobody asked before is "unknown"** in step 2. A task that appeared meanwhile can raise one. Then nothing is proven by it, and the spec is unsure.
+A task that appears between 1 and 2 can raise a question nobody asked. It is "unknown" in the retry. Then nothing is proven by it, and the settle ends as failed.
 
-**"Unknown" never becomes "no".** Today it does in three places that the settle uses: `sync/live-policy.ts:40` and `plan/git-ancestry.ts:5` read every exit code but 0 as "no", and `addsNoCode` answers `false` when Git fails (`plan/merge-proof.ts:149-151`). A time limit gives exit code 124. `contains` (`core/contains-commit.ts`) has it right. Where a rule needs yes or no, as `staleForDoc` does, it goes on getting "no", and the recorder notes that it was unknown. In a shallow clone "no" counts as "unknown", because the hub is shared by all clones of a project and only one of them may be cut.
+Older merges (`sync/older-merges.ts`) are a second way to prove the same thing. `owedMerges` opens every spec that has one. Show that on the board of phase 1, then remove the second way. If a case differs, keep it and write down which.
 
-Each write to the board costs a fetch and a push. That is why ten go together. Count calls to the remote apart from local Git.
+Each write to the board costs a fetch and a push. Count calls to the remote apart from local Git.
 
 ## Limits
 
-- A check works for at most **60 seconds**, looks at the clock between specs and leaves the rest due.
+- A settle asks Git for at most **60 seconds**. Then it goes on with kept answers only, writes what is proven and ends as "time was up".
 - A local Git call inside it gets **20 seconds** (`timeoutMs`, `core/run.ts:17`). Calls to the remote keep their limits.
 - It runs at low priority, and its Git with it.
 
-These are limits of this one job. On 2026-12-29 Anton cut "a machine limit for background Git". This is not that, and must not grow into it. The numbers, also the ten, are the agent's choice.
+These are limits of this one job. On 2026-12-29 Anton cut "a machine limit for background Git". This is not that, and must not grow into it. The numbers are the agent's choice.
 
-The problem a person should hear stands in `judged_specs.problem` and nowhere else. `synced.release_problem` is no place for it: it also holds ordinary waits such as "release pending" (`tests/live-policy.test.ts:40`). This version stops writing it. The column stays for older ones.
+What a person should hear stands in `judged_projects.problems`, as JSON: spec, code of the reason, since when, and when it was told. An entry goes when the spec could be judged again. `synced.release_problem` is no place for it: it also holds ordinary waits such as "release pending" (`tests/live-policy.test.ts:40`). This version stops writing it. The column stays for older ones.
 
 ## Other writes that ask inside the retry
 
@@ -184,7 +168,7 @@ Foreground commands that ask inside the retry stay as they are. A person waits f
 
 ## Tests
 
-- **Is it right?** Random boards, one random fact changed at a time: a merge, a tick, a claim, a waiter, a failed release, a crash, main moves. After the due specs were judged, the board is the same as after a check of everything. A difference is an input the stamp lacks. Cases we thought of can't find the one we forgot.
+- **Is it right?** On random boards a settle with kept answers leaves the same board as one that asks Git everything. On random histories, also shallow ones and with a main that moves, a kept answer is always what Git says.
 - **Is it cheap?** Count Git processes, never time (`_playbook/gates.md`). A count of 0 proves nothing when the check never ran. Each of these tests first sees it do work.
 - Both live in `tests/simulator/`, which every `verify` runs. The folder has 3 seconds.
 - A new fixture, `tests/many-merges.ts`, beside `tests/many-folders.ts`. [What exists and what gives wrong answers](research/2026-12-31-craft-names-tests-and-what-goes.md).
@@ -192,5 +176,5 @@ Foreground commands that ask inside the retry stay as they are. A person waits f
 
 ## What would change the plan
 
-- A stamp that differs for many specs all the time. Then a part of it is too wide. Measured on 120 board writes: 1.06 specs on average, 31 at most.
-- More than about 20 Git processes for one due spec. Then reading the history once (1 to 4 s, 80,000 commits) is worth it.
+- Judging the whole board takes more than about half a second without Git. It grows with the board, and today it is 75 ms for 156 specs. Then judge only the specs whose documents changed. The stored answers stay as they are.
+- Many answers that read main. Today 6. Each is asked again with every move of main.

@@ -6,12 +6,12 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 
 | File | Role | Phase |
 |------|------|-------|
-| `plan/recorded-evidence.ts` | Keeps every answer of Git and GitHub, and answers a retry from them | 6 |
-| `sync/settle.ts` | The job itself, with its ports from outside | 1, 6 |
-| `sync/due-rules.ts` | Pure: stamp, due, the next time | 2, 3, 4 |
-| `sync/judged-projects.ts` | The store of `judged_projects` | 2 |
-| `sync/judged-specs.ts` | The store of `judged_specs` | 3 |
+| `sync/settle.ts` | The order of the steps, with its ports from outside | 1 |
 | `sync/settle-ports.ts` | Builds the real ports | 1 |
+| `sync/judged-projects.ts` | The row per project: has anything moved, how the last settle ended | 2 |
+| `plan/git-answer-rules.ts` | Pure: what may be kept, and how long it holds | 6 |
+| `plan/git-answer-store.ts` | The table `git_answers` | 6 |
+| `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
 | `tests/many-merges.ts` | A made-up board with merges, of any size | 1 |
 
 ## Existing files touched

@@ -3,26 +3,30 @@ work: code
 code: true
 ---
 
-# Phase 3 — A spec's answer has a stamp and a place
+# Phase 3 — The check asks Git only what is new
 
-**Goal:** From the hub alone it is known which specs are due, and what was judged about each is remembered.
+**Goal:** Both halves of a settle use the kept answers, and a settle with nothing new asks Git nothing.
 
-**Outcome:** Nobody notices anything yet. The two phases after this one use it.
+**Outcome:** One merged PR costs one small check, however large the board is. Work that can't be proven stops coming back.
 
 **Files to touch:**
-- skills/spec/tools/sync/due-rules.ts
-- skills/spec/tools/sync/judged-specs.ts
-- skills/spec/tools/hub/schema.ts
-- skills/spec/tools/plan/merge-proof.ts (`mergeWaits` moves)
-- skills/spec/tools/plan/live-candidates.ts
-- skills/spec/tools/tests/runtime-boundaries.test.ts
-- AGENTS.md (state table)
+- skills/spec/tools/sync/settle.ts
+- skills/spec/tools/sync/settle-ports.ts
+- skills/spec/tools/sync/settle-live.ts
+- skills/spec/tools/sync/live-policy.ts
+- skills/spec/tools/sync/release-observe.ts
+- skills/spec/tools/sync/older-merges.ts
+- skills/spec/tools/plan/record-seen-prs.ts
+- skills/spec/tools/sync/judged-projects.ts
+- skills/spec/tools/tests/simulator/ (new file)
 
 ## Implementation guidance
 
-This is the part that can be wrong without anybody seeing it: an input that is missing in the stamp makes an answer stay. Build the stamp from exactly the parts in [what is in a stamp](../technical.md#what-is-in-a-stamp), and hash what the judge gets, not fields picked by hand. The first draft of this spec forgot a PR's draft state that way, and the board would have shown it wrong for a day.
+Most of the 141 processes of a quiet settle are the release half: it asks for the changed paths of every merge, and first whether it is on main. Both answers never change. The PR half needs 16 answers for the whole CRM board. Let both take their evidence from phase 6, one set for the two of them.
 
-[The table](../technical.md#the-table) says what makes a spec due. It is one pure function of a row, the stamp now, main's tip and the time. Phase 2 made the table with the row of the whole project. This phase adds the rows of the specs. Two versions of the plugin share the hub, so each has rows of its own. Without that they would undo each other's answers for good.
+The whole board is still judged each time. So nothing can be left out by a wrong choice of specs, and that is why facts were chosen over conclusions ([decision](../ledger/decision-what-the-check-remembers.md)). What could still go wrong is that no check starts. Go through [what the full check repairs](../technical.md#what-the-full-check-repairs-today) with a case for each.
+
+With "unknown" coming through now, the 5 minutes of phase 2 can go: a settle knows whether something stayed open. What counts as merged or released stays as it is. If a case needs a rule to change, stop and ask.
 
 ## Deliverables
 
@@ -30,6 +34,6 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 ## Phase-local notes
 
-- Save the stamp that was judged, never one taken afterwards.
-- Rules files may not load `mergeWaits`, `awaitsRelease` or `releaseCandidates` where they are now. Move them or pass in their results.
-- The allowed statuses are left out on purpose, see technical.
+- `recordOlderMerges` seems to be covered by `owedMerges`. Prove it with its own test (`settle-live.test.ts:130`) before removing it.
+- `addsNoCode` reads main only when the commit has the PR's head. Otherwise its answer doesn't depend on main, and a move of main must not ask again.
+- For the comparison with a settle that asks everything, run the same job with an empty store.

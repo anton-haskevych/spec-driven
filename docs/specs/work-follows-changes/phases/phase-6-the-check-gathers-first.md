@@ -3,30 +3,35 @@ work: code
 code: true
 ---
 
-# Phase 6 — The check keeps its answers for a retry
+# Phase 6 — Git's answers are kept
 
-**Goal:** A settle judges once, keeps every answer, and a retry of its write asks neither Git nor the network.
+**Goal:** An answer of Git that can't change is asked once per computer, and a retry of a settle's write asks nobody.
 
 **Outcome:** When several people or agents write to the board at once, the background check no longer starts over and falls behind.
 
 **Files to touch:**
-- skills/spec/tools/plan/recorded-evidence.ts (new)
-- skills/spec/tools/sync/settle.ts
-- skills/spec/tools/plan/record-seen-prs.ts
+- skills/spec/tools/plan/git-answer-rules.ts (new)
+- skills/spec/tools/plan/git-answer-store.ts (new)
+- skills/spec/tools/plan/git-answers.ts (new)
+- skills/spec/tools/hub/schema.ts
 - skills/spec/tools/plan/merge-proof.ts
 - skills/spec/tools/plan/delivery-history.ts
 - skills/spec/tools/plan/git-ancestry.ts
+- skills/spec/tools/sync/settle.ts
+- skills/spec/tools/plan/record-seen-prs.ts
 - skills/spec/tools/sync/live-policy.ts
 - skills/spec/tools/sync/publish-live.ts
 - skills/spec/tools/sync/look-main.ts (`--finish` uses the same check of main)
+- skills/spec/tools/tests/runtime-boundaries.test.ts
+- AGENTS.md (state table)
 
 ## Implementation guidance
 
-It comes before phase 3, because what is remembered there is what is noted here. `landOnRef` plans again at each of five tries. Plans that ask Git take longer than the time between two writes on a busy board, and then nobody finishes. That was seen on 2026-12-31: jobs ran for half an hour, and one finished soon after the others were stopped. It fits, and nobody proved it. [Judge, write, remember](../technical.md#judge-write-remember) has the order.
+This is the change the spec is about, and it comes before phase 3, which uses it. `gitMergeEvidence` already remembers what can't change, for one process. Give that memory a place in the hub. [Git's answers](../technical.md#gits-answers) has the table and says for each question what may be kept. Get that list right: a wrong "no" that is kept has no expiry.
 
-Don't write a list of what to ask beforehand. It would be a second copy of the rules of proof. Judge once with a recorder in between, and give the retry only what it kept. Change what the plans receive, not the retry: all writes to the board use it.
+Two types read it. The asking one goes to Git when nothing is kept. The other never asks, and what isn't there is "unknown". The writes of the settle take only the second, so Git can't come back into the retry. `landOnRef` plans again at each of five tries, and plans that ask Git take longer than the time between two writes on a busy board. Then nobody finishes. That was seen on 2026-12-31: jobs ran for half an hour, and one finished soon after the others were stopped. It fits, and nobody proved it.
 
-The rules can't say "unknown" today: a failed Git call reads as "no" in three places that technical names. That was harmless while everything was asked again. Once it is remembered, a slow moment of the Mac would become "can't be proven".
+Change what the plans receive, not the retry: all writes to the board use it. Foreground writes such as `plan/pr-sync-send.ts` go on asking.
 
 ## Deliverables
 
@@ -34,8 +39,9 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 
 ## Phase-local notes
 
-- The plan of a background write takes only kept answers, by its type. Phase 8 builds on that. Foreground callers such as `plan/pr-sync-send.ts` keep evidence that asks.
+- The rules can't say "unknown" today. Technical names the three places. Fix them here, before anything is kept.
+- How a retry sees that main changed is in [technical](../technical.md#other-writes-that-ask-inside-the-retry).
+- Tell a missing commit from a Git that failed with `hasCommit`. Both give no answer, and only the second is a failure.
 - `racerBeforeNextPush` fires once. Several races need it to arm itself again.
 - Reading documents one by one is one Git process each. `snapshot` takes two for all of them.
-- The memo in `gitMergeEvidence` also serves `crew continue`, `pr open` and others. Extend it before building a second one beside it.
-- How a retry sees that main changed is in [technical](../technical.md#other-writes-that-ask-inside-the-retry).
+- Break one rule of what may be kept on purpose once, and see the random test notice.

@@ -10,6 +10,6 @@ One row per ledger entry with its `[applies-to]` scope tag.
 ## Principles
 ## Domain
 ## Decisions
-- `decision-what-the-check-remembers.md` — [phase 3+, load-bearing] — OPEN: conclusions per spec, or facts from Git
+- `decision-what-the-check-remembers.md` — [phase 3+, load-bearing] — Keep facts from Git, work conclusions out in memory
 
 ## Workarounds

@@ -18,7 +18,6 @@ code: true
 - skills/spec/tools/sync/settle.ts
 - skills/spec/tools/sync/settle-live.ts
 - skills/spec/tools/plan/record-seen-prs.ts
-- skills/spec/tools/sync/due-rules.ts (new)
 - skills/spec/tools/sync/rules.ts
 
 ## Implementation guidance
@@ -34,7 +33,7 @@ The tasks are on the board: `phase tick work-follows-changes <phase> <task-id>` 
 ## Phase-local notes
 
 - One lease name has one length. Keep `settle <project>` and 30 minutes.
-- A settle that fails must not save the project's stamp.
+- The 5 minutes end in phase 3, once a settle knows that something stayed unknown.
 - Sign the turn with a process number from the start. One signed "starting", as the sender does it, would block the job for 30 minutes when the child never comes up.
 - A new table needs its row in `tests/runtime-boundaries.test.ts` and in the state table of `AGENTS.md`.
 - `startLook` does nothing under `NODE_ENV=test`. Count an injected start.

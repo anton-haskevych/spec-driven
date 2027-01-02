@@ -1,12 +1,12 @@
 ---
 created: 2026-12-31T21:13:55-08:00
-updated: 2026-12-31T23:05:56-08:00
+updated: 2027-01-01T18:54:31-08:00
 status: draft
 area: [tools, tests]
 domain: [spec-workflow]
 scope: [improvement, refactor]
 related:
-  - local-first-commands: built the hub and the one background sync. This spec gives its background check a memory
+  - local-first-commands: built the hub and the one background sync. This spec gives its background check a memory of what Git said
   - fast-spec-operations: built the sender, whose turn is the model for starting one process
   - ship-completed-phases: owns what counts as proof of a merge. This spec changes when it is asked, not what it says
   - work-kinds: owns what counts as released
@@ -14,7 +14,7 @@ related:
 
 # Work Follows Changes Spec
 
-Whether a phase shipped is worked out once when its facts change, remembered, and read by everybody else.
+What Git said once and can't change is kept. Whether a phase shipped is worked out from it in memory, when something moved.
 
 ## Requested deliverables
 
@@ -30,12 +30,13 @@ Whether a phase shipped is worked out once when its facts change, remembered, an
 | `product-brief.md` | Business intent, confirmed by Anton |
 | `seed.md` | Where the spec came from. Its queue of marks was replaced, see `design.md` |
 | `design.md` | The sick layer, the rule, how it runs, decisions |
-| `technical.md` | The table, what makes up a stamp, when an answer runs out, limits, versions |
+| `technical.md` | Git's answers and which may be kept, what starts a check, limits, versions |
 | `progress.md` | Stub. The plan is on the board |
 | `pr-opening.md` | Release order and checks |
 | `code-map.md` | Load-bearing files |
 | `phases/` | One file per phase |
 | `ledger/INDEX.md` | Learnings, scan first |
+| `reviews/` | The review that led to facts over conclusions |
 | `research/` | Four snapshots. Start with wave 3 |
 
 ## Relationship to code

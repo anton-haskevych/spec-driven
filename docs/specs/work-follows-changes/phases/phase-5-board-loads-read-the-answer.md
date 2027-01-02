@@ -5,7 +5,7 @@ code: true
 
 # Phase 5 — Board loads read the answer
 
-**Goal:** Loading the board asks Git nothing about merges.
+**Goal:** Loading the board works out merges from kept answers and asks Git nothing about them.
 
 **Outcome:** Lists, the board page and overseers no longer repeat the background check in front of you.
 
@@ -13,12 +13,15 @@ code: true
 - skills/spec/tools/board/load.ts
 - skills/spec/tools/plan/seen-prs.ts
 - skills/spec/tools/crew/release-check.ts
+- skills/spec/tools/board/inputs.ts
+- skills/spec/tools/commands/crew/tick-ports.ts
+- skills/spec/tools/commands/crew/tick-world.ts
 
 ## Implementation guidance
 
-`board/load.ts:190` runs the same comparison over all specs on each load and writes nothing. The page loads at most every 5 seconds, and crews after each change. Its result is used for two things: PR documents as GitHub has them now, which needs no Git, and merges that aren't on the board yet, which become one line for an overseer (`crew/release-check.ts:69`). The second part now comes from the row of the spec.
+`board/load.ts:190` runs the same comparison over all specs on each load and writes nothing. The page loads at most every 5 seconds, and crews after each change. Its result is used for two things: PR documents as GitHub has them now, which asks Git only for a spec with a branch of its own (`staleForDoc`), and merges that aren't on the board yet, which become one line for an overseer (`crew/release-check.ts:69`). Work out both as today, with the type from phase 6 that never asks.
 
-**The danger is the advice.** Without an owed merge, `mergeWaitLine` tells an overseer to clear the wait, and with it a real dependency. Before the spec was judged nothing is known, and then that advice is wrong. So it may appear only when the row is current and names the PR as unproven. In every other case (no row, another stamp, unsure, a problem, a waiter that only exists in files) the overseer reads that a normal tick records it, as today.
+**The danger is the advice.** When no owed merge is found, `mergeWaitLine` tells an overseer to clear the wait, and with it a real dependency. With kept answers only, a merge the check hasn't seen yet looks the same as one that can't be proven. So: an answer is missing for this producer **and** the project's row isn't current ([words](../technical.md#words)) → a normal tick records it. In every other case today's line, also for an open task, a PR without a head and a waiter that only exists in files.
 
 Keep what people see. A PR that merged a moment ago shows as merged at once, also before its spec was judged.
 
