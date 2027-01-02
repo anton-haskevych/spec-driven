@@ -10,6 +10,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-the-hubs-main-is-behind-what-was-just-read.md` — [phase 6, 7, 8] — A plain comparison refuses nearly every write; use `watchMain`
 - `gotcha-a-spec-skipped-while-claimed-can-look-unchanged.md` — [phase 4, 7] — Solved in phase 3 with `passedOver`
 - `gotcha-a-cut-clone-lies-about-more-than-no.md` — [phase 3+, load-bearing] — Shallow clones and killed Gits give firm wrong answers; what may be kept
+- `gotcha-checked-is-only-when-github-was-asked.md` — [phase 7, load-bearing] — A held merge has `checked: 0`; a fresh one without its time would count as old
 - `gotcha-a-wait-has-to-come-from-every-merge.md` — [phase 4, 7, load-bearing] — Never read the pause from `why`; a new cause needs its own `again`
 
 ## Principles

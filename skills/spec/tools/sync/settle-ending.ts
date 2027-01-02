@@ -5,13 +5,12 @@ export interface SettleEnding {
   why?: string;
   // Specs that could not be judged or written, and why. The others were.
   unsure?: Readonly<Record<string, string>>;
-  // When to look again though the hub hears of nothing new, in milliseconds after the read of the PRs that this settle judged by.
+  // When to look again though the hub hears of nothing new, in milliseconds after this settle began. 0: at once.
   again: number;
   // Specs that somebody worked on while this settle wrote, so nothing was released or finished for them.
   passedOver?: ReadonlySet<string>;
 }
 
-export const NEXT_READ = 0;
 // GitHub, Git or the board gave no answer, or a release isn't over.
 export const SOON = 5 * 60_000;
 // Origin was asked for a commit and this clone still lacks it. It hardly ever comes without other news.

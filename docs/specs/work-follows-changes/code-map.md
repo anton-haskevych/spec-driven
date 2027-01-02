@@ -14,7 +14,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-answers.ts` | Kept answers first, then Git when allowed | 6 |
 | `mainline/main-moved.ts` | `watchMain`: has main moved since it was read. Asks only the hub | 6a |
 | `sync/settle-ending.ts` | How a settle ended and when to look again, with the pauses | 3 |
-| `tests/many-merges.ts` | A made-up board with merges, of any size. `settle` runs one, `round` only when one is due | 1, 3 |
+| `tests/many-merges.ts` | A made-up board with merges, of any size. `settle` runs one, `round` only when one is due, `onlyWaits` the same without a new read | 1, 3 |
 | `tests/counted-answers.ts` | What Git, the board and GitHub answer there, counted | 3 |
 | `tests/simulator/{one-settle,next-settle,same-board}.test.ts` | What one costs, what starts the next, and that kept answers change no board | 3 |
 | `tests/merged-work.ts` | The kinds of merged work on it, each for another reason to ask | 1 |
@@ -34,7 +34,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/git-ancestry.ts`, `core/contains-commit.ts` | Two ways to ask the same question. Only the second knows "unknown" | |
 | `sync/live-policy.ts`, `sync/settle-live.ts`, `sync/release-observe.ts` | The release half. Its wiring is in `sync/settle.ts` | |
 | `sync/publish-live.ts`, `plan/ops/live.ts` | Writes what is live and finished | |
-| `plan/live-rules.ts` | When a release counts. Verdicts stay | |
+| `plan/live-rules.ts` | When a release counts, and when to ask again (`nextLook`) | 4 |
 | `hub/schema.ts` | The new table | |
 | `board/load.ts`, `plan/seen-prs.ts` | Every board load repeats the comparison | |
 | `crew/release-check.ts` | Turns an unproven merge into advice to clear a wait | |

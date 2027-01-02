@@ -50,7 +50,7 @@ test("what a cut clone denies is asked again within the hour", async () => {
 });
 
 test("a release that runs, or about which GitHub says nothing, isn't hidden by one that waits for a person", async () => {
-  using at = manyMerges({ held: 1, merged: 1 });
+  using at = manyMerges({ held: 1, merged: 1 }, { minutesLater: 120 });
   at.github.release = "pending";
   await at.untilStill();
   expect(at.docOf("merged", "phases/1")).not.toHaveProperty("deployed");
@@ -69,8 +69,26 @@ test("a fresh release is looked at with each read, and so are merges that one se
   for (let minute = 0; minute < 8; minute++) await fresh.settle();
   expect(fresh.docOf("merged", "phases/1")).toHaveProperty("deployed");
   await many.settle();
-  expect(await many.untilDue(HOUR)).toBe(READ);
+  expect(await many.onlyWaits(0), "at once").toMatchObject({ github: { pulls: 4 } });
   expect(await many.untilDue(HOUR)).toBeUndefined();
+});
+
+test("a merge without workflow runs is live ten minutes later, without a new read of the PRs", async () => {
+  using at = manyMerges({ merged: 1 }, { minutesLater: 3 });
+  await at.round();
+  for (let age = 3 * 60_000 + 2 * READ; age < 10 * 60_000; age += READ) await at.onlyWaits(READ);
+  expect(at.docOf("merged", "phases/1")).not.toHaveProperty("deployed");
+  await at.onlyWaits(READ);
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect(await at.onlyWaits(HOUR)).toBeUndefined();
+});
+
+test("one silent answer of GitHub doesn't make a fresh release an old one", async () => {
+  using at = manyMerges({ merged: 1 }, { minutesLater: 3 });
+  at.github.isSilent = true;
+  await at.round();
+  at.github.isSilent = false;
+  expect(await at.onlyWaits(READ)).toMatchObject({ github: { pulls: expect.any(Number) } });
 });
 
 test("a write that fails doesn't keep a fresh release waiting", async () => {
@@ -99,7 +117,8 @@ test("when releases get a new policy, the one that the next settle doesn't get t
   // All are known to be released, and none of it reaches the board.
   at.github.isSilent = false;
   at.boardIsAway(true);
-  for (let looks = 0; looks < 2; looks++) await at.settle();
+  await at.settle(HOUR);
+  await at.settle();
   at.boardIsAway(false);
   at.settingsAre("---\ndocs: main\nboard:\n  record: on\ndeploy:\n  paths: [\"infra/**\"]\n---\n");
   await at.round();
@@ -152,7 +171,7 @@ test.each([["comes and goes", false], ["stays", true]])("a claim that %s while a
   await at.settle();
   at.github.release = "success";
   at.github.duringNext = () => at.takes("merged");
-  expect((await at.settle()).wrote).toBeFalse();
+  expect((await at.settle(HOUR)).wrote).toBeFalse();
   if (!stays) at.givesBack("merged");
   expect(await at.round()).toBeDefined();
   expect("deployed" in (at.docOf("merged", "phases/1") as object)).toBe(!stays);

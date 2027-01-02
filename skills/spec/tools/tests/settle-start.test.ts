@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { upkeepOn } from "../sync/keep-current";
-import { DAILY, failed, NEXT_READ, type SettleEnding } from "../sync/settle-ending";
+import { DAILY, failed, type SettleEnding } from "../sync/settle-ending";
 import { fakeOrigin, originPorts, pullReading } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
 
@@ -115,10 +115,51 @@ test("a settle is repeated when it asked for that, and after a failure within fi
     return undefined;
   };
   expect(await startsAfter(failed("origin unreachable"))).toBe(FIVE_MINUTES);
-  expect(await startsAfter(failed("origin unreachable", NEXT_READ))).toBe(READ_MS);
-  expect(await startsAfter({ end: "waits", why: "release pending", again: NEXT_READ })).toBe(READ_MS);
+  expect(await startsAfter(failed("origin unreachable", READ_MS))).toBe(READ_MS);
+  expect(await startsAfter({ end: "waits", why: "release pending", again: READ_MS })).toBe(READ_MS);
   expect(await startsAfter({ end: "waits", why: "release pending", again: 2 * FIVE_MINUTES })).toBe(2 * FIVE_MINUTES);
   expect(await startsAfter(FINISHED)).toBeUndefined();
+});
+
+test("when a time comes, eight sessions start one settle without a new read, and the next read replaces one that dies", async () => {
+  using mac = await quiet();
+  mac.main = "b".repeat(40);
+  await mac.round();
+  mac.ends = async () => failed("origin unreachable");
+  await mac.runs();
+  // A read that changes nothing, newer than the last start.
+  expect(await mac.round()).toBe(0);
+  const before = mac.started;
+  const looks = () => Promise.all(Array.from({ length: 8 }, () => mac.session().refresh({ every: Infinity, pulls: Infinity })));
+  mac.now += FIVE_MINUTES - READ_MS - 1;
+  await looks();
+  expect(mac.started, "not yet").toBe(before);
+  mac.now += 1;
+  await looks();
+  await looks();
+  expect(mac.started).toBe(before + 1);
+  expect(await mac.round()).toBe(1);
+});
+
+test("a clock that is set back doesn't put off the next settle until it catches up", async () => {
+  using mac = await quiet();
+  mac.now -= 2 * DAILY;
+  await mac.session().refresh({ every: Infinity, pulls: Infinity });
+  expect(mac.started).toBe(2);
+});
+
+test("a read that began before a settle and was stored after it still starts one", async () => {
+  using mac = await quiet();
+  mac.main = "b".repeat(40);
+  await mac.round();
+  mac.origin.pulls.set(1, pullReading(1, { state: "MERGED" }));
+  const reading = mac.round();
+  mac.now += 10_000;
+  mac.ends = async () => { await reading; return FINISHED; };
+  await mac.runs();
+  const before = mac.started;
+  await mac.session().refresh({ every: Infinity, pulls: Infinity });
+  expect(mac.started).toBe(before + 1);
 });
 
 test("a problem is gone once a settle ends well, also when the PRs were read again meanwhile", async () => {

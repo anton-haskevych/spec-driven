@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { releaseDecision, type WorkflowRun } from "../plan/live-rules";
+import { nextLook, releaseDecision, type WorkflowRun } from "../plan/live-rules";
 
 const failed: WorkflowRun = { id: 1, workflow: 7, name: "Publish", started: 100, result: "failure" };
 const later = { ...failed, id: 2, started: 200, result: "success" } as const;
@@ -23,4 +23,20 @@ test("only confirmed absence ten minutes after the exact merge counts", () => {
   expect(releaseDecision([], undefined, 700000).kind).toBe("pending");
   expect(releaseDecision([], 1, 600000).kind).toBe("pending");
   expect(releaseDecision([], 1, 600001).kind).toBe("live");
+});
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
+test.each([
+  ["right after the merge", 0, MINUTE / 2],
+  ["at the end of the first hour", HOUR - 1, MINUTE / 2],
+  ["after an hour", HOUR, 5 * MINUTE],
+  ["at the end of the first day", 24 * HOUR - 1, 5 * MINUTE],
+  ["after a day", 24 * HOUR, HOUR],
+  ["after a week", 7 * 24 * HOUR, HOUR],
+])("%s a release is looked at again after its pause", (_, age, pause) => {
+  expect(nextLook(1000 + age, 1000)).toBe(1000 + age + pause);
+});
+
+test("a merge whose time nobody knows is an old one", () => {
+  expect(nextLook(1000, undefined)).toBe(1000 + HOUR);
 });

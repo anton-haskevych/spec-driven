@@ -63,11 +63,11 @@ Measured on 2026-12-31, CRM board, read-only, PR half: 158 specs need 16 differe
 
 ## Has anything moved?
 
-A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. Both times are reads of the PRs (`prs_at`). `unsure` and `problems` come with the phases that read them. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
+A second table, `judged_projects`: `project` and `rules` as the key, then `started_for`, `stamp` and `again_at`. `started_for` is a read of the PRs (`prs_at`). `again_at` is a time of the real clock, and without one the next read starts a settle. `unsure` and `problems` come with the phases that read them. Each ending of a settle says how long to wait (`SettleEnding.again`), and it has to, counted from its beginning. 0 is at once. `rules` is `SETTLE_RULES`, the number of the rules of proof and release. A version with other rules has a row of its own and judges once.
 
 The stamp is made of `record_tip`, main's name and `main_tip`, each PR without CI, reviews and labels, and the specs that claims or unsent changes block. `docs_tip` isn't in it: it only follows `main_tip`, and a settle moves it itself. It opens no document. Measured: 0.6 ms with 326 PRs.
 
-**A settle is due** when there is no row, the stamp differs or `again_at` has come. Nothing else starts one.
+**A settle is due** when `again_at` has come, also without a new read of the PRs. And with a new read, when there is no row, no `again_at`, or the stamp differs. Nothing else starts one. Whoever starts one clears `again_at`, so eight sessions start one, and the next read replaces a process that dies.
 
 - `prs_at` is not in the stamp. An answer of GitHub that only changes CI starts nothing.
 - Hash what the judge gets, whole, with `core/digest.ts`, and not a list of fields beside it. Draft state and end time decide too (`plan/pr-sync.ts:44-52,78`).
@@ -75,14 +75,14 @@ The stamp is made of `record_tip`, main's name and `main_tip`, each PR without C
 - The stamp saved is the one from before judging, never one taken afterwards. Its own write then starts one more settle, which asks nothing and writes nothing.
 - The allowed statuses come from a file in the folder of whoever runs the job (`core/taxonomy.ts`) and aren't in the stamp. A change there shows after a day at most.
 
-Built in phase 3, except for the two rows that name another phase:
+Built in phases 3 and 4, except for what names phase 7:
 
 | The settle ended | Examples | `again_at` | `unsure` |
 |---|---|---|---|
 | finished | | After a day | no |
 | not here | The board is off, docs aren't on main (both are defaults), a source checkout | After a day | no |
 | waits for a person | `awaiting manual release`, `awaiting gate` | After a day | no |
-| waits for time | A release that runs, one that failed, or one GitHub said nothing about | The next read in the first hour after the merge and for one that nobody looked at yet, then every 5 minutes. Phase 4 gives it its own times, see below | no |
+| waits for time | A release that runs, one that failed, or one GitHub said nothing about | Its own time, see below. At once when one pass didn't get to all | no |
 | a commit is missing, or a cut clone said no | Origin was asked for it and this clone still lacks it. A fetch that failed counts as failed | After an hour | no |
 | passed a spec over | It was claimed or had unsent changes while the settle wrote, and not when the stamp was taken | The next read | no |
 | time was up | A large backlog | At once | yes |
@@ -96,7 +96,7 @@ What is accepted:
 
 - "Missing" is true of one clone, and the row is per project. So a clone that lacks a commit can keep a whole one beside it waiting for an hour.
 - Somebody who changes a rule of proof and forgets `SETTLE_RULES` sees it on a quiet board after a day.
-- A write that the board always refuses, and a release that failed, still start a settle every 5 minutes, until phases 7 and 4.
+- A write that the board always refuses still starts a settle every 5 minutes, until phase 7.
 - When main moves, each kept answer that reads main is saved again, one by one. With 1,000 of them that took 0.35 s. The CRM has about 6.
 
 ### What the full check repairs today
@@ -119,11 +119,16 @@ A spec that only exists in files can wait for one on the board. The settle doesn
 
 | Case | Look again |
 |---|---|
-| Release running or failed | 30 seconds later (`PULLS_EVERY_MS`) in the first hour after the merge. Every 5 minutes on the first day. Then every hour |
-| Merge without workflow runs | Ten minutes after the merge, as the rule says |
+| Release running or failed, or GitHub said nothing | 30 seconds later in the first hour after the merge. Every 5 minutes on the first day. Then every hour, also when nobody knows when it merged |
+| Merge without workflow runs | The same. So it is live within 30 seconds of the ten minutes that the rule says |
 | Waits for a gate or a manual release | Not by time. The board changes when somebody passes it |
 
-Worked out per merge commit from `release_checks` (`merged`, `checked`, `settled`), so nothing counts tries, and a stuck release never slows down a fresh one. The pauses are the agent's choice. Only the ten minutes exist today. The clock is the real one. Today `prs_at` serves as the clock, and `observeReleases` refuses a second pass for the same one (`sync/release-observe.ts:57`). That goes.
+Built in phase 4. The pauses are in `nextLook` (`plan/live-rules.ts`), worked out per merge commit from `merged` and `checked` in `release_checks`. Nothing counts tries, and a stuck release never slows down a fresh one. `observeReleases` asks only those whose time has come, ten in one pass, and says when it has to come back. The pauses are the agent's choice, except for the ten minutes.
+
+- `checked` is when GitHub was asked about the release. 0 means never, because a person had to release it. So a policy that changes is followed at once.
+- Sessions that wait refresh every 5 seconds, so a time is noticed about that late.
+- A time that can't be right (`checked` in the future, `again_at` more than a day ahead) counts as come. Somebody set the clock back.
+- 2.141 gives up a pass when a `checked` is newer than its read of the PRs, and its next read goes on.
 
 Nothing runs while no session, page or crew is there. That is the case today too.
 
