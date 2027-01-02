@@ -31,6 +31,9 @@ export function claimOfRow({ spec, phase, session, sessionName, cwd, branch, tak
 export const RELEASE_MS = 45_000;
 export const releaseOf = ({ project, spec, phase }: Pick<ClaimRow, "project" | "spec" | "phase">) => `release ${project} ${spec} ${phase}`;
 
+// Which commit's ref was last asked to go. That can still happen when nobody heard an answer.
+export const deleteOf = ({ project, spec, phase }: Pick<ClaimRow, "project" | "spec" | "phase">) => `delete ${project} ${spec} ${phase}`;
+
 export const holderOfRow = ({ person, machine }: ClaimRow): Holder => ({ user: person, host: machine });
 
 export function heldBy(claim: Pick<ClaimRow, "session" | "machine" | "person">, owner: { session: string; host: string; person?: string }): boolean {

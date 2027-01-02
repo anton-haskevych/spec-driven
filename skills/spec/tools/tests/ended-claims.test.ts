@@ -1,10 +1,19 @@
 import { afterEach, expect, test } from "bun:test";
+import { hostname } from "node:os";
+import { claimOfRow } from "../claims/claim-row";
+import { claimsOf } from "../claims/claim-store";
+import { placesInHub } from "../commands/crew/phase-places";
 import { releaseLeftClaims } from "../commands/crew/release-left";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { takeCommand } from "../commands/take-claim";
+import { gitAt } from "../core/git";
 import { change } from "../hub/change";
 import { closingsOf } from "../sessions/closings";
 import { legacyClaudeRef } from "../sessions/own";
+import { sendClaims } from "../sync/send-claims";
 import { putClaim } from "./claims-in-hub";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { fakeRemote, pushTo } from "./fake-remote";
 import { valueOf } from "./hub-fixture";
 
 // The claim of a person's session that ended, with and without a crew beside it.
@@ -65,4 +74,30 @@ test("it stays while a change of that session is not on the board, or the phase 
   valueOf(change(hub, (db) => { db.run("DELETE FROM unsent"); return { ok: true, value: undefined, events: "bookkeeping" }; }));
   await f.tick();
   expect(f.claimed()).toEqual([]);
+});
+
+test("a tick's delete gets no answer and the session is resumed: it keeps its phase, also when the delete arrives after that", async () => {
+  const f = await withTalk(), { crews: { hub, project }, root, lane } = f, { run } = f.deps.runner, origin = fakeRemote(), host = hostname(), now = () => f.deps.now().getTime();
+  const [row] = valueOf(claimsOf(hub, project)), pushed = pushTo(origin, { claim: claimOfRow(row!), holder: { user: "spec-tests", host } }, { kind: "absent" });
+  if (pushed.kind !== "pushed") throw Error(pushed.kind);
+  putClaim(hub, project, claimOfRow(row!), { sha: pushed.sha });
+  const deletes: string[] = [];
+  f.deps.runner.run = (argv, options) => {
+    if (argv.join(" ") === "git remote get-url origin") return { code: 0, stdout: "git@example.org:alpha.git", stderr: "" };
+    if (argv.includes("push")) deletes.push(...argv.filter((word) => word.startsWith("--force-with-lease=refs/spec-claims/alpha/2:")).map((word) => word.split(":").at(-1)!));
+    if (argv.includes("push")) return { code: 128, stdout: "", stderr: "fatal: no answer" };
+    return argv.some((word) => /^(?:refs\/spec-board-remote|branch\.)/.test(word)) ? { code: 1, stdout: "", stderr: "" } : run(argv, options);
+  };
+  f.git.offline = true;
+  f.talk.close();
+  expect(await f.tick()).toContain("origin didn't confirm that the claim is gone");
+  expect([deletes, f.claimed()]).toEqual([[pushed.sha], ["2"]]);
+  const { deps } = f.session(TALK), claims = valueOf(claimsOf(hub, project));
+  const said = await takeCommand(root, { git: gitAt(root, deps.runner), hub, project, claims, previous: claims.map(claimOfRow), activity: new Map(), currentPath: lane, remote: origin, holder: { user: "spec-tests", host }, now: deps.now(),
+    context: { sessions: { ok: true, value: [] }, unlistedMayRun: false, worktrees: new Set([lane]), baseStates: selectionWorld(f.board(), deps.now()).states } }, { spec: "alpha", phase: "2", session: TALK },
+  { ...deps, now: deps.now(), host, places: placesInHub(f.crews, root, deps), seams: { ...deps.seams, startSender: () => {} } });
+  expect(said).toContain("claim: alpha phase 2 is already yours");
+  sendClaims({ hub, project, remote: origin, mayKeep: () => "yes", now }, () => true);
+  origin.remove("alpha", "2", deletes[0]!);
+  expect([origin.refs.get("alpha/2")?.claim.sessionId, f.claimed()]).toEqual([TALK, ["2"]]);
 });

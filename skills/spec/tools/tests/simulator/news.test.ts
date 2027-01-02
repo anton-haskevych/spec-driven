@@ -131,6 +131,19 @@ test("a session hears each time that its phase was taken, also before a hook of 
   expect(await hears(world), "it was taken and given back").toEqual([expect.stringContaining("Nobody holds phase 1 of alpha any more.")]);
 });
 
+test("whoever gives back a phase that was taken over and left meanwhile reads that they don't have it any more, and nothing after that", async () => {
+  using world = await started();
+  await world.take(ME, "2", false);
+  await world.letRun();
+  world.takesOver("vera", "2");
+  world.takesOver("vera", "2");
+  await looks(world);
+  await world.release(ME);
+  world.takesOver("taras", "2");
+  await calm(world);
+  expect([world.told.lines, world.wrongAtTheEnd()]).toEqual([[], []]);
+});
+
 test("after a rebuild nothing is told until the project, the board, the claims and main's documents are there again", async () => {
   using world = await started();
   await world.take(ME, "1", false);

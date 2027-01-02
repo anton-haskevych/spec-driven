@@ -69,13 +69,13 @@ export function saveListener(hub: Hub, row: Omit<ListenerRow, "told">, place: Pl
   });
 }
 
-// It gave the phase back, so who takes it next is no news to it.
-export function leavePhase(hub: Hub, id: string, spec: string, phase: string): Result<void> {
-  return change(hub, (db) => (leavePhaseIn(db, id, spec, phase), { ok: true, value: undefined, events: "bookkeeping" }));
+// It gave the phase back, so who takes it next is no news to it. True: until now it would have been.
+export function leavePhase(hub: Hub, id: string, spec: string, phase: string): Result<boolean> {
+  return change(hub, (db) => ({ ok: true, value: leavePhaseIn(db, id, spec, phase), events: "bookkeeping" }));
 }
 
-export const leavePhaseIn = (db: Database, id: string, spec: string, phase: string): void =>
-  void db.run("UPDATE listeners SET phase = NULL, heard = json_remove(heard, '$.holder', '$.holderMachine') WHERE id = ? AND spec = ? AND phase = ?", [id, spec, phase]);
+export const leavePhaseIn = (db: Database, id: string, spec: string, phase: string): boolean =>
+  db.run("UPDATE listeners SET phase = NULL, heard = json_remove(heard, '$.holder', '$.holderMachine') WHERE id = ? AND spec = ? AND phase = ?", [id, spec, phase]).changes > 0;
 
 // What it was told just now. Another hook of the session can have been faster, and then its place stays.
 export function markHeard(hub: Hub, { id, spec, phase, told }: ListenerRow, place: Place | undefined, dropped: readonly number[], now: number): Result<void> {

@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { heldBy, RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
+import { deleteOf, heldBy, RELEASE_MS, releaseOf, type ClaimRow } from "../claims/claim-row";
 import type { Result } from "../core/result";
 import { waitingForDocuments } from "../hub/document-tables";
 import { change } from "../hub/change";
@@ -113,7 +113,10 @@ export function keepPhase(hub: Hub, { project, session, ...phase }: { project: s
     if (going && holding(db, releaseOf({ project, ...phase }), now)) return { ok: false, reason: "you gave it back, and that is under way. Try again in a moment" };
     if (going) drop(db, { project, session, phase });
     keepUnsent(db, project, session, phase);
-    const held = going && claimsIn(db, project).find((row) => claimKey(row) === claimKey(phase) && row.sha !== undefined && heldBy(row, { session, host: going.host }));
+    const deleted = holding(db, deleteOf({ project, ...phase }), now)?.holder;
+    // An older version that gives it back notes no delete.
+    const held = claimsIn(db, project).find((row) => claimKey(row) === claimKey(phase) && row.session === session && row.sha !== undefined
+      && (row.sha === deleted || (going && heldBy(row, { session, host: going.host }))));
     return held ? { ok: true, value: true, events: [renewClaim(db, held, now)] } : { ok: true, value: false, events: "bookkeeping" };
   });
 }

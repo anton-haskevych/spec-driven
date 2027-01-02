@@ -23,7 +23,7 @@ export function standingOf(there: RemoteClaim | undefined, ours: ClaimIdentity, 
 }
 
 // Longer than any push of ours can be under way.
-const LATE_MS = 2 * 60_000;
+export const LATE_MS = 2 * 60_000;
 
 // A push without an answer can still arrive. Sent again before that, it would come back after the claim was given back.
 export const canStillArrive = (pushedAt: number | undefined, now: number): boolean => pushedAt !== undefined && now - pushedAt <= LATE_MS;
