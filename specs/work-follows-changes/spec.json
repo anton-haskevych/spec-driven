@@ -87,6 +87,14 @@
           "lane": "B",
           "phase": "6"
         }
+      },
+      {
+        "from": "75af65bc238d27ada2ad81fd91b07d0107f82d4a",
+        "to": "c162fd72be3713462b024e5c620e56bcf9ed3c10",
+        "by": {
+          "lane": "B",
+          "phase": "3"
+        }
       }
     ]
   },
