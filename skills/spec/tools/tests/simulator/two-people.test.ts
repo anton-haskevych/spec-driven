@@ -516,6 +516,48 @@ test.each([true, false])("a late push of a claim that was given back brings nobo
   expect(await calmDown(world)).toEqual([]);
 });
 
+test.each(["before", "after"] as const)("a session takes back a phase whose delete got no answer: the delete arrives %s its new claim, and nobody else gets in", async (arrives) => {
+  const world = await started(), { origin, jobs } = world;
+  await takeAndSend(world, other, BETA, false);
+  await world.close(other, BETA);
+  origin.trouble.claims = "late";
+  while (origin.trouble.claims) await jobs.advance(jobs.waiting()[0]!.id);
+  await world.take(other, BETA, false);
+  if (arrives === "after") await world.letRun();
+  origin.arrive();
+  expect([world.told.lastWord(other.id, BETA), wrongNow(world)]).toEqual(["theirs", []]);
+  await world.letRun();
+  await look(world);
+  await world.take(TARAS, BETA, false);
+  expect([world.told.lastWord(TARAS.id, BETA), origin.holderOf(BETA)?.claim.sessionId]).toEqual(["not theirs", other.id]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("a release that ends while it takes a claim back leaves the session its phase, also when the delete arrives after that", async () => {
+  const world = await started(), { origin } = world, was = origin.arrived;
+  await world.take(ANTON, ALPHA, false);
+  origin.release("sealed");
+  origin.arrived = (claim) => {
+    [origin.arrived, origin.trouble.claims] = [was, "late"];
+    was(claim);
+  };
+  while (origin.arrived !== was) await world.jobs.advance(world.jobs.waiting()[0]!.id);
+  origin.release(undefined);
+  await world.letRun();
+  origin.arrive();
+  expect([world.told.lastWord(ANTON.id, ALPHA), origin.holderOf(ALPHA)?.claim.sessionId, wrongNow(world)]).toEqual(["theirs", ANTON.id, []]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
+test("whoever gives back a phase that was taken over here reads who has it, before origin knows", async () => {
+  const world = await started();
+  await takeAndSend(world, other, BETA, false);
+  await world.take(ANTON, BETA, true);
+  await world.release(other, BETA);
+  expect([holderHere(world, other, BETA), world.origin.holderOf(BETA)?.claim.sessionId, wrongNow(world)]).toEqual([ANTON.id, other.id, []]);
+  expect(await calmDown(world)).toEqual([]);
+});
+
 test("a release that was asked for before the claim arrived takes it back, and the session reads why", async () => {
   const world = await started(), { origin, computers: [mac] } = world;
   await world.take(ANTON, ALPHA, false);

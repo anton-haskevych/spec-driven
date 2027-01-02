@@ -2,10 +2,11 @@ import type { Database } from "bun:sqlite";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
 import { read, type Hub } from "../hub/open";
 import { sameHost } from "../sessions/same-host";
 import { attemptsIn } from "./claim-attempts";
-import type { ClaimRow } from "./claim-row";
+import { claimOfRow, holderOfRow, type ClaimRow } from "./claim-row";
 import { claimKey, claimsIn, takenEvent } from "./claim-store";
 import { encodeRemotePayload, readPayload, type RemotePayload } from "./remote-payload";
 import { identityOf, isSameClaim, type ClaimIdentity } from "./unsent-rules";
@@ -81,6 +82,24 @@ export function giveBackUnsent(db: Database, unsent: UnsentClaim, givenBack: Giv
   if (unsent.pushedAt === undefined && unsent.replaces.every(({ machine }) => !sameHost(machine, unsent.holder.host))) return dropUnsent(db, unsent);
   db.run("UPDATE unsent_claims SET given_back = ? WHERE id = ?", [JSON.stringify(givenBack), unsent.id]);
   return false;
+}
+
+// Its session takes a phase again whose claim on origin may be about to go: a delete without an answer can still arrive, and it
+// names that claim's commit. So origin gets a new one in its place, which the delete can't hit.
+export function renewClaim(db: Database, held: ClaimRow, now: number): NewEvent {
+  const payload = { claim: { ...claimOfRow(held), claimedAt: new Date(now).toISOString(), takenFrom: held.session }, holder: holderOfRow(held) };
+  put(db, held.project, payload, [rowIdentity(held)], undefined);
+  return takenEvent(held.project, payload, held);
+}
+
+// The same for one that a release was taking back. It can end before the delete arrives, and then the claim may stay.
+export function renewUnsent(hub: Hub, unsent: UnsentClaim, now: number): Result<void> {
+  const claim = { ...unsent.claim, claimedAt: new Date(now).toISOString() };
+  return change(hub, (db) => {
+    db.run("UPDATE unsent_claims SET taken_at = ?, body = ?, replaces = ?, pushed_at = NULL WHERE id = ?",
+      [claim.claimedAt, encodeRemotePayload(claim, unsent.holder), JSON.stringify([...unsent.replaces, identityOf(unsent)]), unsent.id]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  });
 }
 
 // Its session takes the phase again.

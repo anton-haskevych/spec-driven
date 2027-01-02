@@ -27,6 +27,7 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
   const computers = [personsComputer(around, "anton", hubs[0], ["a", "b"]), personsComputer(around, "taras", hubs[1], ["c"])] as const;
   const hereOf = ({ hub }: PersonsComputer) => valueOf(read(hub, (db) => ({ confirmed: confirmedIn(db, project), unsent: unsentIn(db, project), isLeft: isSomethingLeft(db, project, now()) })));
   const computerOf = (session: string) => computers[SESSIONS.find(({ id }) => id === session)!.on];
+  const ownHere = (session: string, at: { spec: string; phase: string }) => valueOf(claimsOf(computerOf(session).hub, project)).find((row) => keyOf(row) === keyOf(at) && row.session === session);
   const told = toldAboutClaims({
     origin, wrong, savedSoFar: () => saved.length,
     hears: (session, { spec, phase }) => valueOf(read(computerOf(session).hub, (db) => {
@@ -34,7 +35,8 @@ export function twoPeople(hubs: readonly [Hub, Hub], folder: string, project: st
       const listener = listenerIn(db, session), follows = listener?.project === project && listener.spec === spec && listener.phase === phase;
       return !follows || listener.told?.heard.holder === session;
     })),
-    isOwnHere: (session, at) => valueOf(claimsOf(computerOf(session).hub, project)).some((row) => keyOf(row) === keyOf(at) && row.session === session),
+    isOwnHere: (session, at) => ownHere(session, at) !== undefined,
+    isOnItsWay: (session, at) => ownHere(session, at)?.unsent === true,
     unsent(session, spec, asked) {
       const waiting = new Set(hereOf(computerOf(session)).unsent.flatMap(({ marker, held }) => held ? [] : [marker]));
       return saved.slice(0, asked).filter((each) => each.session === session && each.spec === spec && waiting.has(each.marker));
