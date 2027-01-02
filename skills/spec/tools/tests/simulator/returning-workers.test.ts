@@ -27,6 +27,24 @@ describe("a worker that left and runs again", () => {
     expect(it.rows("1")).toEqual(["started"]);
   });
 
+  // SIM_SEED 660661 of 2.142.2, without the steps that change nothing.
+  test("a person resumes it while its message is on its way, and it ends before that arrives: its phase isn't started again beside it", async () => {
+    const it = story();
+    await it.tick(ALPHA);
+    await it.happens({ what: "session", which: 1, does: "dies" }, { what: "pause", crew: BETA });
+    await it.tick(BETA);
+    await it.happens({ what: "wake", crew: ALPHA });
+    const waking = await it.until(/^answer to wake alpha execute 2/);
+    await it.happens({ what: "by hand", which: 0 });
+    await it.tick(ALPHA);
+    await it.happens({ what: "session", which: 1, does: "dies" });
+    await it.tick(ALPHA);
+    expect(it.rows("2")).toEqual(["uncertain"]);
+    await waking.finish();
+    expect(it.rows("2")).toEqual(["started"]);
+    expect(it.running().filter((title) => title === "alpha execute 2")).toHaveLength(1);
+  });
+
   test("somebody resumes it while its phase is starting anew: nothing new starts in its folder, and it gets its place back", async () => {
     const it = await afterItsEnd();
     await it.happens({ what: "pause", crew: BETA });
@@ -115,13 +133,16 @@ describe("a worker that left and runs again", () => {
 });
 
 test.each([
-  ["it woke the worker, which runs now", "uncertain", "unknown", "running", 1, "arrived"],
-  ["the worker ran already, so that it runs says nothing", "started", "unknown", "running", 200, undefined],
-  ["its host is sure that it isn't there", "started", "absent", "running", 200, "never arrived"],
-  ["it isn't there yet and may still come", "started", "absent", "running", 1, undefined],
-  ["the worker ended, and nobody can say", "started", "unknown", "ended", 200, "ended without it"],
-] as const)("a message: %s", (_, state, lookup, kind, seconds, fate) => {
-  const worker: Worker = { id: "w", project: "crm", host: "codex", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state, sentAt: 0 };
+  ["a worker runs and its host named the turn", "uncertain", "unknown", "running", 1, "arrived", "turn"],
+  ["it runs, and a person may have woken it", "uncertain", "unknown", "running", 1, undefined, undefined],
+  ["it runs, and nothing can come any more", "uncertain", "unknown", "running", 200, "arrived", undefined],
+  ["the worker ran already, so that it runs says nothing", "started", "unknown", "running", 200, undefined, undefined],
+  ["its host is sure that it isn't there", "started", "absent", "running", 200, "never arrived", undefined],
+  ["it isn't there yet and may still come", "started", "absent", "running", 1, undefined, undefined],
+  ["the worker ended, and nobody can say", "started", "unknown", "ended", 200, "ended without it", undefined],
+] as const)("a message: %s", (_, state, lookup, kind, seconds, fate, accepted) => {
+  const worker: Worker = { id: "w", project: "crm", host: "codex", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state, sentAt: 0,
+    message: { resume: state === "uncertain", turns: "", boundary: "", input: "", ...(accepted && { accepted }) } };
   const liveness = kind === "ended" ? { kind, proof: "process-gone" } as const : { kind };
   expect(fateOfMessage(worker, { lookup, liveness }, seconds * 1000)).toBe(fate);
 });

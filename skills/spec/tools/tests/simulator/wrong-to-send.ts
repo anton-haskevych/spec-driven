@@ -23,10 +23,7 @@ export function wrongToSend({ store, hosts, plan, now }: World, by: string, { ti
   // What a person resumes takes a slot whatever we promised or allowed.
   const everByHand = hosts.sessions.some(({ resumed }) => resumed);
   const phase = plan.find((each) => titleOf(each) === title);
-  // A message starts nobody when its session runs, and a second one goes to the same session. That can only be needed
-  // when a person woke it before the first one did.
-  const isNote = (other: Sent) => other.tells ?? (other.wakes && wakes && everByHand);
-  const others = [...hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && !isClosed(store.read(), session)), ...hosts.onItsWay().filter((other) => !isNote(other))];
+  const others = [...hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && !isClosed(store.read(), session)), ...hosts.onItsWay().filter((other) => !other.tells)];
   const astray = store.read().workers.some((worker) => worker.astray && worker.cwd === cwd && worker.title !== title);
   return [
     ...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),
