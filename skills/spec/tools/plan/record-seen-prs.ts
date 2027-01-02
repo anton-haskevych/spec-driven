@@ -20,20 +20,21 @@ import { joinedSpecState } from "./state-source";
 const SPEC_DOC = /^specs\/([^/]+)\/spec\.json$/;
 
 // Writes what GitHub shows about the board's PRs onto their documents and phases. It compares everything each time, so what
-// a process left undone is done by the next one.
-export async function recordSeenPrs(git: Git, port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string): Promise<void> {
+// a process left undone is done by the next one. Answers with why something couldn't be written.
+export async function recordSeenPrs(git: Git, port: RecordPort, confirmed: RecordView, rows: readonly PrRow[], defaultBranch: string): Promise<string | undefined> {
   const plans = planSourceOf({ kind: "read", view: confirmed, live: true });
   const isAncestor = gitAncestry(git), evidence = gitMergeEvidence(git, defaultBranch, true);
   const { sightings, merged } = unrecordedPrs({ ...joinedSpecs(plans, confirmed), plans, rows, defaultBranch }, isAncestor, evidence);
   if (!sightings.length && !merged.length) return;
   const options = { validate: validateRecordDoc, maxOps: PLAN_OPS };
-  await guardedWrite(async () => {
+  const done = await guardedWrite(async () => {
     // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
-    if (merged.length && failureOf(await writeRecord(port, mergeProofPlan(merged, evidence), options))) return;
-    if (!sightings.length) return;
-    if (failureOf(await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record), defaultBranch), options))) return;
-    if (merged.length) await writeRecord(port, mergeProofPlan(merged, evidence), options);
+    const prove = async () => merged.length ? failureOf(await writeRecord(port, mergeProofPlan(merged, evidence), options)) : undefined;
+    const unproven = await prove();
+    if (unproven || !sightings.length) return unproven;
+    return failureOf(await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record), defaultBranch), options)) ?? await prove();
   });
+  return done.ok ? done.value : done.reason;
 }
 
 // Every spec on the board, from the record alone. A spec in files that waits for one of them isn't known here, and its

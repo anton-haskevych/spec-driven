@@ -11,6 +11,7 @@ import { confirmedRecord } from "../record/confirmed";
 import type { RecordPort } from "../record/ref";
 import { changedPaths, stillPublished } from "./live-policy";
 import { publishable } from "./publish-live";
+import { failed, type SettleEnding } from "./settle-ending";
 import { settleLive } from "./settle-live";
 import { storedMain } from "./tips";
 
@@ -30,21 +31,21 @@ export interface BoardSettlePorts {
 interface Main { name: string; tip: string }
 
 // Puts what GitHub decided about the board's PRs onto the board: first which work they merged, then what of it is released.
-// The answer says why something still waits.
-export async function settle(ports: BoardSettlePorts, at: number): Promise<string | undefined> {
+export async function settle(ports: BoardSettlePorts, at: number): Promise<SettleEnding> {
   const { hub, project, git, record } = ports;
   const main = storedMain(hub, project), lists = storedLists(hub, project), board = confirmedRecord(hub, project);
-  if (!main.ok || !main.value || !lists.ok || !board.ok) return "incomplete published board";
-  await recordSeenPrs(git, record, board.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
-  return settleReleases(ports, main.value, at);
+  if (!main.ok || !main.value || !lists.ok || !board.ok) return failed("incomplete published board");
+  const unrecorded = await recordSeenPrs(git, record, board.value, toPrRows(lists.value.open, lists.value.recent), main.value.name);
+  const released = await settleReleases(ports, main.value, at);
+  return unrecorded ? { ...released, ...failed(unrecorded) } : released;
 }
 
-async function settleReleases({ hub, project, now, git, record, github, source, allowedStatuses }: BoardSettlePorts, main: Main, at: number) {
+async function settleReleases({ hub, project, now, git, record, github, source, allowedStatuses }: BoardSettlePorts, main: Main, at: number): Promise<SettleEnding> {
   // Again, because the merges that were just recorded are on it.
   const view = confirmedRecord(hub, project);
-  if (!view.ok) return view.reason;
+  if (!view.ok) return failed(view.reason);
   const docs = documentsAt(git, main.tip);
-  if (!docs.ok) return docs.reason;
+  if (!docs.ok) return failed(docs.reason);
   const ancestor = (a: string, b: string) => git.run(["--no-replace-objects", "merge-base", "--is-ancestor", a, b]).code === 0;
   return settleLive({
     hub, project, record, at, now, source, view: view.value,

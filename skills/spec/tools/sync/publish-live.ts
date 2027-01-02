@@ -1,7 +1,4 @@
-import { claimsOf } from "../claims/claim-store";
-import { namedSpecs } from "../record/change-kinds";
-import { unsentChanges } from "../record/unsent";
-import type { Hub } from "../hub/open";
+import { read, type Hub } from "../hub/open";
 import { validateRecordDoc } from "../plan/kinds";
 import { livePlan, type Publication, type ReleaseProof } from "../plan/ops/live";
 import { failureOf, PLAN_OPS } from "../plan/pr-sync-send";
@@ -9,15 +6,11 @@ import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
+import { blockedSpecs } from "./blocked-specs";
 
 export function publishable(hub: Hub, project: string, allowed: string[], files?: Publication["files"]): Publication | undefined {
-  const pending = unsentChanges(hub, project), claims = claimsOf(hub, project);
-  if (!pending.ok || !claims.ok) return;
-  const blocked = new Set(claims.value.map(row => row.spec));
-  for (const change of pending.value) {
-    for (const spec of namedSpecs(change)) blocked.add(spec);
-  }
-  return { allowed, blocked, files };
+  const blocked = read(hub, (db) => blockedSpecs(db, project));
+  return blocked.ok ? { allowed, blocked: blocked.value, files } : undefined;
 }
 
 export async function publishLive(port: RecordPort, observed: RecordView, proofs: ReadonlyMap<string, ReleaseProof>, day: string,

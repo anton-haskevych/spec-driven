@@ -25,17 +25,17 @@ const count = (counts: Counts, what: string) => { counts[what] = (counts[what] ?
 // A board with as much merged work of each kind as asked for. The settle, its rules and the hub are the real ones. Git, GitHub
 // and the board's ref are made up, and every question to them is counted.
 // Not here: what opening the clone asks, a spec branch that was cut again, and a release that failed and recovered.
-export function manyMerges(wanted: Partial<Record<Work, number>>) {
+export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater = 24 * 60, settings = SETTINGS } = {}) {
   const project = projectInHub("many-merges-"), { root, hub } = project;
   const works = Object.entries(wanted).flatMap(([kind, many]) => Array.from({ length: many }, () => kind as Work)).map((kind, n) => mergedWork(kind, n + 1));
   const git = madeUpGit(root, works), record = countedRecord(fakeRecord()), github = madeUpGitHub(works), unanswered: string[] = [];
   const answered = (argv: readonly string[], answer: RunResult | undefined) => answer ?? (unanswered.push(argv.join(" ")), { code: 1, stdout: "", stderr: "nobody made this up" });
   const runner: Runner = { run: (argv) => answered(argv, git.answer(argv)) };
   const network: AsyncRunner = { run: async (argv) => answered(argv, github.answer(argv)) };
-  let now = Date.parse(MERGED_AT) + 24 * 60 * 60_000;
+  let now = Date.parse(MERGED_AT) + minutesLater * 60_000;
 
   const docs: Record<string, unknown> = Object.assign({}, ...works.map((work) => work.docs));
-  seedProject(hub, root, { main: git.main(), at: now, files: new Map([[SETTINGS_FILE, SETTINGS]]), record: { tip: seedRecord(record.port, docs), docs } });
+  seedProject(hub, root, { main: git.main(), at: now, files: new Map([[SETTINGS_FILE, settings]]), record: { tip: seedRecord(record.port, docs), docs } });
   const lease = valueOf(bookkeeping.takeLease(hub, "round", "round", now, 1000))!;
   valueOf(storePulls(hub, PROJECT, works.map((work) => pullAnswer(listedPr(work))!), now, lease));
   // As the real port does it after a push.
@@ -65,6 +65,9 @@ export function manyMerges(wanted: Partial<Record<Work, number>>) {
     },
     // The document of the first spec of this kind.
     docOf: (kind: Work, file: string) => docOf(record.port, `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`),
+    boardIsAway(isAway: boolean) { record.port.offline = isAway; },
+    // The commits that were in no clone here turn out to be in their PRs.
+    commitsArrive: () => git.arrive(),
     // Main gets the merges that it lacked.
     mainMoves() { saw(hub, git.moves(), now); },
     [Symbol.dispose]: () => project[Symbol.dispose](),
@@ -86,6 +89,7 @@ function madeUpGit(root: string, works: readonly MergedWork[]) {
   };
   return {
     asked, main,
+    arrive() { for (const { head, work } of works.filter(({ isMissing }) => isMissing)) { parents.set(work, [ROOT]); parents.set(head, [work]); } },
     moves() { merges(late.splice(0)); return main(); },
     answer(argv: readonly string[]) {
       const words = gitCommand(argv), [command = ""] = words;

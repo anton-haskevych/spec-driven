@@ -25,6 +25,8 @@ export interface MergedWork {
   number: number;
   head: string;
   merge: string;
+  work: string;
+  isMissing: boolean;
   onMain: boolean;
   parents: [string, string[]][];
   // What a commit changed.
@@ -48,7 +50,7 @@ export function mergedWork(kind: Work, number: number): MergedWork {
   const pr = prDoc({ group: "default", branch, number, headRefOid: head, ...(kind === "merged" ? { state: "open" } : { state: "merged", mergedAt: MERGED_AT.slice(0, 10), mergedSha: merge }) });
   const isInPr = kind !== "beside" && kind !== "stacked" && kind !== "missing";
   return {
-    spec, number, head, merge, onMain: kind !== "ahead",
+    spec, number, head, merge, work, isMissing: kind === "missing", onMain: kind !== "ahead",
     parents: [[head, isInPr ? [work] : [ROOT]], ...(kind === "missing" ? [] : [[work, [kind === "stacked" ? head : ROOT]] satisfies [string, string[]]])],
     files: [[merge, [kind === "held" ? "infra/queue.ts" : "src/app.ts"]], [work, ["src/app.ts"]]],
     docs: { ...joinedDocs(spec, phases, { layout: 4, status: kind === "done" ? "done" : "active" }), [prDocPath(spec, "default")]: pr },

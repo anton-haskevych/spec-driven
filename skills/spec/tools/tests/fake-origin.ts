@@ -114,7 +114,7 @@ export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts 
   const clone = origin.clone();
   const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {}, settleSoon: () => {}, bringSoon: () => {}, sendWhatIsLeft: () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => ({ end: "finished" as const }), settleSoon: () => {}, bringSoon: () => {}, sendWhatIsLeft: () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);

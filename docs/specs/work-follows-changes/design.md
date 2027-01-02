@@ -62,7 +62,7 @@ Details: [Git's answers](technical.md#gits-answers) and [has anything moved](tec
 | Where answers live | A new hub table | A column in `release_checks` | 2.140 replaces those rows whole and would empty the column |
 | A "no" that read main | Kept with main's tip, and asked again when main moves | Keep it for good | What main doesn't have today it can have tomorrow. 6 such answers on the CRM board |
 | "Unknown" | Never kept, and never "no" | Treat a failed Git as "no", as three places do today | A slow moment of the Mac would become "can't be proven" |
-| Who starts the check | The one that takes the turn in the hub, in the same step as finding work, as the sender does | Each reader that sees the news | 8 readers started 8 processes for one read |
+| Who starts the check | The first reader that finds work in the hub, in one step with noting for which read of the PRs it starts one. The process takes its turn itself | Each reader that sees the news | 8 readers started 8 processes for one read |
 | | | A process that always runs | The turn already gives one owner, and nothing has to be kept alive |
 | Time | Each waiting answer says when to look again. Stuck ones are asked less and less, at most an hour apart | All of them with every read of the PRs | Releases that failed on 2026-12-26 were still asked about on 2026-12-31 |
 | Two versions of the plugin | They share the answers. Each judges the board once by its own rules | One row for all | Each would find the other's row wrong and start again, in turns |
@@ -91,7 +91,7 @@ Details: [Git's answers](technical.md#gits-answers) and [has anything moved](tec
 - **Another spec starts to wait for this one.** The whole board is judged, so the old merge is looked at too.
 - **The process dies.** Its answers are kept and its row isn't written, so the next one goes on. The turn is free once the process is gone.
 - **The board refuses the write.** The reason and a near time to try again are remembered. Otherwise a document that is always refused would start a process with each round. One refused spec doesn't hold the others: a refused batch is written again spec by spec.
-- **The started process never comes up.** The turn is signed with its process number, so it is free at once.
+- **The started process never comes up.** Nobody holds a turn for it, so the next read of the PRs starts the next one.
 - **A spec is claimed or has unsent changes.** Publishing skips it today. Claims and unsent changes are in the stamp, so a check starts when that ends.
 - **A plugin update changes a rule.** Its number goes up, so the new version judges the board once. Only questions nobody asked before go to Git, a minute at a time at low priority.
 - **Git fails, runs out of time or lacks a commit.** That is "unknown" in every question, and never "no". It is asked again at a time.

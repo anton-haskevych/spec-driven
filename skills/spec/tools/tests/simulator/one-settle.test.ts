@@ -40,9 +40,48 @@ test.each([1, 12])("a settle with nothing to do asks Git as much as it does toda
   expect(at.docOf("merged", "spec")).toMatchObject({ status: "done" });
   const all = (command: "merge-base" | "log" | "diff") => many * KINDS.reduce((sum, kind) => sum + (EACH[kind][command] ?? 0), 0);
   // It got to the end, and only the held ones wait.
-  expect(quiet.said).toBe("awaiting manual release");
+  expect(quiet.said).toEqual({ end: "waits", why: "awaiting manual release", nextRead: false });
   // The last two find main's documents in the hub.
   expect(quiet.git).toEqual({ "merge-base": all("merge-base"), log: all("log"), diff: all("diff"), "rev-parse": 1, remote: 1 });
   // For unproven work it goes to the board each time, and there each call is a process too, or several.
   expect(quiet.board).toEqual({ fetchTip: 1, blobIdsByPath: 1, readBlob: 1 + 3 * UNPROVEN * many });
+});
+
+test("a fresh release asks for the next read of the PRs, and one that waits for a person doesn't", async () => {
+  using at = manyMerges({ held: 1, merged: 1 }, { minutesLater: 3 });
+  expect(await at.settle()).toMatchObject({ said: { end: "waits", nextRead: true } });
+  expect(at.docOf("merged", "phases/1")).not.toHaveProperty("deployed");
+  for (let minute = 0; minute < 8; minute++) await at.settle();
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect((await at.settle()).said).toEqual({ end: "waits", why: "awaiting manual release", nextRead: false });
+});
+
+test("merges that one settle didn't get to ask for the next read", async () => {
+  using at = manyMerges({ held: 12 });
+  expect((await at.settle()).said.nextRead).toBeTrue();
+  expect((await at.settle()).said.nextRead).toBeFalse();
+});
+
+test("a settle says that the board took nothing, and the next one brings it there", async () => {
+  using at = manyMerges({ merged: 1 });
+  at.boardIsAway(true);
+  expect((await at.settle()).said).toMatchObject({ end: "failed", why: "origin unreachable" });
+  expect(at.docOf("merged", "prs/default")).toMatchObject({ state: "open" });
+  at.boardIsAway(false);
+  expect((await at.settle()).said).toEqual({ end: "finished", nextRead: false });
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+});
+
+test("a project with default settings has nothing to release", async () => {
+  using at = manyMerges({ done: 1 }, { settings: "" });
+  expect((await at.settle()).said).toEqual({ end: "not here", why: "published board settings unavailable" });
+});
+
+test("a commit that arrives late proves its merge, though the hub knows nothing new", async () => {
+  using at = manyMerges({ missing: 1 });
+  await at.untilQuiet();
+  expect(at.docOf("missing", "phases/1")).not.toHaveProperty("merges");
+  at.commitsArrive();
+  await at.settle();
+  expect(at.docOf("missing", "phases/1")).toMatchObject({ merges: [{ number: 1, tasks: ["1.1"] }] });
 });

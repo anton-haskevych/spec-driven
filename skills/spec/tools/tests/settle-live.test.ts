@@ -61,9 +61,10 @@ function fixture() {
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
   const refresh = async (readOnly = false) => {
-    at += 60000;
+    // Also one that failed is tried again after this.
+    at += 5 * 60_000;
     let isDue = false;
-    const upkeep = upkeepOn(hub, project, { ...origin, settle: async () => { await settle(); }, settleSoon: () => void (isDue = true) });
+    const upkeep = upkeepOn(hub, project, { ...origin, settle, settleSoon: () => void (isDue = true) });
     await upkeep.refresh({ every: 0, ...(readOnly && { writes: false }) });
     // The process that a round starts.
     if (isDue) await upkeep.settle();

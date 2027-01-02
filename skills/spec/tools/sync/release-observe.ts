@@ -15,7 +15,7 @@ export interface Observer {
   contains(merge: string, descendant: string): boolean;
 }
 
-interface Check {
+export interface Check {
   sha: string;
   number: number;
   head: string;

@@ -5,7 +5,7 @@ import type { Result } from "../core/result";
 import type { AsyncRunner, Runner } from "../core/run";
 import { bookkeeping, change } from "../hub/change";
 import { newestEvent } from "../hub/events";
-import { LEASE_LOST } from "../hub/lease";
+import { giveBack, isHeld, LEASE_LOST } from "../hub/lease";
 import { openHub, type Hub } from "../hub/open";
 import { fetchPrLists } from "../pr/gh-lists";
 import { observePrs } from "../pr/observe";
@@ -20,10 +20,12 @@ import { readRemote } from "./fetch";
 import { freshnessOf, type Freshness } from "./freshness";
 import { isWorkMissing } from "./left-work";
 import { followMain, type Clone } from "./main-folder";
+import { mayStartSettle, noteJudged, settleLease, stampOf } from "./judged-projects";
 import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
 import { leftDue, PULLS_EVERY_MS, roundDue } from "./rules";
 import { settle } from "./settle";
+import { failed, type SettleEnding } from "./settle-ending";
 import { settlePorts } from "./settle-ports";
 import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
@@ -72,7 +74,7 @@ export interface UpkeepPorts extends RoundPorts {
   pause(ms: number): Promise<void>;
   // Puts what GitHub decided about the board's PRs onto the board. Without the lease of a round, because it takes as long as
   // the remote does.
-  settle(hub: Hub, at: number): Promise<void | string>;
+  settle(hub: Hub, at: number): Promise<SettleEnding>;
   // Starts a process that does it. Whoever found the news goes on.
   settleSoon(): void;
   // The same for the work of others that a round found and that isn't in this clone yet.
@@ -145,27 +147,33 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const before = freshness();
     const newEnough = await rounds(need);
     const now = freshness();
-    if (need.writes !== false && before.ok && now.ok && isSettleable(now.value) && now.value.pulls > before.value.pulls) ports.settleSoon();
+    if (need.writes !== false && now.ok && isSettleable(now.value) && mayStartSettle(hub, project, now.value.pulls, ports.now())) startsSettle();
     if (before.ok && now.ok && now.value.left > before.value.left) ports.bringSoon(hub);
     if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
   }
+  function startsSettle() {
+    try {
+      ports.settleSoon();
+    } catch {
+      // The next read tries again.
+    }
+  }
   async function settle(): Promise<void> {
     const seen = freshness();
     if (!seen.ok || !isSettleable(seen.value)) return;
+    const at = seen.value.pulls;
     // Every one compares everything, so a second beside it only takes the computer away from the first.
-    const turn = bookkeeping.takeLease(hub, `settle ${project}`, holder, ports.now(), SETTLE_MS, processGone);
+    const turn = bookkeeping.takeLease(hub, settleLease(project), holder, ports.now(), SETTLE_MS, processGone);
     if (!turn.ok || !turn.value) return;
-    try {
-      const at = seen.value.pulls;
-      const reason = await ports.settle(hub, at).catch(() => "release observation failed");
-      change(hub, db => {
-        db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [reason ?? null, project, at]);
-        return { ok: true, value: undefined, events: "bookkeeping" };
-      });
-    } finally {
-      bookkeeping.giveBackLease(hub, turn.value);
-    }
+    const lease = turn.value, stamp = stampOf(hub, project);
+    const ending = stamp.ok ? await ports.settle(hub, at).catch(() => failed("release observation failed")) : failed(stamp.reason);
+    change(hub, (db) => {
+      db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [ending.why ?? null, project, at]);
+      if (stamp.ok && isHeld(db, lease)) noteJudged(db, project, at, stamp.value, ending);
+      giveBack(db, lease);
+      return { ok: true, value: undefined, events: "bookkeeping" };
+    });
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {
     const began = ports.now();

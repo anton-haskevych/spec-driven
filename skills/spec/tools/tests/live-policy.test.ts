@@ -3,7 +3,7 @@ import { gitAt } from "../core/git";
 import { changedPaths, stillPublished } from "../sync/live-policy";
 import { originPorts, fakeOrigin } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
-import { upkeepOn } from "../sync/keep-current";
+import { upkeepOn, type UpkeepPorts } from "../sync/keep-current";
 
 const sha = "a".repeat(40);
 const git = (stdout: string, code = 0) => gitAt("/repo", { run: () => ({ stdout, code, stderr: "" }) });
@@ -29,7 +29,7 @@ test("fresh PRs after a failed Git round never authorize settlement, and a defer
   let at = 100000, started = 0, calls = 0;
   const ports = originPorts(fakeOrigin(), () => at), remote = ports.remote;
   const upkeep = upkeepOn(folder.open(), "p", { ...ports, remote: async known => at === 100000 ? { ok: false, reason: "offline" } : remote(known),
-    settleSoon: () => void started++, settle: async () => { calls++; return "release pending"; } });
+    settleSoon: () => void started++, settle: async () => { calls++; return { end: "waits", why: "release pending" }; } });
   await upkeep.refresh({ every: 0 });
   await upkeep.settle();
   expect({ started, calls }).toEqual({ started: 0, calls: 0 });
@@ -44,7 +44,7 @@ test("while one session settles, another leaves it alone, and the next one settl
   using folder = hubFolder();
   let at = 100000, calls = 0;
   const running = Promise.withResolvers<void>();
-  const ports = { ...originPorts(fakeOrigin(), () => at), settle: async () => { calls++; await running.promise; } };
+  const ports: UpkeepPorts = { ...originPorts(fakeOrigin(), () => at), settle: async () => { calls++; await running.promise; return { end: "finished" }; } };
   const one = upkeepOn(folder.open(), "p", ports), other = upkeepOn(folder.open(), "p", ports);
   await one.refresh({ every: 0 });
   const first = one.settle();
