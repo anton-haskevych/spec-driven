@@ -8,8 +8,9 @@ One row per ledger entry with its `[applies-to]` scope tag.
 - `gotcha-a-failed-git-call-reads-as-no.md` — [phase 3+, load-bearing] — Fixed for the settle in phase 6; never store an unknown
 - `gotcha-a-quiet-check-still-visits-the-board.md` — [phase 2+, load-bearing] — Gone since phase 6; count calls to the board beside Git
 - `gotcha-the-hubs-main-is-behind-what-was-just-read.md` — [phase 6, 7, 8] — A plain comparison refuses nearly every write; use `watchMain`
-- `gotcha-a-spec-skipped-while-claimed-can-look-unchanged.md` — [phase 3, load-bearing] — Count a skipped spec as left behind before the five minutes go
+- `gotcha-a-spec-skipped-while-claimed-can-look-unchanged.md` — [phase 4, 7] — Solved in phase 3 with `passedOver`
 - `gotcha-a-cut-clone-lies-about-more-than-no.md` — [phase 3+, load-bearing] — Shallow clones and killed Gits give firm wrong answers; what may be kept
+- `gotcha-a-wait-has-to-come-from-every-merge.md` — [phase 4, 7, load-bearing] — Never read the pause from `why`; a new cause needs its own `again`
 
 ## Principles
 ## Domain

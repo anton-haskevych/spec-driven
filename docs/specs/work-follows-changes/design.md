@@ -64,6 +64,7 @@ Details: [Git's answers](technical.md#gits-answers) and [has anything moved](tec
 | "Unknown" | Never kept, and never "no" | Treat a failed Git as "no", as three places do today | A slow moment of the Mac would become "can't be proven" |
 | Who starts the check | The first reader that finds work in the hub, in one step with noting for which read of the PRs it starts one. The process takes its turn itself | Each reader that sees the news | 8 readers started 8 processes for one read |
 | | | A process that always runs | The turn already gives one owner, and nothing has to be kept alive |
+| How a settle ends | It has to say when to look again. Nothing open: after a day | A default of a day | A forgotten cause would get the longest pause |
 | Time | Each waiting answer says when to look again. Stuck ones are asked less and less, at most an hour apart | All of them with every read of the PRs | Releases that failed on 2026-12-26 were still asked about on 2026-12-31 |
 | Two versions of the plugin | They share the answers. Each judges the board once by its own rules | One row for all | Each would find the other's row wrong and start again, in turns |
 | What to ask | Judge, and ask when a question comes up | A separate list of what to ask beforehand | The list would be a second copy of the rules of proof |
