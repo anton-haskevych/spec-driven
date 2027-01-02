@@ -51,7 +51,21 @@
     {
       "id": "6.3",
       "text": "A published policy that this computer saw change meanwhile still stops the write, without asking the network in a retry",
-      "done": false
+      "done": true,
+      "evidence": "67192e1464677e714e78253f043aecc6aee90baf on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T03:41:31.623Z",
+      "doneBy": "78ef2d79-7656-45d3-8651-606defda289e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "78ef2d79-7656-45d3-8651-606defda289e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "6.5",
