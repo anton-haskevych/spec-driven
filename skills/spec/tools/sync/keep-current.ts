@@ -20,7 +20,7 @@ import { readRemote } from "./fetch";
 import { freshnessOf, type Freshness } from "./freshness";
 import { isWorkMissing } from "./left-work";
 import { followMain, type Clone } from "./main-folder";
-import { mayStartSettle, noteJudged, settleLease, stampOf } from "./judged-projects";
+import { mayStartSettle, noteJudged, seenNow, settleLease } from "./judged-projects";
 import { startLook } from "./look-soon";
 import { runRound, type RoundPorts } from "./round";
 import { leftDue, PULLS_EVERY_MS, roundDue } from "./rules";
@@ -166,11 +166,13 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     // Every one compares everything, so a second beside it only takes the computer away from the first.
     const turn = bookkeeping.takeLease(hub, settleLease(project), holder, ports.now(), SETTLE_MS, processGone);
     if (!turn.ok || !turn.value) return;
-    const lease = turn.value, stamp = stampOf(hub, project);
-    const ending = stamp.ok ? await ports.settle(hub, at).catch(() => failed("release observation failed")) : failed(stamp.reason);
+    const lease = turn.value, before = seenNow(hub, project);
+    const ending = before.ok ? await ports.settle(hub, at).catch(() => failed("release observation failed")) : failed(before.reason);
     change(hub, (db) => {
-      db.run("UPDATE synced SET release_problem = ? WHERE project = ? AND prs_at = ?", [ending.why ?? null, project, at]);
-      if (stamp.ok && isHeld(db, lease)) noteJudged(db, project, at, stamp.value, ending);
+      if (isHeld(db, lease)) {
+        db.run("UPDATE synced SET release_problem = ? WHERE project = ?", [ending.why ?? null, project]);
+        if (before.ok) noteJudged(db, project, at, before.value, ending);
+      }
       giveBack(db, lease);
       return { ok: true, value: undefined, events: "bookkeeping" };
     });

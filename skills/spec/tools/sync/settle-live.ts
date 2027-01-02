@@ -1,4 +1,3 @@
-import { olderMerges, recordOlderMerges } from "./older-merges";
 import { isoDay } from "../core/schedule";
 import { mergeTimes } from "../pr/seen-pulls";
 import type { PhaseMerge } from "../plan/docs/delivery-doc";
@@ -7,14 +6,12 @@ import type { Publication, ReleaseProof } from "../plan/ops/live";
 import type { DeploySetting, ParsedSettings } from "../playbook/settings";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
-import type { SpecEvidence } from "../plan/spec-evidence";
 import { publishLive, type JudgedMain } from "./publish-live";
-import { observeReleases, releaseChecks, type Check, type Observer } from "./release-observe";
-import { failed, type SettleEnding } from "./settle-ending";
+import { asksGitHub, observeReleases, releaseChecks, type Check, type Observer } from "./release-observe";
+import { DAILY, failed, NEXT_READ, SOON, type SettleEnding } from "./settle-ending";
 
 interface LivePorts extends Omit<Observer, "contains"> {
   source: boolean;
-  evidence: SpecEvidence;
   record: RecordPort;
   view: RecordView;
   policy: ParsedSettings;
@@ -41,7 +38,6 @@ function releasePolicy(merges: SpecMerge[], { paths, policy }: LivePorts) {
   const changes = new Map<string, readonly string[] | undefined>();
   for (const { mergedSha, spec } of merges) if (!changes.has(mergedSha)) changes.set(mergedSha, paths(mergedSha, spec));
   const route = (sha: string, files: string[] | null): Route => {
-    if (!changes.has(sha)) return { kind: "held", reason: "waiting for merge proof" };
     const local = changes.get(sha);
     if (deploy && !files) return { kind: "held", reason: "PR files unavailable" };
     return releaseRoute(deploy, local?.length ? [...local, ...(files ?? [])] : undefined);
@@ -62,21 +58,14 @@ const FRESH_MS = 60 * 60_000;
 
 export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
   const { record, view, policy, current, at } = ports;
-  if (ports.source) return { end: "not here", why: "source checkout" };
-  if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return { end: "not here", why: "published board settings unavailable" };
+  if (ports.source) return { end: "not here", why: "source checkout", again: DAILY };
+  if (policy.problems.length || !policy.settings.board.record || policy.settings.docs !== "main") return { end: "not here", why: "published board settings unavailable", again: DAILY };
   const merges = releaseCandidates(view).flatMap(({ spec, merges }) => merges.map(merge => ({ ...merge, spec })));
   const routing = releasePolicy(merges, ports);
-  const older = olderMerges(view);
-  const specOf = new Map([...older, ...merges].map(({ mergedSha, spec }) => [mergedSha, spec]));
-  const checks = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, [...older, ...merges], routing);
-  const nextRead = isUndecided(ports, { older, merges }, checks, routing.route);
-  if (!checks) return { ...failed("another observer or an unavailable release history"), nextRead };
-  const seen = older.flatMap(({ spec, number, head, mergedSha }) => {
-    const check = checks.get(mergedSha);
-    return check?.merged && check.number === number && check.head === head ? [{ spec, number, head, mergedSha }] : [];
-  });
-  const unproven = await recordOlderMerges(record, view, ports.evidence, seen);
-  if (unproven.why) return { ...failed(unproven.why), nextRead };
+  const specOf = new Map(merges.map(({ mergedSha, spec }) => [mergedSha, spec]));
+  const checks = await observeReleases({ ...ports, contains: (sha, next) => ports.contains(sha, next, specOf.get(sha)!) }, merges, routing);
+  const again = untilGitHubSays(ports, merges, checks, routing);
+  if (!checks) return failed("another observer or an unavailable release history", again);
   const proofs = new Map<string, ReleaseProof>();
   let waiting: string | undefined;
   for (const { mergedSha: sha, number, head, passedGate } of merges) {
@@ -90,21 +79,19 @@ export async function settleLive(ports: LivePorts): Promise<SettleEnding> {
     else waiting ??= routing.hold(sha, check.files) ?? check.reason;
   }
   const unpublished = await publishLive(record, view, proofs, isoDay(new Date(at)), current, undefined, ports.main);
-  if (unpublished.why) return { ...failed(unpublished.why), nextRead };
-  const unsure = Object.fromEntries([...unproven.specs, ...unpublished.specs]);
-  if (Object.keys(unsure).length) return { ...failed(Object.values(unsure)[0]!), unsure, nextRead };
-  return waiting ? { end: "waits", why: waiting, nextRead } : { end: "finished", nextRead };
+  if (unpublished.why) return failed(unpublished.why, again);
+  const unsure = Object.fromEntries(unpublished.specs);
+  if (Object.keys(unsure).length) return { ...failed(Object.values(unsure)[0]!, again), unsure };
+  return waiting ? { end: "waits", why: waiting, again } : { end: "finished", again };
 }
 
-// Whether GitHub can decide about one of these at any moment: it merged in the last hour, or nobody looked at it yet, because
-// one settle looks at ten. A person's release comes as a change of the board.
-function isUndecided({ hub, project, at }: LivePorts, { older, merges }: Record<"older" | "merges", PhaseMerge[]>, seen: ReadonlyMap<string, Check> | undefined, route: (sha: string, files: string[] | null) => Route): boolean {
+// GitHub decides about a release without telling us: often right after the merge, and about one that nobody looked at yet it may
+// have. One settle looks at ten.
+function untilGitHubSays({ hub, project, at }: LivePorts, merges: readonly PhaseMerge[], seen: ReadonlyMap<string, Check> | undefined, policy: ReturnType<typeof releasePolicy>): number {
   const stored = seen ? undefined : releaseChecks(hub, project), checks = seen ?? (stored?.ok ? stored.value : new Map<string, Check>());
   const times = mergeTimes(hub, project);
-  const isOpen = ({ mergedSha, number }: PhaseMerge, isDecided: (check: Check) => boolean) => {
+  return Math.min(DAILY, ...merges.filter((merge) => asksGitHub(merge, checks, policy)).map(({ mergedSha, number }) => {
     const check = checks.get(mergedSha), mergedAt = check?.merged ?? times.get(number);
-    return !check || (!isDecided(check) && mergedAt !== undefined && at - Date.parse(mergedAt) < FRESH_MS);
-  };
-  return older.some((merge) => isOpen(merge, ({ merged }) => merged !== null))
-    || merges.some((merge) => isOpen(merge, ({ settled, files }) => settled || ["gate", "manual"].includes(route(merge.mergedSha, files).kind)));
+    return !check || (mergedAt !== undefined && at - Date.parse(mergedAt) < FRESH_MS) ? NEXT_READ : SOON;
+  }));
 }

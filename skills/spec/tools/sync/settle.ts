@@ -1,6 +1,6 @@
 import type { Git } from "../core/git";
 import type { Hub } from "../hub/open";
-import { documentsAt } from "../mainline/main-documents";
+import { mainDocuments } from "../mainline/main-documents";
 import { answersInHub } from "../plan/git-answer-store";
 import { recordSeenPrs } from "../plan/record-seen-prs";
 import { evidenceBySpec, type SpecEvidence } from "../plan/spec-evidence";
@@ -13,7 +13,7 @@ import { confirmedRecord } from "../record/confirmed";
 import type { RecordPort } from "../record/ref";
 import { stillPublished } from "./live-policy";
 import { publishable } from "./publish-live";
-import { failed, type SettleEnding } from "./settle-ending";
+import { failed, HOURLY, type SettleEnding } from "./settle-ending";
 import { settleLive } from "./settle-live";
 import { storedMain, storedMainTip } from "./tips";
 
@@ -49,19 +49,21 @@ export async function settle(ports: BoardSettlePorts, at: number): Promise<Settl
 function endingOf(unrecorded: Unwritten, released: SettleEnding, doubts: SpecEvidence["doubts"]): SettleEnding {
   const unread = [...doubts].flatMap(([spec, whys]): [string, string][] => whys.has("failed") || whys.has("not asked") ? [[spec, WHY_UNSURE]] : []);
   const unsure = { ...Object.fromEntries([...unread, ...unrecorded.specs]), ...released.unsure };
+  const again = doubts.size ? Math.min(released.again, HOURLY) : released.again;
   const why = unrecorded.why ?? [...unrecorded.specs.values()][0] ?? (released.end === "failed" ? released.why : Object.values(unsure)[0]);
-  if (why !== undefined) return { ...released, ...failed(why), ...(Object.keys(unsure).length && { unsure }) };
-  return doubts.size && released.end === "finished" ? { ...released, end: "waits", why: WAITS_FOR_COMMIT } : released;
+  if (why !== undefined) return { ...released, ...failed(why, again), ...(Object.keys(unsure).length && { unsure }) };
+  return { ...released, again, ...(doubts.size && released.end === "finished" && { end: "waits", why: WAITS_FOR_COMMIT }) };
 }
 
 async function settleReleases({ hub, project, now, git, record, github, source, allowedStatuses }: BoardSettlePorts, main: Main, at: number, evidence: SpecEvidence): Promise<SettleEnding> {
   // Again, because the merges that were just recorded are on it.
   const view = confirmedRecord(hub, project);
   if (!view.ok) return failed(view.reason);
-  const docs = documentsAt(git, main.tip);
+  const docs = mainDocuments(git, hub, project, main.tip);
   if (!docs.ok) return failed(docs.reason);
-  return settleLive({
-    hub, project, record, at, now, source, view: view.value, evidence,
+  const passedOver = new Set<string>();
+  const ending = await settleLive({
+    hub, project, record, at, now, source, view: view.value,
     policy: publishedSettings(docs.value), github: github(main.name),
     paths(sha, spec) {
       const answers = evidence.answers(spec), paths = answers.isOnMain(sha) === "yes" ? answers.changedPaths(sha) : undefined;
@@ -71,7 +73,12 @@ async function settleReleases({ hub, project, now, git, record, github, source, 
       const answers = evidence.answers(spec);
       return answers.isIn(sha, next) === "yes" && answers.isOnMain(next) === "yes";
     },
-    current: () => publishable(hub, project, allowedStatuses(), docs.value.specs()),
+    current() {
+      const publication = publishable(hub, project, allowedStatuses(), docs.value.specs());
+      for (const spec of publication?.blocked ?? []) passedOver.add(spec);
+      return publication;
+    },
     main: { tip: main.tip, heard: () => storedMainTip(hub, project), isPublished: () => stillPublished(git, main) },
   });
+  return { ...ending, passedOver };
 }

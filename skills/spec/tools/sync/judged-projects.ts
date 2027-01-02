@@ -12,28 +12,28 @@ import type { SettleEnding } from "./settle-ending";
 // Whether anything moved since a settle last looked at all of a project. Every time here is that of a read of the PRs,
 // because a settle judges by one.
 
-// Raise it when a rule of proof or release changes. Two versions beside each other then judge once each, and not in turns.
+// Raise it when a rule of proof or release changes, or boards where nothing moves hear of it a day later. Two versions beside each
+// other judge once each, and not in turns.
 const SETTLE_RULES = 1;
-
-// What a settle can't notice is looked at again after five minutes: a commit that arrives late,
-// a Git call that failed unseen.
-const AGAIN_MS = 5 * 60_000;
 
 export const settleLease = (project: string) => `settle ${project}`;
 
-interface Judged { startedFor: number; stamp: string | null; againAt: number | null }
+interface Row { startedFor: number; stamp: string | null; againAt: number | null }
 
 // No settle judges by these, and CI alone changes all the time. Whatever else a PR gets counts by itself.
 const judgedPart = ({ checks: _checks, review: _review, reviewIds: _ids, labels: _labels, author: _author, url: _url, ...pr }: PrRow) => pr;
 
+// What a settle judges by, as the hub had it at one moment.
+interface Seen { stamp: string; blocked: ReadonlySet<string> }
+
 // All that the hub knows and a settle judges by. Main's documents follow from its tip.
-function stampIn(db: Database, project: string): string {
+function seenIn(db: Database, project: string): Seen {
   const tips = db.query("SELECT record_tip, main_name, main_tip FROM synced WHERE project = ?").get(project);
-  const { open, recent } = listsIn(db, project);
-  return digest([tips, toPrRows(open, recent).map(judgedPart), [...blockedSpecs(db, project)].sort()]);
+  const { open, recent } = listsIn(db, project), blocked = blockedSpecs(db, project);
+  return { stamp: digest([tips, toPrRows(open, recent).map(judgedPart), [...blocked].sort()]), blocked };
 }
 
-export const stampOf = (hub: Hub, project: string) => read(hub, (db) => stampIn(db, project));
+export const seenNow = (hub: Hub, project: string) => read(hub, (db) => seenIn(db, project));
 
 // True: this caller starts one, and nobody else does for this read. One that never comes up or dies leaves no stamp, so the
 // next read finds the same work.
@@ -52,15 +52,17 @@ export function mayStartSettle(hub: Hub, project: string, at: number, now: numbe
 }
 
 function isDue(db: Database, project: string, at: number): boolean {
-  const judged = db.query<Judged, [string, number]>("SELECT started_for AS startedFor, stamp, again_at AS againAt FROM judged_projects WHERE project = ? AND rules = ?").get(project, SETTLE_RULES);
+  const judged = db.query<Row, [string, number]>("SELECT started_for AS startedFor, stamp, again_at AS againAt FROM judged_projects WHERE project = ? AND rules = ?").get(project, SETTLE_RULES);
   if (!judged) return true;
   if (judged.startedFor >= at) return false;
-  return judged.againAt === null || judged.againAt <= at || judged.stamp !== stampIn(db, project);
+  return judged.againAt === null || judged.againAt <= at || judged.stamp !== seenIn(db, project).stamp;
 }
 
-// `stamp` is from before the settle looked. What changed since then, also by its own write, starts one more.
-export function noteJudged(db: Database, project: string, at: number, stamp: string, { nextRead }: SettleEnding): void {
+// `seen` is from before the settle looked. What changed since then, also by its own write, starts one more. A claim can come and
+// go meanwhile, and then only the settle knows that it passed the spec over.
+export function noteJudged(db: Database, project: string, at: number, { stamp, blocked }: Seen, { again, passedOver }: SettleEnding): void {
+  const isMissed = [...passedOver ?? []].some((spec) => !blocked.has(spec));
   db.run(`INSERT INTO judged_projects (project, rules, started_for, stamp, again_at) VALUES (?1, ?2, ?3, ?4, ?5)
     ON CONFLICT (project, rules) DO UPDATE SET started_for = max(started_for, ?3), stamp = ?4, again_at = ?5`,
-  [project, SETTLE_RULES, at, stamp, nextRead ? at + 1 : at + AGAIN_MS]);
+  [project, SETTLE_RULES, at, stamp, isMissed ? at + 1 : at + Math.max(again, 1)]);
 }

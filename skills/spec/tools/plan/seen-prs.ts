@@ -71,8 +71,9 @@ export function unrecordedPrs({ states, nodes, plans, rows, defaultBranch }: See
   return { docs, sightings, merged };
 }
 
-// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven.
+// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven. Lanes that
+// it shipped have its number too, and not its head.
 function withReplacedMerges(seen: readonly PrDoc[] | undefined, recorded: readonly PrDoc[] = []): readonly PrDoc[] {
   if (!seen) return recorded;
-  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ number }) => number === doc.number))];
+  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ group, number }) => group === doc.group && number === doc.number))];
 }

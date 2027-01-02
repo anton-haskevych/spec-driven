@@ -27,19 +27,22 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
   const answers = answerBook(git, { name: branch, rev: `refs/remotes/origin/${branch}` }, bring).asking();
   return { ...evidenceFrom(answers), onDefault(sha) {
     const known = answers.isOnMain(sha);
-    if (known === "yes" || !bring(branch)) return known;
+    if (known === "yes" || bring(branch) !== "came") return known;
     answers.commitsCame();
     return answers.isOnMain(sha);
   } };
 }
 
-// Each ref is tried once.
+// Each ref is tried once. One that didn't come counts as failed from then on.
 export function broughtOnce(git: Git, here: readonly string[] = []): Bring {
-  const tried = new Set(here);
+  const isHere = new Map(here.map((ref) => [ref, true]));
   return (ref, isNeeded = () => true) => {
-    if (tried.has(ref)) return false;
-    tried.add(ref);
-    return isNeeded() && networkGit(git).run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK).code === 0;
+    const before = isHere.get(ref);
+    if (before !== undefined) return before ? "not needed" : "failed";
+    if (!isNeeded()) return "not needed";
+    const came = networkGit(git).run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", ref], NETWORK).code === 0;
+    isHere.set(ref, came);
+    return came ? "came" : "failed";
   };
 }
 

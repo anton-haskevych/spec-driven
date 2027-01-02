@@ -1,3 +1,4 @@
+import { DAILY } from "../../sync/settle-ending";
 import { claimOfRow } from "../../claims/claim-row";
 import { claimsOf } from "../../claims/claim-store";
 import type { ClaimWorld } from "../../claims/world";
@@ -77,7 +78,7 @@ export function personsComputer({ origin, jobs, project, folder, now, wait }: Ar
   write("INSERT INTO clones (common_dir, project, main_dir) VALUES (?1, ?2, ?1) ON CONFLICT DO UPDATE SET project = ?2", commonDir, project);
 
   const upkeepOf = (self: Process) => upkeepOn(hub, project, {
-    now, history, follow: async () => {}, settle: async () => ({ end: "finished" }), settleSoon: () => {}, bringSoon: () => {}, pause: (ms) => wait(self, ms),
+    now, history, follow: async () => {}, settle: async () => ({ end: "finished", again: DAILY }), settleSoon: () => {}, bringSoon: () => {}, pause: (ms) => wait(self, ms),
     sendWhatIsLeft: (on) => sendWhatIsLeft(on, project, commonDir, now(), startSender),
     pulls: { lists: async () => line.offline ? { ok: false, reason: OFFLINE } : { ok: true, value: { open: origin.pulls.filter(({ state }) => state === "OPEN"), recent: [...origin.pulls] } }, observe: async () => new Map() },
     async remote({ claims }) {

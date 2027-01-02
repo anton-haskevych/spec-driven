@@ -5,8 +5,18 @@ export interface SettleEnding {
   why?: string;
   // Specs that could not be judged or written, and why. The others were.
   unsure?: Readonly<Record<string, string>>;
-  // A release can be decided at any moment, so the next read of the PRs is worth a look.
-  nextRead?: boolean;
+  // When to look again though the hub hears of nothing new, in milliseconds after the read of the PRs that this settle judged by.
+  again: number;
+  // Specs that somebody worked on while this settle wrote, so nothing was released or finished for them.
+  passedOver?: ReadonlySet<string>;
 }
 
-export const failed = (why: string): SettleEnding => ({ end: "failed", why });
+export const NEXT_READ = 0;
+// GitHub, Git or the board gave no answer, or a release isn't over.
+export const SOON = 5 * 60_000;
+// Origin was asked for a commit and this clone still lacks it. It hardly ever comes without other news.
+export const HOURLY = 60 * 60_000;
+// Nothing stayed open. Only what nobody thought of is found then.
+export const DAILY = 24 * 60 * 60_000;
+
+export const failed = (why: string, again = SOON): SettleEnding => ({ end: "failed", why, again: Math.min(again, SOON) });

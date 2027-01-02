@@ -8,7 +8,7 @@ import type { RecordPlan } from "../record/write";
 import { guardedWrite } from "../runtime/write-guard";
 import { mergeProofPlan } from "./merge-proof";
 import { prSyncPlan, readSpecPrDocs } from "./pr-sync";
-import type { Unknown } from "./git-answers";
+import type { Doubt } from "./git-answers";
 import type { SpecEvidence } from "./spec-evidence";
 import { writeSpecs, type Unwritten } from "./write-specs";
 import { planSourceOf, type PlanSource } from "./read-plans";
@@ -40,7 +40,7 @@ export async function recordSeenPrs(port: RecordPort, confirmed: RecordView, row
 
   // A sighting can put a newer PR's number on a merged document, and its merge couldn't be proven afterwards.
   const syncOnceProven = (spec: string): RecordPlan => (view) => {
-    const open = new Set<Unknown>(), by = evidence.kept(spec, (why) => open.add(why));
+    const open = new Set<Doubt>(), by = evidence.kept(spec, (why) => open.add(why));
     const isOwed = "ops" in allProofs(view, spec, by) && !unwanted.has(spec), planned = sync(spec, by)(view);
     if (!("ops" in planned)) return planned;
     return open.has("failed") || open.has("not asked") ? { refused: UNREAD } : isOwed ? { refused: OWED } : planned;

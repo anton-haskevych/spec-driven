@@ -22,7 +22,7 @@ function clone(commits = HISTORY, onFetch: (parents: Map<string, readonly string
   return { git, asked, history };
 }
 const main = (tip: string) => ({ name: "main", rev: tip });
-const never = () => false;
+const never = () => "not needed" as const;
 
 test("the next process finds the answers through a hub connection of its own, and asks nothing", () => {
   using folder = hubFolder();

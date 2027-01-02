@@ -7,8 +7,6 @@ import { viewOfTexts, fakeRecord, seedRecord } from "./fake-record";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { unsentChanges } from "../record/unsent";
-import type { Contained, MergeEvidence } from "../plan/delivery-history";
-import type { SpecEvidence } from "../plan/spec-evidence";
 import { settleLive } from "../sync/settle-live";
 import { releaseChecks } from "../sync/release-observe";
 import { parseSettings, publishedSettings, SETTINGS_FILE } from "../playbook/settings";
@@ -39,13 +37,6 @@ deploy:
 ${gate ? "  gate: publish" : ""}
 ---`);
 
-// What Git says about every task of a PR.
-function saying(inHead: Contained): SpecEvidence {
-  const evidence: MergeEvidence = { onDefault: () => "yes", inHead: () => inHead, addsNoCode: () => "no" }, isAncestor = () => false;
-  return { doubts: new Map(), asking: () => ({ isAncestor, evidence }), kept: () => ({ isAncestor, evidence: { ...evidence, neverAsks: true } }),
-    answers: () => { throw Error("not asked here"); } };
-}
-
 function fixture() {
   const folder = hubFolder(), hub = folder.open(), record = fakeRecord();
   const docs = { ...joinedDocs("x", [phase], { layout: 4, status: "active" }),
@@ -65,18 +56,23 @@ function fixture() {
     successes: async () => [],
   };
   const settle = () => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: state.source,
-    evidence: saying("unknown"),
     policy: state.settings, paths: sha => sha === second.mergedSha ? ["infra/config"] : ["app.ts"],
     contains: () => true, current: () => state.current ? { allowed: ["done"], blocked: new Set() } : undefined });
   const origin = originPorts(fakeOrigin(), () => at);
   const refresh = async (readOnly = false) => {
-    // Also one that failed is tried again after this.
+    // Also one that failed is tried again after this. What changed since is a commit on main here.
     at += 5 * 60_000;
+    const main = { name: "main", tip: new Bun.SHA1().update(JSON.stringify([state.settings, state.source, record.tip])).digest("hex"), person: "someone", subject: "work" };
     let isDue = false;
-    const upkeep = upkeepOn(hub, project, { ...origin, settle, settleSoon: () => void (isDue = true) });
+    const upkeep = upkeepOn(hub, project, { ...origin, settle,
+      async remote(known) {
+        const read = await origin.remote(known);
+        return read.ok ? { ok: true, value: { ...read.value, main } } : read;
+      }, settleSoon: () => void (isDue = true) });
     await upkeep.refresh({ every: 0, ...(readOnly && { writes: false }) });
     // The process that a round starts.
     if (isDue) await upkeep.settle();
+    return isDue;
   };
   const stage = () => phaseStage(readWritablePlan(view(), "x")!.phases[0]!, undefined, false);
   const waiter = () => {
@@ -125,35 +121,16 @@ test("source, unavailable GitHub and malformed settings leave the phase merged",
   using f = fixture();
   f.state.result = "success";
   f.state.source = true;
-  await f.refresh();
+  expect(await f.refresh()).toBeTrue();
   expect(f.calls()).toBe(0);
   f.state.source = false;
   f.state.online = false;
-  await f.refresh();
+  expect(await f.refresh()).toBeTrue();
   f.state.online = true;
   f.state.settings = parseSettings("---\ndeploy: nonsense\n---");
-  await f.refresh();
+  expect(await f.refresh()).toBeTrue();
   expect(f.view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("deployed");
   expect(f.stage()).toBe("merged");
-});
-
-test("a PR outside recent lists without delivery gets exact timing and containment before the waiter can advance", async () => {
-  using folder = hubFolder();
-  const hub = folder.open(), record = fakeRecord();
-  const producer = phaseDoc({ pr: "A", tasks: [task({ done: true, evidence: "abc1234", doneAt: "2026-12-25T23:59:00Z" })] });
-  const pr = { number: 1, group: "A", branch: "feat/x-pr-a", state: "merged", mergedAt: "2026-12-26", mergedSha: first.mergedSha, headRefOid: first.head };
-  seedRecord(record, { ...joinedDocs("x", [producer], { layout: 4, status: "active" }), "specs/x/prs/A.json": pr });
-  const view = () => viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
-  const github = { mergeDetails: async () => ({ time, files: ["app.ts"] }), runs: async () => [], successes: async () => [] };
-  const refresh = (at: number, proven: boolean) => settleLive({ hub, project, record, view: view(), at, now: () => at, github, source: false,
-    evidence: saying(proven ? "yes" : "unknown"),
-    policy: settings(), paths: () => ["app.ts"], contains: () => true, current: () => ({ allowed: [], blocked: new Set() }) });
-  await refresh(start, false);
-  expect(view().doc(phaseDocPath("x", "1"))).not.toHaveProperty("merges");
-  await refresh(start + 60000, true);
-  expect(view().doc(phaseDocPath("x", "1"))).toHaveProperty("merges", [first]);
-  await refresh(start + 120000, true);
-  expect(view().doc(specDocPath("x"))).toHaveProperty("status", "done");
 });
 
 test("an earlier gated path in a rebased PR cannot be missed by inspecting its last commit", async () => {

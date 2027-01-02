@@ -41,6 +41,13 @@ export function releaseChecks(hub: Hub, project: string) {
   });
 }
 
+// Whether GitHub still has something to say about this merge. What a person releases, and what Git has to say first, isn't asked.
+export function asksGitHub({ mergedSha, number, head }: PhaseMerge, checks: ReadonlyMap<string, Check>, policy?: Policy): boolean {
+  const check = checks.get(mergedSha);
+  if (!check?.merged || check.number !== number || check.head !== head || (policy?.paths && !check.files)) return true;
+  return !check.settled && !policy?.hold(mergedSha, check.files);
+}
+
 const MAX_COMMITS = 10;
 const PARALLEL = 3;
 const LEASE_MS = 120_000;
@@ -56,12 +63,11 @@ export async function observeReleases(ports: Observer, merges: readonly PhaseMer
     const checks: Map<string, Check> = stored.value;
     if ([...checks.values()].some(check => check.checked >= at)) return;
     const queue = new Map(merges.map(merge => [merge.mergedSha, merge]));
-    const due = [...queue.values()].filter(merge => {
-      const old = checks.get(merge.mergedSha);
-      if (old && (old.number !== merge.number || old.head !== merge.head)) checks.delete(merge.mergedSha);
-      const kept = checks.get(merge.mergedSha);
-      return !kept?.merged || (policy?.paths && !kept.files) || (!policy?.hold(merge.mergedSha, kept.files) && !kept.settled);
-    });
+    for (const { mergedSha, number, head } of queue.values()) {
+      const old = checks.get(mergedSha);
+      if (old && (old.number !== number || old.head !== head)) checks.delete(mergedSha);
+    }
+    const due = [...queue.values()].filter(merge => asksGitHub(merge, checks, policy));
     const age = (merge: PhaseMerge) => checks.get(merge.mergedSha)?.checked ?? 0;
     const batch = due.sort((a, b) => age(a) - age(b)).slice(0, MAX_COMMITS);
     for (let i = 0; i < batch.length; i += PARALLEL) {

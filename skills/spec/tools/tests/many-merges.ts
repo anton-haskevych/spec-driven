@@ -1,31 +1,34 @@
 import { join } from "node:path";
-import { gitCommand } from "../core/git-process";
 import type { AsyncRunner, Runner, RunResult } from "../core/run";
+import { confirmedClaim, storeReleased, takeHere } from "../claims/claim-store";
+import { encodeRemotePayload } from "../claims/remote-payload";
 import { bookkeeping } from "../hub/change";
+import { newestEvent } from "../hub/events";
+import { FILES_LAYOUT } from "../mainline/committed-files";
 import { pullAnswer } from "../pr/pull-answers";
 import { storePulls } from "../pr/seen-pulls";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { serializeDoc } from "../record/document";
 import { storeWrite } from "../record/confirm-write";
 import { settle as settleBoard } from "../sync/settle";
+import type { SettleEnding } from "../sync/settle-ending";
+import { upkeepOn } from "../sync/keep-current";
 import { settlePorts } from "../sync/settle-ports";
-import { fakeHistory } from "./fake-history";
-import { docOf, fakeRecord, historyOf, seedRecord, type FakeRecord } from "./fake-record";
+import { countedRecord, madeUpGit, madeUpGitHub } from "./counted-answers";
+import { fakeOrigin, originPorts } from "./fake-origin";
+import { docOf, fakeRecord, historyOf, seedRecord } from "./fake-record";
 import { valueOf } from "./hub-fixture";
-import { listedPr, MANUAL, MERGED_AT, mergedWork, ROOT, type MergedWork, type Work } from "./merged-work";
+import { listedPr, MANUAL, MERGED_AT, mergedWork, type Work } from "./merged-work";
 import { PROJECT, projectInHub, saw, seedProject } from "./project-in-hub";
-import { STUB_ORIGIN } from "./stub-runner";
 
+const READ_MS = 30_000;
 const SETTINGS = `---\ndocs: main\nboard:\n  record: on\ndeploy:\n  paths: ["${MANUAL}"]\n---\n`;
-const said = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
-
-type Counts = Record<string, number>;
-const count = (counts: Counts, what: string) => { counts[what] = (counts[what] ?? 0) + 1; };
+interface Change { kind: Work; file: string; doc: (now: unknown) => unknown }
 
 // A board with as much merged work of each kind as asked for. The settle, its rules and the hub are the real ones. Git, GitHub
 // and the board's ref are made up, and every question to them is counted.
 // Not here: what opening the clone asks, a spec branch that was cut again, and a release that failed and recovered.
-export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater = 24 * 60, settings = SETTINGS } = {}) {
+export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater = 24 * 60, settings = SETTINGS, isListed = true } = {}) {
   const project = projectInHub("many-merges-"), { root, hub } = project;
   const works = Object.entries(wanted).flatMap(([kind, many]) => Array.from({ length: many }, () => kind as Work)).map((kind, n) => mergedWork(kind, n + 1));
   const git = madeUpGit(root, works), record = countedRecord(fakeRecord()), github = madeUpGitHub(works), unanswered: string[] = [];
@@ -37,27 +40,66 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
   const docs: Record<string, unknown> = Object.assign({}, ...works.map((work) => work.docs));
   seedProject(hub, root, { main: git.main(), at: now, files: new Map([[SETTINGS_FILE, settings]]), record: { tip: seedRecord(record.port, docs), docs } });
   const lease = valueOf(bookkeeping.takeLease(hub, "round", "round", now, 1000))!;
-  valueOf(storePulls(hub, PROJECT, works.map((work) => pullAnswer(listedPr(work))!), now, lease));
+  valueOf(storePulls(hub, PROJECT, isListed ? works.map((work) => pullAnswer(listedPr(work))!) : [], now, lease));
   // As the real port does it after a push.
   record.port.landed = (tip, began) => storeWrite(hub, PROJECT, historyOf(record.port), tip, began);
 
   const specPath = (kind: Work, file: string) => `specs/${works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec}/${file}.json`;
 
-  async function settle() {
-    // As after a new read of the board and the PRs.
-    now += 60_000;
+  const land = (changes: readonly Change[]) => record.port.landFromAnotherMachine(changes.map(({ kind, file, doc }) => ({ path: specPath(kind, file), text: serializeDoc(doc(docOf(record.port, specPath(kind, file)))) })));
+  const ports = { ...settlePorts(hub, PROJECT, { cwd: root, commonDir: join(root, ".git"), runner, network }, record.port, () => now), source: false };
+  const endings: SettleEnding[] = [];
+  let isDue = false;
+  // The tests run from a source checkout, which releases nothing.
+  const upkeep = upkeepOn(hub, PROJECT, { ...originPorts(fakeOrigin(), () => now), settleSoon() { isDue = true; }, settle: async (_, at) => {
+    const ending = await settleBoard(ports, at);
+    endings.push(ending);
+    return ending;
+  } });
+
+  // A new read of the board and the PRs.
+  function reads(after: number) {
+    now += after;
     storeWrite(hub, PROJECT, historyOf(record.port), record.port.tip!, now);
-    const before = record.port.tip;
+    valueOf(storePulls(hub, PROJECT, [], now, lease));
     for (const counts of [git.asked, record.asked, github.asked]) for (const what of Object.keys(counts)) delete counts[what];
-    const ports = settlePorts(hub, PROJECT, { cwd: root, commonDir: join(root, ".git"), runner, network }, record.port, () => now);
-    // The tests run from a source checkout, which releases nothing.
-    const answer = await settleBoard({ ...ports, source: false }, now);
+  }
+
+  async function run() {
+    const before = record.port.tip;
+    await upkeep.settle();
     if (unanswered.length) throw Error(`nobody made up an answer to ${unanswered.join(", ")}`);
-    return { said: answer, wrote: record.port.tip !== before, git: { ...git.asked }, board: { ...record.asked }, github: { ...github.asked } };
+    const said = endings.pop();
+    if (!said) throw Error("the settle didn't get to its end");
+    return { said, wrote: record.port.tip !== before, git: { ...git.asked }, board: { ...record.asked }, github: { ...github.asked } };
+  }
+
+  // Whether or not one is due.
+  async function settle(after = 60_000) {
+    reads(after);
+    return run();
+  }
+
+  // As a session's look does it. Undefined: it found nothing to start a settle for.
+  async function round(after = READ_MS) {
+    reads(after);
+    isDue = false;
+    await upkeep.refresh({ every: Infinity, pulls: Infinity });
+    return isDue ? run() : undefined;
   }
 
   return {
-    settle,
+    settle, round,
+    // How long until a round starts the next one, when nothing happens meanwhile.
+    async untilDue(limit: number) {
+      for (let waited = READ_MS; waited <= limit; waited += READ_MS) if (await round()) return waited;
+      return undefined;
+    },
+    // Until a round has nothing to do. That one counts as the first of a wait.
+    async untilStill() {
+      for (let left = works.length + 5; left >= 0; left--) if (!await round()) return;
+      throw Error("each round finds something to do");
+    },
     // The first settle that neither writes nor asks GitHub. One looks at ten merges at most.
     async untilQuiet() {
       for (let left = works.length; left >= 0; left--) {
@@ -69,15 +111,16 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
     // The document of the first spec of this kind.
     docOf: (kind: Work, file: string) => docOf(record.port, specPath(kind, file)),
     otherDocOf: (spec: string, file: string) => docOf(record.port, `specs/${spec}/${file}.json`),
+    somebodyWrites(changes: readonly Change[]) { land(changes); },
     // Somebody else's change lands right before each of the next pushes, so each of them is turned down.
-    othersWrite(changes: readonly { kind: Work; file: string; doc: (now: unknown) => unknown }[][]) {
+    othersWrite(changes: readonly (readonly Change[])[]) {
       const left = [...changes], askedByThen: number[] = [];
       const next = () => {
         askedByThen.push(Object.values(git.asked).reduce((sum, each) => sum + each, 0));
         const now = left.shift();
         if (!now) return;
         record.port.racerBeforeNextPush = next;
-        record.port.landFromAnotherMachine(now.map(({ kind, file, doc }) => ({ path: specPath(kind, file), text: serializeDoc(doc(docOf(record.port, specPath(kind, file)))) })));
+        land(now);
       };
       record.port.racerBeforeNextPush = next;
       // How often Git was asked before each push from then on.
@@ -93,73 +136,55 @@ export function manyMerges(wanted: Partial<Record<Work, number>>, { minutesLater
     // Every Git with this command runs out of time, until told otherwise.
     gitFails(command: string | undefined) { git.state.fails = command; },
     workOf: (kind: Work) => works.find(({ spec }) => spec.startsWith(`${kind}-`))!,
+    // The process ends at this question to Git.
+    async diesAt(question: number) {
+      git.state.diesAfter = question;
+      reads(READ_MS);
+      await settleBoard(ports, now).then(() => { throw Error("it got to its end"); }, () => {});
+      delete git.state.diesAfter;
+    },
+    github: github.state,
+    // Somebody takes a phase of this spec, or gives it back.
+    takes(kind: Work) { void valueOf(takeHere(hub, PROJECT, claimOf(works.find(({ spec }) => spec.startsWith(`${kind}-`))!.spec), () => false)); },
+    givesBack(kind: Work) {
+      const { spec } = works.find((work) => work.spec.startsWith(`${kind}-`))!;
+      const claim = valueOf(confirmedClaim(hub, PROJECT, { spec, phase: "1" }));
+      if (claim) valueOf(storeReleased(hub, claim, valueOf(newestEvent(hub))));
+    },
+    // Main gets a commit with other settings.
+    settingsAre(text: string) {
+      const was = git.main(), tip = git.gets(Bun.SHA1.hash(text, "hex"));
+      valueOf(bookkeeping.keepMainDocuments(hub, PROJECT, { was, tip, layout: FILES_LAYOUT, files: new Map([[SETTINGS_FILE, text]]) }));
+      saw(hub, tip, now);
+    },
+    cutsClone(isCut: boolean) { git.clone.isShallow = isCut; },
+    judged: () => hub.db.query("SELECT * FROM judged_projects ORDER BY rules").all(),
+    // What was judged here so far was judged by a version with other rules.
+    becomesAnotherVersion() {
+      hub.db.run("PRAGMA query_only = OFF");
+      hub.db.run("UPDATE judged_projects SET rules = rules - 1");
+      hub.db.run("PRAGMA query_only = ON");
+      return hub.db.query("SELECT * FROM judged_projects").all();
+    },
     boardIsAway(isAway: boolean) { record.port.offline = isAway; },
     // The commits that were in no clone here turn out to be in their PRs.
-    commitsArrive: () => git.arrive(),
+    commitsArrive: (kind: Work = "missing") => git.arrive(kind),
+    // Every document on the board.
+    board: () => Object.fromEntries(record.port.filesAt(record.port.tip)),
+    forgetsAnswers() {
+      hub.db.run("PRAGMA query_only = OFF");
+      hub.db.run("DELETE FROM git_answers");
+      hub.db.run("PRAGMA query_only = ON");
+    },
+    // With force, back to an earlier merge or to the start.
+    mainIsRewritten(to: number) { saw(hub, git.goesBack(to), now); },
     // Main gets the merges that it lacked.
     mainMoves() { saw(hub, git.moves(), now); },
     [Symbol.dispose]: () => project[Symbol.dispose](),
   };
 }
 
-function madeUpGit(root: string, works: readonly MergedWork[]) {
-  const asked: Counts = {}, files = new Map(works.flatMap((work) => work.files));
-  const history = fakeHistory(new Map<string, readonly string[]>([[ROOT, []], ...works.flatMap(({ parents }) => parents)]), undefined, files), { parents, refs } = history;
-  const origin = "refs/remotes/origin/main", main = () => refs.get(origin)!;
-  const merges = (these: readonly MergedWork[]) => { for (const { merge } of these) { parents.set(merge, [main()]); refs.set(origin, merge); } };
-  refs.set(origin, ROOT);
-  merges(works.filter(({ onMain }) => onMain));
-  const late = works.filter(({ onMain }) => !onMain);
-  for (const { merge } of late) parents.set(merge, [main()]);
-  const state: { fails?: string } = {};
-  return {
-    asked, main, state,
-    arrive() { for (const { head, work } of works.filter(({ isMissing }) => isMissing)) { parents.set(work, [ROOT]); parents.set(head, [work]); } },
-    moves() { merges(late.splice(0)); return main(); },
-    answer(argv: readonly string[]) {
-      const words = gitCommand(argv), [command = ""] = words;
-      // Git's own files answer it, without a process (core/git-process.ts).
-      if (words.includes("--git-common-dir")) return said(join(root, ".git"));
-      count(asked, command);
-      if (command === state.fails) return { code: 124, stdout: "", stderr: "timed out after 20000 ms" };
-      const known = history.answer(argv);
-      if (known) return known;
-      // A PR's commits come in with it. Nobody has more of these.
-      if (command === "fetch") return said("");
-      if (command === "ls-remote" && words.includes("--symref")) return said(`ref: refs/heads/main\tHEAD\n${main()}\tHEAD\n`);
-      if (command === "remote") return said(STUB_ORIGIN);
-      return words.includes("--show-prefix") ? said("") : undefined;
-    },
-  };
-}
-
-// Each of these is at least one process of the real port.
-function countedRecord(port: FakeRecord) {
-  const asked: Counts = {};
-  const { fetchTip, blobIdsByPath, readBlob, readBlobs } = port;
-  Object.assign(port, {
-    fetchTip: () => (count(asked, "fetchTip"), fetchTip()),
-    blobIdsByPath: (tip: string) => (count(asked, "blobIdsByPath"), blobIdsByPath(tip)),
-    readBlob: (version: string) => (count(asked, "readBlob"), readBlob(version)),
-    readBlobs: (versions: readonly string[]) => (count(asked, "readBlobs"), readBlobs(versions)),
-  });
-  return { asked, port };
-}
-
-// It merged every PR, and no workflow ran for any of them.
-function madeUpGitHub(works: readonly MergedWork[]) {
-  const asked: Counts = {};
-  return {
-    asked,
-    answer(argv: readonly string[]) {
-      const path = argv.find((word) => word.startsWith("repos/"))?.slice("repos/o/r/".length) ?? "";
-      const [, number, part] = /^pulls\/(\d+)(\/files)?/.exec(path) ?? [], work = works.find((each) => each.number === Number(number));
-      count(asked, work ? "pulls" : "runs");
-      if (path.startsWith("actions/runs?")) return said(JSON.stringify([{ total_count: 0, workflow_runs: [] }]));
-      if (!work) return undefined;
-      const { head, merge } = work, files = work.files[0]![1];
-      return said(JSON.stringify(part ? [files.map((filename) => ({ filename, status: "modified" }))]
-        : { number: work.number, merged: true, merge_commit_sha: merge, base: { ref: "main" }, head: { sha: head }, merged_at: MERGED_AT, changed_files: files.length }));
-    },
-  };
+function claimOf(spec: string) {
+  const payload = { claim: { spec, phase: "1", sessionId: "somebody", workspace: "/somebody", claimedAt: MERGED_AT }, holder: { user: "somebody", host: "another-mac" } };
+  return { ...payload, sha: `claim of ${spec}`, body: encodeRemotePayload(payload.claim, payload.holder) };
 }

@@ -1,5 +1,5 @@
 import type { Git } from "../core/git";
-import { answerBook, type GitAnswers, type Hears, type Unknown } from "./git-answers";
+import { answerBook, type Doubt, type GitAnswers, type Hears } from "./git-answers";
 import type { AnswerStore } from "./git-answer-store";
 import { broughtOnce, evidenceFrom, keptEvidence, type KeptEvidence } from "./merge-evidence";
 import type { JudgedBy } from "./seen-prs";
@@ -13,14 +13,14 @@ export interface SpecEvidence {
   asking(spec: string): JudgedBy;
   kept(spec: string, hears?: Hears): KeptBy;
   answers(spec: string): GitAnswers;
-  // Only specs about which something is unknown.
-  doubts: ReadonlyMap<string, ReadonlySet<Unknown>>;
+  // Only specs about which something is unknown or unsure.
+  doubts: ReadonlyMap<string, ReadonlySet<Doubt>>;
 }
 
 // `tip` is the main that this job judges by.
 export function evidenceBySpec(git: Git, main: { name: string; tip: string }, store?: AnswerStore): SpecEvidence {
   const book = answerBook(git, { name: main.name, rev: main.tip }, broughtOnce(git), store);
-  const doubts = new Map<string, Set<Unknown>>();
+  const doubts = new Map<string, Set<Doubt>>();
   const hearsOf = (spec: string, hears?: Hears): Hears => (why) => {
     doubts.set(spec, (doubts.get(spec) ?? new Set()).add(why));
     hears?.(why);

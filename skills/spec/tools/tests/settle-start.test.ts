@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { upkeepOn } from "../sync/keep-current";
-import type { SettleEnding } from "../sync/settle-ending";
+import { DAILY, failed, NEXT_READ, type SettleEnding } from "../sync/settle-ending";
 import { fakeOrigin, originPorts, pullReading } from "./fake-origin";
-import { hubFolder } from "./hub-fixture";
+import { hubFolder, valueOf } from "./hub-fixture";
 
 const READ_MS = 30_000, FIVE_MINUTES = 5 * 60_000;
-const FINISHED: SettleEnding = { end: "finished" };
+const FINISHED: SettleEnding = { end: "finished", again: DAILY };
 
 // Sessions of one computer on one clock, with a settle that ends as the test says. A test plays the process that a round
 // starts with `runs`, so it decides whether that one ever comes up.
@@ -28,7 +28,7 @@ function computer() {
   };
   const one = session();
   return Object.assign(at, {
-    origin, session, runs: () => one.settle(),
+    origin, session, runs: () => one.settle(), problem: () => valueOf(one.freshness()).releaseProblem,
     // One more read of everything, and how many processes it started.
     async round(after = READ_MS) {
       const before = at.started;
@@ -103,7 +103,7 @@ test("what changes while a settle runs starts one more, and not beside it", asyn
   expect(await mac.round()).toBe(1);
 });
 
-test("a settle is repeated after five minutes however it ended, and with the next read when it asks for that", async () => {
+test("a settle is repeated when it asked for that, and after a failure within five minutes", async () => {
   using mac = await quiet();
   let moves = 0;
   const startsAfter = async (ending: SettleEnding) => {
@@ -111,13 +111,26 @@ test("a settle is repeated after five minutes however it ended, and with the nex
     mac.main = String(++moves).padStart(40, "c");
     await mac.round();
     await mac.runs();
-    for (let waited = READ_MS; waited <= 2 * FIVE_MINUTES; waited += READ_MS) if (await mac.round()) return waited;
+    for (let waited = READ_MS; waited <= 3 * FIVE_MINUTES; waited += READ_MS) if (await mac.round()) return waited;
     return undefined;
   };
-  // Also one that finished: a commit can arrive that nobody missed.
-  const endings: SettleEnding[] = [{ end: "failed", why: "origin unreachable" }, { end: "waits", why: "awaiting manual release" }, { end: "not here", why: "no board" }, FINISHED];
-  for (const ending of endings) expect(await startsAfter(ending), ending.end).toBe(FIVE_MINUTES);
-  expect(await startsAfter({ end: "waits", why: "release pending", nextRead: true })).toBe(READ_MS);
+  expect(await startsAfter(failed("origin unreachable"))).toBe(FIVE_MINUTES);
+  expect(await startsAfter(failed("origin unreachable", NEXT_READ))).toBe(READ_MS);
+  expect(await startsAfter({ end: "waits", why: "release pending", again: NEXT_READ })).toBe(READ_MS);
+  expect(await startsAfter({ end: "waits", why: "release pending", again: 2 * FIVE_MINUTES })).toBe(2 * FIVE_MINUTES);
+  expect(await startsAfter(FINISHED)).toBeUndefined();
+});
+
+test("a problem is gone once a settle ends well, also when the PRs were read again meanwhile", async () => {
+  using mac = await quiet();
+  mac.main = "b".repeat(40);
+  await mac.round();
+  mac.ends = async () => failed("origin unreachable");
+  await mac.runs();
+  expect(mac.problem()).toBe("origin unreachable");
+  mac.ends = async () => { await mac.round(); return FINISHED; };
+  await mac.runs();
+  expect(mac.problem()).toBeUndefined();
 });
 
 test("nobody starts a settle while GitHub or Git gives no answer", async () => {

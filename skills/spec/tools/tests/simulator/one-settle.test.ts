@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { manyMerges } from "../many-merges";
-import type { Work } from "../merged-work";
 import { task } from "../record-factories";
 
 test("a settle proves a merge that GitHub shows, and none whose work wasn't in the PR or isn't on main yet", async () => {
@@ -18,46 +17,49 @@ test("a settle proves a merge that GitHub shows, and none whose work wasn't in t
   for (const kind of ["beside", "missing", "stacked"] as const) expect(at.docOf(kind, "phases/1"), kind).not.toHaveProperty("merges");
 });
 
-// What each spec costs a settle that has nothing to do. What Git said before is kept. What a commit that is missing costs can't become 0, because it may still come.
-const EACH: Record<Work, { "merge-base": number; "cat-file"?: number }> = {
-  merged: { "merge-base": 0 },
-  done: { "merge-base": 0 },
-  held: { "merge-base": 0 },
-  ahead: { "merge-base": 0 },
-  beside: { "merge-base": 0 },
-  missing: { "merge-base": 1, "cat-file": 2 },
-  stacked: { "merge-base": 0 },
-};
-const KINDS = Object.keys(EACH) as Work[];
+const sumOf = (counts: Record<string, number>) => Object.values(counts).reduce((sum, each) => sum + each, 0);
 
-test.each([1, 12])("a settle with nothing to do asks Git only for what is missing, with %i specs of each kind", async (many) => {
-  using at = manyMerges(Object.fromEntries(KINDS.map((kind) => [kind, many])));
-  const first = await at.settle();
-  expect(first.wrote).toBeTrue();
-  expect(at.docOf("merged", "phases/1")).toHaveProperty("merges");
+test("a settle with nothing new asks nobody anything, and one new merge costs what it costs alone", async () => {
+  using at = manyMerges({ merged: 2, done: 4, held: 3, beside: 2, stacked: 2, ahead: 1 }), alone = manyMerges({ ahead: 1 });
+  expect((await at.settle()).wrote).toBeTrue();
+  await at.untilQuiet();
+  await alone.untilQuiet();
+  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect(await at.settle()).toMatchObject({ said: { end: "waits", why: "awaiting manual release" }, wrote: false, git: {}, board: {}, github: {} });
+
+  for (const board of [at, alone]) board.mainMoves();
+  const among = await at.settle(), only = await alone.settle();
+  expect(at.docOf("ahead", "phases/1")).toHaveProperty("deployed");
+  expect(only.git["merge-base"]).toBeGreaterThan(0);
+  // Whether main still has what it had, once for all. And the code that two others add, because main could have that by now.
+  expect(among.git).toEqual({ ...only.git, "merge-base": only.git["merge-base"]! + 1, log: 2, "rev-parse": expect.any(Number) });
+  expect(among.git).toHaveProperty("diff", 1);
+  await at.settle();
+  expect((await at.settle()).git).toEqual({});
+});
+
+test("a commit that is missing costs the same whatever else is on the board", async () => {
+  using at = manyMerges({ missing: 2, merged: 3, held: 2, beside: 2, stacked: 2, done: 3 }), alone = manyMerges({ missing: 2 });
   const quiet = await at.untilQuiet();
-  expect(at.docOf("merged", "spec")).toMatchObject({ status: "done" });
-  const all = (command: "merge-base" | "cat-file") => many * KINDS.reduce((sum, kind) => sum + (EACH[kind][command] ?? 0), 0);
-  // It got to the end, and only the held ones wait.
-  expect(quiet.said).toEqual({ end: "waits", why: "awaiting manual release", nextRead: false });
-  // Main's documents are found in the hub with the last two, and the clone is asked once whether it is whole.
-  expect(quiet.git).toEqual({ "merge-base": all("merge-base"), "cat-file": all("cat-file"), "rev-parse": 2, remote: 1 });
+  expect(sumOf(quiet.git)).toBeGreaterThan(0);
+  expect(quiet.git).toEqual((await alone.untilQuiet()).git);
   expect(quiet.board, "what can't be proven is no reason to go to the board").toEqual({});
 });
 
-test("a fresh release asks for the next read of the PRs, and one that waits for a person doesn't", async () => {
-  using at = manyMerges({ held: 1, merged: 1 }, { minutesLater: 3 });
-  expect(await at.settle()).toMatchObject({ said: { end: "waits", nextRead: true } });
-  expect(at.docOf("merged", "phases/1")).not.toHaveProperty("deployed");
-  for (let minute = 0; minute < 8; minute++) await at.settle();
-  expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
-  expect((await at.settle()).said).toEqual({ end: "waits", why: "awaiting manual release", nextRead: false });
+test("one changed spec costs the same on a board of 10 specs and of 1,000", async () => {
+  using small = manyMerges({ merged: 1, done: 9 }), large = manyMerges({ merged: 1, done: 999 });
+  const few = await small.settle(), many = await large.settle();
+  expect(large.docOf("merged", "phases/1")).toHaveProperty("deployed");
+  expect(sumOf(few.git)).toBeGreaterThan(0);
+  expect([many.git, many.board, many.github]).toEqual([few.git, few.board, few.github]);
 });
 
-test("merges that one settle didn't get to ask for the next read", async () => {
-  using at = manyMerges({ held: 12 });
-  expect((await at.settle()).said.nextRead).toBeTrue();
-  expect((await at.settle()).said.nextRead).toBeFalse();
+test("a merge that GitHub's lists no longer have is proven and released", async () => {
+  using at = manyMerges({ ahead: 1 }, { isListed: false });
+  await at.untilQuiet();
+  at.mainMoves();
+  await at.settle();
+  expect(at.docOf("ahead", "phases/1")).toHaveProperty("deployed");
 });
 
 test("a settle says that the board took nothing, and the next one brings it there", async () => {
@@ -66,13 +68,13 @@ test("a settle says that the board took nothing, and the next one brings it ther
   expect((await at.settle()).said).toMatchObject({ end: "failed", why: "origin unreachable" });
   expect(at.docOf("merged", "prs/default")).toMatchObject({ state: "open" });
   at.boardIsAway(false);
-  expect((await at.settle()).said).toEqual({ end: "finished", nextRead: false });
+  expect((await at.settle()).said).toMatchObject({ end: "finished" });
   expect(at.docOf("merged", "phases/1")).toHaveProperty("deployed");
 });
 
 test("a project with default settings has nothing to release", async () => {
   using at = manyMerges({ done: 1 }, { settings: "" });
-  expect((await at.settle()).said).toEqual({ end: "not here", why: "published board settings unavailable" });
+  expect((await at.settle()).said).toMatchObject({ end: "not here", why: "published board settings unavailable" });
 });
 
 test("a commit that arrives late proves its merge, though the hub knows nothing new", async () => {
@@ -136,7 +138,7 @@ test.each([["merge-base", "merged"], ["log", "stacked"], ["diff", "merged"]] as 
 
 test("a commit that this clone lacks is no failure", async () => {
   using at = manyMerges({ missing: 1 });
-  expect((await at.untilQuiet()).said).toEqual({ end: "waits", why: "waiting for a commit that this clone lacks", nextRead: false });
+  expect((await at.untilQuiet()).said).toMatchObject({ end: "waits", why: "waiting for a commit that this clone lacks" });
 });
 
 test("a spec that the board turns down is named, and the others land", async () => {

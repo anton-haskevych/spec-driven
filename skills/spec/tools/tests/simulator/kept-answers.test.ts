@@ -5,7 +5,7 @@ import { answersInHub } from "../../plan/git-answer-store";
 import { answerBook, isNoCode, type GitAnswers } from "../../plan/git-answers";
 import { fakeHistory } from "../fake-history";
 import { hubFolder } from "../hub-fixture";
-import { holdsInEveryOrder } from "./random-orders";
+import { holdsInEveryOrder, LONG_SEARCH_MS } from "./random-orders";
 
 const COMMITS = 9, CODE = "src/app.ts", NOTES = "docs/specs/x/notes.md";
 const idOf = (n: number) => n.toString(16).repeat(40);
@@ -56,7 +56,7 @@ test("on any history, cut or not, and wherever main goes, a kept answer is what 
     const book = (clone: number) => answerBook(gitAt("/repo", { run(argv) {
       asked++;
       return untilOneFails-- === 0 ? { code: 137, stdout: "", stderr: "" } : clones[clone]!.answer(argv)!;
-    } }), { name: "main", rev: idOf(main) }, () => false, answersInHub(hub, "p"));
+    } }), { name: "main", rev: idOf(main) }, () => "not needed", answersInHub(hub, "p"));
     const ask = (answers: GitAnswers, a: number, b: number) => ({ isIn: answers.isIn(idOf(a), idOf(b)), isOnMain: answers.isOnMain(idOf(a)), added: answers.addedPaths(idOf(a), idOf(b)), changed: answers.changedPaths(idOf(a)) });
     const check = (a: number, b: number) => {
       const before = asked, { isIn, isOnMain, added, changed } = ask(book(0).kept(), a, b);
@@ -79,4 +79,4 @@ test("on any history, cut or not, and wherever main goes, a kept answer is what 
   }, 40);
   // Nothing kept would be true as well.
   expect(found).toBeGreaterThan(1000);
-});
+}, LONG_SEARCH_MS);

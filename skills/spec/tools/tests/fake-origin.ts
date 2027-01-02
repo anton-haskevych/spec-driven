@@ -9,6 +9,7 @@ import type { RemoteState } from "../sync/fetch";
 import { pullAnswer } from "../pr/pull-answers";
 import type { Known } from "../sync/fetch";
 import type { UpkeepPorts } from "../sync/keep-current";
+import { DAILY } from "../sync/settle-ending";
 
 interface Commit extends RecordCommit {
   id: string;
@@ -114,7 +115,7 @@ export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts 
   const clone = origin.clone();
   const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => ({ end: "finished" as const }), settleSoon: () => {}, bringSoon: () => {}, sendWhatIsLeft: () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => ({ end: "finished" as const, again: DAILY }), settleSoon: () => {}, bringSoon: () => {}, sendWhatIsLeft: () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);

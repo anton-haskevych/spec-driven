@@ -9,7 +9,9 @@ import { lastsFor, outlivesMain, pathsOf, type Question } from "./git-answer-rul
 // Why nobody knows. "missing": this clone lacks a commit. "failed": Git gave no answer. "not asked": whoever wants to know may
 // not ask, and nobody did before.
 export type Unknown = "missing" | "failed" | "not asked";
-export type Hears = (why: Unknown) => void;
+// "cut clone": there is an answer, and a clone with all of the history could give another one.
+export type Doubt = Unknown | "cut clone";
+export type Hears = (why: Doubt) => void;
 
 export interface GitAnswers {
   // `comesFrom`: the ref of origin that has `tip`, for a clone that lacks it.
@@ -37,10 +39,10 @@ export interface AnswerBook {
 
 export const isNoCode = (paths: readonly string[]) => paths.every(isSpecDocPath);
 
-// True: this brought the ref from origin just now.
-export type Bring = (ref: string, isNeeded?: () => boolean) => boolean;
+// Brings a ref from origin. "came": just now. "not needed": nobody has to look again.
+export type Bring = (ref: string, isNeeded?: () => boolean) => "came" | "not needed" | "failed";
 
-type Heard = { answer: string } | { unknown: Unknown };
+type Heard = { answer: string; isFromCutClone?: true } | { unknown: Unknown };
 type Find = (question: Question, comesFrom?: string) => Heard;
 type Said = { answer: string } | { unknown: Exclude<Unknown, "not asked"> };
 
@@ -59,23 +61,26 @@ export function answerBook(git: Git, main: { name: string; rev: string }, bring:
   }
   const keptOnly: Find = (question) => known(question, keptOnly) ?? { unknown: "not asked" };
 
-  function keep(question: Question, answer: string): void {
+  // False: a whole clone could keep this one.
+  function keep(question: Question, answer: string): boolean {
     const lasts = lastsFor(question, answer, { main: main.rev, isWhole: isWhole.still });
     if (lasts) store?.keep(question, { answer, ...(lasts === "with main" && { main: main.rev }) });
+    return lasts !== undefined || !couldLast(question, answer);
   }
+  const couldLast = (question: Question, answer: string) => lastsFor(question, answer, { main: main.rev, isWhole: () => true }) !== undefined;
   const commitsCame = () => { for (const [key, answer] of heard) if ("unknown" in answer) heard.delete(key); };
   const ask: Find = (question, comesFrom) => {
     const before = known(question, ask);
     if (before && isSettled(question, before)) return before;
     if (store && question.asks !== "paths changed") isWhole.before();
-    const now = commits.ask(question, comesFrom, commitsCame);
+    const said = commits.ask(question, comesFrom, commitsCame);
+    const now: Heard = store && "answer" in said && !keep(question, said.answer) ? { ...said, isFromCutClone: true } : said;
     heard.set(keyOf(question), now);
-    if (store && "answer" in now) keep(question, now.answer);
     return now;
   };
   // Main as a name can move while this runs, and what it has it keeps.
   const isSettled = (question: Question, before: Heard) => !("answer" in before) || before.answer === "yes"
-    || lastsFor(question, before.answer, { main: main.rev, isWhole: () => true }) !== undefined;
+    || couldLast(question, before.answer);
 
   return {
     asking: (hears) => ({ ...readerOf(ask, main.name, hears), commitsCame() { commits.forget(); commitsCame(); } }),
@@ -112,7 +117,9 @@ function commitsHere(git: Git, main: string, bring: Bring) {
     // Asking again only helps when what was missing is the tip itself. A commit that a tip here doesn't name isn't in it.
     ask(question: Question, comesFrom: string | undefined, came: () => void): Said {
       const first = said(question), tip = question.asks === "in commit" ? question.against : main;
-      if (!("unknown" in first) || first.unknown !== "missing" || !comesFrom || !bring(comesFrom, () => missing.has(tip) || !hasCommit(git, tip))) return first;
+      if (!("unknown" in first) || first.unknown !== "missing" || !comesFrom) return first;
+      const brought = bring(comesFrom, () => missing.has(tip) || !hasCommit(git, tip));
+      if (brought !== "came") return brought === "failed" ? { unknown: "failed" } : first;
       missing.clear();
       came();
       return said(question);
@@ -123,7 +130,10 @@ function commitsHere(git: Git, main: string, bring: Bring) {
 function readerOf(find: Find, main: string, hears: Hears = () => {}): GitAnswers {
   const answerTo = (question: Question, comesFrom?: string): string | undefined => {
     const found = find(question, comesFrom);
-    if ("answer" in found) return found.answer;
+    if ("answer" in found) {
+      if (found.isFromCutClone) hears("cut clone");
+      return found.answer;
+    }
     hears(found.unknown);
     return undefined;
   };

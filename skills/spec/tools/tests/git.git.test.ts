@@ -219,12 +219,12 @@ test("a cut clone is wrong about history and added paths, and nothing of that is
     repo.git("clone", "-q", "--depth", "2", "--no-single-branch", `file://${repo.origin}`, dir);
     const store = answersInHub(folder.open(), "p");
     const all = (cwd: string) => {
-      const asking = (rev: string) => answerBook(gitAt(cwd, isolatedRunner), { name: "main", rev }, () => false, store).asking();
+      const asking = (rev: string) => answerBook(gitAt(cwd, isolatedRunner), { name: "main", rev }, () => "not needed", store).asking();
       const answers = asking(tip), fromOld = asking(old);
       return { isIn: answers.isIn(old, tip), isBaseIn: answers.isIn(base, tip), added: fromOld.addedPaths(notes, old), changed: answers.changedPaths(tip) };
     };
     expect(all(dir)).toEqual({ isIn: "no", isBaseIn: "unknown", added: expect.arrayContaining(["src/old.ts"]), changed: ["src/new.ts"] });
     expect(all(repo.dir)).toEqual({ isIn: "yes", isBaseIn: "yes", added: ["docs/specs/x/notes.md", "src/base.ts"], changed: ["src/new.ts"] });
-    expect(answerBook(gitAt(dir, isolatedRunner), { name: "main", rev: tip }, () => false, store).asking().isIn(old, tip)).toBe("yes");
+    expect(answerBook(gitAt(dir, isolatedRunner), { name: "main", rev: tip }, () => "not needed", store).asking().isIn(old, tip)).toBe("yes");
   } finally { repo.cleanup(); }
 });
