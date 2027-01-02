@@ -22,7 +22,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | File | Why we care | Ledger |
 |------|-------------|--------|
 | `sync/keep-current.ts` | Starts the settle, holds its lease | |
-| `sync/look-soon.ts` | `startLook` starts the process and is the place for the hand-over | |
+| `sync/look-soon.ts` | `startLook` starts the process | |
 | `plan/record-seen-prs.ts` | The PR half | |
 | `plan/merge-proof.ts` | Evidence from Git, and which merges are owed | |
 | `plan/delivery-history.ts` | The rules of proof. Verdicts stay | |
