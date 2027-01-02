@@ -160,11 +160,15 @@ What a person should hear stands in `judged_projects.problems`, as JSON: spec, c
 
 **"Main is still the one that was read"** needs the network today, inside each try. New, for both writers and for `--finish` (`sync/look-main.ts:46`): ask origin once right before the first try, and in each try compare with main's tip in the hub. What this computer hasn't heard yet can slip through in the seconds of the retries. That is accepted.
 
+Built in phase 6a as `watchMain` (`mainline/main-moved.ts`), for `--finish` too. The hub is usually behind what was just read from origin, and a late round can store an older main. So main moved when the hub's tip is neither what it was right before the read nor what was read. The same gap holds for a main that this computer landed itself: the hub hears of it with the next round.
+
+On a move upkeep writes nothing and gives its turn back. The card of a published spec starts over with the new main, because nobody would ask for it again.
+
 Upkeep's file publication (`fileEdits`) reads folders and branches again when main moves. That loop stays. It only repeats when what it reads has changed.
 
 Foreground commands that ask inside the retry stay as they are. A person waits for one of them at a time. [Full list](research/2026-12-31-wave-1-where-the-work-repeats.md).
 
-`boardUpkeep` is the only one that needs an async plan. Once it gathers first, `PreparedPlan` (`record/write.ts:35`) can go. That stops plans that wait for a promise. It doesn't stop Git: `git.run` is synchronous, and `coverPublishedSpec` calls it from a synchronous plan today. Phase 8 has the rule for that.
+`boardUpkeep` was the only one that needed an async plan. It gathers first since phase 6a, and `RecordPlan` takes no promise. That stops plans that wait for a promise. It doesn't stop Git: `git.run` is synchronous. Phase 8 has the rule for that.
 
 ## Tests
 
