@@ -20,6 +20,9 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 | `plan/stored-answers.ts` | What is kept, read without a Git, and what may still come out of an open question | 5 |
 | `board/seen-merges.ts` | Which merges a board shows and calls owed | 5 |
 | `plan/answers-here.ts` | The hub's answers for a command | 5 |
+| `lint/merge-questions.ts`, `lint/merge-questions.json` | Who may ask Git about commits, each with its question | 8 |
+| `lint/retried-plans.ts`, `lint/retried-plans.json` | No Git in the plan of a board write, and who may | 8 |
+| `tests/who-asks-git.test.ts` | Both rules on examples, and the types | 8 |
 | `tests/many-merges.ts` | A made-up board with merges, of any size. `settle` runs one, `round` only when one is due, `onlyWaits` the same without a new read | 1, 3 |
 | `tests/counted-answers.ts` | What Git, the board and GitHub answer there, counted | 3 |
 | `tests/simulator/{one-settle,next-settle,same-board}.test.ts` | What one costs, what starts the next, and that kept answers change no board | 3 |
@@ -32,7 +35,7 @@ Load-bearing files this spec depends on or introduces. Paths are relative to `sk
 |------|-------------|--------|
 | `sync/keep-current.ts` | Starts the settle, holds its lease | |
 | `sync/look-soon.ts` | `startLook` starts the process | |
-| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Answers in the words of the rules of proof. `KeptEvidence` never asks, and doubts are noted per spec | 6 |
+| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Answers in the words of the rules of proof. `Kept<…>` never asks, and doubts are noted per spec | 6 |
 | `plan/write-specs.ts` | One write for many specs. What the board wouldn't take is left out and named | 6 |
 | `plan/record-seen-prs.ts` | The PR half | |
 | `plan/merge-proof.ts` | Evidence from Git, and which merges are owed | |

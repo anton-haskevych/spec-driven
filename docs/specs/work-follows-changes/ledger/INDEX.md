@@ -17,6 +17,7 @@ One row per ledger entry with its `[applies-to]` scope tag.
 
 ## Principles
 ## Domain
+- `domain-what-a-settle-costs-now.md` — [phase 8, load-bearing] — 141 Git processes became 0 for a quiet round, 20 for one changed spec; how it was measured on a copy
 ## Decisions
 - `decision-what-the-check-remembers.md` — [phase 3+, load-bearing] — Keep facts from Git, work conclusions out in memory
 - `decision-who-hears-that-a-spec-is-stuck.md` — [phase 7, 8] — After the second failed try, in the tick and under board views; never from a wait

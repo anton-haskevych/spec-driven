@@ -25,7 +25,7 @@ Paths are relative to `skills/spec/tools/`. Names of new things are final unless
 | `plan/git-answer-rules.ts` | Pure: which answer may be kept, and how long it holds | Files, Git, hub, clock |
 | `plan/git-answer-store.ts` | The table `git_answers` | Git, a host adapter |
 | `plan/git-answers.ts` | Looks in the store first, asks Git when allowed, keeps what may be kept | |
-| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Turn answers into what the rules of proof ask, for one caller and for many specs. `KeptEvidence` starts no process | |
+| `plan/merge-evidence.ts`, `plan/spec-evidence.ts` | Turn answers into what the rules of proof ask, for one caller and for many specs. `Kept<MergeEvidence>` starts no process | |
 | `plan/write-specs.ts` | One write for many specs, without what the board wouldn't take | |
 
 ## What exists
@@ -190,9 +190,11 @@ On a move upkeep writes nothing and gives its turn back. The card of a published
 
 Upkeep's file publication (`fileEdits`) reads folders and branches again when main moves. That loop stays. It only repeats when what it reads has changed.
 
-Foreground commands that ask inside the retry stay as they are. A person waits for one of them at a time. [Full list](research/2026-12-31-wave-1-where-the-work-repeats.md).
+Foreground commands that ask inside the retry stay as they are. A person waits for one of them at a time. [The list of 2026-12-31, not complete](research/2026-12-31-wave-1-where-the-work-repeats.md).
 
-`boardUpkeep` was the only one that needed an async plan. It gathers first since phase 6a, and `RecordPlan` takes no promise. That stops plans that wait for a promise. It doesn't stop Git: `git.run` is synchronous. Phase 8 has the rule for that.
+`boardUpkeep` was the only one that needed an async plan. It gathers first since phase 6a, and `RecordPlan` takes no promise. That stops plans that wait for a promise. It doesn't stop Git: `git.run` is synchronous. Since phase 8 two things do. A plan whose evidence asks is an `AskingPlan` (`record/write.ts`), and no write takes it. `lint/retried-plans.ts` refuses a Git inside a plan. `forSomebodyWaiting` is the way around for a foreground command, and `lint/retried-plans.json` lists who uses it. Neither sees what comes in as a function from elsewhere, as `prepare` does in `plan/revision/save.ts`.
+
+The writers that ask in the foreground: `plan/pr-sync-send.ts` (twice), `commands/crew/continue.ts` (twice) and `plan/revision/save.ts`.
 
 ## Tests
 
