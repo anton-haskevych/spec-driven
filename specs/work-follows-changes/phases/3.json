@@ -14,7 +14,21 @@
     {
       "id": "3.1",
       "text": "A second settle with nothing new asks Git nothing, and one new merge asks Git only about that merge",
-      "done": false
+      "done": true,
+      "evidence": "c162fd72be3713462b024e5c620e56bcf9ed3c10 on origin/feat/work-follows-changes-pr-b",
+      "doneAt": "2027-01-02T05:01:26.230Z",
+      "doneBy": "d1490791-db9f-4eda-82e9-0f9dce85ba2c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d1490791-db9f-4eda-82e9-0f9dce85ba2c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "work-follows-changes-pr-b"
     },
     {
       "id": "3.8",
